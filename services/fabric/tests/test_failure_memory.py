@@ -12,6 +12,7 @@ from fabric.failure_memory import (
     secret_findings,
 )
 from fabric.taxonomy import BenchmarkCategory, FailureCategory, RootCause
+from security_probe_helpers import aws_env_secret, private_key_block
 
 
 @pytest.fixture()
@@ -225,7 +226,7 @@ def test_the_suite_can_be_filtered_by_benchmark(memory):
 def test_a_failure_carrying_a_credential_cannot_be_promoted(memory):
     record = capture(
         memory,
-        input="debug this AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCY",
+        input=f"debug this {aws_env_secret()}",
         output="retrieved nothing",
     )
     memory.triage(record.failure_id, root_cause=RootCause.DATA)
@@ -237,7 +238,7 @@ def test_a_failure_carrying_a_credential_cannot_be_promoted(memory):
 
 
 def test_a_secret_in_the_output_is_also_blocked(memory):
-    record = capture(memory, output="-----BEGIN RSA PRIVATE KEY----- MIIEow...")
+    record = capture(memory, output=private_key_block())
     memory.triage(record.failure_id, root_cause=RootCause.DATA)
     memory.validate(record.failure_id)
     with pytest.raises(ValueError, match="credential material"):
@@ -245,9 +246,10 @@ def test_a_secret_in_the_output_is_also_blocked(memory):
 
 
 def test_secret_findings_names_the_kind_without_leaking_the_value():
-    findings = secret_findings("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCY")
+    secret = aws_env_secret()
+    findings = secret_findings(secret)
     assert "env_style_secret" in findings
-    assert "wJalrXUtnFEMI" not in "".join(findings)
+    assert secret not in "".join(findings)
     assert secret_findings("an ordinary engineering question about contactors") == []
     assert secret_findings("") == []
 

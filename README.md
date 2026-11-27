@@ -301,8 +301,8 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 43,655 | 28,251 | **zero npm packages** | 1086 |
-| `services/fabric` | Python 3.11 | 17,381 | 10,661 | NumPy only | 831 |
+| `services/core` | Node 22 ESM | 43,655 | 28,334 | **zero npm packages** | 1086 |
+| `services/fabric` | Python 3.11 | 17,382 | 10,805 | NumPy only | 831 |
 | `apps/web` | React 18 + Vite | 7,631 | 2,616 | pdfjs-dist, react, react-dom | 143 |
 
 The core service has **no npm dependencies at all** — that is why the root

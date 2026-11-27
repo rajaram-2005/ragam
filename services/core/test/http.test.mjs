@@ -27,6 +27,7 @@ import { RUNTIME_POLICIES } from '../src/policy/egress.mjs'
 import { RISK, SERVER_KINDS } from '../src/mcp/layer.mjs'
 import { PROTOCOLS, SCOPES } from '../src/plugins/manifest.mjs'
 import { parseAllowlist } from '../src/mcp/layer.mjs'
+import { awsEnvSecret } from './security-probes.mjs'
 
 /** Boot the app plus a real HTTP listener on an ephemeral loopback port. */
 async function startCore({ env = {}, withModel = true } = {}) {
@@ -226,7 +227,7 @@ test('Chat: a real request reaches the local model and comes back grounded', asy
 
     // A prompt that looks like it carries a credential is classified higher, which
     // is what stops it leaving the machine in hybrid mode.
-    const risky = await core.post('/api/chat', { prompt: 'debug this: AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCY' })
+    const risky = await core.post('/api/chat', { prompt: `debug this: ${awsEnvSecret()}` })
     assert.equal(risky.status, 200)
     assert.equal(risky.json.classification, 'restricted', 'a credential in the prompt must classify as restricted')
     assert.equal(risky.json.sentExternally, false)

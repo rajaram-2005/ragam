@@ -1502,7 +1502,7 @@ function composeServiceSection(compose, service) {
 function webContainerHardeningErrors(sourceRoot) {
   const dockerfile = readFileSync(join(sourceRoot, 'Dockerfile.web'), 'utf8')
   const errors = []
-  if (!dockerfile.includes('FROM node:22-bookworm-slim AS build')) errors.push('Web build stage must retain the supported Node 22 bookworm-slim runtime')
+  if (!dockerfile.includes('FROM node:22.23.3-trixie-slim AS build')) errors.push('Web build stage must retain the pinned Node 22.23.3 Trixie build runtime')
   if (!dockerfile.includes('FROM caddy:2-alpine')) errors.push('Web runtime must retain the supported official Caddy 2 Alpine image')
   if (!/^[ \t]*USER[ \t]+10001:10001[ \t]*$/m.test(dockerfile)) errors.push('Web image must run as non-root UID/GID 10001')
   const mounts = [
@@ -1528,7 +1528,11 @@ function webContainerHardeningErrors(sourceRoot) {
 function coreContainerHardeningErrors(sourceRoot) {
   const dockerfile = readFileSync(join(sourceRoot, 'Dockerfile.core'), 'utf8')
   const errors = []
-  if (!dockerfile.includes('FROM node:22-bookworm-slim')) errors.push('Core image must retain the supported Node 22 bookworm-slim runtime')
+  if (!dockerfile.includes('FROM node:22.23.3-trixie-slim')) errors.push('Core image must retain the pinned Node 22.23.3 Trixie runtime')
+  if (!dockerfile.includes('rm -f /usr/local/bin/npm /usr/local/bin/npx')
+    || !dockerfile.includes('rm -rf /usr/local/lib/node_modules/npm')) {
+    errors.push('Core runtime must remove the unused bundled npm dependency tree')
+  }
   if (!dockerfile.includes('USER node')) errors.push('Core image must run as the non-root node user')
   if (!dockerfile.includes('AETHERIS_ONLINE_DATA_DIR=/var/lib/ragam/online')) errors.push('Core data directory must remain under /var/lib/ragam/online')
   const profiles = [
@@ -2041,7 +2045,9 @@ async function runDependencies({ context, reportsDir, runDir, project, imageTag,
       label: 'repository-infrastructure-and-configuration',
       stem: 'trivy-configuration',
       baseArgs: [
-        'config', '--scanners', 'misconfig',
+        // `config` scans misconfigurations by default and does not expose the
+        // image/filesystem `--scanners` flag; passing it prevents native reports.
+        'config',
         ...skipDirs.flatMap((path) => ['--skip-dirs', path]),
         sourceRoot,
       ],

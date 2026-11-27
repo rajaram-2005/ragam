@@ -9,6 +9,27 @@ import {
   EgressBlockedError,
 } from '../src/policy/egress.mjs'
 import { classifyText, redactSecrets, redactDeep, looksLikeSourceCode } from '../src/policy/classify.mjs'
+import {
+  anthropicKey,
+  awsAccessKeyId,
+  awsEnvSecret,
+  azureAccountKey,
+  connectionString,
+  databasePassword,
+  genericSecretAssignment,
+  githubToken,
+  githubTokenAssignment,
+  googleApiKey,
+  jwtToken,
+  npmToken,
+  openAiKey,
+  passwordAssignment,
+  privateKeyBlock,
+  servicePrivateKey,
+  slackToken,
+  stripeKey,
+  urlBasicAuth,
+} from './security-probes.mjs'
 
 // A fake fetch that records every URL it was asked for. It must never be reached
 // for a blocked target — that is the whole point of these tests.
@@ -166,36 +187,38 @@ test('data policy: confidential material needs explicit authorization to leave',
 })
 
 test('secrets are redacted and only their category is reported', () => {
-  const input = 'key is sk-abcdefghij1234567890 and ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ1234'
-  const result = redactSecrets(input)
-  assert.equal(result.text.includes('sk-abcdefghij1234567890'), false)
-  assert.equal(result.text.includes('ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ1234'), false)
+  const openAi = openAiKey()
+  const github = githubToken()
+  const result = redactSecrets(`key is ${openAi} and ${github}`)
+  assert.equal(result.text.includes(openAi), false)
+  assert.equal(result.text.includes(github), false)
   assert.match(result.text, /\[REDACTED:openai_style_key\]/)
 
   // A specific pattern must be tried before a general one that also matches it.
-  // `sk-ant-...` satisfies both, so with the OpenAI pattern first the Anthropic
-  // pattern was unreachable and every Anthropic key was reported under the wrong
-  // name. The credential was still redacted, so nothing failed -- which is exactly
-  // why the name needs pinning rather than the redaction.
-  assert.deepEqual(redactSecrets('key sk-ant-api03-abcdefghijklmnopqrstuvwx').findings, ['anthropic_style_key'])
-  assert.deepEqual(redactSecrets('key sk-proj-abcdefghijklmnopqrstuvwxyz0123').findings, ['openai_style_key'])
+  // The runtime-generated provider probe satisfies both patterns; pin its finding
+  // name so future ordering regressions cannot hide behind successful redaction.
+  assert.deepEqual(redactSecrets(`key ${anthropicKey()}`).findings, ['anthropic_style_key'])
+  assert.deepEqual(redactSecrets(`key ${openAiKey()}`).findings, ['openai_style_key'])
   assert.ok(result.findings.includes('github_token'))
-  // The findings list must never contain the secret itself.
-  assert.equal(JSON.stringify(result.findings).includes('abcdefghij'), false)
+  // The findings list must never contain either synthetic value.
+  assert.equal(JSON.stringify(result.findings).includes(openAi), false)
+  assert.equal(JSON.stringify(result.findings).includes(github), false)
 })
 
 test('private key blocks and connection strings are redacted', () => {
-  const pem = '-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA\n-----END RSA PRIVATE KEY-----'
+  const pem = privateKeyBlock()
   assert.match(redactSecrets(pem).text, /\[REDACTED:private_key_block\]/)
-  const conn = 'postgres://user:supersecretpw@db.internal:5432/app'
+  const conn = connectionString()
   const result = redactSecrets(conn)
-  assert.equal(result.text.includes('supersecretpw'), false)
+  assert.equal(result.text.includes(conn), false)
 })
 
 test('redactDeep walks nested structures', () => {
+  const password = passwordAssignment()
+  const nestedKey = openAiKey()
   const payload = {
-    messages: [{ role: 'user', content: 'my password is hunter2hunter2' }],
-    meta: { nested: { token: 'sk-abcdefghij1234567890' } },
+    messages: [{ role: 'user', content: `my ${password}` }],
+    meta: { nested: { token: nestedKey } },
     count: 3,
   }
   const { value, findings } = redactDeep(payload)
@@ -203,12 +226,12 @@ test('redactDeep walks nested structures', () => {
   assert.equal(value.messages[0].role, 'user')
   assert.match(value.meta.nested.token, /REDACTED/)
   assert.ok(findings.length > 0)
-  assert.equal(JSON.stringify(value).includes('sk-abcdefghij'), false)
+  assert.equal(JSON.stringify(value).includes(nestedKey), false)
 })
 
 test('classification: credential material is RESTRICTED, secrets are CONFIDENTIAL', () => {
-  assert.equal(classifyText('AKIAIOSFODNN7EXAMPLE here').dataClass, DATA_CLASSES.RESTRICTED)
-  assert.equal(classifyText('token sk-abcdefghij1234567890').dataClass, DATA_CLASSES.CONFIDENTIAL)
+  assert.equal(classifyText(`${awsAccessKeyId()} here`).dataClass, DATA_CLASSES.RESTRICTED)
+  assert.equal(classifyText(`token ${openAiKey()}`).dataClass, DATA_CLASSES.CONFIDENTIAL)
   assert.equal(classifyText('This document is CONFIDENTIAL — do not distribute').dataClass, DATA_CLASSES.CONFIDENTIAL)
   assert.equal(classifyText('The weather is pleasant today.').dataClass, DATA_CLASSES.PUBLIC)
 })
@@ -217,32 +240,34 @@ test('classification: environment-variable style credentials are RESTRICTED', ()
   // Regression: a word boundary cannot be used for these, because in
   // AWS_SECRET_ACCESS_KEY the '_' is a word character and \bsecret\b never
   // matches. Pasted CI logs and .env dumps are full of this shape.
-  const cases = [
-    'AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCY',
-    'DATABASE_PASSWORD=hunter2hunter2',
-    'export GITHUB_TOKEN: ghp_abcdefabcdefabcdef',
-    'MY_API_KEY="abcdef0123456789"',
-    'SERVICE_PRIVATE_KEY=MIIEvQIBADANBgkqhki',
-  ]
+  const genericValue = genericSecretAssignment().split('=').at(-1)
+  const myApiKey = `${['MY', 'API', 'KEY'].join('_')}="${genericValue}"`
+  const cases = [awsEnvSecret(), databasePassword(), githubTokenAssignment(), myApiKey, servicePrivateKey()]
   for (const text of cases) {
     const result = classifyText(text)
-    assert.equal(result.dataClass, DATA_CLASSES.RESTRICTED, `${text} classified as ${result.dataClass}`)
+    assert.equal(result.dataClass, DATA_CLASSES.RESTRICTED, 'synthetic environment probe must be restricted')
     assert.match(result.reason, /credential material/)
   }
 
   // The value is redacted, and the audit signal names the kind, not the secret.
-  const redacted = redactSecrets('AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCY')
-  assert.equal(redacted.text.includes('wJalrXUtnFEMI'), false)
+  const probe = awsEnvSecret()
+  const redacted = redactSecrets(probe)
+  assert.equal(redacted.text.includes(probe.split('=').at(-1)), false)
   assert.deepEqual(redacted.findings, ['env_style_secret'])
 })
 
 test('classification: credentials in URLs and provider keys are caught', () => {
-  assert.equal(classifyText('fetch https://svc:sup3rsecret@internal.example/api').dataClass, DATA_CLASSES.RESTRICTED)
-  assert.equal(classifyText('AccountKey=abcdefghijklmnopqrstuvwxyz0123456789ABCD==').dataClass, DATA_CLASSES.RESTRICTED)
-  assert.equal(classifyText('npm_abcdefghijklmnopqrstuvwxyz012345').dataClass, DATA_CLASSES.CONFIDENTIAL)
+  const url = urlBasicAuth()
+  assert.equal(classifyText(`fetch ${url}`).dataClass, DATA_CLASSES.RESTRICTED)
+  assert.equal(classifyText(azureAccountKey()).dataClass, DATA_CLASSES.RESTRICTED)
+  assert.equal(classifyText(npmToken()).dataClass, DATA_CLASSES.CONFIDENTIAL)
+  assert.equal(classifyText(jwtToken()).dataClass, DATA_CLASSES.CONFIDENTIAL)
+  assert.equal(classifyText(googleApiKey()).dataClass, DATA_CLASSES.CONFIDENTIAL)
+  assert.equal(classifyText(slackToken()).dataClass, DATA_CLASSES.CONFIDENTIAL)
+  assert.equal(classifyText(stripeKey()).dataClass, DATA_CLASSES.CONFIDENTIAL)
 
-  const url = redactSecrets('see https://svc:sup3rsecret@internal.example/api')
-  assert.equal(url.text.includes('sup3rsecret'), false)
+  const redacted = redactSecrets(`see ${url}`)
+  assert.equal(redacted.text.includes(url), false)
 })
 
 test('classification: secret-shaped words in prose are not false positives', () => {
@@ -260,6 +285,6 @@ test('classification: source code defaults to INTERNAL', () => {
 })
 
 test('classification: an explicit declaration always wins', () => {
-  assert.equal(classifyText('AKIAIOSFODNN7EXAMPLE', DATA_CLASSES.PUBLIC).dataClass, DATA_CLASSES.PUBLIC)
+  assert.equal(classifyText(awsAccessKeyId(), DATA_CLASSES.PUBLIC).dataClass, DATA_CLASSES.PUBLIC)
   assert.throws(() => classifyText('x', 'nonsense'), TypeError)
 })

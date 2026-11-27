@@ -30,6 +30,17 @@ test('Trivy lockfile pattern targets the exact Fabric requirements.lock name', (
   assert.equal(TRIVY_PIP_REQUIREMENTS_LOCK_PATTERN, String.raw`pip:requirements\.lock`)
 })
 
+test('Trivy config scan omits the unsupported image/filesystem scanner selector', () => {
+  const runner = readFileSync(new URL('./open-source-security.mjs', import.meta.url), 'utf8')
+  const start = runner.indexOf("label: 'repository-infrastructure-and-configuration'")
+  const end = runner.indexOf('if (!docker.ok)', start)
+  assert.notEqual(start, -1)
+  assert.notEqual(end, -1)
+  const configScan = runner.slice(start, end)
+  assert.match(configScan, /baseArgs:\s*\[\s*\/\/[\s\S]*?'config'/)
+  assert.doesNotMatch(configScan.replace(/^\s*\/\/.*$/gm, ''), /--scanners/)
+})
+
 test('Semgrep disables network version checks, inline nosem, and checked-in ignore files', () => {
   const runner = readFileSync(new URL('./open-source-security.mjs', import.meta.url), 'utf8')
   assert.match(runner, /--disable-version-check/)
@@ -177,9 +188,10 @@ test('production and isolated Core/Web containers preserve non-root and read-onl
     }
 
     const regressions = [
-      ['Dockerfile.core', 'FROM node:22-bookworm-slim', 'FROM node:latest', 'Core image must retain the supported Node 22 bookworm-slim runtime'],
+      ['Dockerfile.core', 'FROM node:22.23.3-trixie-slim', 'FROM node:latest', 'Core image must retain the pinned Node 22.23.3 Trixie runtime'],
+      ['Dockerfile.core', 'RUN rm -f /usr/local/bin/npm /usr/local/bin/npx \\\n    && rm -rf /usr/local/lib/node_modules/npm', 'RUN true', 'Core runtime must remove the unused bundled npm dependency tree'],
       ['Dockerfile.core', 'USER node', 'USER root', 'Core image must run as the non-root node user'],
-      ['Dockerfile.web', 'FROM node:22-bookworm-slim AS build', 'FROM node:latest AS build', 'Web build stage must retain the supported Node 22 bookworm-slim runtime'],
+      ['Dockerfile.web', 'FROM node:22.23.3-trixie-slim AS build', 'FROM node:latest AS build', 'Web build stage must retain the pinned Node 22.23.3 Trixie build runtime'],
       ['Dockerfile.web', 'FROM caddy:2-alpine', 'FROM caddy:latest', 'Web runtime must retain the supported official Caddy 2 Alpine image'],
       ['Dockerfile.web', 'USER 10001:10001', 'USER root', 'Web image must run as non-root UID/GID 10001'],
       ['compose.yaml', '    volumes:\n      - ragam-data:/var/lib/ragam\n    expose:\n      - "8790"\n    read_only: true\n', '    volumes:\n      - ragam-data:/var/lib/ragam\n    expose:\n      - "8790"\n    read_only: false\n', 'compose.yaml Core root filesystem must be read-only'],
