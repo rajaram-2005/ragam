@@ -24,7 +24,7 @@ Reviewed selected actual source, entry points/interfaces, manifests, build confi
 
 Reproducible evidence:
 
-- [Machine-readable audit](experiments/phase1-audit.json): immutable upstream URLs, source hashes, per-file review scope, checkout baseline hashes, commands/results, dependency checks, live-status summary and risk IDs.
+- [Machine-readable audit](experiments/phase1-audit.json): schema v2 preserves immutable upstream URLs, source hashes, per-file review scope, checkout baseline hashes as `{path, sha256}` records, commands/results, dependency checks, live-status summary and risk IDs. Separating paths from hashes keeps ordinary filenames from being mistaken for credential labels by secret scanners.
 - [Observational probes](experiments/phase1-probes.mjs): synthetic loopback fixtures, temporary data directory, no real model inference. Run `node docs/experiments/phase1-probes.mjs`. A successful script exit means observations were collected, **not** that the observed behavior is safe. Re-audit these observations after remediation.
 - [Earlier six-repository evidence](experiments/universe-source-audit.json), [integration roadmap](16-universal-ecosystem-roadmap.md), and [catalog contract](17-model-catalog.md).
 

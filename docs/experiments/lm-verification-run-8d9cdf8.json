@@ -335,7 +335,7 @@
    ]
   },
   "crossImplementation": {
-   "vocabularyDigest_charTokenizer": "98228a472eab78caa335205387b0126b87cdf14212375f39b57101f02c4c2605",
+   "vocabularyDigest_charTable": "98228a472eab78caa335205387b0126b87cdf14212375f39b57101f02c4c2605",
    "vocabularyDigest_exportSpec": "d85e2fcae6d1a83fafa01c1bbeb974e88fadc0b37d32b9b10deded467b508b31",
    "vocabularyDigest_JS": "d85e2fcae6d1a83fafa01c1bbeb974e88fadc0b37d32b9b10deded467b508b31",
    "vocabularyDigestNote": "recomputed in JavaScript from the manifest's own character list; it equals vocabularyDigest_exportSpec, which is the specification both languages implement",
