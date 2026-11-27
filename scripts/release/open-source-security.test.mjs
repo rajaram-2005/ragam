@@ -83,7 +83,7 @@ function passingEvidence(overrides = {}) {
   })
 }
 
-test('the OSS workflow covers PRs, release pushes, manual dispatch, full qualification, and external evidence upload', () => {
+test('the OSS workflow keeps scanner failures visible but non-blocking only on PR/Arena refs', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/open-source-security.yml', import.meta.url), 'utf8')
   assert.match(workflow, /^on:/m)
   assert.match(workflow, /pull_request:/)
@@ -92,10 +92,27 @@ test('the OSS workflow covers PRs, release pushes, manual dispatch, full qualifi
   assert.match(workflow, /pull_request:\s*\n\s+branches: \[main, 'release\/\*\*'\]/)
   assert.match(workflow, /push:\s*\n\s+branches: \[main, 'release\/\*\*', 'arena\/\*\*'\]/)
   assert.match(workflow, /runs-on: ubuntu-latest/)
-  assert.match(workflow, /npm run release:security:full/)
-  assert.match(workflow, /if: always\(\)/)
-  assert.match(workflow, /source-inventory\.json/)
-  assert.match(workflow, /retention-days: 30/)
+  const qualificationStart = workflow.indexOf('  open-source-qualification:')
+  assert.notEqual(qualificationStart, -1)
+  const qualificationJob = workflow.slice(qualificationStart)
+  const scannerStart = qualificationJob.indexOf('      - name: Run the four independent OSS release gates')
+  const scannerEnd = qualificationJob.indexOf('      - name:', scannerStart + 1)
+  assert.notEqual(scannerStart, -1)
+  assert.notEqual(scannerEnd, -1)
+  const scannerStep = qualificationJob.slice(scannerStart, scannerEnd)
+  assert.ok(scannerStep.includes("continue-on-error: ${{ github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/arena/') }}"))
+  assert.ok(scannerStep.includes('run: npm run release:security:full'))
+  assert.ok(qualificationJob.includes('Clarify OSS qualification status'))
+  assert.ok(qualificationJob.includes('workflow success does not mean qualification passed'))
+  assert.ok(qualificationJob.includes('does not convert any finding or gate to PASS'))
+  const uploadStart = qualificationJob.indexOf('      - name: Upload sanitized OSS scanner reports and unified evidence')
+  assert.notEqual(uploadStart, -1)
+  const uploadStep = qualificationJob.slice(uploadStart)
+  assert.ok(uploadStep.includes('if: always()'))
+  assert.ok(uploadStep.includes('source-inventory.json'))
+  assert.ok(uploadStep.includes('retention-days: 30'))
+  const runnerTestsJob = workflow.slice(workflow.indexOf('  security-runner-tests:'), qualificationStart)
+  assert.doesNotMatch(runnerTestsJob, /continue-on-error:/, 'security runner regression tests remain blocking')
 })
 
 test('ZAP registry inspection parser requires the locked OCI index, exact image, and platform manifest', () => {
