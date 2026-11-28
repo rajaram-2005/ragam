@@ -115,7 +115,6 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   const saved = connections.find((connection) => connection.id === kind) ?? null
   const selectedProviderId = saved?.providerId ?? kind
   const selectedAuthProvider = catalog?.providers?.find((entry) => entry.id === selectedProviderId) ?? null
-  const authConnectionId = `${selectedProviderId}-${authAccountId.trim().toLowerCase()}`
   const selectedEvidence = saved?.modelDetails?.find((entry) => entry.id === saved?.selectedModel) ?? null
   const selectedVerification = saved?.verified?.[saved?.selectedModel] ?? null
   const runtimeOptions = [...RUNTIME_OPTIONS, ...connections
@@ -173,25 +172,25 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
       return result
     } catch (e) { setError(e); return null } finally { setBusy(false) }
   }
-  const acquireCliAuth = async () => {
+  const acquireCliAuth = async (providerId = selectedProviderId, baseUrl = url, cliAuth = selectedAuthProvider?.cliAuth) => {
     const body = {
       accountId: authAccountId,
       label: authAccountLabel,
-      baseUrl: url,
-      ...(selectedAuthProvider?.cliAuth === 'aws_sso' ? { profile: awsProfile, region: awsRegion } : {}),
-      ...(selectedAuthProvider?.cliAuth === 'entra_cli' ? { tenantId: entraTenantId || undefined, scope: entraScope } : {}),
+      baseUrl,
+      ...(cliAuth === 'aws_sso' ? { profile: awsProfile, region: awsRegion } : {}),
+      ...(cliAuth === 'entra_cli' ? { tenantId: entraTenantId || undefined, scope: entraScope } : {}),
     }
-    const result = await act(() => api.acquireProviderAuth(selectedProviderId, body))
+    const result = await act(() => api.acquireProviderAuth(providerId, body))
     if (result) {
-      const id = `${selectedProviderId}-${authAccountId.trim().toLowerCase()}`
+      const id = providerId + '-' + authAccountId.trim().toLowerCase()
       setKind(id)
-      setNotice(`Host credentials acquired for ${selectedProviderId} (${authAccountLabel || authAccountId}). They renew from the Core host CLI while its sign-in remains valid.`)
+      setNotice('Host credentials acquired for ' + providerId + ' (' + (authAccountLabel || authAccountId) + '). They renew from the Core host CLI while its sign-in remains valid.')
     }
   }
-  const startOAuth = async () => {
+  const startOAuth = async (providerId = selectedProviderId) => {
     setBusy(true); setError(null); setNotice('')
     try {
-      const started = await api.startProviderOAuth(selectedProviderId, { accountId: authAccountId, label: authAccountLabel })
+      const started = await api.startProviderOAuth(providerId, { accountId: authAccountId, label: authAccountLabel })
       window.location.assign(started.authorizationUrl)
     } catch (e) { setError(e); setBusy(false) }
   }
@@ -339,6 +338,14 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
             {addOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select>
         </Field>
+        {nextAdd.oauthFlow || nextAdd.cliAuth ? <div className="grid">
+          <Field label="Provider account ID" hint="Unique account name under this provider; a second account does not replace the first.">
+            <input className="input" value={authAccountId} maxLength={64} pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,63}" onChange={(e) => setAuthAccountId(e.target.value)} disabled={busy || !owner} />
+          </Field>
+          <Field label="Account label">
+            <input className="input" value={authAccountLabel} maxLength={100} onChange={(e) => setAuthAccountLabel(e.target.value)} disabled={busy || !owner} />
+          </Field>
+        </div> : null}
         <Field label="API base URL" hint={`${nextAdd.hint ?? 'Including /v1 if the endpoint needs it.'} Must be public HTTPS unless the operator trusts this exact origin.`}>
           <input className="input" type="url" required value={addUrl} placeholder={nextAdd.placeholder ?? 'https://api.example.com/v1'} onChange={(e) => setAddUrl(e.target.value)} disabled={busy || !owner} />
         </Field>
@@ -350,7 +357,11 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
             ? <input className="input" type="password" autoComplete="new-password" value={addKey} maxLength={8192} onChange={(e) => setAddKey(e.target.value)} disabled={busy || !owner} />
             : <textarea className="textarea" autoComplete="off" spellCheck={false} rows={5} value={addKey} maxLength={16384} onChange={(e) => setAddKey(e.target.value)} disabled={busy || !owner} />}
         </Field>}
-        <Button type="submit" disabled={busy || !owner || !addUrl}>Save and use</Button>
+        <div className="row">
+          {nextAdd.oauthFlow === 'oidc_authorization_code' ? <Button type="button" busy={busy} disabled={!owner || !addUrl || !authAccountId.trim()} onClick={() => startOAuth(nextAddKind)}>Connect with OAuth / Entra</Button> : null}
+          {nextAdd.cliAuth ? <Button type="button" busy={busy} disabled={!owner || !addUrl || !authAccountId.trim() || (nextAdd.cliAuth === 'aws_sso' && (!awsProfile.trim() || !awsRegion.trim())) || (nextAdd.cliAuth === 'entra_cli' && !entraScope.trim())} onClick={() => acquireCliAuth(nextAddKind, addUrl, nextAdd.cliAuth)}>Acquire host credentials</Button> : null}
+          <Button type="submit" disabled={busy || !owner || !addUrl}>Save and use</Button>
+        </div>
       </form> : null}
     </details> : null}
     <KlyvaronTiers providers={provider} owner={owner} onChanged={onChanged} />
