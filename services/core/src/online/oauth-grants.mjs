@@ -194,7 +194,7 @@ export class OAuthTokenManager {
       assertScopes(refreshed.scopes)
       return refreshed.accessToken
     }
-    const task = this.#refresh(grant, initial)
+    const task = this.#refresh(grant, initial, ownerAccountId)
     this.inFlight.set(grantId, task)
     try {
       const refreshed = await task
@@ -205,7 +205,7 @@ export class OAuthTokenManager {
     }
   }
 
-  async #refresh(grant, current) {
+  async #refresh(grant, current, ownerAccountId) {
     if (!Object.hasOwn(this.providers, grant.providerId)) invalid('oauth_provider_not_configured', 'OAuth client configuration is unavailable for this provider.', 409)
     const config = this.providers[grant.providerId]
     if (!config || config.providerId !== grant.providerId) invalid('oauth_provider_not_configured', 'OAuth client configuration does not match this grant.', 409)
@@ -222,7 +222,7 @@ export class OAuthTokenManager {
         ? (response.refreshToken ? null : current.refreshExpiresAt)
         : this.now() + response.refreshExpiresIn * 1000,
     }
-    this.grants.replaceTokens(grant.id, grant.ownerAccountId, next, scopes)
+    this.grants.replaceTokens(grant.id, ownerAccountId, next, scopes)
     return { ...next, scopes }
   }
 }
