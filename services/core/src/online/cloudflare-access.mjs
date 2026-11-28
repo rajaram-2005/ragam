@@ -85,6 +85,7 @@ export class CloudflareAccessAuth {
     const identity = await this.verifyRequest(req)
     const account = await this.app.accounts.findByEmail(identity.email)
     if (!account) reject('cloudflare_access_account_not_provisioned', 'This Cloudflare Access identity has no pre-provisioned Ragam account. Ask the installation owner to create the account first.', 403)
+    if (Number.isSafeInteger(account.lockedUntil) && account.lockedUntil > this.now()) reject('account_locked', 'This Ragam account is temporarily locked. Contact the installation owner.', 423)
     const token = await this.app.createSession(account)
     this.app.ledger.record({
       category: 'authentication',
