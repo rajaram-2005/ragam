@@ -234,6 +234,29 @@ export class OnlineStore {
     this.#persist()
   }
 
+  /** Update one existing account without changing any sibling account credentials. */
+  updateProviderAccount(id, patch, { activate = false } = {}) {
+    if (typeof id !== 'string' || !id.includes('--acct-') || !this.#record(id)) {
+      throw failure('provider_not_found', 'No such saved provider account.', 404)
+    }
+    const existing = this.#record(id)
+    const safePatch = { ...patch }
+    if (Object.hasOwn(safePatch, 'accountLabel')) safePatch.accountLabel = normaliseAccountLabel(safePatch.accountLabel)
+    if (Object.hasOwn(safePatch, 'scopes')) safePatch.scopes = normaliseScopes(safePatch.scopes)
+    if (Object.hasOwn(safePatch, 'accountId')) throw failure('invalid_account_id', 'Account IDs are server-generated opaque identifiers.', 400)
+    if (Object.hasOwn(safePatch, 'modelDetails')) safePatch.modelDetails = normaliseModelDetails(safePatch.modelDetails)
+    if (Object.hasOwn(safePatch, 'options')) safePatch.options = normaliseOptions(safePatch.options)
+    if (Object.hasOwn(safePatch, 'connectionCheck')) safePatch.connectionCheck = normaliseConnectionCheck(safePatch.connectionCheck)
+    if (Object.hasOwn(safePatch, 'providerUsage')) safePatch.providerUsage = normaliseProviderUsage(safePatch.providerUsage)
+    if (Object.hasOwn(safePatch, 'timeoutMs')) safePatch.timeoutMs = validTimeout(safePatch.timeoutMs)
+    if (Object.hasOwn(safePatch, 'credentialExpiresAt')) safePatch.credentialExpiresAt = validExpiry(safePatch.credentialExpiresAt)
+    const record = { ...existing, ...safePatch, id, accountId: existing.accountId,
+      accountLabel: safePatch.accountLabel ?? existing.accountLabel,
+      scopes: safePatch.scopes ?? existing.scopes }
+    this.#writeProviderAccount(record, { activate })
+    return this.public()
+  }
+
   /** List stored accounts for one provider. Scope sets are intentionally not merged. */
   providerAccounts(providerId) {
     return this.connections.filter((record) => record.id === providerId || record.id.startsWith(`${providerId}--acct-`))
