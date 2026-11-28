@@ -97,3 +97,6 @@ apps/web/test/.render-build/
 # OSS scanner qualification is generated for each run and uploaded as sanitized evidence.
 # Keep it outside source identity/clean-checkout checks so repeated gates remain reproducible.
 docs/release/evidence/open-source-security-qualification.json
+
+# Optional host AWS CLI IAM Identity Center profile and SSO cache (sensitive).
+.aws/
