@@ -215,6 +215,23 @@ test('Cloudflare Access is reserved for the dedicated assertion adapter, not gen
   }), /dedicated identity\/assertion adapter/)
 })
 
+
+test('generic revocation can only be configured for providers with an RFC 7009 profile', (t) => {
+  const f = fixture(t)
+  assert.throws(() => new GenericProviderOAuth(f.oauth.app, {
+    grants: f.grants,
+    providers: {
+      github: config({
+        revocationEndpoint: 'https://id.example.test/oauth/revoke',
+        revocationProtocol: 'rfc7009',
+      }),
+    },
+    publicOrigin: 'https://ragam.example.test',
+  }), /does not have a qualified generic RFC 7009 revocation contract/)
+  assert.equal(providerOAuthProfile('slack').probeMethod, 'POST')
+  assert.deepEqual(providerOAuthProfile('discord').probeScopes, ['identify'])
+})
+
 test('OAuth client configuration parser accepts only a JSON object and never exposes malformed values', () => {
   assert.deepEqual(parseOAuthProviderClients(''), {})
   assert.deepEqual(parseOAuthProviderClients('{"github":{"clientId":"configured-in-env"}}'), { github: { clientId: 'configured-in-env' } })
