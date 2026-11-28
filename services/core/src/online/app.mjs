@@ -31,6 +31,7 @@ import { OAuthGrantStore } from './oauth-grants.mjs'
 import { GenericProviderOAuth } from './generic-provider-oauth.mjs'
 import { CloudflareAccessAuth } from './cloudflare-access.mjs'
 import { GoogleADCAdapter } from '../providers/google-adc.mjs'
+import { EntraAzureCLIAdapter } from '../providers/entra-azure-cli.mjs'
 import { GitHubAppAdapter } from './github-app-auth.mjs'
 import { providerOAuthCatalog } from '../providers/provider-oauth-adapters.mjs'
 import { connectionHealth, normaliseConnectionCheck, errorCategory } from './provider-verification.mjs'
@@ -295,6 +296,7 @@ export class OnlineApp {
     }
     this.gateway = new OnlineGateway({ trustedOrigins, timeoutMs })
     this.googleADC = new GoogleADCAdapter()
+    this.entraAzureCLI = new EntraAzureCLIAdapter()
     this.githubAppAuth = githubApp ? new GitHubAppAdapter({ gateway: this.gateway, ...githubApp }) : null
     this.oauthGrants = typeof this.store.seal === 'function' && typeof this.store.unseal === 'function'
       ? new OAuthGrantStore({ dir: this.dir, vault: this.store }) : null
@@ -1350,6 +1352,12 @@ export class OnlineApp {
           requireOwner()
           const result = await this.googleADC.acquire()
           this.ledger.record({ category: 'provider', action: 'google_adc_probe', outcome: 'success', subject: session.accountId, detail: { source: result.source, qualification: result.qualification } })
+          return sendJson(res, 200, result)
+        }
+        if (req.method === 'POST' && path === '/api/provider-auth/microsoft-entra/azure-cli') {
+          requireOwner()
+          const result = await this.entraAzureCLI.acquire()
+          this.ledger.record({ category: 'provider', action: 'entra_azure_cli_probe', outcome: 'success', subject: session.accountId, detail: { source: result.source, qualification: result.qualification, tenant: result.tenant } })
           return sendJson(res, 200, result)
         }
         if (req.method === 'GET' && path === '/api/provider-auth/github-app/status') {
