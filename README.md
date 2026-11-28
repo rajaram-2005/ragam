@@ -221,7 +221,7 @@ applies — and, for Fabric, **Python ≥ 3.11 + NumPy**. No GPU. No model weigh
 downloaded.
 
 ```bash
-npm test          # 2137 tests: core 1157, web 148, fabric 832
+npm test          # 2138 tests: core 1158, web 148, fabric 832
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -303,7 +303,7 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 46,569 | 30,149 | **zero npm packages** | 1157 |
+| `services/core` | Node 22 ESM | 46,569 | 30,178 | **zero npm packages** | 1158 |
 | `services/fabric` | Python 3.11 | 17,382 | 10,805 | NumPy only | 832 |
 | `apps/web` | React 18 + Vite | 7,821 | 2,690 | pdfjs-dist, react, react-dom | 148 |
 
