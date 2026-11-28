@@ -903,6 +903,7 @@ test('provider dashboard shows instructions, secret input, permission gating and
   assert.match(owner, /Official developer portal/)
   assert.match(owner, /Identity and cloud authentication/)
   assert.match(owner, /separate from inference API keys/)
+  assert.match(owner, /AWS IAM Identity Center \(Amazon Bedrock\)/)
   assert.match(owner, /API documentation/)
   assert.match(owner, /Disconnect/)
   assert.match(owner, /encrypted on Core/)
