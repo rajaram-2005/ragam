@@ -1736,6 +1736,16 @@ function validateNativeZAPHtml(path) {
   } catch { return false }
 }
 
+export function zapVersionProbeOutcome(result, observedVersion, expectedVersion) {
+  const processStarted = result?.errorCode == null && result?.signal == null
+  const supportedExit = result?.exitCode === 0 || result?.exitCode === 1
+  const versionMatches = observedVersion === expectedVersion
+  return {
+    complete: processStarted && supportedExit && versionMatches,
+    acceptedNonzeroExit: processStarted && result?.exitCode === 1 && versionMatches,
+  }
+}
+
 async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, timeout = 1_500_000 }) {
   mkdirSync(rawReportsDir, { recursive: true, mode: 0o700 })
   try {
@@ -1743,8 +1753,19 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, tim
     const versionOutput = `${versionResult.stdout}\n${versionResult.stderr}`
     const match = versionOutput.match(/\b(2\.\d+\.\d+)\b/)
     const version = match?.[1] ?? null
-    if (versionResult.exitCode !== 0 || version !== LOCK.zap.version) {
-      return { ok: false, version, reason: version ? `ZAP container reports version ${version}, expected ${LOCK.zap.version}; scan refused.` : safeProcessFailure('ZAP version check', versionResult), runs: [], findings: [], reports: [] }
+    const versionProbe = zapVersionProbeOutcome(versionResult, version, LOCK.zap.version)
+    if (!versionProbe.complete) {
+      return {
+        ok: false,
+        version,
+        versionProbeExitCode: versionResult.exitCode,
+        versionProbeErrorCode: versionResult.errorCode,
+        versionProbeSignal: versionResult.signal,
+        reason: version ? `ZAP container reports version ${version}, expected ${LOCK.zap.version}, or its version process failed; scan refused.` : safeProcessFailure('ZAP version check', versionResult),
+        runs: [],
+        findings: [],
+        reports: [],
+      }
     }
 
     const common = [...composeArgs, 'run', '--rm', '--no-deps', 'zap']
@@ -1817,7 +1838,16 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, tim
         reports: [relativeToOutput(jsonPath), relativeToOutput(htmlPath)],
       })
     }
-    return { ok: complete && reports.length === specs.length * 2, version, reason: complete ? null : 'One or more ZAP active scan commands returned a nonzero exit, timed out, or lacked valid native JSON/HTML and sanitized reports; sanitized outputs and findings are retained, and DAST cannot pass.', runs, findings, reports }
+    return {
+      ok: complete && reports.length === specs.length * 2,
+      version,
+      versionProbeExitCode: versionResult.exitCode,
+      versionProbeAcceptedNonzeroExit: versionProbe.acceptedNonzeroExit,
+      reason: complete ? null : 'One or more ZAP active scan commands returned a nonzero exit, timed out, or lacked valid native JSON/HTML and sanitized reports; sanitized outputs and findings are retained, and DAST cannot pass.',
+      runs,
+      findings,
+      reports,
+    }
   } finally {
     // The container writes scanner-native reports into this private directory.
     // It is never part of artifact upload and is removed on success or failure.
@@ -1965,6 +1995,14 @@ async function runDAST({ context, reportsDir, runDir, project, imageTag, sourceR
 
     const zap = await runZAP({ docker: docker.binary, composeArgs, env, reportsDir, rawReportsDir })
     zapVersion = zap.version
+    runs.push({
+      name: 'zap-version-preflight',
+      executed: true,
+      exitCode: zap.versionProbeExitCode ?? 1,
+      observedVersion: typeof zap.version === 'string' ? zap.version : null,
+      exactVersionMatched: zap.version === LOCK.zap.version,
+      acceptedNonzeroExit: zap.versionProbeAcceptedNonzeroExit === true,
+    })
     if (zap.reason) runs.push({
       name: 'zap-execution-diagnostic',
       executed: true,
