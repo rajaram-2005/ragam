@@ -333,6 +333,24 @@ export class OAuthRefreshCoordinator {
   }
 }
 
+/**
+ * Single-flight renewal for credentials obtained from a host-owned CLI. Concurrent
+ * requests for one saved connection share one renewal and wait for its durable write.
+ */
+export class ManagedCredentialRefreshCoordinator {
+  constructor() { this.inFlight = new Map() }
+
+  refresh(connectionId, operation) {
+    if (typeof connectionId !== 'string' || !connectionId || typeof operation !== 'function') {
+      throw failure('managed_refresh_invalid', 'A connection id and credential renewal operation are required.', 400)
+    }
+    if (this.inFlight.has(connectionId)) return this.inFlight.get(connectionId)
+    const pending = Promise.resolve().then(operation).finally(() => this.inFlight.delete(connectionId))
+    this.inFlight.set(connectionId, pending)
+    return pending
+  }
+}
+
 export async function revokeOAuthToken({
   revocationEndpoint, token, tokenTypeHint = 'refresh_token', clientId,
   clientSecret = null, tokenAuthMethods = [], fetchImpl = globalThis.fetch,
@@ -351,32 +369,68 @@ export async function revokeOAuthToken({
 }
 
 export async function probeOAuthConnection({
-  metadata, accessToken, resourceProbeUrl = null, allowedResourceHosts = [], fetchImpl = globalThis.fetch,
+  metadata, accessToken, userinfoProbeUrl = metadata?.userinfo_endpoint ?? null,
+  resourceProbeUrl = null, resourceProbeUrls = null,
+  allowedResourceHosts = [], allowedUserinfoHosts = [], fetchImpl = globalThis.fetch,
 } = {}) {
-  if (typeof accessToken !== 'string' || accessToken.length < 8 || accessToken.length > 16_384 || /[\r\n]/.test(accessToken)) {
+  if (typeof accessToken !== 'string' || accessToken.length < 8 || accessToken.length > 16_384 || /[\\r\\n]/.test(accessToken)) {
     throw failure('oauth_probe_token_invalid', 'A valid access token is required for authentication probes.', 400)
   }
-  const results = []
-  const runGet = async (probe, url) => {
+
+  // Build and validate the entire plan before sending the bearer token anywhere. Every
+  // destination must be HTTPS and explicitly host-allow-listed by the operator.
+  const planned = []
+  const seen = new Set()
+  const add = (probe, value, hosts) => {
+    if (typeof value !== 'string' || !value.trim()) throw failure('oauth_probe_url_invalid', 'Authentication probe URLs must be non-empty HTTPS URLs.', 400)
+    const endpoint = httpsUrl(value, probe + ' probe URL')
+    const allowed = new Set((Array.isArray(hosts) ? hosts : []).map((host) => String(host).toLowerCase()))
+    if (!allowed.has(endpoint.hostname.toLowerCase())) {
+      throw failure('oauth_probe_host_rejected', probe + ' probe host is not in the provider allow-list.', 403)
+    }
+    const normalized = endpoint.toString()
+    if (seen.has(normalized)) return
+    seen.add(normalized)
+    planned.push({ probe, url: normalized })
+  }
+
+  if (userinfoProbeUrl) {
+    add('userinfo', userinfoProbeUrl, allowedUserinfoHosts)
+  } else {
+    planned.push({
+      skipped: true,
+      result: {
+        probe: 'userinfo', status: null, authenticated: false,
+        skipped: metadata?.userinfo_endpoint ? 'userinfo_probe_not_configured' : 'provider_does_not_publish_userinfo',
+      },
+    })
+  }
+
+  const resources = resourceProbeUrls === null
+    ? (resourceProbeUrl ? [resourceProbeUrl] : [])
+    : resourceProbeUrls
+  if (!Array.isArray(resources) || resources.length > 8) {
+    throw failure('oauth_probe_limit_exceeded', 'Configure no more than eight independent resource probes.', 400)
+  }
+  resources.forEach((url, index) => add(index === 0 ? 'resource' : 'resource_' + (index + 1), url, allowedResourceHosts))
+
+  const runGet = async ({ probe, url }) => {
     try {
       const response = await fetchImpl(url, {
-        method: 'GET', headers: { authorization: 'Bearer ' + accessToken, accept: 'application/json' },
-        redirect: 'error', signal: AbortSignal.timeout(10_000),
+        method: 'GET',
+        headers: { authorization: 'Bearer ' + accessToken, accept: 'application/json' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(10_000),
       })
       return { probe, status: response.status, authenticated: response.ok }
     } catch {
       return { probe, status: null, authenticated: false, error: 'probe_unreachable' }
     }
   }
-  if (metadata?.userinfo_endpoint) {
-    const endpoint = httpsUrl(metadata.userinfo_endpoint, 'userinfo endpoint')
-    results.push(await runGet('userinfo', endpoint.toString()))
-  } else results.push({ probe: 'userinfo', status: null, authenticated: false, skipped: 'provider_does_not_publish_userinfo' })
-  if (resourceProbeUrl) {
-    const endpoint = httpsUrl(resourceProbeUrl, 'resource probe URL')
-    const allowed = new Set(allowedResourceHosts.map((host) => String(host).toLowerCase()))
-    if (!allowed.has(endpoint.hostname.toLowerCase())) throw failure('oauth_probe_host_rejected', 'Resource probe host is not in the provider allow-list.', 403)
-    results.push(await runGet('resource', endpoint.toString()))
+
+  const results = planned.map((item) => item.skipped ? item.result : null).filter(Boolean)
+  for (const item of planned) {
+    if (!item.skipped) results.push(await runGet(item))
   }
   return Object.freeze({ results, qualified: results.some((item) => item.authenticated), inferenceExecuted: false })
 }
