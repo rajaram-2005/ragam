@@ -1,0 +1,71 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { failure } from '../online/failure.mjs'
+
+const execFileAsync = promisify(execFile)
+const TOKEN = /^[A-Za-z0-9._~-]{20,16384}$/
+const TENANT = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+/** Azure CLI token source for a pre-authenticated user, service principal, or managed identity. */
+export class EntraAzureCLIAdapter {
+  constructor({ run = execFileAsync, binary = 'az', timeoutMs = 8_000, now = Date.now } = {}) {
+    if (typeof run !== 'function') throw new TypeError('Azure CLI runner must be a function.')
+    if (typeof binary !== 'string' || !binary.trim() || binary.length > 512) throw new TypeError('Azure CLI binary path is invalid.')
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1_000 || timeoutMs > 15_000) throw new TypeError('Azure CLI timeout must be between 1 and 15 seconds.')
+    this.run = run
+    this.binary = binary
+    this.timeoutMs = timeoutMs
+    this.now = now
+  }
+
+  async getAccessToken() {
+    let result
+    try {
+      result = await this.run(this.binary, [
+        'account', 'get-access-token',
+        '--resource', 'https://graph.microsoft.com/',
+        '--output', 'json',
+        '--only-show-errors',
+      ], {
+        timeout: this.timeoutMs,
+        maxBuffer: 32 * 1024,
+        windowsHide: true,
+        shell: false,
+        env: { ...process.env, AZURE_CORE_ONLY_SHOW_ERRORS: 'true', AZURE_CORE_COLLECT_TELEMETRY: 'false' },
+      })
+    } catch {
+      throw failure('entra_azure_cli_unavailable', 'Azure CLI could not obtain a Microsoft Graph token. Configure an Azure CLI user, service principal, workload identity, or managed identity login first.', 503)
+    }
+    const stdout = typeof result === 'string' ? result : result?.stdout
+    let parsed
+    try { parsed = typeof stdout === 'string' ? JSON.parse(stdout) : null }
+    catch { throw failure('entra_azure_cli_invalid_response', 'Azure CLI returned an invalid token response.', 502) }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+        || typeof parsed.accessToken !== 'string' || !TOKEN.test(parsed.accessToken)
+        || typeof parsed.expires_on !== 'number' && typeof parsed.expires_on !== 'string') {
+      throw failure('entra_azure_cli_invalid_response', 'Azure CLI returned an incomplete or malformed token response.', 502)
+    }
+    const expirySeconds = typeof parsed.expires_on === 'number'
+      ? parsed.expires_on
+      : (/^[0-9]{10}$/.test(parsed.expires_on) ? Number(parsed.expires_on) : NaN)
+    if (!Number.isSafeInteger(expirySeconds) || expirySeconds * 1000 <= this.now() || expirySeconds * 1000 > this.now() + 36 * 60 * 60_000) {
+      throw failure('entra_azure_cli_invalid_response', 'Azure CLI returned an invalid or expired token lifetime.', 502)
+    }
+    const tenant = typeof parsed.tenant === 'string' && TENANT.test(parsed.tenant) ? parsed.tenant : null
+    return Object.freeze({ accessToken: parsed.accessToken, expiresAt: expirySeconds * 1000, tenant })
+  }
+
+  async acquire() {
+    const token = await this.getAccessToken()
+    return Object.freeze({
+      providerId: 'microsoft-entra',
+      authenticated: true,
+      source: 'azure_cli_credential_chain',
+      tenant: token.tenant,
+      expiresAt: token.expiresAt,
+      tokenReturned: false,
+      qualification: 'credential_source_only',
+      checkedAt: new Date(this.now()).toISOString(),
+    })
+  }
+}
