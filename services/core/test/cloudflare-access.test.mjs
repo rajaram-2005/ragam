@@ -86,6 +86,15 @@ test('Cloudflare Access login rejects missing assertions and identities without 
   await assert.rejects(unprovisioned.auth.login({ headers: { 'cf-access-jwt-assertion': signAssertion({ email: 'new-user@example.test' }) } }), { code: 'cloudflare_access_account_not_provisioned' })
 })
 
+
+test('Cloudflare Access SSO respects the existing Ragam account lockout', async () => {
+  const locked = { ...account, lockedUntil: NOW + 60_000 }
+  const f = fixture({ accountRecord: locked })
+  await assert.rejects(
+    f.auth.login({ headers: { 'cf-access-jwt-assertion': signAssertion() } }),
+    { code: 'account_locked' },
+  )
+})
 test('Cloudflare Access team domain and revocation credentials are validated at startup', () => {
   const app = { gateway: {}, accounts: {}, ledger: {} }
   assert.throws(() => new CloudflareAccessAuth(app, { teamDomain: 'http://ragam.cloudflareaccess.com', audience: AUD }), /exact https/)
