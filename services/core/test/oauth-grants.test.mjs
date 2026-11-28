@@ -125,7 +125,7 @@ test('OAuth token manager enforces required scopes and refuses scope escalation 
   assert.deepEqual(grants.tokens(created.id, owner), { ...tokens, expiresAt: 1_700_000_000_000 })
 })
 
-test('OAuth token manager rejects expired grants without refresh and refuses cross-provider configuration', async (t) => {
+test('OAuth token manager rejects expired grants without a refresh token', async (t) => {
   const dir = temp(t), vault = new OnlineStore(dir), grants = new OAuthGrantStore({ dir, vault })
   const created = grants.save({ providerId: 'discord', ownerAccountId: owner, scopes: ['identify'], tokens: { accessToken: 'old-access', tokenType: 'Bearer', expiresAt: 1_700_000_000_000 } })
   const manager = new OAuthTokenManager({ grants, providers: {}, request: async () => { throw new Error('must not call') }, now: () => 1_800_000_000_000 })
