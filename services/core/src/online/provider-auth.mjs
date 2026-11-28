@@ -130,10 +130,10 @@ export class OAuthTransactionRegistry {
     while (this.pending.size >= this.maxPending) this.pending.delete(this.pending.keys().next().value)
   }
 
-  begin({ providerId, accountId, accountLabel = null, connectionId = null, baseUrl, sessionId, metadata, clientId, clientSecret = null, redirectUri, scopes, audience }) {
+  begin({ providerId, accountId, accountLabel = null, actorId = null, connectionId = null, baseUrl, sessionId, metadata, clientId, clientSecret = null, redirectUri, scopes, audience }) {
     if (typeof providerId !== 'string' || !PROVIDER_ID.test(providerId)) throw failure('invalid_provider', 'Invalid provider id.', 400)
     if (typeof accountId !== 'string' || !ACCOUNT_ID.test(accountId)) throw failure('invalid_provider_account', 'Invalid provider account id.', 400)
-    if (typeof sessionId !== 'string' || sessionId.length < 16 || sessionId.length > 512) throw failure('oauth_session_required', 'A signed-in session is required for OAuth.', 401)
+    if (typeof sessionId !== 'string' || sessionId.length < 1 || sessionId.length > 512) throw failure('oauth_session_required', 'A signed-in session is required for OAuth.', 401)
     if (!metadata || typeof metadata !== 'object') throw failure('invalid_oauth_metadata', 'Trusted OIDC metadata is required.', 400)
     const issuer = httpsUrl(metadata.issuer, 'OIDC issuer')
     const authorization = httpsUrl(metadata.authorization_endpoint, 'authorization endpoint')
@@ -152,6 +152,7 @@ export class OAuthTransactionRegistry {
     const resourceBase = httpsUrl(baseUrl, 'provider API base URL').toString().replace(/\/+$/, '')
     this.#prune()
     const state = randomSecret()
+    const browserBinding = randomSecret()
     const nonce = randomSecret()
     const codeVerifier = randomSecret(48)
     const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url')
@@ -167,23 +168,24 @@ export class OAuthTransactionRegistry {
     const expiresAt = this.now() + this.ttlMs
     this.pending.set(sha256(state), {
       providerId, accountId, accountLabel: typeof accountLabel === 'string' ? accountLabel.trim().slice(0, 100) : null,
+      actorId: typeof actorId === 'string' ? actorId.slice(0, 128) : null,
       connectionId: targetConnectionId, baseUrl: resourceBase,
-      sessionHash: sha256(sessionId), clientId, clientSecret,
+      sessionHash: sha256(sessionId), browserBindingHash: sha256(browserBinding), clientId, clientSecret,
       redirectUri: redirect.toString(), issuer: metadata.issuer, tokenEndpoint: metadata.token_endpoint,
       jwksUri: metadata.jwks_uri, revocationEndpoint: metadata.revocation_endpoint ?? null,
       userinfoEndpoint: metadata.userinfo_endpoint ?? null, tokenAuthMethods: metadata.token_endpoint_auth_methods_supported ?? [],
       scopes: requestedScopes, audience, nonce, codeVerifier, expiresAt,
     })
-    return Object.freeze({ authorizationUrl: url.toString(), state, expiresAt })
+    return Object.freeze({ authorizationUrl: url.toString(), state, browserBinding, expiresAt })
   }
 
-  consume({ state, sessionId }) {
-    if (typeof state !== 'string' || state.length < 32 || typeof sessionId !== 'string') throw failure('oauth_state_invalid', 'OAuth state is missing or invalid.', 400)
+  consume({ state, browserBinding }) {
+    if (typeof state !== 'string' || state.length < 32 || typeof browserBinding !== 'string' || browserBinding.length < 32) throw failure('oauth_state_invalid', 'OAuth state or browser binding is missing or invalid.', 400)
     const key = sha256(state)
     const transaction = this.pending.get(key)
     this.pending.delete(key)
     if (!transaction || transaction.expiresAt <= this.now()) throw failure('oauth_state_expired', 'OAuth transaction expired or was already used. Start again.', 400)
-    if (transaction.sessionHash !== sha256(sessionId)) throw failure('oauth_session_mismatch', 'OAuth callback belongs to a different signed-in session.', 403)
+    if (transaction.browserBindingHash !== sha256(browserBinding)) throw failure('oauth_session_mismatch', 'OAuth callback belongs to a different browser session.', 403)
     return Object.freeze(transaction)
   }
 }
