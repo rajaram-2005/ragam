@@ -4,6 +4,7 @@ import { createHash, createSign, generateKeyPairSync } from 'node:crypto'
 import {
   createOAuthRefreshRequest,
   createOAuthRevocationRequest,
+  createProviderRevocationRequest,
   createOAuthTokenRequest,
   createOAuthTransaction,
   discoverOIDC,
@@ -162,6 +163,75 @@ test('provider-specific authorization parameters and comma-separated token scope
   assert.equal(new URLSearchParams(refresh.body).get('resource'), 'https://graph.example.test')
   assert.throws(() => validateOAuthClientConfig(config({ authorizationParams: { redirect_uri: 'https://attacker.example' } })), { code: 'oauth_invalid_configuration' })
   assert.throws(() => validateOAuthClientConfig(config({ tokenParams: { client_secret: 'override' } })), { code: 'oauth_invalid_configuration' })
+})
+
+
+test('Google token revocation uses its token-only form contract', () => {
+  const client = validateOAuthClientConfig(config({
+    providerId: 'google',
+    clientAuthMethod: 'client_secret_post',
+    authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
+    tokenEndpoint: 'https://oauth2.googleapis.com/token',
+    issuer: 'https://accounts.google.com',
+    jwksUri: 'https://www.googleapis.com/oauth2/v3/certs',
+    revocationEndpoint: 'https://oauth2.googleapis.com/revoke',
+    revocationProtocol: null,
+    revocationMode: 'google_token',
+    allowedOrigins: ['https://accounts.google.com', 'https://oauth2.googleapis.com', 'https://www.googleapis.com'],
+    scopes: ['openid', 'email'],
+  }))
+  const request = createProviderRevocationRequest(client, 'google-refresh-token', 'refresh_token')
+  assert.equal(request.method, 'POST')
+  assert.equal(request.url, 'https://oauth2.googleapis.com/revoke')
+  assert.equal(new URLSearchParams(request.body).get('token'), 'google-refresh-token')
+  assert.equal([...new URLSearchParams(request.body).keys()].length, 1)
+  assert.equal(request.headers.authorization, undefined)
+})
+
+test('GitHub OAuth App grant revocation uses Basic authentication and DELETE', () => {
+  const client = validateOAuthClientConfig(config({
+    providerId: 'github',
+    clientAuthMethod: 'client_secret_post',
+    authorizationEndpoint: 'https://github.com/login/oauth/authorize',
+    tokenEndpoint: 'https://github.com/login/oauth/access_token',
+    oidc: false,
+    issuer: undefined,
+    jwksUri: undefined,
+    revocationEndpoint: 'https://api.github.com/applications/client-123/grant',
+    revocationProtocol: null,
+    revocationMode: 'github_oauth_app_grant',
+    allowedOrigins: ['https://github.com', 'https://api.github.com'],
+    scopes: ['read:user'],
+  }))
+  const request = createProviderRevocationRequest(client, 'github-access-token', 'access_token')
+  assert.equal(request.method, 'DELETE')
+  assert.equal(request.url, 'https://api.github.com/applications/client-123/grant')
+  assert.equal(request.headers.authorization, `Basic ${Buffer.from('client-123:secret-456').toString('base64')}`)
+  assert.deepEqual(JSON.parse(request.body), { access_token: 'github-access-token' })
+  assert.equal(request.allowEmpty, true)
+})
+
+test('GitLab OAuth revocation supplies client credentials and token as form fields', () => {
+  const client = validateOAuthClientConfig(config({
+    providerId: 'gitlab',
+    clientAuthMethod: 'client_secret_post',
+    authorizationEndpoint: 'https://gitlab.com/oauth/authorize',
+    tokenEndpoint: 'https://gitlab.com/oauth/token',
+    oidc: false,
+    issuer: undefined,
+    jwksUri: undefined,
+    revocationEndpoint: 'https://gitlab.com/oauth/revoke',
+    revocationProtocol: null,
+    revocationMode: 'gitlab_oauth',
+    allowedOrigins: ['https://gitlab.com'],
+    scopes: ['read_user'],
+  }))
+  const request = createProviderRevocationRequest(client, 'gitlab-refresh-token', 'refresh_token')
+  const fields = new URLSearchParams(request.body)
+  assert.equal(request.method, 'POST')
+  assert.equal(fields.get('client_id'), 'client-123')
+  assert.equal(fields.get('client_secret'), 'secret-456')
+  assert.equal(fields.get('token'), 'gitlab-refresh-token')
 })
 
 test('token responses are normalized and reject invalid token types and lifetimes', () => {
