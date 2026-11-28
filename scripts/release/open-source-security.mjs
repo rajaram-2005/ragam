@@ -1788,6 +1788,29 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zap
       }
     }
 
+    const targetProbeCode = "import urllib.request; r=urllib.request.urlopen('http://edge:8080/healthz', timeout=8); print(r.status); r.close()"
+    const targetProbe = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'python3', '-c', targetProbeCode], {
+      env, timeout: 20_000, maxBuffer: 2 * 1024 * 1024,
+    })
+    const targetProbePassed = targetProbe.exitCode === 0 && targetProbe.errorCode == null
+      && targetProbe.signal == null && /^\\s*200\\s*$/.test(String(targetProbe.stdout ?? '').trim())
+    const targetProbeRecord = {
+      name: 'zap-container-target-health',
+      executed: true,
+      exitCode: targetProbe.exitCode,
+      httpStatus: targetProbePassed ? 200 : null,
+      failureClass: targetProbePassed ? null : classifyZapFailure(targetProbe),
+      reason: targetProbePassed ? 'The exact ZAP container can reach the isolated target health endpoint.' : 'The exact ZAP container could not verify the isolated target health endpoint; raw process output was withheld.',
+    }
+    if (!targetProbePassed) {
+      return {
+        ok: false, version, versionProbeExitCode: versionResult.exitCode,
+        versionProbeAcceptedNonzeroExit: versionProbe.acceptedNonzeroExit,
+        reason: 'The exact ZAP container could not reach the isolated target health endpoint; active scans were not started.',
+        runs: [targetProbeRecord], findings: [], reports: [],
+      }
+    }
+
     const common = [...composeArgs, 'run', '--rm', '--no-deps', 'zap']
     const specs = [
       {
@@ -1803,7 +1826,7 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zap
         timeout: 1_500_000,
       },
     ]
-    const runs = []
+    const runs = [targetProbeRecord]
     const findings = []
     const reports = []
     let complete = true
