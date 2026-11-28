@@ -44,7 +44,7 @@ test('GitHub App installation tokens are restricted, cached per owner and never 
   assert.equal(second.cacheHit, true)
   assert.equal(calls.filter((item) => item.path.endsWith('/access_tokens')).length, 1)
   const body = calls[0].options.body
-  assert.deepEqual(body, { repositoryIds: [1, 2], permissions: { contents: 'read' } })
+  assert.deepEqual(body, { repository_ids: [1, 2], permissions: { contents: 'read' } })
   const jwt = calls[0].options.headers.authorization.slice('Bearer '.length)
   assert.equal(decode(jwt.split('.')[1]).iss, '123456')
   const probe = await app.probe(987, 'owner-a')
@@ -78,5 +78,18 @@ test('GitHub App environment configuration is strict and converts escaped PEM ne
   assert.throws(() => parseGitHubAppConfig('[]'), /JSON object/)
   assert.throws(() => parseGitHubAppConfig(JSON.stringify({ appId: '123', privateKey: pem })), /installationIds/)
   assert.throws(() => parseGitHubAppConfig(JSON.stringify({ appId: '123', privateKey: pem, installationIds: [0] })), /positive installationIds/)
+})
+
+
+test('GitHub App adapter refuses token acquisition after shutdown', async () => {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const app = new GitHubAppAdapter({
+    gateway: { async request() { throw new Error('network must not be called') } },
+    appId: '123456',
+    privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+    installationIds: [987],
+  })
+  app.close()
+  await assert.rejects(app.getInstallationToken(987, { ownerAccountId: 'owner-a' }), { code: 'github_app_closed' })
 })
 
