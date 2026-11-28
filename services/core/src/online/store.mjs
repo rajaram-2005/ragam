@@ -187,7 +187,6 @@ export class OnlineStore {
   saveConnection(id, patch, { activate = true } = {}) {
     if (!CONNECTION_ID.test(id) || id.includes('--acct-')) throw failure('invalid_runtime', 'Use a catalogue provider ID; generated account IDs are managed by the account API.', 400)
     // Refuses an id the catalogue knows to be unimplemented, before anything is stored.
-    if (id.includes('--acct-')) throw failure('invalid_runtime', 'Generated account IDs can only be created with saveProviderAccount().', 400)
     runtimeFor(id)
     const existing = this.data.connections[id] ?? emptyRecord(id)
     const safePatch = { ...patch }
