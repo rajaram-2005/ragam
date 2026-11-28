@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, zapVersionProbeOutcome, classifyZapFailure } from './open-source-security.mjs'
+import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, zapVersionProbeOutcome, classifyZapFailure, zapTargetHealthPassed } from './open-source-security.mjs'
 import {
   gateFromScanner,
   TRIVY_PIP_REQUIREMENTS_LOCK_PATTERN,
@@ -131,6 +131,14 @@ test('ZAP version preflight uses inline mode and accepts only bounded exit codes
   assert.equal(zapVersionProbeOutcome({ exitCode: 0, errorCode: null, signal: null }, '2.16.0', expected).complete, false)
 })
 
+
+test('ZAP target health probe requires an exact HTTP 200 from a successful process', () => {
+  assert.equal(zapTargetHealthPassed({ exitCode: 0, errorCode: null, signal: null, stdout: '200\\n' }), true)
+  assert.equal(zapTargetHealthPassed({ exitCode: 0, errorCode: null, signal: null, stdout: '500\\n' }), false)
+  assert.equal(zapTargetHealthPassed({ exitCode: 0, errorCode: null, signal: null, stdout: '' }), false)
+  assert.equal(zapTargetHealthPassed({ exitCode: 1, errorCode: null, signal: null, stdout: '200\\n' }), false)
+  assert.equal(zapTargetHealthPassed({ exitCode: 0, errorCode: 'ETIMEDOUT', signal: null, stdout: '200\\n' }), false)
+})
 
 test('ZAP failure diagnostics expose only allowlisted classes, never scanner output', () => {
   assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'Permission denied: /private/path/with/token=secret' }), 'filesystem_permission')
