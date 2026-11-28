@@ -89,8 +89,9 @@ test('OAuth token manager coalesces concurrent refreshes and persists rotated cr
   const response = new Promise((resolve) => { resolveExchange = resolve })
   const manager = new OAuthTokenManager({
     grants, providers: { slack: provider }, now: () => 1_800_000_000_000,
-    request: async (request) => {
+    request: async (providerConfig, request) => {
       exchanges += 1
+      assert.equal(providerConfig.providerId, 'slack')
       assert.equal(new URL(request.url).origin, 'https://id.example.test')
       assert.equal(new URLSearchParams(request.body).get('grant_type'), 'refresh_token')
       return response
@@ -118,7 +119,7 @@ test('OAuth token manager enforces required scopes and refuses scope escalation 
   }
   const manager = new OAuthTokenManager({
     grants, providers: { discord: provider }, now: () => 1_800_000_000_000,
-    request: async () => ({ access_token: 'unexpected', token_type: 'Bearer', expires_in: 3600, scope: 'identify guilds' }),
+    request: async (_providerConfig, _request) => ({ access_token: 'unexpected', token_type: 'Bearer', expires_in: 3600, scope: 'identify guilds' }),
   })
   await assert.rejects(manager.accessToken(created.id, owner, ['guilds']), { code: 'oauth_scope_insufficient' })
   await assert.rejects(manager.accessToken(created.id, owner, ['identify']), { code: 'oauth_scope_escalation' })
@@ -128,7 +129,7 @@ test('OAuth token manager enforces required scopes and refuses scope escalation 
 test('OAuth token manager rejects expired grants without a refresh token', async (t) => {
   const dir = temp(t), vault = new OnlineStore(dir), grants = new OAuthGrantStore({ dir, vault })
   const created = grants.save({ providerId: 'discord', ownerAccountId: owner, scopes: ['identify'], tokens: { accessToken: 'old-access', tokenType: 'Bearer', expiresAt: 1_700_000_000_000 } })
-  const manager = new OAuthTokenManager({ grants, providers: {}, request: async () => { throw new Error('must not call') }, now: () => 1_800_000_000_000 })
+  const manager = new OAuthTokenManager({ grants, providers: {}, request: async (_providerConfig, _request) => { throw new Error('must not call') }, now: () => 1_800_000_000_000 })
   await assert.rejects(manager.accessToken(created.id, owner), { code: 'oauth_token_expired' })
 })
 
