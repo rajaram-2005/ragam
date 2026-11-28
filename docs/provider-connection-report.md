@@ -43,6 +43,10 @@ Existing provider adapters and the authoritative catalogue were not replaced. Di
 
 Historical base-branch test evidence elsewhere in this report is not re-attributed to this feature branch. Update this table only from current branch CI artifacts and operator-run live qualification records.
 
+## Provider identity and cloud authentication guide
+
+See [Provider OAuth, cloud identity and authentication deployment](provider-identity-and-cloud-auth.md) for callback setup, Core-host identity modes, the optional Compose overlay and evidence-stage semantics.
+
 ## Implementation
 
 ## Provider-by-provider primary authentication classification
