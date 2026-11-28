@@ -51,7 +51,9 @@ export class AWSIdentityCenterAdapter {
     for (const key of Object.keys(env)) {
       if (key === 'AWS_ENDPOINT_URL' || key.startsWith('AWS_ENDPOINT_URL_')) delete env[key]
     }
-    env.AWS_CONFIG_FILE = join(homedir(), '.aws', 'config')
+    const awsHome = process.env.AETHERIS_AWS_HOME?.trim() || homedir()
+    env.HOME = awsHome
+    env.AWS_CONFIG_FILE = join(awsHome, '.aws', 'config')
     env.AWS_SHARED_CREDENTIALS_FILE = process.platform === 'win32' ? 'NUL' : '/dev/null'
     env.AWS_IGNORE_CONFIGURED_ENDPOINT_URLS = 'true'
     env.AWS_PAGER = ''
