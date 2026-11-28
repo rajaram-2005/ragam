@@ -36,5 +36,12 @@
     "networkPolicy": "Docker internal network; only http://edge:8080 is in scope; no external egress"
   },
   "platform": "linux/amd64",
-  "evidenceRetention": "CI artifact; report JSON/SARIF/HTML is sanitized to omit source snippets and secret values"
+  "evidenceRetention": "CI artifact; report JSON/SARIF/HTML is sanitized to omit source snippets and secret values",
+  "edgeProxy": {
+    "name": "Caddy edge proxy",
+    "version": "2.11.9",
+    "image": "caddy:2.11.9-alpine@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b",
+    "imageDigestVerified": true,
+    "imageDigestVerification": "Pinned to the official Docker Hub library/caddy multi-platform 2.11.9-alpine index digest observed on 2026-11-28. CI pulls by digest and scans the exact deployed image with Trivy before the dependency gate can pass."
+  }
 }
