@@ -2179,7 +2179,8 @@ async function runDependencies({ context, reportsDir, runDir, project, imageTag,
       configuration: 'repository Dockerfiles, Docker Compose, supported YAML/configuration and infrastructure sources',
       containers: [
         `ragam/security-core:${imageTag}`,
-        `ragam/security-web:${imageTag} (Caddy static web + isolated API edge)`,
+        `ragam/security-web:${imageTag} (unprivileged Nginx static web)`,
+        LOCK.edgeProxy.image,
       ],
       packageUpgradePolicy: 'scan only; no dependency changes or automatic upgrades',
       ignorePolicy: 'empty temporary Trivy ignore file; repository suppressions are not applied',
@@ -2294,8 +2295,26 @@ async function runDependencies({ context, reportsDir, runDir, project, imageTag,
           const imageSpecs = [
             { name: 'core', image: `ragam/security-core:${imageTag}`, stem: 'trivy-container-core' },
             { name: 'web', image: `ragam/security-web:${imageTag}`, stem: 'trivy-container-web' },
+            { name: 'edge', image: LOCK.edgeProxy.image, stem: 'trivy-container-edge', pull: true },
           ]
+          const rootCompose = readFileSync(join(sourceRoot, 'compose.yaml'), 'utf8')
+          const edgeSection = composeServiceSection(rootCompose, 'caddy') ?? ''
+          const edgeImage = edgeSection.match(/^[ \\t]*image:[ \\t]*(\\S+)[ \\t]*$/m)?.[1] ?? null
+          if (!LOCK.edgeProxy.image || edgeImage !== LOCK.edgeProxy.image
+              || !/@sha256:[a-f0-9]{64}$/i.test(LOCK.edgeProxy.image)) {
+            complete = false
+            runs.push({ name: 'container-image-edge-integrity', executed: false, reason: 'The production edge image must match the digest-pinned scanner lock exactly.' })
+          }
           for (const item of imageSpecs) {
+            if (item.pull) {
+              const pullStartedAt = now()
+              const pulled = run(docker.binary, ['pull', '--platform', LOCK.platform, item.image], { env, timeout: 900_000, maxBuffer: 8 * 1024 * 1024 })
+              runs.push({ name: `container-image-${item.name}-pull`, executed: true, startedAt: pullStartedAt, completedAt: now(), exitCode: pulled.exitCode, signal: pulled.signal, immutableDigestPinned: /@sha256:[a-f0-9]{64}$/i.test(item.image) })
+              if (pulled.exitCode !== 0) {
+                complete = false
+                continue
+              }
+            }
             await scan({
               label: `container-image-${item.name}-vulnerabilities-and-secrets`,
               stem: item.stem,
@@ -2327,7 +2346,7 @@ async function runDependencies({ context, reportsDir, runDir, project, imageTag,
       skippedGeneratedDirectories: skipDirs,
       containerPrerequisite: docker.ok ? 'AVAILABLE' : 'UNAVAILABLE',
       containerPrerequisiteReason: docker.ok ? null : docker.reason,
-      docker: runs.find((item) => item.name === 'container-image-build')?.exitCode === 0 ? 'Core and Web/Caddy images built and scanned from local Docker daemon' : 'image coverage unavailable or incomplete; see exact run reason',
+      docker: runs.find((item) => item.name === 'container-image-build')?.exitCode === 0 ? 'Core, Web, and the digest-pinned Caddy edge image built/pulled and scanned from local Docker daemon' : 'image coverage unavailable or incomplete; see exact run reason',
     },
   })
 }
