@@ -2530,8 +2530,9 @@ function unavailableRecord(key, error) {
   // A single first-party source location helps an operator find the failing code path.
   // Raw messages and the rest of the stack can contain endpoint data or environment
   // details, so they are never copied into the report.
-  const stackLocation = String(error?.stack ?? '').split('\\n')
-    .map((line) => line.match(/(?:^|\\()((?:scripts|services|apps)\\/[A-Za-z0-9_./-]+\\.mjs):([0-9]+):([0-9]+)\\)?$/))
+  const stackLocationPattern = new RegExp('((?:scripts|services|apps)/[A-Za-z0-9_./-]+[.]mjs):([0-9]+):([0-9]+)')
+  const stackLocation = String(error?.stack ?? '').split(String.fromCharCode(10))
+    .map((line) => line.match(stackLocationPattern))
     .find(Boolean)
   const location = stackLocation ? ` at ${stackLocation[1]}:${stackLocation[2]}:${stackLocation[3]}` : ''
   return finishRecord(record, {
