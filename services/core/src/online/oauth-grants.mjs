@@ -176,7 +176,7 @@ export class OAuthTokenManager {
     this.inFlight = new Map()
   }
 
-  async accessToken(grantId, ownerAccountId, requiredScopes = []) {
+  async accessToken(grantId, ownerAccountId, requiredScopes = [], { forceRefresh = false } = {}) {
     const required = normalizeOAuthScopes(requiredScopes)
     const grant = this.grants.list(null, ownerAccountId).find((item) => item.id === grantId)
     if (!grant) invalid('oauth_grant_not_found', 'No such OAuth grant for this account.', 404)
@@ -185,8 +185,8 @@ export class OAuthTokenManager {
     }
     assertScopes(grant.scopes)
     const initial = this.grants.tokens(grantId, ownerAccountId)
-    if (initial.expiresAt === null || initial.expiresAt > this.now() + this.refreshWindowMs) return initial.accessToken
-    if (!initial.refreshToken) invalid('oauth_token_expired', 'OAuth access token expired and no refresh token is available.', 409)
+    if (!forceRefresh && (initial.expiresAt === null || initial.expiresAt > this.now() + this.refreshWindowMs)) return initial.accessToken
+    if (!initial.refreshToken) invalid(forceRefresh ? 'oauth_refresh_unavailable' : 'oauth_token_expired', forceRefresh ? 'This OAuth grant has no refresh token.' : 'OAuth access token expired and no refresh token is available.', 409)
     if (initial.refreshExpiresAt !== null && initial.refreshExpiresAt <= this.now()) invalid('oauth_refresh_token_expired', 'OAuth refresh token expired. Reauthorize this account.', 409)
     const existing = this.inFlight.get(grantId)
     if (existing) {
@@ -203,6 +203,10 @@ export class OAuthTokenManager {
     } finally {
       if (this.inFlight.get(grantId) === task) this.inFlight.delete(grantId)
     }
+  }
+
+  async refreshNow(grantId, ownerAccountId, requiredScopes = []) {
+    return this.accessToken(grantId, ownerAccountId, requiredScopes, { forceRefresh: true })
   }
 
   async #refresh(grant, current, ownerAccountId) {
