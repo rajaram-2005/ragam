@@ -517,7 +517,7 @@ export class OnlineApp {
   readiness() {
     const state = this.store.public()
     let chatWire = null
-    try { chatWire = state.kind ? wireFor(runtimeFor(state.kind).wire) : null } catch { chatWire = null }
+    try { chatWire = state.kind ? wireFor(runtimeFor(this.store.providerId(state.kind) ?? state.kind).wire) : null } catch { chatWire = null }
     const gatewayChatReady = state.configured && state.models.length > 0 && typeof chatWire?.chat === 'function'
     const mediaFor = (kind) => {
       const connectionId = state.preferred?.[kind] ?? null
@@ -760,15 +760,19 @@ export class OnlineApp {
   }
 
   async configure(body, { session, kind } = {}) {
-    const runtime = runtimeFor(kind)
+    const providerId = typeof body.providerId === 'string' ? body.providerId : kind
+    if (kind !== providerId && !kind.startsWith(`${providerId}-`)) throw failure('invalid_provider_account', 'The connection id must be the provider id or a provider-prefixed account id.', 400)
+    const runtime = runtimeFor(providerId)
     if (typeof body.baseUrl !== 'string') throw failure('invalid_endpoint', 'A gateway URL is required.')
     const baseUrl = gatewayUrl(body.baseUrl, this.gateway.trustedOrigins)
     const existing = this.store.connections.find((connection) => connection.id === kind)
     const requestedOptions = body.options ?? (existing?.baseUrl === baseUrl ? existing.options : {})
     if (!requestedOptions || typeof requestedOptions !== 'object' || Array.isArray(requestedOptions)) throw failure('invalid_provider_config', 'Provider options must be a JSON object.')
-    if (kind !== 'fireworks' && Object.keys(requestedOptions).length) throw failure('invalid_provider_config', 'This provider does not accept additional connection options.')
-    const options = kind === 'fireworks' ? { ...(requestedOptions.accountId ? { accountId: requestedOptions.accountId } : {}) } : {}
-    wireFor(runtime.wire).validateConfig?.({ id: kind, wire: runtime.wire, options })
+    if (providerId !== 'fireworks' && Object.keys(requestedOptions).length) throw failure('invalid_provider_config', 'This provider does not accept additional connection options.')
+    const options = providerId === 'fireworks' ? { ...(requestedOptions.accountId ? { accountId: requestedOptions.accountId } : {}) } : {}
+    const account = body.account ?? existing?.account ?? null
+    if (kind !== providerId && !account) throw failure('provider_account_required', 'Name the additional provider account before saving it.', 400)
+    wireFor(runtime.wire).validateConfig?.({ id: providerId, wire: runtime.wire, options })
     let key = body.apiKey
     if (key !== undefined) {
       const limit = runtime.credential === 'api_key' ? 8192 : 16384
@@ -787,8 +791,8 @@ export class OnlineApp {
       throw failure('key_required', 'Enter a key for this provider. Existing keys are never carried to a different endpoint.')
     }
     const stored = key ? this.store.seal(key) : (sameDestination ? existing.key : null)
-    this.store.saveConnection(kind, { baseUrl, options, key: stored, models: [], modelDetails: [], selectedModel: '', verified: {}, checkedAt: null })
-    this.ledger.record({ category: 'provider', action: 'configure', outcome: 'success', subject: session?.accountId ?? 'owner', detail: { kind, role: session?.role ?? null, keyStored: Boolean(stored) } })
+    this.store.saveConnection(kind, { providerId, account, baseUrl, options, key: stored, models: [], modelDetails: [], selectedModel: '', verified: {}, checkedAt: null })
+    this.ledger.record({ category: 'provider', action: 'configure', outcome: 'success', subject: session?.accountId ?? 'owner', detail: { kind: providerId, connectionId: kind, account: account?.label ?? null, role: session?.role ?? null, keyStored: Boolean(stored) } })
     return this.store.public()
   }
   /** A route for a saved connection must not act on another one. */
