@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 46,566 source lines, 30,138 test lines
+### `services/core` — 46,569 source lines, 30,149 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -89,7 +89,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/provider-verification.mjs` | 47 | Finite credential/endpoint/discovery/inference stage reports, normalized failures and sanitized usage snapshots |
 | `providers/provider-oauth-adapters.mjs` | 138 | Explicit OAuth/OIDC protocol and special-acquisition capability matrix for the eleven identity providers; fixture-only qualification claims |
 | `providers/google-adc.mjs` | 56 | Shell-free, bounded Google Application Default Credentials and workload-identity CLI bridge; returns no token to the browser |
-| `providers/entra-azure-cli.mjs` | 71 | Shell-free Azure CLI token acquisition for configured Entra user, service-principal, workload-identity and managed-identity sources; token redacted from metadata |
+| `providers/entra-azure-cli.mjs` | 74 | Shell-free Azure CLI token acquisition for configured Entra user, service-principal, workload-identity and managed-identity sources; token redacted from metadata |
 | `providers/auth-manifest.mjs` | 88 | Authentication extension derived from catalogue/wire metadata, classified setup instructions and the specifically qualified browser contract |
 | `providers/endpoint-instructions.mjs` | 45 | Central API endpoint presentation hints migrated from advanced Provider Settings; not a provider catalogue |
 | `online/app.mjs` | 1,896 | Online application with authenticated deterministic Klyvaron processing profiles, account-scoped memory and knowledge, optional BYOK providers, and exact-model gateway routing; legacy tier-specific model, qualification, media-weight and training routes are retired |
