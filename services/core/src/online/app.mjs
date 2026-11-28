@@ -1250,6 +1250,13 @@ export class OnlineApp {
         if (this.localSingleUser && path.startsWith('/api/auth/')) {
           throw failure('accounts_disabled', 'Sign-in, account creation and email recovery are disabled for this local workspace.', 404)
         }
+        if (req.method === 'POST' && path === '/api/auth/cloudflare-access') {
+          await this.throttleAuth('cloudflare_access_login', 'cf-access', req.socket.remoteAddress)
+          const result = await this.cloudflareAccessAuth.login(req)
+          res.setHeader('set-cookie', this.cookie(result.token))
+          this.ledger.record({ category: 'authentication', action: 'login', outcome: 'success', subject: result.account.id, detail: { provider: 'cloudflare-access' } })
+          return sendJson(res, 200, { authenticated: true, account: result.account, provider: 'cloudflare-access' })
+        }
         if (req.method === 'POST' && path === '/api/auth/register') {
           const body = await readBody(req)
           await this.throttleAuth('register', body.email, req.socket.remoteAddress)
@@ -1341,6 +1348,14 @@ export class OnlineApp {
           const result = await this.googleADC.acquire()
           this.ledger.record({ category: 'provider', action: 'google_adc_probe', outcome: 'success', subject: session.accountId, detail: { source: result.source, qualification: result.qualification } })
           return sendJson(res, 200, result)
+        }
+        if (req.method === 'POST' && path === '/api/provider-auth/cloudflare-access/revoke-user') {
+          requireOwner()
+          const body = await readBody(req, { principal: session.accountId })
+          return sendJson(res, 200, await this.cloudflareAccessAuth.revokeAllUserSessions(body.email, {
+            confirmAllSessions: body.confirmAllSessions === true,
+            devices: body.devices === true,
+          }))
         }
         const oauthStart = /^\/api\/provider-auth\/([a-z][a-z0-9-]{0,63})\/start$/.exec(path)
         if (req.method === 'POST' && oauthStart) {
