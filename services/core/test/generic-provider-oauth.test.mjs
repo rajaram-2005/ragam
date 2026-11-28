@@ -37,6 +37,7 @@ function fixture(t, { providerId = 'github', provider = config(), response = { a
     gateway: {
       async request(_config, path, options) {
         requests.push({ path, options })
+        if (path === '/user') return { id: 123, login: 'fixture-user' }
         if (path !== '/oauth/token' && path !== '/oauth/revoke') throw new Error('unexpected OAuth endpoint')
         return response
       },
@@ -150,6 +151,50 @@ test('generic OAuth applies provider profile scope formatting and refuses protoc
     grants: f.grants, providers: { discord: config({ oidc: true, issuer: 'https://id.example.test', jwksUri: 'https://id.example.test/jwks' }) },
     publicOrigin: 'https://ragam.example.test',
   }), /does not use OIDC/)
+})
+
+
+test('provider identity probe verifies a provider-specific response without returning identity payloads or tokens', async (t) => {
+  const f = fixture(t, {
+    providerId: 'github',
+    provider: config({
+      allowedOrigins: ['https://id.example.test', 'https://api.github.com'],
+      probeUrl: 'https://api.github.com/user',
+      probeScopes: ['read:user'],
+    }),
+  })
+  const started = await f.oauth.begin('github', session)
+  const state = new URL(started.authorizationUrl).searchParams.get('state')
+  const callback = new URL(`https://ragam.example.test/api/provider-auth/github/callback?state=${state}&code=fixture-code`)
+  const req = { headers: { host: 'ragam.example.test', cookie: started.cookie.split(';')[0] } }
+  const completed = await f.oauth.complete('github', req, callback)
+  const probe = await f.oauth.probe('github', completed.grant.id, session.accountId)
+  assert.equal(probe.authenticated, true)
+  assert.equal(probe.probeKind, 'github_user')
+  assert.equal(Object.hasOwn(probe, 'identity'), false)
+  assert.equal(JSON.stringify(probe).includes('provider-access'), false)
+  assert.equal(f.requests.some((entry) => entry.path === '/user' && entry.options.headers.authorization === 'Bearer provider-access'), true)
+})
+
+test('identity probes require an allowlisted HTTPS endpoint and a stored scope grant', async (t) => {
+  const f = fixture(t, {
+    providerId: 'github',
+    provider: config({
+      allowedOrigins: ['https://id.example.test'],
+      probeUrl: 'https://attacker.example/user',
+      probeScopes: ['read:user'],
+    }),
+  })
+  assert.throws(() => f.oauth.client('github'), { code: 'oauth_invalid_configuration' })
+})
+
+test('Cloudflare Access is reserved for the dedicated assertion adapter, not generic OAuth code flow', (t) => {
+  const f = fixture(t)
+  assert.throws(() => new GenericProviderOAuth(f.oauth.app, {
+    grants: f.grants,
+    providers: { 'cloudflare-access': config({ providerId: 'cloudflare-access', issuer: 'https://id.example.test', jwksUri: 'https://id.example.test/jwks', oidc: true, scopes: ['openid'] }) },
+    publicOrigin: 'https://ragam.example.test',
+  }), /dedicated identity\/assertion adapter/)
 })
 
 test('OAuth client configuration parser accepts only a JSON object and never exposes malformed values', () => {
