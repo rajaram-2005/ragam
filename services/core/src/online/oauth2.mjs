@@ -289,13 +289,14 @@ export function validateOIDCIDToken(token, { issuer, clientId, nonce, jwks, now 
   const header = decodePart(segments[0]), claims = decodePart(segments[1])
   if (!header || typeof header !== 'object' || !claims || typeof claims !== 'object' || Array.isArray(claims)) invalid('oidc_invalid_id_token', 'OIDC ID token is malformed.', 502)
   const alg = header.alg
-  if (!SIGNING_ALGORITHMS.has(alg) || header.crit || header.b64 === false) invalid('oidc_unsupported_algorithm', 'OIDC ID token uses an unsupported signing algorithm.', 502)
+  if (!SIGNING_ALGORITHMS.has(alg) || header.crit || header.b64 === false || header.jku || header.x5u || header.jwk || header.x5c) invalid('oidc_unsupported_algorithm', 'OIDC ID token uses an unsupported or externally referenced signing key.', 502)
   jwks = validateOIDCJwks(jwks)
   const candidates = jwks.keys.filter((key) => (!header.kid || key.kid === header.kid) && (!key.use || key.use === 'sig') && (!key.alg || key.alg === alg))
   if (candidates.length !== 1) invalid('oidc_signing_key_not_found', 'OIDC signing key could not be uniquely resolved.', 502)
   let key
   try { key = createPublicKey({ key: candidates[0], format: 'jwk' }) }
   catch { invalid('oidc_invalid_jwks', 'OIDC signing key is invalid.', 502) }
+  if (!/^[A-Za-z0-9_-]+$/.test(segments[2])) invalid('oidc_invalid_signature', 'OIDC ID token signature is malformed.', 502)
   const signature = Buffer.from(segments[2], 'base64url')
   const signingInput = Buffer.from(`${segments[0]}.${segments[1]}`)
   let valid = false
@@ -311,7 +312,7 @@ export function validateOIDCIDToken(token, { issuer, clientId, nonce, jwks, now 
   const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud]
   if (!audiences.includes(clientId) || audiences.some((aud) => typeof aud !== 'string')) invalid('oidc_invalid_audience', 'OIDC ID token audience is invalid.', 502)
   if ((audiences.length > 1 || claims.azp !== undefined) && claims.azp !== clientId) invalid('oidc_invalid_audience', 'OIDC ID token authorized party is invalid.', 502)
-  if (!Number.isSafeInteger(expiry) || expiry < current - CLOCK_SKEW_SECONDS || !Number.isSafeInteger(issued) || issued > current + CLOCK_SKEW_SECONDS || issued < 0) {
+  if (!Number.isSafeInteger(expiry) || expiry <= issued || expiry < current - CLOCK_SKEW_SECONDS || !Number.isSafeInteger(issued) || issued > current + CLOCK_SKEW_SECONDS || issued < 0) {
     invalid('oidc_token_expired', 'OIDC ID token is expired or has an invalid issue time.', 502)
   }
   if (claims.nbf !== undefined && (!Number.isSafeInteger(claims.nbf) || claims.nbf > current + CLOCK_SKEW_SECONDS)) invalid('oidc_invalid_claims', 'OIDC ID token is not yet valid.', 502)
