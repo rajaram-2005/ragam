@@ -53,6 +53,9 @@ export class GenericProviderOAuth {
       if (profile.protocols.length === 1 && profile.protocols[0] === 'oidc' && raw.oidc !== true) throw new Error(`Provider '${providerId}' requires an OIDC client configuration.`)
       if (profile.protocols.length === 1 && profile.protocols[0] === 'oauth2' && raw.oidc === true) throw new Error(`Provider '${providerId}' does not use OIDC in this adapter.`)
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`OAuth client configuration for '${providerId}' is invalid.`)
+      if (raw.revocationEndpoint && (raw.revocationProtocol !== 'rfc7009' || profile.revocation !== 'rfc7009')) {
+        throw new Error(`Provider '${providerId}' does not have a qualified generic RFC 7009 revocation contract.`)
+      }
       const redirectUri = publicOrigin ? `${publicOrigin}${callbackPath(providerId)}` : null
       if (raw.redirectUri && raw.redirectUri !== redirectUri) throw new Error(`OAuth redirect URI for '${providerId}' must match the configured public origin.`)
       if (!redirectUri) throw new Error('AETHERIS_PROVIDER_PUBLIC_ORIGIN is required when OAuth clients are configured.')
