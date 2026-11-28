@@ -298,7 +298,7 @@ PATH="$PWD/.venv/bin:$PATH" node --test services/core/test/*.test.mjs services/c
 The pinned archive includes the model manifests and checksum list. The full CI run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed all 985 Core tests with the pinned Pro/Max artifacts and Python prerequisites. The Baidu Qianfan contract fixtures make no vendor calls. Without the packages and Python libraries, the artifact/worker acceptance tests fail closed rather than substituting fixtures or downgrading model claims. The Core service still declares zero npm dependencies.
 
 ```bash
-PATH="$PWD/.venv/bin:$PATH" npm test  # all three suites (2134 tests)
+PATH="$PWD/.venv/bin:$PATH" npm test  # all three suites (2134 tests: Core 1154, Web 148, Fabric 832)
 npm run test:core                  # 1116
 npm run test:web                   # 148
 npm run test:fabric                # 832 — needs numpy + pytest on the interpreter
