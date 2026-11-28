@@ -175,7 +175,7 @@ export class OnlineStore {
 
   /** Save OAuth tokens only as authenticated ciphertext, retaining explicit identity/scope metadata. */
   saveOAuthConnection(id, { providerId, account, baseUrl, options = {}, auth, accessToken, refreshToken = null, clientSecret = null }) {
-    if (typeof accessToken !== 'string' || accessToken.length < 8 || accessToken.length > 16_384 || /[\\r\\n]/.test(accessToken)) {
+    if (typeof accessToken !== 'string' || accessToken.length < 8 || accessToken.length > 16_384 || /[\r\n]/.test(accessToken)) {
       throw failure('oauth_access_token_invalid', 'The OAuth access token is invalid.', 400)
     }
     const grant = normaliseProviderGrant(auth?.grant)
@@ -206,7 +206,7 @@ export class OnlineStore {
   /** Save renewable credentials obtained from a host-owned CLI; only the encrypted credential is durable. */
   saveManagedCredential(id, { providerId, account, baseUrl, credential, auth }) {
     if (!['google_adc', 'aws_sso_cli', 'entra_cli'].includes(auth?.type)) throw failure('managed_auth_invalid', 'Unsupported managed credential acquisition method.', 400)
-    if (typeof credential !== 'string' || credential.length < 8 || credential.length > 16_384 || /[\\r\\n]/.test(credential)) throw failure('managed_auth_invalid', 'The managed credential payload is invalid.', 400)
+    if (typeof credential !== 'string' || credential.length < 8 || credential.length > 16_384 || /[\r\n]/.test(credential)) throw failure('managed_auth_invalid', 'The managed credential payload is invalid.', 400)
     const metadata = normaliseOAuth({ ...auth, expiresAt: Number(auth.expiresAt) })
     if (!metadata || metadata.expiresAt <= Date.now()) throw failure('managed_auth_expiry_invalid', 'Managed credential expiry must be in the future.', 400)
     return this.saveConnection(id, { providerId, account, baseUrl, key: this.seal(credential), oauth: metadata, models: [], modelDetails: [], selectedModel: '', verified: {}, checkedAt: null })
@@ -216,7 +216,7 @@ export class OnlineStore {
   updateManagedCredential(id, { credential, expiresAt }) {
     const record = this.#record(id)
     if (!record?.oauth || !['google_adc', 'aws_sso_cli', 'entra_cli'].includes(record.oauth.type)) throw failure('managed_auth_not_configured', 'This provider account does not use managed CLI authentication.', 404)
-    if (typeof credential !== 'string' || credential.length < 8 || credential.length > 16_384 || /[\\r\\n]/.test(credential)) throw failure('managed_auth_invalid', 'The refreshed managed credential is invalid.', 400)
+    if (typeof credential !== 'string' || credential.length < 8 || credential.length > 16_384 || /[\r\n]/.test(credential)) throw failure('managed_auth_invalid', 'The refreshed managed credential is invalid.', 400)
     const expiry = Number(expiresAt)
     if (!Number.isFinite(expiry) || expiry <= Date.now()) throw failure('managed_auth_expiry_invalid', 'Managed credential expiry must be in the future.', 400)
     return this.saveConnection(id, { key: this.seal(credential), oauth: { ...record.oauth, expiresAt: expiry } })
@@ -236,7 +236,7 @@ export class OnlineStore {
 
   /** Replace tokens after refresh and persist rotation before returning the new credentials. */
   updateOAuthTokens(id, { accessToken, refreshToken, expiresAt, scopes = null }) {
-    if (typeof accessToken !== 'string' || accessToken.length < 8 || accessToken.length > 16_384 || /[\\r\\n]/.test(accessToken)) {
+    if (typeof accessToken !== 'string' || accessToken.length < 8 || accessToken.length > 16_384 || /[\r\n]/.test(accessToken)) {
       throw failure('oauth_access_token_invalid', 'The refreshed OAuth access token is invalid.', 400)
     }
     if (refreshToken !== undefined && refreshToken !== null && (typeof refreshToken !== 'string' || refreshToken.length < 8 || refreshToken.length > 16_384)) {
@@ -437,7 +437,7 @@ function normaliseOAuth(value) {
     }
     if (value.type === 'aws_sso_cli') {
       if (typeof value.profile !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(value.profile)
-        || typeof value.region !== 'string' || !/^[a-z]{2}(-[a-z]+)+-\\d$/.test(value.region)) throw failure('auth_store_corrupt', 'Saved AWS SSO profile or region is invalid.', 500)
+        || typeof value.region !== 'string' || !/^[a-z]{2}(-[a-z]+)+-\d$/.test(value.region)) throw failure('auth_store_corrupt', 'Saved AWS SSO profile or region is invalid.', 500)
       return { type: value.type, expiresAt, profile: value.profile, region: value.region }
     }
     if (typeof value.scope !== 'string' || !/^[A-Za-z0-9:._/-]{1,256}$/.test(value.scope)) throw failure('auth_store_corrupt', 'Saved Microsoft Entra scope is invalid.', 500)
