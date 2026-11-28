@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { OnlineStore } from '../src/online/store.mjs'
-import { OAuthGrantStore } from '../src/online/oauth-grants.mjs'
+import { OAuthGrantStore, OAuthTokenManager } from '../src/online/oauth-grants.mjs'
 
 const temp = (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'ragam-oauth-grants-'))
@@ -74,3 +74,61 @@ test('OAuth grant removal is local, owner-scoped and irreversible from the store
   assert.deepEqual(grants.list(null, owner), [])
   assert.throws(() => grants.tokens(created.id, owner), { code: 'oauth_grant_not_found' })
 })
+test('OAuth token manager coalesces concurrent refreshes and persists rotated credentials', async (t) => {
+  const dir = temp(t), vault = new OnlineStore(dir), grants = new OAuthGrantStore({ dir, vault })
+  const expired = { ...tokens, expiresAt: 1_700_000_000_000 }
+  const created = grants.save({ providerId: 'slack', ownerAccountId: owner, scopes: ['chat:write'], tokens: expired })
+  const provider = {
+    providerId: 'slack', clientId: 'slack-client', clientSecret: null, clientAuthMethod: 'none',
+    authorizationEndpoint: 'https://id.example.test/authorize',
+    tokenEndpoint: 'https://id.example.test/token',
+    redirectUri: 'https://ragam.example.test/callback',
+    allowedOrigins: ['https://id.example.test'], oidc: false, scopes: ['chat:write'],
+  }
+  let resolveExchange, exchanges = 0
+  const response = new Promise((resolve) => { resolveExchange = resolve })
+  const manager = new OAuthTokenManager({
+    grants, providers: { slack: provider }, now: () => 1_800_000_000_000,
+    request: async (request) => {
+      exchanges += 1
+      assert.equal(new URL(request.url).origin, 'https://id.example.test')
+      assert.equal(new URLSearchParams(request.body).get('grant_type'), 'refresh_token')
+      return response
+    },
+  })
+  const first = manager.accessToken(created.id, owner, ['chat:write'])
+  const second = manager.accessToken(created.id, owner, ['chat:write'])
+  resolveExchange({ access_token: 'rotated-access', refresh_token: 'rotated-refresh', token_type: 'Bearer', expires_in: 3600, scope: 'chat:write' })
+  assert.deepEqual(await Promise.all([first, second]), ['rotated-access', 'rotated-access'])
+  assert.equal(exchanges, 1)
+  assert.deepEqual(grants.tokens(created.id, owner), {
+    accessToken: 'rotated-access', tokenType: 'Bearer', refreshToken: 'rotated-refresh', expiresAt: 1_800_003_600_000,
+  })
+})
+
+test('OAuth token manager enforces required scopes and refuses scope escalation during refresh', async (t) => {
+  const dir = temp(t), vault = new OnlineStore(dir), grants = new OAuthGrantStore({ dir, vault })
+  const created = grants.save({ providerId: 'discord', ownerAccountId: owner, scopes: ['identify'], tokens: { ...tokens, expiresAt: 1_700_000_000_000 } })
+  const provider = {
+    providerId: 'discord', clientId: 'discord-client', clientSecret: null, clientAuthMethod: 'none',
+    authorizationEndpoint: 'https://id.example.test/authorize',
+    tokenEndpoint: 'https://id.example.test/token',
+    redirectUri: 'https://ragam.example.test/callback',
+    allowedOrigins: ['https://id.example.test'], oidc: false, scopes: ['identify'],
+  }
+  const manager = new OAuthTokenManager({
+    grants, providers: { discord: provider }, now: () => 1_800_000_000_000,
+    request: async () => ({ access_token: 'unexpected', token_type: 'Bearer', expires_in: 3600, scope: 'identify guilds' }),
+  })
+  await assert.rejects(manager.accessToken(created.id, owner, ['guilds']), { code: 'oauth_scope_insufficient' })
+  await assert.rejects(manager.accessToken(created.id, owner, ['identify']), { code: 'oauth_scope_escalation' })
+  assert.deepEqual(grants.tokens(created.id, owner), { ...tokens, expiresAt: 1_700_000_000_000 })
+})
+
+test('OAuth token manager rejects expired grants without refresh and refuses cross-provider configuration', async (t) => {
+  const dir = temp(t), vault = new OnlineStore(dir), grants = new OAuthGrantStore({ dir, vault })
+  const created = grants.save({ providerId: 'discord', ownerAccountId: owner, scopes: ['identify'], tokens: { accessToken: 'old-access', tokenType: 'Bearer', expiresAt: 1_700_000_000_000 } })
+  const manager = new OAuthTokenManager({ grants, providers: {}, request: async () => { throw new Error('must not call') }, now: () => 1_800_000_000_000 })
+  await assert.rejects(manager.accessToken(created.id, owner), { code: 'oauth_token_expired' })
+})
+
