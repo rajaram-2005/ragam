@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 45,420 source lines, 29,626 test lines
+### `services/core` — 45,442 source lines, 29,650 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -81,9 +81,9 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/accounts.mjs` | 468 | Local Core accounts, scrypt password hashes, lockouts, throttling, owner bootstrap and host-delivered reset codes |
 | `hosted/byok.mjs` | 386 | Stateless Vercel BYOK API: Supabase Auth sessions, per-user AES-GCM provider secrets, strict origin/endpoint checks, explicit request/Search consent, and provider isolation |
 | `online/oauth-grants.mjs` | 244 | Encrypted, owner-scoped OAuth grant storage, access/refresh-token rotation, expiry tracking, metadata redaction and single-flight scope-enforced refresh |
-| `online/generic-provider-oauth.mjs` | 293 | Owner-bound generic OAuth 2.0/OIDC callbacks, token exchange, per-provider account listing, refresh, isolated authentication probes and vendor revocation where explicitly supported |
+| `online/generic-provider-oauth.mjs` | 315 | Owner-bound generic OAuth 2.0/OIDC callbacks, token exchange, per-provider account listing, refresh, isolated authentication probes and vendor revocation where explicitly supported |
 | `online/provider-authorization.mjs` | 94 | Server-held OpenRouter PKCE key authorization: exact callback, one-use expiring state, browser binding, live owner-session revalidation and revision guards |
-| `online/oauth2.mjs` | 441 | Shared OAuth 2.0 code/PKCE request construction, form-encoded token lifecycle requests, pinned OIDC discovery validation and cryptographic ID-token verification primitives |
+| `online/oauth2.mjs` | 473 | Shared OAuth 2.0 code/PKCE request construction, form-encoded token lifecycle requests, pinned OIDC discovery validation and cryptographic ID-token verification primitives |
 | `online/provider-verification.mjs` | 47 | Finite credential/endpoint/discovery/inference stage reports, normalized failures and sanitized usage snapshots |
 | `providers/provider-oauth-adapters.mjs` | 126 | Explicit OAuth/OIDC protocol and special-acquisition capability matrix for the eleven requested identity providers; fixture-only qualification claims |
 | `providers/auth-manifest.mjs` | 88 | Authentication extension derived from catalogue/wire metadata, classified setup instructions and the specifically qualified browser contract |
