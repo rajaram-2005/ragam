@@ -220,6 +220,7 @@ export function validateOAuthTokenResponse(value, { scopeResponseSeparator = ' '
     invalid('oauth_invalid_token_response', 'OAuth provider returned an invalid token lifetime.', 502)
   }
   if (value.refresh_token_expires_in !== undefined && (!Number.isSafeInteger(value.refresh_token_expires_in) || value.refresh_token_expires_in < 0 || value.refresh_token_expires_in > 31_536_000)) invalid('oauth_invalid_token_response', 'OAuth provider returned an invalid refresh-token lifetime.', 502)
+  if (value.refresh_token_expires_in !== undefined && !value.refresh_token) invalid('oauth_invalid_token_response', 'Provider returned a refresh-token lifetime without a refresh token.', 502)
   for (const key of ['refresh_token', 'id_token']) {
     if (value[key] !== undefined && (typeof value[key] !== 'string' || !value[key] || value[key].length > 32768)) {
       invalid('oauth_invalid_token_response', 'OAuth provider returned an invalid token response.', 502)
