@@ -130,7 +130,7 @@ export function validateOAuthClientConfig(config) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) invalid('oauth_invalid_configuration', 'Provider OAuth parameter overrides must be an object.')
     const result = {}
     for (const [key, item] of Object.entries(value)) {
-      if (!allowed(key) || typeof item !== 'string' || !item || item.length > 1024 || /[\\x00-\\x1f\\x7f]/.test(item)) invalid('oauth_invalid_configuration', 'Provider OAuth parameter override is invalid.')
+      if (!allowed(key) || typeof item !== 'string' || !item || item.length > 1024 || /[\x00-\x1f\x7f]/.test(item)) invalid('oauth_invalid_configuration', 'Provider OAuth parameter override is invalid.')
       result[key] = item
     }
     return Object.freeze(result)
@@ -486,7 +486,7 @@ export function validateCloudflareAccessJWT(token, { issuer, audience, jwks, now
   if (claims.type !== 'app' || typeof claims.sub !== 'string' || !claims.sub || claims.sub.length > 512) {
     invalid('cloudflare_access_invalid_identity', 'Cloudflare Access assertion is not a user application assertion.', 401)
   }
-  if (typeof claims.email !== 'string' || !claims.email.trim() || claims.email.length > 320 || /[\\x00-\\x1f\\x7f]/.test(claims.email)) {
+  if (typeof claims.email !== 'string' || !claims.email.trim() || claims.email.length > 320 || /[\x00-\x1f\x7f]/.test(claims.email)) {
     invalid('cloudflare_access_invalid_identity', 'Cloudflare Access assertion has no valid user email.', 401)
   }
   return Object.freeze({
