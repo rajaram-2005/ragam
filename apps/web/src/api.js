@@ -90,6 +90,9 @@ export const api = {
   saveProvider: (kind, body) => request('PUT', `/api/providers/${encodeURIComponent(kind)}`, body),
   testProvider: (kind) => request('POST', `/api/providers/${encodeURIComponent(kind)}/test`, {}),
   providerHardware: (kind) => request('GET', `/api/providers/${encodeURIComponent(kind)}/hardware`),
+  startProviderOAuth: (providerId, body) => request('POST', `/api/providers/${encodeURIComponent(providerId)}/oauth/start`, body),
+  acquireProviderAuth: (providerId, body) => request('POST', `/api/providers/${encodeURIComponent(providerId)}/auth/cli`, body),
+  providerAuthTest: (connectionId) => request('POST', `/api/providers/${encodeURIComponent(connectionId)}/auth/test`, {}),
   removeProvider: (kind) => request('DELETE', `/api/providers/${encodeURIComponent(kind)}`, {}),
   activateProvider: (id) => request('PUT', '/api/providers/active', { id }),
   // Klyvaron tiers are model-independent resource profiles; external providers are selected separately.
