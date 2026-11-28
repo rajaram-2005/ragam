@@ -799,8 +799,8 @@ export class OnlineApp {
       scopes, baseUrl, redirectUri: new URL('/api/provider-auth/callback', publicUrl.origin).toString(),
       trustedIssuerHosts: hosts('TRUSTED_ISSUER_HOSTS'),
       trustedEndpointHosts: hosts('TRUSTED_ENDPOINT_HOSTS'),
-      resourceProbeUrl: env('RESOURCE_PROBE_URL') || null,
-      resourceHosts: hosts('RESOURCE_HOSTS') ?? [],
+      resourceProbeUrl: env('RESOURCE_PROBE_URL') || (provider.id === 'azure-openai' ? `${baseUrl}/openai/v1/models` : null),
+      resourceHosts: hosts('RESOURCE_HOSTS') ?? [new URL(baseUrl).hostname],
     })
   }
 
@@ -1465,7 +1465,10 @@ export class OnlineApp {
             const auth = this.store.oauthCredentials(connectionId)
             const settings = this.providerOAuthSettings(config.providerId)
             report = await probeOAuthConnection({
-              metadata: { userinfo_endpoint: auth.userinfoEndpoint },
+              // Azure OpenAI's access token is issued for Cognitive Services, not Microsoft Graph.
+              // Its safe GET models endpoint is the independent resource probe; do not send that
+              // token to the OIDC userinfo endpoint with a different audience.
+              metadata: {},
               accessToken: auth.accessToken,
               resourceProbeUrl: settings.resourceProbeUrl,
               allowedResourceHosts: settings.resourceHosts,
