@@ -31,14 +31,17 @@ export default function ProviderConnectionCenter({ account, onClose, onChanged, 
   const owner = account?.role === 'owner'
   const dialog = useRef(null), credentialForm = useRef(null), detailTitle = useRef(null)
   const [catalog, setCatalog] = useState(loaded), [saved, setSaved] = useState(loadedState)
+  const initialRecord = (loadedState?.connections ?? []).find((entry) => entry.id === initialProviderId)
+    ?? (loadedState?.connections ?? []).find((entry) => entry.id.startsWith(`${initialProviderId}--acct-`))
+    ?? null
   const [filters, setFilters] = useState({ search: '', category: '', authentication: '', status: '' })
   const [selectedId, setSelectedId] = useState(initialProviderId), [busy, setBusy] = useState(false)
   const [error, setError] = useState(null), [notice, setNotice] = useState('')
   const [url, setUrl] = useState(''), [timeoutMs, setTimeoutMs] = useState(30000)
   const [accountId, setAccountId] = useState(''), [model, setModel] = useState(''), [consent, setConsent] = useState(false)
-  const [selectedAccountId, setSelectedAccountId] = useState(null), [addingAccount, setAddingAccount] = useState(false)
+  const [selectedAccountId, setSelectedAccountId] = useState(initialRecord?.id ?? null), [addingAccount, setAddingAccount] = useState(false)
   const [accountLabel, setAccountLabel] = useState('Additional account'), [scopes, setScopes] = useState('')
-  const [authMode, setAuthMode] = useState('credential'), [projectId, setProjectId] = useState(''), [location, setLocation] = useState('us-central1'), [tenantId, setTenantId] = useState('')
+  const [authMode, setAuthMode] = useState(initialRecord?.authMode ?? 'credential'), [projectId, setProjectId] = useState(initialRecord?.options?.projectId ?? ''), [location, setLocation] = useState(initialRecord?.options?.location ?? 'us-central1'), [tenantId, setTenantId] = useState(initialRecord?.options?.tenantId ?? '')
   const providers = catalog?.providers ?? []
   const selected = providers.find((entry) => entry.id === selectedId)
   const accountConnections = selected ? (saved?.connections ?? []).filter((entry) => entry.id === selected.id || entry.id.startsWith(`${selected.id}--acct-`)) : []
