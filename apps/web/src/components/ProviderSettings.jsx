@@ -232,7 +232,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
                             return result
                           })
                         }}>Revoke all Entra sessions</Button>
-                      : <Button color="danger" disabled={authBusy} onClick={() => {
+                      : <Button variant="danger" disabled={authBusy} onClick={() => {
                           if (!window.confirm(`Remove the ${entry.id} authorization? The server will attempt only the configured vendor revocation contract; otherwise it removes the local encrypted grant.`)) return
                           runAuthAction(async () => {
                             const result = await api.revokeProviderOAuth(entry.id, grant.id)
@@ -272,8 +272,27 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
           }}>Check Entra Azure CLI</Button>
         </div>
         {cloudIdentity.github ? <p className="small">GitHub App: {cloudIdentity.github.configured ? `configured · ${cloudIdentity.github.allowedInstallations} allowlisted installations` : 'not configured on Core'}; token returned to browser: no.</p> : <p className="small">GitHub App status is checked by the Core server when the panel opens.</p>}
+        {cloudIdentity.github?.lastProbe ? <p className="small">Last GitHub App probe: installation {cloudIdentity.github.lastProbe.installationId}, {cloudIdentity.github.lastProbe.authenticated ? 'authenticated' : 'not authenticated'}, {cloudIdentity.github.lastProbe.repositoryCount ?? 0} repositories visible. No installation token was returned.</p> : null}
         {cloudIdentity.google ? <p className="small">Google ADC last checked: {cloudIdentity.google.checkedAt ?? cloudIdentity.google.source}; status is credential-source evidence only.</p> : null}
         {cloudIdentity.entra ? <p className="small">Entra CLI last checked: {cloudIdentity.entra.checkedAt ?? cloudIdentity.entra.source}; status is credential-source evidence only.</p> : null}
+        <Field label="GitHub App installation ID" hint="Enter an installation ID that the operator has explicitly allowlisted in AETHERIS_GITHUB_APP on the Core host. This never accepts a private key or token.">
+          <input className="input" inputMode="numeric" pattern="[1-9][0-9]{0,19}" value={githubInstallationId} onChange={(e) => setGithubInstallationId(e.target.value)} disabled={authBusy} />
+        </Field>
+        <div className="row">
+          <Button busy={authBusy} disabled={authBusy || !/^[1-9][0-9]{0,19}$/.test(githubInstallationId)} onClick={async () => {
+            setAuthBusy(true); setAuthError(null); setAuthNotice('')
+            try {
+              const result = await api.githubAppProbe(githubInstallationId)
+              setCloudIdentity((current) => ({ ...current, github: { ...(current.github ?? {}), lastProbe: result } }))
+              setAuthNotice(`GitHub App installation ${result.installationId} probe: ${result.authenticated ? 'authenticated' : 'not authenticated'}. No installation token was returned.`)
+            } catch (error) { setAuthError(error) } finally { setAuthBusy(false) }
+          }}>Test installation</Button>
+          <Button variant="danger" disabled={authBusy || !/^[1-9][0-9]{0,19}$/.test(githubInstallationId)} onClick={() => {
+            if (!window.confirm('Revoke cached installation tokens for this allowlisted GitHub App installation? This does not uninstall the App or revoke user OAuth grants.')) return
+            setAuthBusy(true); setAuthError(null); setAuthNotice('')
+            api.githubAppRevokeTokens(githubInstallationId).then((result) => setAuthNotice(`GitHub App installation token revocation completed: ${result.revoked} token(s) revoked.`)).catch(setAuthError).finally(() => setAuthBusy(false))
+          }}>Revoke cached tokens</Button>
+        </div>
       </div>
     </section> : null}
     <form onSubmit={async (e) => { e.preventDefault(); if (await act(() => api.saveProvider(kind, { baseUrl: url, ...(key ? { apiKey: key } : {}), ...(kind === 'fireworks' ? { options: { accountId: addAccountId } } : {}) }))) setNotice('Connection saved. Test it to fetch models; no prompt is sent by that test.') }}>
@@ -388,7 +407,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
         <Field label="API base URL" hint={`${nextAdd.hint ?? 'Including /v1 if the endpoint needs it.'} Must be public HTTPS unless the operator trusts this exact origin.`}>
           <input className="input" type="url" required value={addUrl} placeholder={nextAdd.placeholder ?? 'https://api.example.com/v1'} onChange={(e) => setAddUrl(e.target.value)} disabled={busy || !owner} />
         </Field>
-        {nextAddHasAccounts ? <Field label="Granted scopes (optional)" hint="Space- or comma-separated scope labels. Only accepted normalized scopes are stored; this does not request new vendor permissions.">
+        {nextAddHasAccounts ? <Field label="Account metadata scopes (optional)" hint="Space- or comma-separated metadata labels for this credential. They do not request, grant or expand permissions at the provider.">
           <input className="input" type="text" value={addScopes} onChange={(e) => setAddScopes(e.target.value)} disabled={busy || !owner} />
         </Field> : null}
         {nextAddKind === 'fireworks' ? <Field label="Fireworks account ID" hint="Required for the account-scoped model catalogue. This is configuration metadata, not a credential.">
