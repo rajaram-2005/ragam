@@ -33,7 +33,7 @@ async function fixture(t, options = {}) {
   const create = () => new OnlineApp({ dataDir: dir, trustedOrigins: options.trustedOrigins ?? [f.gatewayUrl], timeoutMs: options.timeoutMs ?? 2000, ...(options.providerAuthFetch ? { providerAuthFetch: options.providerAuthFetch } : {}), ...(options.providerAuthResolveHost ? { providerAuthResolveHost: options.providerAuthResolveHost } : {}), ...(options.providerAuthRunCommand ? { providerAuthRunCommand: options.providerAuthRunCommand } : {}) })
   f.app = create(); const server = f.app.server(); f.url = await listen(server)
   f.request = async (method, path, body, opts = {}) => {
-    const response = await fetch(f.url + path, { method, headers: { cookie: opts.cookie ?? f.cookie ?? '', ...(body ? { 'content-type': 'application/json', 'x-aetheris-request': '1' } : {}), ...opts.headers }, ...(body ? { body: JSON.stringify(body) } : {}) })
+    const response = await fetch(f.url + path, { method, redirect: opts.redirect ?? 'follow', headers: { cookie: opts.cookie ?? f.cookie ?? '', ...(body ? { 'content-type': 'application/json', 'x-aetheris-request': '1' } : {}), ...opts.headers }, ...(body ? { body: JSON.stringify(body) } : {}) })
     const text = await response.text(); let data; try { data = JSON.parse(text) } catch { data = text }
     return { status: response.status, data, headers: response.headers }
   }
@@ -782,10 +782,12 @@ test('Azure OpenAI Entra OIDC links an account, probes identity and removes loca
   assert.equal(authUrl.searchParams.get('code_challenge_method'), 'S256')
   assert.equal(started.data.connectionId, 'azure-openai-personal')
 
-  const callback = await f.request('GET', '/api/provider-auth/callback?code=synthetic-auth-code&state=' + encodeURIComponent(authUrl.searchParams.get('state')))
-  assert.equal(callback.status, 200, JSON.stringify(callback.data))
-  assert.equal(callback.data.connected, true)
-  assert.equal(callback.data.connectionId, 'azure-openai-personal')
+  const bindingCookie = started.headers.get('set-cookie')?.split(';')[0]
+  assert.match(bindingCookie ?? '', /^aetheris_oauth_binding=[A-Za-z0-9_-]+$/)
+  const callback = await f.request('GET', '/api/provider-auth/callback?code=synthetic-auth-code&state=' + encodeURIComponent(authUrl.searchParams.get('state')), undefined, { cookie: `${f.cookie}; ${bindingCookie}`, redirect: 'manual' })
+  assert.equal(callback.status, 303, JSON.stringify(callback.data))
+  assert.match(callback.headers.get('location') ?? '', /^https:\/\/aetheris\.example\.test\//)
+  assert.equal(callback.headers.get('set-cookie')?.includes('Max-Age=0'), true)
   const privateAuth = f.app.store.oauthCredentials('azure-openai-personal')
   assert.equal(privateAuth.accessToken, 'synthetic-azure-openai-access-token')
   assert.equal(privateAuth.refreshToken, 'synthetic-azure-openai-refresh-token')
