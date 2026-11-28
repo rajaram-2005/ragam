@@ -71,7 +71,7 @@ test('GitHub App environment configuration is strict and converts escaped PEM ne
   const pem = '-----BEGIN PRIVATE KEY-----\\nfixture\\n-----END PRIVATE KEY-----'
   const parsed = parseGitHubAppConfig(JSON.stringify({ appId: 123456, privateKey: pem, installationIds: [987, 654, 987] }))
   assert.equal(parsed.appId, '123456')
-  assert.equal(parsed.privateKey, '-----BEGIN PRIVATE KEY-----\nfixture\n-----END PRIVATE KEY-----')
+  assert.equal(parsed.privateKey, pem.replace(/\\n/g, '\n'))
   assert.deepEqual(parsed.installationIds, [987, 654])
   assert.equal(parseGitHubAppConfig(''), null)
   assert.throws(() => parseGitHubAppConfig('not-json'), /valid JSON object/)
