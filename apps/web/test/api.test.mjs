@@ -547,6 +547,9 @@ function servedByOnlineRouter(path, router) {
   // ids are the catalogue plus named custom endpoints. The router declares the prefix it serves,
   // and the id shape is asserted by the core's own tests.
   if (parts[1] === 'providers' && router.includes("'/api/providers/'")) return true
+  // OAuth, Entra SSO and GitHub App identities are owner-bound route families whose
+  // provider/grant IDs are captured by regular expressions rather than literal paths.
+  if (parts[1] === 'provider-auth' && (router.includes('const oauthStart =') || router.includes('const githubAppProbe ='))) return true
   // Media jobs are one route family with a UUID in the path, matched by a regular expression
   // rather than a literal. The router declares the family; the id and `/content` shape are
   // exercised by services/core/test/online-image.test.mjs.
