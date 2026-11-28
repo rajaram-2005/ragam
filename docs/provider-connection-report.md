@@ -45,7 +45,7 @@ Historical base-branch test evidence elsewhere in this report is not re-attribut
 
 ## Provider identity and cloud authentication guide
 
-See [Provider OAuth, cloud identity and authentication deployment](provider-identity-and-cloud-auth.md) for callback setup, Core-host identity modes, the optional Compose overlay and evidence-stage semantics.
+See [Provider OAuth, cloud identity and authentication deployment](provider-identity-and-cloud-auth.md) for callback setup, Core-host identity modes, the optional Compose overlay and evidence-stage semantics. The default deployment path remains `docker compose up`; identity and cloud credential sources are enabled only by explicitly including the overlay.
 
 ## Implementation
 
