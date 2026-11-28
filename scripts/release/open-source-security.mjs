@@ -1737,10 +1737,11 @@ function validateNativeZAPHtml(path) {
 }
 
 export function zapTargetHealthPassed(result) {
-  return result?.exitCode === 0
-    && result?.errorCode == null
-    && result?.signal == null
-    && String(result?.stdout ?? '').trim() === '200'
+  if (result?.exitCode !== 0 || result?.errorCode != null || result?.signal != null) return false
+  const markers = String(result?.stdout ?? '').split(/\\r?\\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^RAGAM_DAST_HTTP_STATUS=\\d{3}$/.test(line))
+  return markers.length === 1 && markers[0] === 'RAGAM_DAST_HTTP_STATUS=200'
 }
 
 export function classifyZapFailure(result, zapLog = '') {
@@ -1795,7 +1796,7 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zap
       }
     }
 
-    const targetProbeCode = "import urllib.request; r=urllib.request.urlopen('http://edge:8080/healthz', timeout=8); print(r.status); r.close()"
+    const targetProbeCode = "import urllib.request; r=urllib.request.urlopen('http://edge:8080/healthz', timeout=8); print('RAGAM_DAST_HTTP_STATUS=' + str(r.status), flush=True); r.close()"
     const targetProbe = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'python3', '-c', targetProbeCode], {
       env, timeout: 20_000, maxBuffer: 2 * 1024 * 1024,
     })
