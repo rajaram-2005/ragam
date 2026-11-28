@@ -194,6 +194,7 @@ test('production and isolated Core/Web containers preserve non-root and read-onl
     for (const relativePath of [
       'Dockerfile.core',
       'Dockerfile.web',
+      'deploy/Web.nginx.conf',
       'compose.yaml',
       'security/dast/compose.yaml',
       'security/dast/nginx.conf',
