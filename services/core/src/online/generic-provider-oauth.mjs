@@ -356,12 +356,14 @@ export class GenericProviderOAuth {
   async probe(providerId, grantId, ownerAccountId) {
     const client = this.client(providerId)
     const profile = providerOAuthProfile(providerId)
-    if (!client.probeUrl) reject('oauth_probe_not_configured', 'Configure an operator-approved identity probe URL for this provider.', 409)
     if (profile.probeKind === 'cloudflare_access_jwt') reject('oauth_probe_adapter_required', 'Cloudflare Access JWT validation uses its dedicated adapter, not a bearer user-info probe.', 409)
+    const discovery = !client.probeUrl && client.oidc ? await this.#discover(client) : null
+    const probeUrl = client.probeUrl ?? discovery?.metadata.userinfoEndpoint
+    if (!probeUrl) reject('oauth_probe_not_configured', 'The provider has no approved identity probe or OIDC user-info endpoint.', 409)
     const token = await this.accessToken(providerId, grantId, ownerAccountId, client.probeScopes)
     const slackProbe = profile.probeKind === 'slack_auth'
     const result = await this.#request(client, {
-      url: client.probeUrl,
+      url: probeUrl,
       method: client.probeMethod,
       ...(slackProbe
         ? { body: new URLSearchParams({ token }).toString(), contentType: 'application/x-www-form-urlencoded' }
