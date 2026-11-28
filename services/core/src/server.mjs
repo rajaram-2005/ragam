@@ -92,7 +92,9 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
     providerPublicOrigin: env.AETHERIS_PROVIDER_PUBLIC_ORIGIN?.trim() || null,
     providerOAuthClients,
     githubApp,
+    googleADCEnabled: env.AETHERIS_GOOGLE_ADC_ENABLED === 'true',
     googleADCOptions: { binary: env.AETHERIS_GCLOUD_BIN?.trim() || 'gcloud' },
+    entraInferenceEnabled: env.AETHERIS_ENTRA_INFERENCE_ENABLED === 'true',
     entraAzureCLIOptions: { binary: env.AETHERIS_AZURE_CLI_BIN?.trim() || 'az' },
     cloudflareAccess: {
       teamDomain: env.AETHERIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN?.trim() || null,

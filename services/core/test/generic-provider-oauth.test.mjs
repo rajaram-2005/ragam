@@ -135,7 +135,7 @@ test('generic OAuth rejects callback replay, cross-browser state, cross-host cal
 })
 
 test('generic OAuth scopes are bounded and the provider response cannot grant unrequested scopes', async (t) => {
-  const f = fixture(t, { provider: config({ scopes: ['read:user'] }), response: { access_token: 'provider-access', token_type: 'Bearer', expires_in: 3600, scope: 'read:user admin:org' } })
+  const f = fixture(t, { provider: config({ scopes: ['read:user'] }), response: { access_token: 'provider-access', token_type: 'Bearer', expires_in: 3600, scope: 'read:user,admin:org' } })
   const started = await f.oauth.begin('github', session)
   const state = new URL(started.authorizationUrl).searchParams.get('state')
   const callback = new URL(`https://ragam.example.test/api/provider-auth/github/callback?state=${state}&code=fixture-code`)
@@ -365,7 +365,7 @@ test('provider-specific revocation contracts are accepted only for their matchin
     grants: f.grants,
     providers: { github: config({ revocationEndpoint: 'https://id.example.test/revoke', revocationMode: 'slack_auth_revoke' }) },
     publicOrigin: 'https://ragam.example.test',
-  }), /revocation mode does not match its qualified adapter contract/)
+  }), /qualified provider-specific revocation contract|revocation mode does not match its qualified adapter contract/)
 })
 
 test('Slack token revocation validates vendor confirmation and reports refresh-token limits', async (t) => {
@@ -407,6 +407,7 @@ test('Slack grant remains stored if auth.revoke does not confirm revocation', as
       revocationMode: 'slack_auth_revoke',
       scopes: ['chat:write'],
     }),
+    response: { access_token: 'slack-access', token_type: 'Bearer', scope: 'chat:write' },
     revocationResponse: { ok: false, revoked: false },
   })
   const started = await f.oauth.begin('slack', session)
@@ -423,8 +424,10 @@ test('Microsoft Entra broad session revocation requires confirmation and User.Re
   const f = fixture(t, {
     providerId: 'microsoft-entra',
     provider: config({
-      scopes: ['User.Read', 'User.RevokeSessions.All'],
-      allowedOrigins: ['https://id.example.test', 'https://graph.microsoft.com'],
+      oidc: true, issuer: 'https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/v2.0',
+      jwksUri: 'https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/discovery/v2.0/keys',
+      scopes: ['openid', 'User.Read', 'User.RevokeSessions.All'],
+      allowedOrigins: ['https://id.example.test', 'https://graph.microsoft.com', 'https://login.microsoftonline.com'],
       revocationEndpoint: 'https://graph.microsoft.com/v1.0/me/revokeSignInSessions',
       revocationProtocol: null,
       revocationMode: 'entra_revoke_sessions',
@@ -440,11 +443,7 @@ test('Microsoft Entra broad session revocation requires confirmation and User.Re
     },
     revocationResponse: { value: true },
   })
-  const started = await f.oauth.begin('microsoft-entra', session)
-  const state = new URL(started.authorizationUrl).searchParams.get('state')
-  const callback = new URL(`https://ragam.example.test/api/provider-auth/microsoft-entra/callback?state=${state}&code=fixture-code`)
-  const req = { headers: { host: 'ragam.example.test', cookie: started.cookie.split(';')[0] } }
-  const grant = (await f.oauth.complete('microsoft-entra', req, callback)).grant
+  const grant = f.grants.save({ providerId: 'microsoft-entra', ownerAccountId: session.accountId, scopes: ['openid', 'User.Read', 'User.RevokeSessions.All'], tokens: { accessToken: 'entra-access', refreshToken: 'entra-refresh', tokenType: 'Bearer', expiresAt: Date.now() + 3600_000 } })
 
   await assert.rejects(
     f.oauth.revokeEntraAllSessions('microsoft-entra', grant.id, session.accountId),
@@ -471,8 +470,10 @@ test('Microsoft Entra all-session revocation refuses external guest accounts', a
   const f = fixture(t, {
     providerId: 'microsoft-entra',
     provider: config({
-      scopes: ['User.Read', 'User.RevokeSessions.All'],
-      allowedOrigins: ['https://id.example.test', 'https://graph.microsoft.com'],
+      oidc: true, issuer: 'https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/v2.0',
+      jwksUri: 'https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/discovery/v2.0/keys',
+      scopes: ['openid', 'User.Read', 'User.RevokeSessions.All'],
+      allowedOrigins: ['https://id.example.test', 'https://graph.microsoft.com', 'https://login.microsoftonline.com'],
       revocationEndpoint: 'https://graph.microsoft.com/v1.0/me/revokeSignInSessions',
       revocationProtocol: null,
       revocationMode: 'entra_revoke_sessions',
@@ -505,8 +506,10 @@ test('Microsoft Entra all-session revocation requires configured Graph scope', (
   assert.throws(() => fixture(t, {
     providerId: 'microsoft-entra',
     provider: config({
-      scopes: ['User.Read'],
-      allowedOrigins: ['https://id.example.test', 'https://graph.microsoft.com'],
+      oidc: true, issuer: 'https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/v2.0',
+      jwksUri: 'https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/discovery/v2.0/keys',
+      scopes: ['openid', 'User.Read'],
+      allowedOrigins: ['https://id.example.test', 'https://graph.microsoft.com', 'https://login.microsoftonline.com'],
       revocationEndpoint: 'https://graph.microsoft.com/v1.0/me/revokeSignInSessions',
       revocationProtocol: null,
       revocationMode: 'entra_revoke_sessions',

@@ -18,12 +18,13 @@ export class EntraAzureCLIAdapter {
     this.now = now
   }
 
-  async getAccessToken() {
+  async getAccessToken({ resource = 'https://graph.microsoft.com/' } = {}) {
+    if (!['https://graph.microsoft.com/', 'https://cognitiveservices.azure.com/'].includes(resource)) throw failure('entra_invalid_resource', 'Unsupported Azure token audience.', 400)
     let result
     try {
       result = await this.run(this.binary, [
         'account', 'get-access-token',
-        '--resource', 'https://graph.microsoft.com/',
+        '--resource', resource,
         '--output', 'json',
         '--only-show-errors',
       ], {
@@ -34,7 +35,7 @@ export class EntraAzureCLIAdapter {
         env: { ...process.env, AZURE_CORE_ONLY_SHOW_ERRORS: 'true', AZURE_CORE_COLLECT_TELEMETRY: 'false' },
       })
     } catch {
-      throw failure('entra_azure_cli_unavailable', 'Azure CLI could not obtain a Microsoft Graph token. Configure an Azure CLI user, service principal, workload identity, or managed identity login first.', 503)
+      throw failure('entra_azure_cli_unavailable', 'Azure CLI could not obtain a token for the approved resource. Configure an Azure CLI user, service principal, workload identity, or managed identity login first.', 503)
     }
     const stdout = typeof result === 'string' ? result : result?.stdout
     let parsed

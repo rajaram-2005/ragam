@@ -46,7 +46,7 @@ test('Entra Azure CLI invokes the safe Graph token command and returns metadata 
 
 test('Entra Azure CLI keeps the bearer token internal and exposes only safe token metadata', async () => {
   const adapter = new EntraAzureCLIAdapter({ now: () => NOW, run: async () => ({ stdout: JSON.stringify(response()) }) })
-  assert.equal(await adapter.getAccessToken(), TOKEN)
+  assert.deepEqual(await adapter.getAccessToken(), { accessToken: TOKEN, expiresAt: NOW + 3600_000, tenant: TENANT })
 })
 
 test('Entra Azure CLI rejects invalid JSON, weak tokens and invalid expiry without exposing CLI output', async () => {
@@ -86,5 +86,5 @@ test('Entra Azure CLI accepts the expiresOn date-string compatibility field', as
     }) }),
   })
   const token = await adapter.getAccessToken()
-  assert.equal(token, TOKEN)
+  assert.deepEqual(token, { accessToken: TOKEN, expiresAt: NOW + 30 * 60_000, tenant: TENANT })
 })

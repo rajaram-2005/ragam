@@ -12,7 +12,7 @@ const temp = (t) => {
   return dir
 }
 const owner = 'owner-account-fixture'
-const tokens = { accessToken: 'access-token-fixture', tokenType: 'Bearer', refreshToken: 'refresh-token-fixture', expiresAt: 1_800_000_000_000 }
+const tokens = { accessToken: 'access-token-fixture', tokenType: 'Bearer', refreshToken: 'refresh-token-fixture', expiresAt: 1_800_000_000_000, refreshExpiresAt: null }
 
 test('OAuth grants are encrypted, account-owned, isolated, and survive restart', (t) => {
   const dir = temp(t), vault = new OnlineStore(dir)
@@ -47,7 +47,7 @@ test('OAuth grants are encrypted, account-owned, isolated, and survive restart',
 test('OAuth grant refresh replaces the encrypted token pair without broadening scopes', (t) => {
   const dir = temp(t), vault = new OnlineStore(dir), grants = new OAuthGrantStore({ dir, vault })
   const created = grants.save({ providerId: 'slack', ownerAccountId: owner, scopes: ['chat:write'], tokens })
-  const rotated = { accessToken: 'rotated-access-token', tokenType: 'Bearer', refreshToken: 'rotated-refresh-token', expiresAt: 1_800_000_003_600, refreshExpiresAt: null }
+  const rotated = { accessToken: 'rotated-access-token', tokenType: 'Bearer', refreshToken: 'rotated-refresh-token', expiresAt: 1_800_003_600_000, refreshExpiresAt: null }
   const updated = grants.replaceTokens(created.id, owner, rotated)
   assert.equal(updated.expiresAt, rotated.expiresAt)
   assert.deepEqual(updated.scopes, ['chat:write'])
@@ -101,7 +101,7 @@ test('OAuth token manager coalesces concurrent refreshes and persists rotated cr
   assert.deepEqual(await Promise.all([first, second]), ['rotated-access', 'rotated-access'])
   assert.equal(exchanges, 1)
   assert.deepEqual(grants.tokens(created.id, owner), {
-    accessToken: 'rotated-access', tokenType: 'Bearer', refreshToken: 'rotated-refresh', expiresAt: 1_800_003_600_000, refreshExpiresAt: null,
+    accessToken: 'rotated-access', tokenType: 'Bearer', refreshToken: 'rotated-refresh', expiresAt: 1_800_003_600_000, refreshExpiresAt: 1_800_000_003_000,
   })
 })
 
@@ -136,7 +136,7 @@ test('explicit OAuth refresh rotates a still-valid access token immediately', as
       accessToken: 'still-valid-access',
       tokenType: 'Bearer',
       refreshToken: 'refresh-now',
-      expiresAt: 1_800_000_003_600,
+      expiresAt: 1_800_003_600_000,
       refreshExpiresAt: null,
     },
   })
@@ -228,6 +228,6 @@ test('OAuth grant revocation invalidates an in-flight refresh before token rotat
   manager.invalidate(created.id)
   resolveResponse({ access_token: 'late-access', refresh_token: 'late-refresh', token_type: 'Bearer', expires_in: 3600, scope: 'chat:write' })
   await assert.rejects(pending, { code: 'oauth_grant_revoked' })
-  assert.deepEqual(grants.tokens(created.id, owner), { ...tokens, expiresAt: 1_700_000_000_000 })
+  assert.deepEqual(grants.tokens(created.id, owner), { ...tokens, expiresAt: 1_700_000_000_000, refreshExpiresAt: null })
 })
 

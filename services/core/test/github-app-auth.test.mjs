@@ -50,7 +50,7 @@ test('GitHub App installation tokens are restricted, cached per owner and never 
   assert.deepEqual(probe, { installationId: 987, authenticated: true, repositoryCount: 2, expiresAt: now + 3600_000, checkedAt: new Date(now).toISOString() })
   assert.equal(JSON.stringify(probe).includes('github-installation-token'), false)
   await app.getInstallationToken(987, { ownerAccountId: 'owner-b', repositoryIds: [1, 2], permissions: { contents: 'read' } })
-  assert.equal(calls.filter((item) => item.path.endsWith('/access_tokens')).length, 2)
+  assert.equal(calls.filter((item) => item.path.endsWith('/access_tokens')).length, 3) // restricted owner-a, unfiltered probe, restricted owner-b
   await assert.rejects(app.getInstallationToken(999, { ownerAccountId: 'owner-a' }), { code: 'github_app_installation_not_allowed' })
   await assert.rejects(app.getInstallationToken(987, { ownerAccountId: 'owner-a', repositories: ['../../private'] }), { code: 'github_app_invalid_repository_filter' })
 })
@@ -120,7 +120,7 @@ test('GitHub App retains an unrevoked cached grant if the vendor revocation call
 test('GitHub App configuration parser accepts a protected PEM and requires installation allowlisting', () => {
   const pem = '-----BEGIN RSA PRIVATE KEY-----\\nfixture\\n-----END RSA PRIVATE KEY-----'
   const parsed = parseGitHubAppConfig(JSON.stringify({ appId: 123456, privateKey: pem, installationIds: [987, 654, 987] }))
-  assert.deepEqual(parsed, { appId: '123456', privateKey: '-----BEGIN RSA PRIVATE KEY-----\\nfixture\\n-----END RSA PRIVATE KEY-----', installationIds: [987, 654] })
+  assert.deepEqual(parsed, { appId: '123456', privateKey: pem.replace(/\\n/g, '\n'), installationIds: [987, 654] })
   assert.equal(parseGitHubAppConfig(''), null)
   assert.throws(() => parseGitHubAppConfig('not-json'), /valid JSON object/)
   assert.throws(() => parseGitHubAppConfig(JSON.stringify({ appId: 123, privateKey: pem })), /installationIds/)
