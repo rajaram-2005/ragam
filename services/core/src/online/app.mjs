@@ -1361,7 +1361,7 @@ export class OnlineApp {
             tokenReturned: false,
           })
         }
-        const githubAppProbe = /^\/api\\/provider-auth\\/github-app\\/installations\\/([1-9][0-9]{0,19})\\/probe$/.exec(path)
+        const githubAppProbe = new RegExp('^/api/provider-auth/github-app/installations/([1-9][0-9]{0,19})/probe$').exec(path)
         if (req.method === 'POST' && githubAppProbe) {
           requireOwner()
           if (!this.githubAppAuth) throw failure('github_app_not_configured', 'Configure a GitHub App ID, private key and allowlisted installation IDs on the Core server.', 409)
