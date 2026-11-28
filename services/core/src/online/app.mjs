@@ -1217,7 +1217,7 @@ export class OnlineApp {
           const result = await this.providerAuthorization.complete(req, url)
           res.writeHead(303, { location: result.location, 'set-cookie': result.cookie, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); res.end(); return
         }
-        const genericOAuthCallback = /^\\/api\\/provider-auth\\/([a-z][a-z0-9-]{0,63})\\/callback$/.exec(path)
+        const genericOAuthCallback = /^\/api\/provider-auth\/([a-z][a-z0-9-]{0,63})\/callback$/.exec(path)
         if (req.method === 'GET' && genericOAuthCallback) {
           await this.throttleAuth('provider_callback', genericOAuthCallback[1], req.socket.remoteAddress, { perAddress: 60, perSource: 30, perInstallation: 60 })
           if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
@@ -1323,7 +1323,7 @@ export class OnlineApp {
           res.setHeader('set-cookie', result.cookie)
           return sendJson(res, 200, { authorizationUrl: result.authorizationUrl })
         }
-        const oauthStart = /^\\/api\\/provider-auth\\/([a-z][a-z0-9-]{0,63})\\/start$/.exec(path)
+        const oauthStart = /^\/api\/provider-auth\/([a-z][a-z0-9-]{0,63})\/start$/.exec(path)
         if (req.method === 'POST' && oauthStart) {
           requireOwner()
           if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
@@ -1331,20 +1331,20 @@ export class OnlineApp {
           res.setHeader('set-cookie', result.cookie)
           return sendJson(res, 200, { authorizationUrl: result.authorizationUrl })
         }
-        const oauthAccounts = /^\\/api\\/provider-auth\\/([a-z][a-z0-9-]{0,63})\\/accounts$/.exec(path)
+        const oauthAccounts = /^\/api\/provider-auth\/([a-z][a-z0-9-]{0,63})\/accounts$/.exec(path)
         if (req.method === 'GET' && oauthAccounts) {
           requireOwner()
           if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
           return sendJson(res, 200, { accounts: this.genericProviderOAuth.list(oauthAccounts[1], session.accountId) })
         }
-        const oauthRefresh = /^\\/api\\/provider-auth\\/([a-z][a-z0-9-]{0,63})\\/accounts\\/([0-9a-f-]{36})\\/refresh$/.exec(path)
+        const oauthRefresh = /^\/api\/provider-auth\/([a-z][a-z0-9-]{0,63})\/accounts\/([0-9a-f-]{36})\/refresh$/.exec(path)
         if (req.method === 'POST' && oauthRefresh) {
           requireOwner()
           if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
           const grant = await this.genericProviderOAuth.refresh(oauthRefresh[1], oauthRefresh[2], session.accountId)
           return sendJson(res, 200, { account: grant })
         }
-        const oauthRevoke = /^\\/api\\/provider-auth\\/([a-z][a-z0-9-]{0,63})\\/accounts\\/([0-9a-f-]{36})$/.exec(path)
+        const oauthRevoke = /^\/api\/provider-auth\/([a-z][a-z0-9-]{0,63})\/accounts\/([0-9a-f-]{36})$/.exec(path)
         if (req.method === 'DELETE' && oauthRevoke) {
           requireOwner()
           if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
