@@ -25,7 +25,7 @@ export const PROVIDER_OAUTH_PROFILES = Object.freeze([
     special: ['application_default_credentials', 'workload_identity'],
     discovery: 'google_oidc',
     probeScopes: ['openid'],
-    revocation: 'rfc7009',
+    revocation: 'google_token_endpoint',
     notes: 'Browser OAuth/OIDC is generic. Google ADC and workload identity are separate acquisition adapters.',
   }),
   profile('microsoft-entra', ['oauth2', 'oidc'], {
@@ -42,14 +42,14 @@ export const PROVIDER_OAUTH_PROFILES = Object.freeze([
     discovery: 'not_applicable',
     probeKind: 'github_user',
     probeScopes: ['read:user'],
-    revocation: 'github_app_or_oauth_api',
+    revocation: 'github_oauth_app_grant',
     notes: 'OAuth App authorization is generic. GitHub App signing and installation tokens require a distinct adapter.',
   }),
   profile('gitlab', ['oauth2', 'oidc'], {
     probeKind: 'gitlab_user',
     probeScopes: ['read_user'],
     discovery: 'gitlab_oidc',
-    revocation: 'rfc7009',
+    revocation: 'gitlab_oauth_endpoint',
     notes: 'GitLab.com and self-managed instances require an explicitly trusted instance origin.',
   }),
   profile('okta', ['oauth2', 'oidc'], {
