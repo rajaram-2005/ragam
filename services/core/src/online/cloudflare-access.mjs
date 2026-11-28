@@ -11,7 +11,7 @@ function normaliseTeamDomain(value) {
   let parsed
   try { parsed = new URL(value) } catch { throw new Error('Cloudflare Access team domain must be an HTTPS origin.') }
   if (parsed.protocol !== 'https:' || parsed.origin !== value || parsed.username || parsed.password
-      || parsed.pathname !== '/' || parsed.search || parsed.hash
+      || parsed.pathname !== '/' || parsed.port || parsed.search || parsed.hash
       || !parsed.hostname.endsWith('.cloudflareaccess.com')) {
     throw new Error('Cloudflare Access team domain must be an exact https://<team>.cloudflareaccess.com origin.')
   }
@@ -135,4 +135,6 @@ export class CloudflareAccessAuth {
       devicesRevoked: devices,
     }
   }
+
+  close() { this.jwks = null; this.jwksFetchedAt = 0; this.jwksPending = null }
 }
