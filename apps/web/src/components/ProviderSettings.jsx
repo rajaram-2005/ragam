@@ -381,7 +381,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
           ? await act(() => api.createProviderAccount(nextAddKind, {
               ...body,
               accountLabel: addAccountLabel.trim() || 'Additional account',
-              scopes: addScopes.split(/[\\s,]+/).map((scope) => scope.trim()).filter(Boolean),
+              scopes: addScopes.split(/[\s,]+/).map((scope) => scope.trim()).filter(Boolean),
             }))
           : await act(() => api.saveProvider(nextAddKind, body))
         if (result) {
