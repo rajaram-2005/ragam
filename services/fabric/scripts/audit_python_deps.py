@@ -254,8 +254,9 @@ def main(argv: list[str]) -> int:
 
     print(f"\n{len(findings)} finding(s):")
     for item in findings:
-        print(f"  {item['severity'] or 'unknown':9} {item['package']} {item['installed']}")
-        print(f"            {item['ghsa']}" + (f" / {item['cve']}" if item["cve"] else ""))
+        print(f"  {item['severity'] or 'unknown':9} {item['package']} {item['installed']} [{item.get('kind', 'advisory')}]")
+        if item.get("ghsa") or item.get("cve"):
+            print(f"            {item['ghsa'] or ''}" + (f" / {item['cve']}" if item["cve"] else ""))
         print(f"            affects {item['range']}")
         if item["fixed"]:
             print(f"            fixed in {item['fixed']}")
