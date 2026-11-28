@@ -793,10 +793,10 @@ export class OnlineApp {
     if (publicUrl.protocol !== 'https:' || publicUrl.username || publicUrl.password || publicUrl.search || publicUrl.hash) {
       throw failure('oauth_public_url_invalid', 'AETHERIS_PUBLIC_URL must be a clean HTTPS URL.', 503)
     }
-    const scopes = scopeSetting.split(/[\\s,]+/).filter(Boolean)
+    const scopes = scopeSetting.split(/[\s,]+/).filter(Boolean)
     if (!scopes.length || scopes.length > 128) throw failure('oauth_scopes_not_configured', 'Configure the allowed OAuth scopes as a space- or comma-separated list.', 503)
     const baseUrl = gatewayUrl(apiBaseUrl, this.gateway.trustedOrigins)
-    const hosts = (name) => env(name) ? env(name).split(/[\\s,]+/).filter(Boolean) : undefined
+    const hosts = (name) => env(name) ? env(name).split(/[\s,]+/).filter(Boolean) : undefined
     const resourceProbeUrls = hosts('RESOURCE_PROBE_URLS')
       ?? (env('RESOURCE_PROBE_URL') ? [env('RESOURCE_PROBE_URL')] : (provider.id === 'azure-openai' ? [`${baseUrl}/openai/v1/models`] : []))
     const userinfoProbeUrl = env('USERINFO_PROBE_URL') || null
