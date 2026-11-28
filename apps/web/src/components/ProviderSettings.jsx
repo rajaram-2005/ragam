@@ -194,6 +194,12 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
       window.location.assign(started.authorizationUrl)
     } catch (e) { setError(e); setBusy(false) }
   }
+  const qualifyLive = async () => {
+    const approved = window.confirm('This sends one short, fixed prompt to the selected provider and may incur API charges. No chat history, files, memory or tools are included. Continue?')
+    if (!approved) return
+    const report = await act(() => api.qualifyProvider(kind, { runInference: true, confirmProviderCharges: true }))
+    if (report) setNotice(`Live qualification ${report.inference?.passed ? 'passed' : 'did not pass'} for ${report.providerId}. Model catalogue: ${report.modelCatalogue?.modelCount ?? 0}. Inference executed: ${Boolean(report.inference?.executed)}.`)
+  }
   const testAuth = async () => {
     const report = await act(() => api.providerAuthTest(kind))
     if (report) setNotice(`Authentication probe: ${report.qualified ? 'passed' : 'inconclusive'}. ${report.results.map((item) => `${item.probe}: ${item.authenticated ? 'authenticated' : item.skipped ?? 'not authenticated'}`).join('; ')}. No inference request was sent.`)
@@ -279,6 +285,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
           if (kind === 'comfyui') await inspectComfyHardware(kind)
         }
       }}>Test connection &amp; refresh models</Button>
+      <Button disabled={busy || !owner || !saved?.configured} onClick={qualifyLive}>Live inference qualification (may cost)</Button>
       <Button variant="danger" disabled={busy || !owner || !saved} onClick={async () => { if (window.confirm('Remove the connection and any stored key? Your conversations are kept.')) { if (await act(() => api.removeProvider(kind))) setNotice('Connection and stored credential removed.') } }}>Remove connection</Button>
     </div>
     {runtime.wire === 'comfyui_images' ? <section className="provider-hardware" aria-label="ComfyUI hardware report">
