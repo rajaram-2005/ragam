@@ -1,0 +1,184 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createSign, generateKeyPairSync } from 'node:crypto'
+import {
+  createOAuthRefreshRequest,
+  createOAuthRevocationRequest,
+  createOAuthTokenRequest,
+  createOAuthTransaction,
+  normalizeOAuthScopes,
+  validateOAuthClientConfig,
+  validateOAuthTokenResponse,
+  validateOIDCDiscovery,
+  validateOIDCIDToken,
+} from '../src/online/oauth2.mjs'
+
+const origins = ['https://id.example.test', 'https://keys.example.test']
+const config = (patch = {}) => ({
+  providerId: 'test-idp',
+  clientId: 'client-123',
+  clientSecret: 'secret-456',
+  clientAuthMethod: 'client_secret_basic',
+  authorizationEndpoint: 'https://id.example.test/oauth/authorize',
+  tokenEndpoint: 'https://id.example.test/oauth/token',
+  redirectUri: 'https://ragam.example.test/api/provider-auth/test-idp/callback',
+  issuer: 'https://id.example.test',
+  jwksUri: 'https://keys.example.test/jwks',
+  revocationEndpoint: 'https://id.example.test/oauth/revoke',
+  allowedOrigins: origins,
+  oidc: true,
+  scopes: ['openid', 'profile', 'email'],
+  ...patch,
+})
+const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
+function signedIdToken(privateKey, claims, header = { alg: 'RS256', kid: 'test-key', typ: 'JWT' }) {
+  const input = `${encode(header)}.${encode(claims)}`
+  const signer = createSign('RSA-SHA256')
+  signer.update(input)
+  signer.end()
+  return `${input}.${signer.sign(privateKey).toString('base64url')}`
+}
+const testTime = 1_800_000_000_000
+
+test('OAuth configuration requires explicit HTTPS origins and valid OIDC settings', () => {
+  const parsed = validateOAuthClientConfig(config())
+  assert.equal(parsed.providerId, 'test-idp')
+  assert.deepEqual(parsed.scopes, ['email', 'openid', 'profile'])
+  assert.throws(() => validateOAuthClientConfig(config({ allowedOrigins: [] })), { code: 'oauth_invalid_configuration' })
+  assert.throws(() => validateOAuthClientConfig(config({ tokenEndpoint: 'http://id.example.test/token' })), { code: 'oauth_invalid_configuration' })
+  assert.throws(() => validateOAuthClientConfig(config({ tokenEndpoint: 'https://attacker.example/token' })), { code: 'oauth_endpoint_not_allowed' })
+  assert.throws(() => validateOAuthClientConfig(config({ oidc: true, scopes: ['profile'] })), { code: 'oauth_invalid_scopes' })
+  assert.throws(() => validateOAuthClientConfig(config({ providerId: '../admin' })), { code: 'oauth_invalid_configuration' })
+  assert.throws(() => validateOAuthClientConfig(config({ clientAuthMethod: 'none' })), { code: 'oauth_invalid_configuration' })
+})
+
+test('scope normalization is exact, sorted, unique and rejects malformed values', () => {
+  assert.deepEqual(normalizeOAuthScopes(['profile', 'openid', 'profile']), ['openid', 'profile'])
+  assert.throws(() => normalizeOAuthScopes(['profile admin']), { code: 'oauth_invalid_scopes' })
+  assert.throws(() => normalizeOAuthScopes(['bad\u0000scope']), { code: 'oauth_invalid_scopes' })
+  assert.throws(() => normalizeOAuthScopes(Array.from({ length: 65 }, (_, i) => `scope-${i}`)), { code: 'oauth_invalid_scopes' })
+})
+
+test('authorization transaction uses code flow, PKCE S256, state and OIDC nonce', () => {
+  const client = config()
+  const transaction = createOAuthTransaction(client, {
+    state: 's'.repeat(43),
+    verifier: 'v'.repeat(64),
+    nonce: 'n'.repeat(43),
+  })
+  const url = new URL(transaction.authorizationUrl)
+  assert.equal(url.searchParams.get('response_type'), 'code')
+  assert.equal(url.searchParams.get('client_id'), client.clientId)
+  assert.equal(url.searchParams.get('redirect_uri'), client.redirectUri)
+  assert.equal(url.searchParams.get('scope'), 'email openid profile')
+  assert.equal(url.searchParams.get('state'), 's'.repeat(43))
+  assert.equal(url.searchParams.get('code_challenge_method'), 'S256')
+  assert.equal(url.searchParams.get('code_challenge'), Buffer.from(requireHash('v'.repeat(64))).toString('base64url'))
+  assert.equal(url.searchParams.get('nonce'), 'n'.repeat(43))
+  assert.equal(transaction.verifier, 'v'.repeat(64))
+  assert.throws(() => createOAuthTransaction(client, { state: 'short', verifier: 'v'.repeat(64), nonce: 'n'.repeat(43) }), { code: 'oauth_invalid_transaction' })
+})
+
+function requireHash(value) {
+  return createHashForTest(value)
+}
+function createHashForTest(value) {
+  return (awaitHash) => awaitHash
+}
+
+// Local independent SHA-256 implementation via the public crypto API.
+import { createHash } from 'node:crypto'
+const sha256 = (value) => createHash('sha256').update(value).digest('base64url')
+
+test('authorization code, refresh and revocation requests use bounded form-encoded payloads', () => {
+  const client = config()
+  const exchange = createOAuthTokenRequest(client, { code: 'code-123', verifier: 'v'.repeat(64) })
+  assert.equal(exchange.method, 'POST')
+  assert.equal(exchange.contentType, 'application/x-www-form-urlencoded')
+  assert.equal(new URL(exchange.url).origin, 'https://id.example.test')
+  assert.equal(exchange.headers.authorization, `Basic ${Buffer.from('client-123:secret-456').toString('base64')}`)
+  const fields = new URLSearchParams(exchange.body)
+  assert.equal(fields.get('grant_type'), 'authorization_code')
+  assert.equal(fields.get('code'), 'code-123')
+  assert.equal(fields.get('code_verifier'), 'v'.repeat(64))
+  assert.equal(fields.has('client_secret'), false)
+  assert.throws(() => createOAuthTokenRequest(client, { code: 'bad code', verifier: 'v'.repeat(64) }), { code: 'oauth_invalid_code' })
+  assert.throws(() => createOAuthTokenRequest(client, { code: 'code', verifier: 'short' }), { code: 'oauth_invalid_transaction' })
+
+  const refresh = createOAuthRefreshRequest(client, 'refresh-token')
+  assert.equal(new URLSearchParams(refresh.body).get('grant_type'), 'refresh_token')
+  assert.equal(new URLSearchParams(refresh.body).get('refresh_token'), 'refresh-token')
+  assert.equal(refresh.headers.authorization, exchange.headers.authorization)
+
+  const revoke = createOAuthRevocationRequest(client, 'refresh-token')
+  assert.equal(revoke.url, client.revocationEndpoint)
+  assert.equal(new URLSearchParams(revoke.body).get('token_type_hint'), 'refresh_token')
+  assert.equal(createOAuthRevocationRequest(config({ revocationEndpoint: null }), 'refresh-token'), null)
+  assert.throws(() => createOAuthRefreshRequest(client, ''), { code: 'oauth_invalid_refresh_token' })
+})
+
+test('public OAuth clients use PKCE without leaking a client secret', () => {
+  const client = config({ clientSecret: null, clientAuthMethod: 'none', oidc: false, issuer: undefined, jwksUri: undefined, scopes: ['read'] })
+  const request = createOAuthTokenRequest(client, { code: 'authorization-code', verifier: 'v'.repeat(64) })
+  assert.deepEqual(request.headers, {})
+  const fields = new URLSearchParams(request.body)
+  assert.equal(fields.get('client_id'), client.clientId)
+  assert.equal(fields.get('client_secret'), null)
+  assert.equal(fields.get('code_verifier'), 'v'.repeat(64))
+  assert.equal(fields.get('redirect_uri'), client.redirectUri)
+})
+
+test('token responses are normalized and reject invalid token types and lifetimes', () => {
+  const tokens = validateOAuthTokenResponse({ access_token: 'access', token_type: 'bearer', expires_in: 3600, refresh_token: 'refresh', scope: 'profile openid' })
+  assert.equal(tokens.tokenType, 'Bearer')
+  assert.equal(tokens.expiresIn, 3600)
+  assert.deepEqual(tokens.scopes, ['openid', 'profile'])
+  assert.throws(() => validateOAuthTokenResponse({ access_token: 'access', token_type: 'mac' }), { code: 'oauth_invalid_token_response' })
+  assert.throws(() => validateOAuthTokenResponse({ access_token: 'access', token_type: 'Bearer', expires_in: -1 }), { code: 'oauth_invalid_token_response' })
+  assert.throws(() => validateOAuthTokenResponse({ access_token: '', token_type: 'Bearer' }), { code: 'oauth_invalid_token_response' })
+})
+
+test('OIDC discovery pins issuer and every discovered endpoint to approved HTTPS origins', () => {
+  const metadata = validateOIDCDiscovery({
+    issuer: 'https://id.example.test/',
+    authorization_endpoint: 'https://id.example.test/oauth/authorize',
+    token_endpoint: 'https://id.example.test/oauth/token',
+    jwks_uri: 'https://keys.example.test/jwks',
+    response_types_supported: ['code'],
+    id_token_signing_alg_values_supported: ['RS256', 'HS256', 'none'],
+  }, { issuer: 'https://id.example.test', allowedOrigins: origins })
+  assert.equal(metadata.issuer, 'https://id.example.test')
+  assert.deepEqual(metadata.idTokenSigningAlgorithms, ['RS256'])
+  assert.throws(() => validateOIDCDiscovery({ ...metadata, issuer: 'https://attacker.example' }, { issuer: 'https://id.example.test', allowedOrigins: origins }), { code: 'oidc_issuer_mismatch' })
+  assert.throws(() => validateOIDCDiscovery({ ...metadata, jwks_uri: 'https://attacker.example/jwks' }, { issuer: 'https://id.example.test', allowedOrigins: origins }), { code: 'oauth_endpoint_not_allowed' })
+  assert.throws(() => validateOIDCDiscovery({ ...metadata, response_types_supported: ['token'] }, { issuer: 'https://id.example.test', allowedOrigins: origins }), { code: 'oidc_unsupported_response_type' })
+})
+
+test('OIDC ID tokens verify RS256 signature, issuer, audience, time bounds and nonce', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const jwk = publicKey.export({ format: 'jwk' })
+  const now = testTime
+  const claims = {
+    iss: 'https://id.example.test',
+    sub: 'subject-123',
+    aud: 'client-123',
+    exp: Math.floor(now / 1000) + 600,
+    iat: Math.floor(now / 1000),
+    nonce: 'expected-nonce',
+  }
+  const token = signedIdToken(privateKey, claims)
+  const result = validateOIDCIDToken(token, {
+    issuer: claims.iss, clientId: 'client-123', nonce: claims.nonce, jwks: { keys: [{ ...jwk, kid: 'test-key', use: 'sig', alg: 'RS256' }] }, now,
+  })
+  assert.equal(result.subject, 'subject-123')
+  assert.equal(result.expiresAt, claims.exp * 1000)
+  assert.throws(() => validateOIDCIDToken(token, { issuer: 'https://wrong.example', clientId: 'client-123', nonce: claims.nonce, jwks: { keys: [{ ...jwk, kid: 'test-key' }] }, now }), { code: 'oidc_invalid_claims' })
+  assert.throws(() => validateOIDCIDToken(token, { issuer: claims.iss, clientId: 'wrong-client', nonce: claims.nonce, jwks: { keys: [{ ...jwk, kid: 'test-key' }] }, now }), { code: 'oidc_invalid_audience' })
+  assert.throws(() => validateOIDCIDToken(token, { issuer: claims.iss, clientId: 'client-123', nonce: 'other-nonce', jwks: { keys: [{ ...jwk, kid: 'test-key' }] }, now }), { code: 'oidc_nonce_mismatch' })
+  assert.throws(() => validateOIDCIDToken(token, { issuer: claims.iss, clientId: 'client-123', nonce: claims.nonce, jwks: { keys: [{ ...jwk, kid: 'wrong-key' }] }, now }), { code: 'oidc_signing_key_not_found' })
+  const tampered = `${token.slice(0, -2)}aa`
+  assert.throws(() => validateOIDCIDToken(tampered, { issuer: claims.iss, clientId: 'client-123', nonce: claims.nonce, jwks: { keys: [{ ...jwk, kid: 'test-key' }] }, now }), { code: 'oidc_invalid_signature' })
+  assert.throws(() => validateOIDCIDToken(signedIdToken(privateKey, { ...claims, exp: Math.floor(now / 1000) - 1000 }), {
+    issuer: claims.iss, clientId: 'client-123', nonce: claims.nonce, jwks: { keys: [{ ...jwk, kid: 'test-key' }] }, now,
+  }), { code: 'oidc_token_expired' })
+})
