@@ -97,7 +97,7 @@ export class OAuthGrantStore {
     if (issuer !== null) {
       let parsed
       try { parsed = new URL(issuer) } catch { invalid('oauth_invalid_grant', 'OAuth issuer is invalid.') }
-      if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash || parsed.href !== issuer) invalid('oauth_invalid_grant', 'OAuth issuer must be a canonical HTTPS URL.')
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash || parsed.href !== issuer && parsed.origin !== issuer) invalid('oauth_invalid_grant', 'OAuth issuer must be a canonical HTTPS URL.')
     }
     const normalizedTokens = validateTokens(tokens)
     const now = new Date().toISOString()
