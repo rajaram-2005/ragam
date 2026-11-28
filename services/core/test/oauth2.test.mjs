@@ -27,6 +27,7 @@ const config = (patch = {}) => ({
   issuer: 'https://id.example.test',
   jwksUri: 'https://keys.example.test/jwks',
   revocationEndpoint: 'https://id.example.test/oauth/revoke',
+  revocationProtocol: 'rfc7009',
   allowedOrigins: origins,
   oidc: true,
   scopes: ['openid', 'profile', 'email'],
@@ -107,7 +108,7 @@ test('authorization code, refresh and revocation requests use bounded form-encod
   const revoke = createOAuthRevocationRequest(client, 'refresh-token')
   assert.equal(revoke.url, client.revocationEndpoint)
   assert.equal(new URLSearchParams(revoke.body).get('token_type_hint'), 'refresh_token')
-  assert.equal(createOAuthRevocationRequest(config({ revocationEndpoint: null }), 'refresh-token'), null)
+  assert.equal(createOAuthRevocationRequest(config({ revocationEndpoint: null, revocationProtocol: null }), 'refresh-token'), null)
   assert.throws(() => createOAuthRefreshRequest(client, ''), { code: 'oauth_invalid_refresh_token' })
 })
 
