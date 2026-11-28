@@ -131,6 +131,36 @@ test('public OAuth clients use PKCE without leaking a client secret', () => {
   assert.equal(fields.get('redirect_uri'), client.redirectUri)
 })
 
+
+test('provider-specific authorization parameters and comma-separated token scopes are normalized', () => {
+  const client = config({
+    authorizationParams: { access_type: 'offline', prompt: 'consent' },
+    scopeResponseSeparator: ',',
+    tokenParams: { resource: 'https://graph.example.test' },
+    refreshParams: { resource: 'https://graph.example.test' },
+  })
+  const transaction = createOAuthTransaction(client)
+  const authUrl = new URL(transaction.authorizationUrl)
+  assert.equal(authUrl.searchParams.get('access_type'), 'offline')
+  assert.equal(authUrl.searchParams.get('prompt'), 'consent')
+  const request = createOAuthTokenRequest(client, { code: 'code-123', verifier: transaction.verifier })
+  assert.equal(new URLSearchParams(request.body).get('resource'), 'https://graph.example.test')
+  const parsed = validateOAuthTokenResponse({
+    access_token: 'access',
+    token_type: 'Bearer',
+    expires_in: 3600,
+    refresh_token: 'refresh',
+    refresh_token_expires_in: 7200,
+    scope: 'read:user,user:email',
+  }, { scopeResponseSeparator: client.scopeResponseSeparator })
+  assert.deepEqual(parsed.scopes, ['read:user', 'user:email'])
+  assert.equal(parsed.refreshExpiresIn, 7200)
+  const refresh = createOAuthRefreshRequest(client, 'refresh')
+  assert.equal(new URLSearchParams(refresh.body).get('resource'), 'https://graph.example.test')
+  assert.throws(() => validateOAuthClientConfig(config({ authorizationParams: { redirect_uri: 'https://attacker.example' } })), { code: 'oauth_invalid_configuration' })
+  assert.throws(() => validateOAuthClientConfig(config({ tokenParams: { client_secret: 'override' } })), { code: 'oauth_invalid_configuration' })
+})
+
 test('token responses are normalized and reject invalid token types and lifetimes', () => {
   const tokens = validateOAuthTokenResponse({ access_token: 'access', token_type: 'bearer', expires_in: 3600, refresh_token: 'refresh', scope: 'profile openid' })
   assert.equal(tokens.tokenType, 'Bearer')
