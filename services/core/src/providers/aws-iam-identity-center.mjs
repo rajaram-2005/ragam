@@ -70,13 +70,19 @@ export class AWSIdentityCenterAdapter {
   async assertSsoProfile(profileName) {
     // Modern SSO profiles reference a named sso-session. Older profiles keep
     // sso_start_url directly in the profile. At least one declaration is required.
-    const modern = await this.runCli(['configure', 'get', 'sso_session', '--profile', profileName]).catch(() => null)
-    const modernName = typeof modern === 'string' ? modern.trim() : typeof modern?.stdout === 'string' ? modern.stdout.trim() : ''
-    if (modernName) return
-    const legacy = await this.runCli(['configure', 'get', 'sso_start_url', '--profile', profileName]).catch(() => null)
-    const legacyUrl = typeof legacy === 'string' ? legacy.trim() : typeof legacy?.stdout === 'string' ? legacy.stdout.trim() : ''
-    if (!/^https:\/\//i.test(legacyUrl)) {
+    const get = async (key) => {
+      const result = await this.runCli(['configure', 'get', key, '--profile', profileName]).catch(() => null)
+      return typeof result === 'string' ? result.trim() : typeof result?.stdout === 'string' ? result.stdout.trim() : ''
+    }
+    const modernName = await get('sso_session')
+    const legacyUrl = modernName ? '' : await get('sso_start_url')
+    if (!modernName && !/^https:\/\//i.test(legacyUrl)) {
       throw failure('aws_sso_profile_required', 'The selected AWS CLI profile is not configured for IAM Identity Center. Use aws configure sso and then aws sso login --profile <name>.', 409)
+    }
+    const accountId = await get('sso_account_id')
+    const roleName = await get('sso_role_name')
+    if (!/^[0-9]{12}$/.test(accountId) || !/^[A-Za-z0-9+=,.@_-]{1,64}$/.test(roleName)) {
+      throw failure('aws_sso_profile_required', 'The selected profile must include an IAM Identity Center AWS account ID and permission-set role name.', 409)
     }
   }
 
