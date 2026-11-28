@@ -6,10 +6,12 @@ import {
   createOAuthRevocationRequest,
   createOAuthTokenRequest,
   createOAuthTransaction,
+  discoverOIDC,
   normalizeOAuthScopes,
   validateOAuthClientConfig,
   validateOAuthTokenResponse,
   validateOIDCDiscovery,
+  validateOIDCJwks,
   validateOIDCIDToken,
 } from '../src/online/oauth2.mjs'
 
@@ -143,6 +145,47 @@ test('OIDC discovery pins issuer and every discovered endpoint to approved HTTPS
   assert.throws(() => validateOIDCDiscovery({ ...document, issuer: 'https://attacker.example' }, { issuer: 'https://id.example.test', allowedOrigins: origins }), { code: 'oidc_issuer_mismatch' })
   assert.throws(() => validateOIDCDiscovery({ ...document, jwks_uri: 'https://attacker.example/jwks' }, { issuer: 'https://id.example.test', allowedOrigins: origins }), { code: 'oauth_endpoint_not_allowed' })
   assert.throws(() => validateOIDCDiscovery({ ...document, response_types_supported: ['token'] }, { issuer: 'https://id.example.test', allowedOrigins: origins }), { code: 'oidc_unsupported_response_type' })
+})
+
+test('OIDC discovery fetches only the configured issuer path and its approved JWKS origin', async () => {
+  const issuer = 'https://id.example.test/tenant/realm'
+  const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'realm-key', alg: 'RS256', use: 'sig' }
+  const document = {
+    issuer,
+    authorization_endpoint: 'https://id.example.test/tenant/realm/authorize',
+    token_endpoint: 'https://id.example.test/tenant/realm/token',
+    jwks_uri: 'https://keys.example.test/realm/jwks',
+    response_types_supported: ['code'],
+    id_token_signing_alg_values_supported: ['RS256'],
+  }
+  const requested = []
+  const result = await discoverOIDC({
+    issuer,
+    allowedOrigins: origins,
+    async request(url) {
+      requested.push(url.href)
+      return url.hostname === 'id.example.test' ? document : { keys: [jwk] }
+    },
+  })
+  assert.deepEqual(requested, [
+    'https://id.example.test/tenant/realm/.well-known/openid-configuration',
+    'https://keys.example.test/realm/jwks',
+  ])
+  assert.equal(result.metadata.issuer, issuer)
+  assert.equal(result.jwks.keys[0].kid, 'realm-key')
+  await assert.rejects(discoverOIDC({ issuer: 'https://attacker.example', allowedOrigins: origins, request: async () => document }), { code: 'oauth_invalid_configuration' })
+})
+
+test('OIDC JWKS refuses private signing material, weak RSA keys and unsupported key sets', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const jwk = publicKey.export({ format: 'jwk' })
+  assert.equal(validateOIDCJwks({ keys: [{ ...jwk, kid: 'public-key' }] }).keys.length, 1)
+  assert.throws(() => validateOIDCJwks({ keys: [{ ...jwk, d: 'private-material' }] }), { code: 'oidc_invalid_jwks' })
+  assert.throws(() => validateOIDCJwks({ keys: [] }), { code: 'oidc_invalid_jwks' })
+  const weak = generateKeyPairSync('rsa', { modulusLength: 1024 }).publicKey.export({ format: 'jwk' })
+  assert.throws(() => validateOIDCJwks({ keys: [weak] }), { code: 'oidc_invalid_jwks' })
+  assert.ok(privateKey)
 })
 
 test('OIDC ID tokens verify RS256 signature, issuer, audience, time bounds and nonce', () => {
