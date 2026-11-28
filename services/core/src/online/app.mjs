@@ -1013,6 +1013,55 @@ export class OnlineApp {
     return this.store.config(connectionId)
   }
 
+  async qualifyProvider(connectionId, body = {}, session, signal) {
+    if (!session?.accountId) throw failure('unauthenticated', 'Sign in to this Aetheris installation.', 401)
+    this.requireSavedConnection(connectionId)
+    const checked = await this.refreshModels(connectionId)
+    const connection = checked.connections.find((entry) => entry.id === connectionId)
+    const models = Array.isArray(connection?.models) ? connection.models : []
+    if (!models.length) throw failure('provider_models_unavailable', 'The provider authenticated but returned no usable model catalogue.', 409)
+    const report = {
+      providerId: connection.providerId,
+      connectionId,
+      authenticated: true,
+      modelCatalogue: { passed: true, modelCount: models.length },
+      inference: { executed: false, required: true, providerMayCharge: true },
+    }
+    if (body.runInference !== true) {
+      this.ledger.record({ category: 'provider_auth', action: 'live_qualification', outcome: 'read_only', subject: session.accountId, detail: { provider: connection.providerId, connectionId, modelCount: models.length } })
+      return Object.freeze(report)
+    }
+    if (body.confirmProviderCharges !== true) {
+      throw failure('provider_charge_consent_required', 'Confirm that this small inference check may incur provider charges.', 403)
+    }
+    const model = typeof body.model === 'string' && body.model ? body.model : models[0]
+    if (!models.includes(model)) throw failure('provider_model_not_listed', 'Choose a model returned by the live model catalogue.', 400)
+    const config = await this.providerConfig(connectionId)
+    const wire = wireFor(config.wire)
+    if (typeof wire.chat !== 'function') throw failure('provider_qualification_unsupported', 'This provider wire has no chat inference path to qualify.', 409)
+    const result = await wire.chat(gatewayTransport(this.gateway, false), config, {
+      model,
+      messages: [{ role: 'user', content: 'Reply with OK.' }],
+      maxTokens: 8,
+      temperature: 0,
+      signal,
+      tools: [],
+      nativeSearch: false,
+      onText: null,
+      maxRequestBytes: 16 * 1024,
+    })
+    if (typeof result?.text !== 'string' || !result.text.trim()) throw failure('provider_qualification_failed', 'The provider returned no text for the small live qualification request.', 502)
+    const inference = {
+      executed: true,
+      passed: true,
+      model,
+      responseReceived: true,
+      usage: result.usage ?? null,
+    }
+    this.ledger.record({ category: 'provider_auth', action: 'live_qualification', outcome: 'success', subject: session.accountId, detail: { provider: connection.providerId, connectionId, model, usage: inference.usage } })
+    return Object.freeze({ ...report, inference })
+  }
+
   async configure(body, { session, kind } = {}) {
     const providerId = typeof body.providerId === 'string' ? body.providerId : kind
     if (kind !== providerId && !kind.startsWith(`${providerId}-`)) throw failure('invalid_provider_account', 'The connection id must be the provider id or a provider-prefixed account id.', 400)
@@ -1446,6 +1495,22 @@ export class OnlineApp {
           requireOwner()
           const result = await this.acquireManagedProviderCredential(cliAcquire[1], await readBody(req, { principal: session.accountId }), session)
           return sendJson(res, 201, result)
+        }
+        const shareCheck = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*)\/auth\/share-check$/.exec(path)
+        if (req.method === 'POST' && shareCheck) {
+          requireOwner()
+          const connectionId = shareCheck[1]
+          this.requireSavedConnection(connectionId)
+          const body = await readBody(req, { principal: session.accountId })
+          const allowed = this.store.canShareOAuthCredential(connectionId, body.grant)
+          this.ledger.record({ category: 'provider_auth', action: 'credential_share_check', outcome: allowed ? 'allowed' : 'denied', subject: session.accountId, detail: { connectionId, requestedScopes: Array.isArray(body.grant?.scopes) ? body.grant.scopes.length : 0 } })
+          return sendJson(res, 200, { providerId: this.store.providerId(connectionId), connectionId, allowed, policy: 'same-provider-account-issuer-subject-audience-and-scope-subset' })
+        }
+        const liveQualification = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*)\/qualify$/.exec(path)
+        if (req.method === 'POST' && liveQualification) {
+          requireOwner()
+          const result = await this.qualifyProvider(liveQualification[1], await readBody(req, { principal: session.accountId }), session, controller.signal)
+          return sendJson(res, 200, result)
         }
         const oauthStart = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*)\/oauth\/start$/.exec(path)
         if (req.method === 'POST' && oauthStart) {
