@@ -729,3 +729,32 @@ test('GitHub App status, probe and token revocation routes are owner-only and re
   assert.equal((await f.request('POST', '/api/provider-auth/github-app/installations/987/revoke-tokens', { confirmInstallationTokenRevocation: true })).data.error, 'owner_required')
   assert.equal((await f.request('POST', '/api/provider-auth/github-app/installations/000/probe', {})).status, 404)
 })
+
+
+test('Microsoft Entra Azure CLI route is owner-only and returns credential-source metadata only', async (t) => {
+  const f = await apiFixture(t)
+  f.app.entraAzureCLI = {
+    async acquire() {
+      return {
+        providerId: 'microsoft-entra',
+        authenticated: true,
+        source: 'azure_cli_credential_chain',
+        tenant: '123e4567-e89b-42d3-a456-426614174000',
+        expiresAt: Date.now() + 3_600_000,
+        tokenReturned: false,
+        qualification: 'credential_source_only',
+      }
+    },
+  }
+  f.cookie('')
+  const denied = await f.request('POST', '/api/provider-auth/microsoft-entra/azure-cli', {})
+  assert.equal(denied.status, 401)
+  f.cookie(f.ownerCookie)
+  const result = await f.request('POST', '/api/provider-auth/microsoft-entra/azure-cli', {})
+  assert.equal(result.status, 200)
+  assert.equal(result.data.authenticated, true)
+  assert.equal(result.data.source, 'azure_cli_credential_chain')
+  assert.equal(result.data.tokenReturned, false)
+  assert.equal(JSON.stringify(result.data).includes('accessToken'), false)
+})
+
