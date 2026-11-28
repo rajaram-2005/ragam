@@ -138,6 +138,7 @@ export class OAuthGrantStore {
     const normalizedTokens = validateTokens(tokens)
     record.sealedTokens = this.vault.seal(JSON.stringify(normalizedTokens))
     record.expiresAt = normalizedTokens.expiresAt
+    record.refreshExpiresAt = normalizedTokens.refreshExpiresAt
     record.hasRefreshToken = Boolean(normalizedTokens.refreshToken)
     if (scopes !== undefined) record.scopes = normalizeOAuthScopes(scopes)
     record.updatedAt = new Date().toISOString()
@@ -180,6 +181,7 @@ export class OAuthTokenManager {
     const initial = this.grants.tokens(grantId, ownerAccountId)
     if (initial.expiresAt === null || initial.expiresAt > this.now() + this.refreshWindowMs) return initial.accessToken
     if (!initial.refreshToken) invalid('oauth_token_expired', 'OAuth access token expired and no refresh token is available.', 409)
+    if (initial.refreshExpiresAt !== null && initial.refreshExpiresAt <= this.now()) invalid('oauth_refresh_token_expired', 'OAuth refresh token expired. Reauthorize this account.', 409)
     const existing = this.inFlight.get(grantId)
     if (existing) {
       const refreshed = await existing
@@ -202,7 +204,7 @@ export class OAuthTokenManager {
     const config = this.providers[grant.providerId]
     if (!config || config.providerId !== grant.providerId) invalid('oauth_provider_not_configured', 'OAuth client configuration does not match this grant.', 409)
     const request = createOAuthRefreshRequest(config, current.refreshToken)
-    const response = validateOAuthTokenResponse(await this.request(config, request))
+    const response = validateOAuthTokenResponse(await this.request(config, request), { scopeResponseSeparator: config.scopeResponseSeparator })
     const scopes = response.scopes ?? grant.scopes
     if (scopes.some((scope) => !grant.scopes.includes(scope))) invalid('oauth_scope_escalation', 'Provider attempted to expand OAuth scopes during refresh.', 502)
     const next = {
@@ -210,6 +212,9 @@ export class OAuthTokenManager {
       tokenType: 'Bearer',
       refreshToken: response.refreshToken ?? current.refreshToken,
       expiresAt: response.expiresIn === null ? null : this.now() + response.expiresIn * 1000,
+      refreshExpiresAt: response.refreshExpiresIn === null
+        ? (response.refreshToken ? null : current.refreshExpiresAt)
+        : this.now() + response.refreshExpiresIn * 1000,
     }
     this.grants.replaceTokens(grant.id, grant.ownerAccountId, next, scopes)
     return { ...next, scopes }
