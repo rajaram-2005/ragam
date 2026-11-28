@@ -518,3 +518,39 @@ test('Microsoft Entra revoke-all-sessions route is owner-gated and forwards expl
   assert.equal(result.data.vendorRevocation, 'confirmed_all_user_sessions')
 })
 
+
+test('GitHub App status and installation probe are owner-only and never return installation tokens', async (t) => {
+  const f = await apiFixture(t)
+  f.app.githubAppAuth = {
+    installationIds: new Set([987]),
+    close() {},
+    async probe(installationId, ownerAccountId) {
+      assert.equal(installationId, 987)
+      assert.equal(ownerAccountId, (await f.app.accounts.owner()).id)
+      return {
+        installationId,
+        authenticated: true,
+        repositoryCount: 2,
+        expiresAt: Date.now() + 3_600_000,
+        checkedAt: new Date().toISOString(),
+      }
+    },
+  }
+  f.cookie('')
+  const denied = await f.request('GET', '/api/provider-auth/github-app/status')
+  assert.equal(denied.status, 401)
+  f.cookie(f.ownerCookie)
+  const status = await f.request('GET', '/api/provider-auth/github-app/status')
+  assert.deepEqual(status.data, {
+    configured: true,
+    allowedInstallations: 1,
+    protocol: 'github_app_jwt_installation_token',
+    tokenReturned: false,
+  })
+  const probe = await f.request('POST', '/api/provider-auth/github-app/installations/987/probe', {})
+  assert.equal(probe.status, 200, JSON.stringify(probe.data))
+  assert.equal(probe.data.authenticated, true)
+  assert.equal(probe.data.repositoryCount, 2)
+  assert.equal(JSON.stringify(probe.data).includes('github-installation-token'), false)
+})
+
