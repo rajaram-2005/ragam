@@ -58,6 +58,12 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
     localSingleUser,
     providerPublicOrigin: env.AETHERIS_PROVIDER_PUBLIC_ORIGIN?.trim() || null,
     providerOAuthClients,
+    cloudflareAccess: {
+      teamDomain: env.AETHERIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN?.trim() || null,
+      audience: env.AETHERIS_CLOUDFLARE_ACCESS_AUD?.trim() || null,
+      accountId: env.AETHERIS_CLOUDFLARE_ACCOUNT_ID?.trim() || null,
+      apiToken: env.AETHERIS_CLOUDFLARE_API_TOKEN || null,
+    },
     dataDir: env.AETHERIS_ONLINE_DATA_DIR || resolve('.aetheris-data/online'),
     // Provider destinations are a separate allowlist from browser origins.
     trustedOrigins: (env.AETHERIS_TRUSTED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean),
