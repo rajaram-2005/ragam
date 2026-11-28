@@ -1863,7 +1863,7 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zap
       {
         name: 'api-active',
         stem: 'zap-api',
-        args: ['zap-api-scan.py', '-I', '-t', '/zap/wrk/openapi.yaml', '-f', 'openapi', '-O', `http://${targetIp}:8080`, '-T', '20', '-z', '-config replacer.full_list(0).description=Ragam-local-mutation-marker -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=x-aetheris-request -config replacer.full_list(0).replacement=1', '-r', '/zap/wrk/out/zap-api.html', '-J', '/zap/wrk/out/zap-api.json'],
+        args: ['zap-api-scan.py', '-I', '-t', `http://${targetIp}:8080/openapi.yaml`, '-f', 'openapi', '-O', `${targetIp}:8080`, '-T', '20', '-z', '-config replacer.full_list(0).description=Ragam-local-mutation-marker -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=x-aetheris-request -config replacer.full_list(0).replacement=1', '-r', '/zap/wrk/out/zap-api.html', '-J', '/zap/wrk/out/zap-api.json'],
         timeout: 1_500_000,
       },
     ]
