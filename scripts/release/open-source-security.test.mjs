@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, zapVersionProbeOutcome } from './open-source-security.mjs'
+import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, zapVersionProbeOutcome, classifyZapFailure } from './open-source-security.mjs'
 import {
   gateFromScanner,
   TRIVY_PIP_REQUIREMENTS_LOCK_PATTERN,
@@ -129,6 +129,15 @@ test('ZAP version preflight uses inline mode and accepts only bounded exit codes
   assert.equal(zapVersionProbeOutcome({ exitCode: 1, errorCode: 'ETIMEDOUT', signal: null }, expected, expected).complete, false)
   assert.equal(zapVersionProbeOutcome({ exitCode: 1, errorCode: null, signal: 'SIGTERM' }, expected, expected).complete, false)
   assert.equal(zapVersionProbeOutcome({ exitCode: 0, errorCode: null, signal: null }, '2.16.0', expected).complete, false)
+})
+
+
+test('ZAP failure diagnostics expose only allowlisted classes, never scanner output', () => {
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'Permission denied: /private/path/with/token=secret' }), 'filesystem_permission')
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'usage: scanner.py --target URL' }), 'command_line_rejected')
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'Connection refused for http://edge:8080' }), 'target_connectivity')
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'Traceback: ModuleNotFoundError' }), 'python_runtime')
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'unmapped failure token=secret' }), 'unclassified_nonzero_exit')
 })
 
 
