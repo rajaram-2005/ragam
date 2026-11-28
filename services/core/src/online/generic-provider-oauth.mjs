@@ -10,13 +10,10 @@ import {
 } from './oauth2.mjs'
 import { OAuthTokenManager } from './oauth-grants.mjs'
 import { failure } from './failure.mjs'
+import { providerOAuthCatalog, providerOAuthProfile } from '../providers/provider-oauth-adapters.mjs'
 
 const TTL = 10 * 60_000
 const MAX_PENDING = 64
-const PROVIDERS = new Set([
-  'google', 'microsoft-entra', 'github', 'gitlab', 'okta', 'auth0',
-  'keycloak', 'authentik', 'cloudflare-access', 'discord', 'slack',
-])
 const safeEqual = (left, right) => typeof left === 'string' && typeof right === 'string'
   && left.length === right.length && timingSafeEqual(Buffer.from(left), Buffer.from(right))
 
@@ -50,12 +47,20 @@ export class GenericProviderOAuth {
     }
     if (!providers || typeof providers !== 'object' || Array.isArray(providers)) throw new TypeError('OAuth providers must be an object.')
     for (const [providerId, raw] of Object.entries(providers)) {
-      if (!PROVIDERS.has(providerId)) throw new Error(`Unsupported OAuth provider ID '${providerId}'.`)
+      const profile = providerOAuthProfile(providerId)
+      if (!profile) throw new Error(`Unsupported OAuth provider ID '${providerId}'.`)
+      if (profile.protocols.length === 1 && profile.protocols[0] === 'oidc' && raw.oidc !== true) throw new Error(`Provider '${providerId}' requires an OIDC client configuration.`)
+      if (profile.protocols.length === 1 && profile.protocols[0] === 'oauth2' && raw.oidc === true) throw new Error(`Provider '${providerId}' does not use OIDC in this adapter.`)
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`OAuth client configuration for '${providerId}' is invalid.`)
       const redirectUri = publicOrigin ? `${publicOrigin}${callbackPath(providerId)}` : null
       if (raw.redirectUri && raw.redirectUri !== redirectUri) throw new Error(`OAuth redirect URI for '${providerId}' must match the configured public origin.`)
       if (!redirectUri) throw new Error('AETHERIS_PROVIDER_PUBLIC_ORIGIN is required when OAuth clients are configured.')
-      this.providers[providerId] = validateOAuthClientConfig({ ...raw, providerId, redirectUri })
+      this.providers[providerId] = validateOAuthClientConfig({
+        ...raw,
+        providerId,
+        redirectUri,
+        scopeResponseSeparator: raw.scopeResponseSeparator ?? profile.scopeResponseSeparator,
+      })
     }
     this.tokenManager = new OAuthTokenManager({
       grants: this.grants,
@@ -66,6 +71,7 @@ export class GenericProviderOAuth {
   }
 
   get enabled() { return Boolean(this.publicOrigin) && Object.keys(this.providers).length > 0 }
+  catalog() { return providerOAuthCatalog(Object.keys(this.providers)) }
   configured(providerId) { return Object.hasOwn(this.providers, providerId) }
   client(providerId) {
     if (!this.configured(providerId)) reject('oauth_provider_not_configured', 'OAuth is not configured for this provider.', 404)
