@@ -1,0 +1,280 @@
+import {
+  constants as cryptoConstants,
+  createHash,
+  createPublicKey,
+  randomBytes,
+  timingSafeEqual,
+  verify as cryptoVerify,
+} from 'node:crypto'
+import { failure } from './failure.mjs'
+
+const SAFE_ID = /^[a-z][a-z0-9-]{0,63}$/
+const SAFE_SCOPE = /^[!#-\[\]-~]{1,128}$/
+const TOKEN_TYPES = new Set(['bearer'])
+const SIGNING_ALGORITHMS = new Set(['RS256', 'PS256', 'ES256', 'EdDSA'])
+const CLIENT_AUTH_METHODS = new Set(['none', 'client_secret_post', 'client_secret_basic'])
+const MAX_SCOPE_COUNT = 64
+const MAX_JWKS_KEYS = 64
+const CLOCK_SKEW_SECONDS = 120
+
+function invalid(code, message, status = 400) {
+  throw failure(code, message, status)
+}
+
+function httpsUrl(value, name, allowedOrigins) {
+  let url
+  try { url = new URL(value) } catch { invalid('oauth_invalid_configuration', `${name} must be an absolute HTTPS URL.`) }
+  if (url.protocol !== 'https:' || url.username || url.password || url.hash) {
+    invalid('oauth_invalid_configuration', `${name} must use HTTPS and cannot contain credentials or a fragment.`)
+  }
+  if (allowedOrigins && !allowedOrigins.includes(url.origin)) {
+    invalid('oauth_endpoint_not_allowed', `${name} is outside the operator-approved OAuth endpoint origins.`, 403)
+  }
+  return url
+}
+
+function formEncode(value) {
+  const form = new URLSearchParams()
+  form.set('v', String(value))
+  return form.toString().slice(2)
+}
+
+export function normalizeOAuthScopes(value) {
+  if (!Array.isArray(value) || value.length > MAX_SCOPE_COUNT) {
+    invalid('oauth_invalid_scopes', 'OAuth scopes must be a bounded array.')
+  }
+  const scopes = [...new Set(value)]
+  if (scopes.some((scope) => typeof scope !== 'string' || !SAFE_SCOPE.test(scope))) {
+    invalid('oauth_invalid_scopes', 'OAuth scopes contain an invalid scope token.')
+  }
+  return scopes.sort()
+}
+
+export function validateOAuthClientConfig(config) {
+  if (!config || typeof config !== 'object' || Array.isArray(config)) {
+    invalid('oauth_invalid_configuration', 'OAuth client configuration is required.')
+  }
+  if (typeof config.providerId !== 'string' || !SAFE_ID.test(config.providerId)) {
+    invalid('oauth_invalid_configuration', 'OAuth provider ID is invalid.')
+  }
+  if (typeof config.clientId !== 'string' || !config.clientId.trim() || config.clientId.length > 512) {
+    invalid('oauth_invalid_configuration', 'OAuth client ID is missing or invalid.')
+  }
+  const method = config.clientAuthMethod ?? (config.clientSecret ? 'client_secret_basic' : 'none')
+  if (!CLIENT_AUTH_METHODS.has(method)) invalid('oauth_invalid_configuration', 'OAuth client authentication method is unsupported.')
+  if (method !== 'none' && (typeof config.clientSecret !== 'string' || !config.clientSecret || config.clientSecret.length > 4096)) {
+    invalid('oauth_invalid_configuration', 'OAuth client secret is missing or invalid.')
+  }
+  if (method === 'none' && config.clientSecret) invalid('oauth_invalid_configuration', 'Public OAuth clients must not be configured with a client secret.')
+  const allowedOrigins = [...new Set(config.allowedOrigins ?? [])]
+  if (!allowedOrigins.length || allowedOrigins.some((origin) => {
+    try {
+      const parsed = new URL(origin)
+      return parsed.origin !== origin || parsed.protocol !== 'https:' || parsed.username || parsed.password
+    } catch { return true }
+  })) invalid('oauth_invalid_configuration', 'Explicit HTTPS endpoint origins are required.')
+  const authorizationEndpoint = httpsUrl(config.authorizationEndpoint, 'Authorization endpoint', allowedOrigins)
+  const tokenEndpoint = httpsUrl(config.tokenEndpoint, 'Token endpoint', allowedOrigins)
+  const redirectUri = httpsUrl(config.redirectUri, 'Redirect URI')
+  const oidc = config.oidc === true
+  let issuer = null, jwksUri = null, revocationEndpoint = null
+  if (oidc) {
+    issuer = new URL(config.issuer)
+    if (issuer.protocol !== 'https:' || issuer.username || issuer.password || issuer.search || issuer.hash) {
+      invalid('oauth_invalid_configuration', 'OIDC issuer must be an HTTPS issuer URL.')
+    }
+    jwksUri = httpsUrl(config.jwksUri, 'JWKS URI', allowedOrigins)
+  } else if (config.issuer || config.jwksUri) {
+    invalid('oauth_invalid_configuration', 'Issuer and JWKS settings are only valid for OIDC clients.')
+  }
+  if (config.revocationEndpoint) revocationEndpoint = httpsUrl(config.revocationEndpoint, 'Revocation endpoint', allowedOrigins)
+  const scopes = normalizeOAuthScopes(config.scopes ?? [])
+  if (oidc && !scopes.includes('openid')) invalid('oauth_invalid_scopes', 'OIDC clients must request the openid scope.')
+  return Object.freeze({
+    providerId: config.providerId,
+    clientId: config.clientId,
+    clientSecret: config.clientSecret ?? null,
+    clientAuthMethod: method,
+    authorizationEndpoint: authorizationEndpoint.href,
+    tokenEndpoint: tokenEndpoint.href,
+    redirectUri: redirectUri.href,
+    issuer: issuer?.href.replace(/\/$/, '') ?? null,
+    jwksUri: jwksUri?.href ?? null,
+    revocationEndpoint: revocationEndpoint?.href ?? null,
+    oidc,
+    scopes: Object.freeze(scopes),
+    allowedOrigins: Object.freeze(allowedOrigins),
+  })
+}
+
+export function createOAuthTransaction(config, { state = randomBytes(32).toString('base64url'), verifier = randomBytes(32).toString('base64url'), nonce = config.oidc ? randomBytes(32).toString('base64url') : null } = {}) {
+  const client = validateOAuthClientConfig(config)
+  if (!/^[A-Za-z0-9_-]{32,128}$/.test(state) || !/^[A-Za-z0-9_-]{43,128}$/.test(verifier)) {
+    invalid('oauth_invalid_transaction', 'OAuth state or PKCE verifier has an invalid format.')
+  }
+  if (client.oidc && (typeof nonce !== 'string' || !/^[A-Za-z0-9_-]{32,128}$/.test(nonce))) {
+    invalid('oauth_invalid_transaction', 'OIDC nonce has an invalid format.')
+  }
+  const challenge = createHash('sha256').update(verifier).digest('base64url')
+  const target = new URL(client.authorizationEndpoint)
+  target.searchParams.set('response_type', 'code')
+  target.searchParams.set('client_id', client.clientId)
+  target.searchParams.set('redirect_uri', client.redirectUri)
+  if (client.scopes.length) target.searchParams.set('scope', client.scopes.join(' '))
+  target.searchParams.set('state', state)
+  target.searchParams.set('code_challenge', challenge)
+  target.searchParams.set('code_challenge_method', 'S256')
+  if (nonce) target.searchParams.set('nonce', nonce)
+  return Object.freeze({ authorizationUrl: target.href, state, verifier, nonce, redirectUri: client.redirectUri, providerId: client.providerId })
+}
+
+export function createOAuthTokenRequest(config, { code, verifier, redirectUri = config.redirectUri } = {}) {
+  const client = validateOAuthClientConfig(config)
+  if (typeof code !== 'string' || !/^[A-Za-z0-9._~-]{1,2048}$/.test(code)) invalid('oauth_invalid_code', 'Authorization code is invalid.')
+  if (typeof verifier !== 'string' || !/^[A-Za-z0-9_-]{43,128}$/.test(verifier)) invalid('oauth_invalid_transaction', 'PKCE verifier is invalid.')
+  if (redirectUri !== client.redirectUri) invalid('oauth_redirect_mismatch', 'Token exchange redirect URI does not match the authorization request.')
+  const body = new URLSearchParams({
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: client.redirectUri,
+    client_id: client.clientId,
+    code_verifier: verifier,
+  })
+  const headers = {}
+  if (client.clientAuthMethod === 'client_secret_post') body.set('client_secret', client.clientSecret)
+  if (client.clientAuthMethod === 'client_secret_basic') {
+    headers.authorization = `Basic ${Buffer.from(`${formEncode(client.clientId)}:${formEncode(client.clientSecret)}`).toString('base64')}`
+  }
+  return Object.freeze({ url: client.tokenEndpoint, method: 'POST', headers, contentType: 'application/x-www-form-urlencoded', body: body.toString() })
+}
+
+export function createOAuthRefreshRequest(config, refreshToken) {
+  const client = validateOAuthClientConfig(config)
+  if (typeof refreshToken !== 'string' || !refreshToken || refreshToken.length > 8192) invalid('oauth_invalid_refresh_token', 'Refresh token is invalid.')
+  const body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken, client_id: client.clientId })
+  const headers = {}
+  if (client.clientAuthMethod === 'client_secret_post') body.set('client_secret', client.clientSecret)
+  if (client.clientAuthMethod === 'client_secret_basic') {
+    headers.authorization = `Basic ${Buffer.from(`${formEncode(client.clientId)}:${formEncode(client.clientSecret)}`).toString('base64')}`
+  }
+  return Object.freeze({ url: client.tokenEndpoint, method: 'POST', headers, contentType: 'application/x-www-form-urlencoded', body: body.toString() })
+}
+
+export function createOAuthRevocationRequest(config, token, tokenTypeHint = 'refresh_token') {
+  const client = validateOAuthClientConfig(config)
+  if (!client.revocationEndpoint) return null
+  if (typeof token !== 'string' || !token || token.length > 8192) invalid('oauth_invalid_token', 'Revocation token is invalid.')
+  if (!['access_token', 'refresh_token'].includes(tokenTypeHint)) invalid('oauth_invalid_token', 'Revocation token hint is invalid.')
+  const body = new URLSearchParams({ token, token_type_hint: tokenTypeHint, client_id: client.clientId })
+  const headers = {}
+  if (client.clientAuthMethod === 'client_secret_post') body.set('client_secret', client.clientSecret)
+  if (client.clientAuthMethod === 'client_secret_basic') {
+    headers.authorization = `Basic ${Buffer.from(`${formEncode(client.clientId)}:${formEncode(client.clientSecret)}`).toString('base64')}`
+  }
+  return Object.freeze({ url: client.revocationEndpoint, method: 'POST', headers, contentType: 'application/x-www-form-urlencoded', body: body.toString() })
+}
+
+export function validateOAuthTokenResponse(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+      || typeof value.access_token !== 'string' || !value.access_token || value.access_token.length > 16384
+      || typeof value.token_type !== 'string' || !TOKEN_TYPES.has(value.token_type.toLowerCase())) {
+    invalid('oauth_invalid_token_response', 'OAuth provider returned an invalid token response.', 502)
+  }
+  if (value.expires_in !== undefined && (!Number.isSafeInteger(value.expires_in) || value.expires_in < 0 || value.expires_in > 31_536_000)) {
+    invalid('oauth_invalid_token_response', 'OAuth provider returned an invalid token lifetime.', 502)
+  }
+  for (const key of ['refresh_token', 'id_token']) {
+    if (value[key] !== undefined && (typeof value[key] !== 'string' || !value[key] || value[key].length > 32768)) {
+      invalid('oauth_invalid_token_response', 'OAuth provider returned an invalid token response.', 502)
+    }
+  }
+  const scope = typeof value.scope === 'string' ? normalizeOAuthScopes(value.scope.split(' ').filter(Boolean)) : null
+  return Object.freeze({
+    accessToken: value.access_token,
+    tokenType: 'Bearer',
+    expiresIn: value.expires_in ?? null,
+    refreshToken: value.refresh_token ?? null,
+    idToken: value.id_token ?? null,
+    scopes: scope,
+    issuedAt: Date.now(),
+  })
+}
+
+export function validateOIDCDiscovery(document, { issuer, allowedOrigins }) {
+  if (!document || typeof document !== 'object' || Array.isArray(document)) invalid('oidc_invalid_discovery', 'OIDC discovery document is invalid.', 502)
+  const expectedIssuer = new URL(issuer).href.replace(/\/$/, '')
+  const actualIssuer = typeof document.issuer === 'string' ? document.issuer.replace(/\/$/, '') : ''
+  if (actualIssuer !== expectedIssuer) invalid('oidc_issuer_mismatch', 'OIDC discovery issuer does not match the configured issuer.', 502)
+  for (const [field, label] of [['authorization_endpoint', 'authorization endpoint'], ['token_endpoint', 'token endpoint'], ['jwks_uri', 'JWKS URI']]) {
+    httpsUrl(document[field], `Discovered ${label}`, allowedOrigins)
+  }
+  if (document.response_types_supported && !document.response_types_supported.includes('code')) {
+    invalid('oidc_unsupported_response_type', 'OIDC provider does not advertise the authorization code flow.', 502)
+  }
+  return Object.freeze({
+    issuer: expectedIssuer,
+    authorizationEndpoint: document.authorization_endpoint,
+    tokenEndpoint: document.token_endpoint,
+    jwksUri: document.jwks_uri,
+    revocationEndpoint: typeof document.revocation_endpoint === 'string' ? document.revocation_endpoint : null,
+    idTokenSigningAlgorithms: Object.freeze((document.id_token_signing_alg_values_supported ?? ['RS256']).filter((alg) => SIGNING_ALGORITHMS.has(alg))),
+  })
+}
+
+function decodePart(part) {
+  if (!/^[A-Za-z0-9_-]+$/.test(part)) invalid('oidc_invalid_id_token', 'OIDC ID token is malformed.', 502)
+  try { return JSON.parse(Buffer.from(part, 'base64url').toString('utf8')) }
+  catch { invalid('oidc_invalid_id_token', 'OIDC ID token is malformed.', 502) }
+}
+
+function derInteger(buffer) {
+  let value = Buffer.from(buffer)
+  while (value.length > 1 && value[0] === 0) value = value.subarray(1)
+  if (value[0] & 0x80) value = Buffer.concat([Buffer.from([0]), value])
+  return Buffer.concat([Buffer.from([0x02, value.length]), value])
+}
+
+function joseEcdsaToDer(signature) {
+  if (signature.length !== 64) invalid('oidc_invalid_signature', 'OIDC ID token signature is invalid.', 502)
+  const r = derInteger(signature.subarray(0, 32)), s = derInteger(signature.subarray(32))
+  const body = Buffer.concat([r, s])
+  return Buffer.concat([Buffer.from([0x30, body.length]), body])
+}
+
+export function validateOIDCIDToken(token, { issuer, clientId, nonce, jwks, now = Date.now() } = {}) {
+  if (typeof token !== 'string' || token.length > 32768) invalid('oidc_invalid_id_token', 'OIDC ID token is missing or oversized.', 502)
+  const segments = token.split('.')
+  if (segments.length !== 3) invalid('oidc_invalid_id_token', 'OIDC ID token is malformed.', 502)
+  const header = decodePart(segments[0]), claims = decodePart(segments[1])
+  if (!header || typeof header !== 'object' || !claims || typeof claims !== 'object' || Array.isArray(claims)) invalid('oidc_invalid_id_token', 'OIDC ID token is malformed.', 502)
+  const alg = header.alg
+  if (!SIGNING_ALGORITHMS.has(alg) || header.crit || header.b64 === false) invalid('oidc_unsupported_algorithm', 'OIDC ID token uses an unsupported signing algorithm.', 502)
+  if (!jwks || !Array.isArray(jwks.keys) || jwks.keys.length > MAX_JWKS_KEYS) invalid('oidc_invalid_jwks', 'OIDC provider returned an invalid signing-key set.', 502)
+  const candidates = jwks.keys.filter((key) => (!header.kid || key.kid === header.kid) && (!key.use || key.use === 'sig') && (!key.alg || key.alg === alg))
+  if (candidates.length !== 1) invalid('oidc_signing_key_not_found', 'OIDC signing key could not be uniquely resolved.', 502)
+  let key
+  try { key = createPublicKey({ key: candidates[0], format: 'jwk' }) }
+  catch { invalid('oidc_invalid_jwks', 'OIDC signing key is invalid.', 502) }
+  const signature = Buffer.from(segments[2], 'base64url')
+  const signingInput = Buffer.from(`${segments[0]}.${segments[1]}`)
+  let valid = false
+  try {
+    if (alg === 'RS256') valid = cryptoVerify('RSA-SHA256', signingInput, key, signature)
+    else if (alg === 'PS256') valid = cryptoVerify('sha256', signingInput, { key, padding: cryptoConstants.RSA_PKCS1_PSS_PADDING, saltLength: 32 }, signature)
+    else if (alg === 'ES256') valid = cryptoVerify('sha256', signingInput, { key, dsaEncoding: 'ieee-p1363' }, signature)
+    else if (alg === 'EdDSA') valid = cryptoVerify(null, signingInput, key, signature)
+  } catch { valid = false }
+  if (!valid) invalid('oidc_invalid_signature', 'OIDC ID token signature verification failed.', 502)
+  const current = Math.floor(now / 1000), expiry = claims.exp, issued = claims.iat
+  if (claims.iss !== issuer || typeof claims.sub !== 'string' || !claims.sub || claims.sub.length > 255) invalid('oidc_invalid_claims', 'OIDC ID token issuer or subject is invalid.', 502)
+  const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud]
+  if (!audiences.includes(clientId) || audiences.some((aud) => typeof aud !== 'string')) invalid('oidc_invalid_audience', 'OIDC ID token audience is invalid.', 502)
+  if (audiences.length > 1 && claims.azp !== clientId) invalid('oidc_invalid_audience', 'OIDC ID token authorized party is invalid.', 502)
+  if (!Number.isSafeInteger(expiry) || expiry < current - CLOCK_SKEW_SECONDS || !Number.isSafeInteger(issued) || issued > current + CLOCK_SKEW_SECONDS || issued < 0) {
+    invalid('oidc_token_expired', 'OIDC ID token is expired or has an invalid issue time.', 502)
+  }
+  if (claims.nbf !== undefined && (!Number.isSafeInteger(claims.nbf) || claims.nbf > current + CLOCK_SKEW_SECONDS)) invalid('oidc_invalid_claims', 'OIDC ID token is not yet valid.', 502)
+  if (typeof nonce !== 'string' || typeof claims.nonce !== 'string' || nonce.length !== claims.nonce.length
+      || !timingSafeEqual(Buffer.from(nonce), Buffer.from(claims.nonce))) invalid('oidc_nonce_mismatch', 'OIDC ID token nonce validation failed.', 502)
+  return Object.freeze({ issuer: claims.iss, subject: claims.sub, audience: Object.freeze(audiences), expiresAt: expiry * 1000, issuedAt: issued * 1000 })
+}
