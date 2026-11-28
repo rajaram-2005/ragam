@@ -180,7 +180,7 @@ repository can un-leak a secret, and no key used during development was real.
   server-side; installation tokens are short-lived, memory-cached and cleared on adapter shutdown.
 - Cloudflare Access assertions are verified with RS256 and the configured audience. JWKS refreshes
   once on an unknown key ID. Vendor revocation is reported as confirmed only after an affirmative
-  vendor result; Cloudflare and Entra all-session revocation also invalidate local Core sessions.
+  vendor result; Cloudflare and Entra all-session revocation also invalidate local Core sessions. Entra revocation first checks Graph `userType` and rejects B2B guests, for whom the endpoint is unsupported.
 - These adapters are tested with deterministic fixtures. CI does not contain real client secrets,
   Cloudflare API tokens, GitHub App private keys, Google ADC files or Entra credentials, so live
   vendor qualification is not claimed.
