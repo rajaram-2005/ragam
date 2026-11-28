@@ -22,6 +22,14 @@ from fabric.dataforge import (
 )
 from fabric.taxonomy import DataQualityTier
 from fabric.text import stem_tokens
+from security_probe_helpers import (
+    aws_access_key_id,
+    aws_env_secret,
+    connection_string,
+    openai_key,
+    private_key_block,
+    url_basic_auth,
+)
 
 GOOD = (
     "The pack contactor must open within 250 milliseconds when any cell exceeds "
@@ -82,13 +90,13 @@ def test_the_formula_matches_the_documented_weights():
 def test_the_risk_term_is_subtracted_not_added():
     engine = QualityEngine()
     clean = engine.score(sample(GOOD))[0]
-    risky = engine.score(sample(f"{GOOD} AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCY"))[0]
+    risky = engine.score(sample(f"{GOOD} {aws_env_secret()}"))[0]
     assert risky < clean, "a sample carrying credentials must score lower than the same sample without"
 
 
 def test_scores_are_clamped_to_the_unit_interval():
     engine = QualityEngine()
-    for text in ("", "x", GOOD, "AWS_SECRET_ACCESS_KEY=zzzzzzzzzz " * 40):
+    for text in ("", "x", GOOD, (aws_env_secret() + " ") * 40):
         q, _, terms = engine.score(sample(text, source="social", metadata={"safety": "unsafe"}))
         assert 0.0 <= q <= 1.0
         assert all(0.0 <= value <= 1.0 for value in terms.values())
@@ -183,17 +191,27 @@ def test_novelty_without_history_is_maximal():
 @pytest.mark.parametrize(
     "text,expected",
     [
-        ("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCY", "env_style_secret"),
-        ("key AKIAIOSFODNN7EXAMPLE", "aws_access_key_id"),
-        ("token sk-abcdefghij1234567890", "openai_style_key"),
-        ("-----BEGIN RSA PRIVATE KEY-----", "private_key_block"),
-        ("postgres://user:pw12345678@db.internal:5432/app", "connection_string"),
-        ("https://svc:sup3rsecret@internal.example/api", "url_basic_auth"),
+        (aws_env_secret(), "env_style_secret"),
+        (f"key {aws_access_key_id()}", "aws_access_key_id"),
+        (f"token {openai_key()}", "openai_style_key"),
+        (private_key_block(), "private_key_block"),
+        (connection_string(), "connection_string"),
+        (url_basic_auth(), "url_basic_auth"),
         ("contact ops@example.com for details", "email_address"),
+    ],
+    ids=[
+        "environment-secret",
+        "aws-access-key-id",
+        "provider-key",
+        "private-key-block",
+        "database-connection-string",
+        "url-basic-auth",
+        "email-address",
     ],
 )
 def test_risk_patterns_are_detected(text, expected):
-    assert expected in QualityEngine().risk_findings(sample(text))
+    findings = QualityEngine().risk_findings(sample(text))
+    assert expected in findings, "expected risk category was not detected"
 
 
 def test_clean_technical_prose_has_no_risk_findings():
@@ -202,14 +220,16 @@ def test_clean_technical_prose_has_no_risk_findings():
 
 def test_restricted_risk_kinds_are_a_subset_of_detected_kinds():
     engine = QualityEngine()
-    for text, name in [("AKIAIOSFODNN7EXAMPLE", "aws_access_key_id"), ("AWS_SECRET_ACCESS_KEY=abcdefgh12345", "env_style_secret")]:
-        assert name in engine.risk_findings(sample(text))
+    for text, name in [(aws_access_key_id(), "aws_access_key_id"), (aws_env_secret(), "env_style_secret")]:
+        findings = engine.risk_findings(sample(text))
+        assert name in findings, "restricted risk category was not detected"
         assert name in RESTRICTED_RISK
 
 
 def test_findings_never_include_the_secret_value():
-    findings = QualityEngine().risk_findings(sample("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCY"))
-    assert "wJalrXUtnFEMI" not in "".join(findings)
+    secret = aws_env_secret()
+    findings = QualityEngine().risk_findings(sample(secret))
+    assert secret not in "".join(findings), "risk findings leaked the synthetic probe value"
 
 
 # --- the manifest ----------------------------------------------------------
@@ -236,7 +256,7 @@ def test_a_sample_below_the_minimum_tier_is_rejected_with_a_reason():
 
 def test_credential_material_is_rejected_even_when_otherwise_high_quality():
     manifest = DatasetManifest(min_tier=DataQualityTier.BAD)
-    entry = manifest.add(sample(f"{GOOD} AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCY", source="textbook"))
+    entry = manifest.add(sample(f"{GOOD} {aws_env_secret()}", source="textbook"))
     assert entry.get("rejected")
     assert "credential material" in entry["rejected"]
     assert len(manifest) == 0

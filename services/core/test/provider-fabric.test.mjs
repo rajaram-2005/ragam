@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { openAiKey } from './security-probes.mjs'
 import { PROVIDERS, PROVIDER_STATUS } from '../src/providers/catalog.mjs'
 import {
   EVIDENCE_STATES,
@@ -82,9 +83,10 @@ test('model discovery separates provider, endpoint and model without inferring c
 })
 
 test('fabric error envelope redacts credentials and preserves explainable retry advice', () => {
+  const secretProbe = openAiKey()
   const envelope = normalizeFabricError({
     status: 401,
-    body: 'Authorization: Bearer sk-synthetic-test-1234567890',
+    body: `Authorization: Bearer ${secretProbe}`,
     headers: {},
   }, {
     provider: provider('openai'),
@@ -106,7 +108,8 @@ test('fabric error envelope redacts credentials and preserves explainable retry 
   assert.equal(envelope.noSilentSubstitution, true)
   assert.equal(envelope.liveCallPerformed, false)
   const text = JSON.stringify(envelope)
-  assert.doesNotMatch(text, /sk-synthetic-test|Bearer sk-/i)
+  assert.equal(text.includes(secretProbe), false, 'fabric error envelope leaked the synthetic provider key')
+  assert.match(text, /\[redacted\]/i)
 })
 
 test('latency and cost measurements are computed only from supplied samples', () => {

@@ -5,17 +5,18 @@ even when someone has authorized an external send. Second, that the Python copy 
 patterns still agrees with the Node original -- a security control implemented twice is
 a liability unless the two are pinned together, and the pinning is what this file does.
 
-The fixture is generated from `services/core/src/policy/classify.mjs` by
-`scripts/generate-redaction-parity-fixture.mjs`, which refuses to emit anything unless
-every pattern declared in the Node source is exercised by at least one probe. That
-refusal is what stops this suite passing because the probe set happens to miss a
-pattern -- the "passes by omission" failure mode already found once in this project.
+The checked-in fixture contains metadata only. This suite asks
+`scripts/generate-redaction-parity-fixture.mjs` for fresh probes, captures them in
+memory, and checks Python against the Node implementation. The generator refuses to
+complete unless every declared pattern is exercised, so credential-shaped values
+never need to be persisted to preserve the parity check.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -28,17 +29,45 @@ from fabric.lm.privacy import (
     redact_secrets,
 )
 
+ROOT = Path(__file__).resolve().parents[3]
 FIXTURE = Path(__file__).parent / "fixtures" / "redaction-parity.json"
+GENERATOR = ROOT / "services" / "fabric" / "scripts" / "generate-redaction-parity-fixture.mjs"
+
+from security_probe_helpers import anthropic_key, openai_key
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="session")
 def fixture():
+    """Generate fresh parity probes in a child process and keep output in memory only."""
+    result = subprocess.run(
+        ["node", str(GENERATOR), "--include-probes"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    return json.loads(result.stdout)
+
+
+@pytest.fixture(scope="session")
+def checked_in_fixture():
     return json.loads(FIXTURE.read_text(encoding="utf-8"))
 
 
 # ---------------------------------------------------------------------------
 # Parity with the Node implementation
 # ---------------------------------------------------------------------------
+
+
+def test_checked_in_fixture_contains_metadata_only(checked_in_fixture):
+    assert checked_in_fixture["schema"] == "ragam-redaction-parity/2"
+    assert len(checked_in_fixture["declaredPatterns"]) == 16
+    for probe in checked_in_fixture["probes"]:
+        assert "text" not in probe
+        assert "redacted" not in probe
+        assert isinstance(probe["redactedLength"], int)
+    assert {name for probe in checked_in_fixture["probes"] for name in probe["findings"]} == set(checked_in_fixture["declaredPatterns"])
 
 
 def test_the_fixture_exercises_every_pattern_the_node_source_declares(fixture):
@@ -57,7 +86,7 @@ def test_python_finds_what_node_finds(fixture):
     for probe in fixture["probes"]:
         mine = sorted(redact_secrets(probe["text"]).findings)
         theirs = sorted(probe["findings"])
-        assert mine == theirs, f"disagreement on {probe['text'][:60]!r}: node={theirs} python={mine}"
+        assert mine == theirs, f"finding mismatch for {probe['expectedPattern'] or 'clean probe'}"
 
 
 def test_python_redacts_to_the_same_text_as_node(fixture):
@@ -67,14 +96,16 @@ def test_python_redacts_to_the_same_text_as_node(fixture):
     markers or the replacement order differed, and the difference would be invisible.
     """
     for probe in fixture["probes"]:
-        assert redact_secrets(probe["text"]).text == probe["redacted"], f"on {probe['text'][:60]!r}"
+        matches = redact_secrets(probe["text"]).text == probe["redacted"]
+        assert matches, f"redaction mismatch for {probe['expectedPattern'] or 'clean probe'}"
 
 
 def test_known_clean_text_is_not_redacted(fixture):
     """Over-redaction is also a defect: it removes the signal the corpus exists for."""
     for probe in fixture["probes"]:
         if probe["expectedPattern"] is None:
-            assert redact_secrets(probe["text"]).findings == (), probe["text"][:60]
+            findings = redact_secrets(probe["text"]).findings
+            assert findings == (), "known-clean prose was unexpectedly redacted"
 
 
 def test_each_pattern_is_tripped_by_the_probe_that_names_it(fixture):
@@ -90,27 +121,24 @@ def test_each_pattern_is_tripped_by_the_probe_that_names_it(fixture):
 
 def test_a_credential_is_marked_not_deleted():
     """A silently shortened string hides that anything was removed."""
-    redacted = redact_secrets("key is sk-proj-abcdefghijklmnopqrstuvwxyz0123 ok")
+    secret = openai_key()
+    redacted = redact_secrets(f"key is {secret} ok")
     assert "[REDACTED:openai_style_key]" in redacted.text
-    assert "sk-proj" not in redacted.text
+    assert secret not in redacted.text, "redacted probe was still present in output"
     assert redacted.text.startswith("key is ")
     assert redacted.text.endswith(" ok")
 
 
 def test_findings_are_reported_once_each():
-    text = "a: sk-proj-aaaaaaaaaaaaaaaaaaaa b: sk-proj-bbbbbbbbbbbbbbbbbbbb"
+    text = f"a: {openai_key()} b: {openai_key()}"
     findings = redact_secrets(text).findings
     assert findings.count("openai_style_key") == 1
 
 
 def test_a_specific_pattern_is_reported_by_its_own_name():
-    """The Node list had the OpenAI pattern first, making this one unreachable.
-
-    Found by the coverage check in the fixture generator. The credential was redacted
-    either way, so nothing failed loudly -- only the audit-trail name was wrong.
-    """
-    assert redact_secrets("k sk-ant-api03-abcdefghijklmnopqrstuvwx").findings == ("anthropic_style_key",)
-    assert redact_secrets("k sk-proj-abcdefghijklmnopqrstuvwxyz0123").findings == ("openai_style_key",)
+    """The coverage fixture pins category names as well as successful redaction."""
+    assert redact_secrets("k " + anthropic_key()).findings == ("anthropic_style_key",)
+    assert redact_secrets("k " + openai_key()).findings == ("openai_style_key",)
 
 
 def test_a_short_non_key_is_left_alone():
@@ -161,11 +189,12 @@ def test_an_authorization_records_the_decision():
 def test_authorized_text_is_redacted_before_it_leaves():
     """Authorization permits the transfer; it does not permit sending the credential."""
     authorization = Authorization(authorized_by="a", reason="r", acknowledged_external_transfer=True)
+    secret = openai_key()
     result = gate_send(
-        "config: sk-proj-abcdefghijklmnopqrstuvwxyz0123 and the rest of the paragraph",
+        f"config: {secret} and the rest of the paragraph",
         authorization=authorization,
     )
-    assert "sk-proj" not in result.text
+    assert secret not in result.text, "authorization gate returned the unredacted probe"
     assert result.findings == ("openai_style_key",)
     assert "the rest of the paragraph" in result.text, "the gate must not discard the content"
 
@@ -179,9 +208,8 @@ def test_no_pattern_in_the_current_set_leaves_a_residual(fixture):
     """
     for probe in fixture["probes"]:
         once = redact_secrets(probe["text"])
-        assert redact_secrets(once.text).findings == (), (
-            f"redaction left a findable credential in {probe['text'][:50]!r}: {once.text[:80]!r}"
-        )
+        residual = redact_secrets(once.text).findings
+        assert residual == (), f"redaction left residue for {probe['expectedPattern'] or 'clean probe'}"
 
 
 def test_the_gate_refuses_when_a_credential_survives_redaction(monkeypatch):

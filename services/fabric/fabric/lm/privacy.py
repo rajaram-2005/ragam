@@ -10,11 +10,12 @@ Why it is a second implementation. `services/core/src/policy/classify.mjs` is th
 authority for text leaving through the application, and it is JavaScript. This service
 is Python and cannot import it, and adding an HTTP classification route purely so a
 batch script can call it would expose a new endpoint to solve an offline problem. So
-the patterns are mirrored, and the mirror is **pinned by a fixture generated from the
-Node implementation** (`tests/fixtures/redaction-parity.json`, produced by
-`scripts/generate-redaction-parity-fixture.mjs`). Fixture generation fails if any
-pattern declared in `classify.mjs` is not exercised by a probe, so a pattern cannot be
-added on one side and silently missed on the other.
+the patterns are mirrored and **pinned by runtime probes generated from the Node
+implementation** (`scripts/generate-redaction-parity-fixture.mjs`). The checked-in
+`tests/fixtures/redaction-parity.json` contains pattern and redaction metadata only;
+the parity suite captures fresh credential-shaped probe values in memory. Generation
+fails if any pattern declared in `classify.mjs` is not exercised, so a pattern cannot
+be added on one side and silently missed on the other without persisting probe values.
 
 Scope, stated plainly: this covers the same 16 credential patterns as the core
 classifier. It is **not** the core classifier and does not classify data sensitivity --

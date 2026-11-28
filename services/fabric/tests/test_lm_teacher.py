@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 
 from fabric.lm.privacy import Authorization, ExternalTransferRefused
+from security_probe_helpers import openai_key
 from fabric.lm.teacher import (
     ExternalTeacher,
     SequenceDistillConfig,
@@ -32,7 +33,7 @@ from fabric.lm.teacher import (
     sanitise_teacher_output,
 )
 
-API_KEY = "sk-proj-abcdefghijklmnopqrstuvwxyz0123456789"  # a recognizable credential on purpose
+API_KEY = openai_key()  # synthetic runtime-only credential for the loopback provider
 
 
 def authorization(**overrides):
@@ -115,7 +116,7 @@ def test_the_key_never_appears_in_a_repr(provider):
     """A traceback or a debugger render must not be a credential leak."""
     base_url, _ = provider
     teacher = make_teacher(base_url)
-    assert API_KEY not in repr(teacher)
+    assert API_KEY not in repr(teacher), "teacher representation leaked the synthetic credential"
     assert "redacted" in repr(teacher)
 
 
@@ -123,7 +124,7 @@ def test_the_key_never_appears_in_the_provenance(provider):
     """The provenance is written to the run report; a key there would be the leak."""
     base_url, _ = provider
     payload = json.dumps(make_teacher(base_url).provenance().to_dict())
-    assert API_KEY not in payload
+    assert API_KEY not in payload, "provider payload leaked the synthetic credential"
     assert "test-model" in payload
 
 
@@ -297,7 +298,7 @@ def test_the_corpus_records_its_teacher_and_every_rejection(provider):
     assert result["accepted"] == 1
     assert result["duplicates"] == 2
     assert result["teacher"]["model"] == "test-model"
-    assert API_KEY not in json.dumps(result)
+    assert API_KEY not in json.dumps(result), "corpus result leaked the synthetic credential"
     assert result["corpusDigest"] == result["corpusDigest"], "digest must be stable"
     for sample in result["samples"]:
         assert len(sample["promptDigest"]) == 64

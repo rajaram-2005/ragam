@@ -297,7 +297,7 @@
    ]
   },
   "crossImplementation": {
-   "vocabularyDigest_charTokenizer": "55ddedf61e1a54b71508ef91cc42416958fe2d18e955b38ea83201ef9b3f739c",
+   "vocabularyDigest_charTable": "55ddedf61e1a54b71508ef91cc42416958fe2d18e955b38ea83201ef9b3f739c",
    "vocabularyDigest_exportSpec": "1a5f000d92055b2d130604aaad8267699a67e7eb67d1e55a010d6dc678b02248",
    "vocabularyDigest_JS": "1a5f000d92055b2d130604aaad8267699a67e7eb67d1e55a010d6dc678b02248",
    "parameters": 359520,

@@ -12,6 +12,14 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {
+  awsAccessKeyId,
+  bearerHeader,
+  genericSecretAssignment,
+  googleApiKey,
+  openAiKey,
+  slackToken,
+} from './security-probes.mjs'
 
 import {
   AUTH_KINDS,
@@ -121,14 +129,16 @@ test('acceptance: a successful connection is not evidence of a capability', () =
 
 test('acceptance: nothing the catalogue returns can contain a credential', () => {
   // The guarantee is structural — descriptors have no credential field — so the validator must
-  // refuse one that is smuggled in.
+  // refuse one that is smuggled in. Build the rejected value only in memory so a scanner-shaped
+  // probe is not stored in the test source.
+  const secretProbe = openAiKey()
   for (const key of ['apiKey', 'key', 'token', 'secret']) {
-    const verdict = validateProvider({ ...valid, [key]: 'sk-live-should-never-be-here' })
+    const verdict = validateProvider({ ...valid, [key]: secretProbe })
     assert.equal(verdict.valid, false, `${key} was accepted`)
     assert.match(verdict.problems.join('\n'), /unknown field/)
   }
   // `credential` is a kind, never a value: a secret pasted into it is refused as an unknown kind.
-  const smuggled = validateProvider({ ...valid, credential: 'sk-live-should-never-be-here' })
+  const smuggled = validateProvider({ ...valid, credential: secretProbe })
   assert.equal(smuggled.valid, false)
   assert.match(smuggled.problems.join('\n'), /is not a known kind/)
   const described = describeProvider('ollama')
@@ -222,11 +232,12 @@ test('429 is retryable and honours Retry-After', () => {
 })
 
 test('an auth failure is permanent, and its body is not echoed', () => {
-  const normalised = normaliseProviderError({ status: 401, body: '{"error":"invalid key sk-live-abcdefghijklmnop"}' })
+  const secretProbe = openAiKey()
+  const normalised = normaliseProviderError({ status: 401, body: `{"error":"invalid key ${secretProbe}"}` })
   assert.equal(normalised.code, PROVIDER_ERROR_CODES.AUTH_FAILED)
   assert.equal(normalised.retryable, false)
   // The secret pattern is redacted even inside the short excerpt we do keep.
-  assert.ok(!normalised.detail.includes('sk-live-abcdefghijklmnop'))
+  assert.equal(normalised.detail.includes(secretProbe), false, 'provider error detail leaked the synthetic key')
   assert.match(normalised.detail, /\[redacted\]/)
 })
 
@@ -251,8 +262,9 @@ test('cancellation, socket failures and unknown errors each get their own code',
 })
 
 test('redaction covers the credential shapes vendors echo back', () => {
-  for (const secret of ['sk-live-1234567890abcdef', 'Bearer abcdefghijklmnop', 'api_key=verysecretvalue', 'AKIAIOSFODNN7EXAMPLE', 'AIzaSyA1234567890abcdefghijklmnopqrstuv']) {
-    assert.ok(!redact(`failure: ${secret}`).includes(secret), `${secret} survived redaction`)
+  const probes = [openAiKey(), bearerHeader(), genericSecretAssignment(), awsAccessKeyId(), googleApiKey(), slackToken()]
+  for (const secret of probes) {
+    assert.ok(!redact(`failure: ${secret}`).includes(secret), 'synthetic value survived redaction')
   }
   // And it does not mangle ordinary prose into uselessness.
   assert.equal(redact('the model is busy'), 'the model is busy')

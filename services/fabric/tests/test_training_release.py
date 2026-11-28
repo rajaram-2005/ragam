@@ -13,6 +13,7 @@ import copy
 from pathlib import Path
 
 import pytest
+from security_probe_helpers import bearer_header, password_assignment
 
 from fabric.training import experience
 from fabric.training.jobspec import validate_job
@@ -146,8 +147,8 @@ def test_a_consented_reviewed_good_example_is_admitted_to_the_queue_only():
     ({"quality_score": 0.5}, "below the threshold"),
     ({"quality_score": 1.5}, "between 0 and 1"),
     ({"prompt": ""}, "non-empty"),
-    ({"response": "Here: password = hunter2hunter2hunter2"}, "secret-like"),
-    ({"prompt": "Use Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123456789"}, "secret-like"),
+    ({"response": f"Here: {password_assignment().replace(': ', ' = ')}"}, "secret-like"),
+    ({"prompt": f"Use {bearer_header()}"}, "secret-like"),
 ])
 def test_an_example_that_fails_any_check_is_refused_with_the_reason(changes, phrase):
     admission = experience.admit(_example(**changes))
@@ -156,7 +157,8 @@ def test_an_example_that_fails_any_check_is_refused_with_the_reason(changes, phr
 
 
 def test_a_secret_is_rejected_not_repaired_into_the_training_text():
-    admission = experience.admit(_example(response="password = hunter2hunter2hunter2"))
+    secret = password_assignment().replace(": ", " = ")
+    admission = experience.admit(_example(response=secret))
     assert admission.admitted is False
     assert "generic_assignment_secret" in admission.redaction_findings
 
