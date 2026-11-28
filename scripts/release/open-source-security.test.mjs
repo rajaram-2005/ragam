@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary } from './open-source-security.mjs'
+import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary } from './open-source-security.mjs'
 import {
   gateFromScanner,
   TRIVY_PIP_REQUIREMENTS_LOCK_PATTERN,
@@ -406,6 +406,42 @@ test('Semgrep reviews require the exact source-bound fingerprint; stale location
     ownerApproval: { required: true, status: 'APPROVED', owner: 'claimed owner', approvedAt: '2026-10-17' },
   }
   assert.equal(applySemgrepReviews([finding], { ok: true, entries: [unverifiedOwnerClaim] })[0].reviewState, 'UNREVIEWED', 'self-asserted owner-risk metadata must not count as authenticated owner approval')
+})
+
+test('Gitleaks reviews require exact history fingerprint, location, rule, and commit matches', () => {
+  const commit = 'b'.repeat(40)
+  const finding = {
+    id: 'a'.repeat(24),
+    ruleId: 'generic-api-key',
+    file: 'services/core/test/example.test.mjs',
+    startLine: 10,
+    endLine: 10,
+    commit,
+    scan: 'git-history',
+    fingerprint: commit + ':services/core/test/example.test.mjs:generic-api-key:10',
+  }
+  const entry = {
+    ...finding,
+    disposition: 'SYNTHETIC_TEST_FIXTURE',
+    reviewedAt: '2026-11-28',
+    reviewer: 'Automated code-path review; identity unauthenticated and not human owner approval',
+    rationale: 'This exact historical source location contains a deliberately synthetic test value used only to check secret redaction behaviour.',
+    evidence: ['The exact historical test case and its fixture setup were inspected.'],
+    residualRisk: 'This historical fixture remains in Git history; a changed fingerprint or a new working-tree match is unreviewed.',
+    ownerApproval: { required: false, status: 'NOT_REQUIRED' },
+  }
+  const catalog = { ok: true, entries: [entry] }
+  const reviewed = applyGitleaksReviews([finding], catalog)[0]
+  assert.equal(reviewed.reviewState, 'REVIEWED')
+  assert.equal(reviewed.review.reviewerIdentityAuthenticated, false)
+  assert.equal(reviewed.review.humanApprovalClaimed, false)
+  assert.equal(reviewed.review.ownerApproval.status, 'NOT_REQUIRED')
+
+  assert.equal(applyGitleaksReviews([{ ...finding, id: 'c'.repeat(24) }], catalog)[0].reviewState, 'UNREVIEWED')
+  assert.equal(applyGitleaksReviews([{ ...finding, startLine: 11 }], catalog)[0].reviewState, 'UNREVIEWED')
+  assert.equal(applyGitleaksReviews([{ ...finding, fingerprint: 'stale-fingerprint' }], catalog)[0].reviewState, 'UNREVIEWED')
+  assert.equal(applyGitleaksReviews([{ ...finding, scan: 'working-tree' }], catalog)[0].reviewState, 'UNREVIEWED')
+  assert.equal(applyGitleaksReviews([finding], { ok: false, entries: [entry] })[0].reviewState, 'UNREVIEWED')
 })
 
 test('Gitleaks machine reports retain affected location and rotation guidance, never secret matches', () => {
