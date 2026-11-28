@@ -101,6 +101,7 @@ export const api = {
   revokeEntraSessions: (grantId) => request('POST', `/api/provider-auth/microsoft-entra/accounts/${encodeURIComponent(grantId)}/revoke-all-sessions`, { confirmAllSessions: true }),
   googleAdcProbe: () => request('POST', '/api/provider-auth/google/adc', {}),
   entraAzureCliProbe: () => request('POST', '/api/provider-auth/microsoft-entra/azure-cli', {}),
+  awsIdentityCenterProbe: (profileName) => request('POST', '/api/provider-auth/aws/identity-center', { profileName }),
   githubAppStatus: () => request('GET', '/api/provider-auth/github-app/status'),
   githubAppProbe: (installationId) => request('POST', `/api/provider-auth/github-app/installations/${encodeURIComponent(installationId)}/probe`, {}),
   githubAppRevokeTokens: (installationId) => request('POST', `/api/provider-auth/github-app/installations/${encodeURIComponent(installationId)}/revoke-tokens`, { confirmInstallationTokenRevocation: true }),
