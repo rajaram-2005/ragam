@@ -11,7 +11,7 @@ something does not work, it says so and says why.
 
 | Suite | Command | Result |
 |---|---|---|
-| `services/core` | `node --test test/*.test.mjs test/klyvaron-release/*.test.mjs` | **1103 tests** (80 files; prior full-suite links are historical and do not establish the new provider-auth changes) |
+| `services/core` | `node --test test/*.test.mjs test/klyvaron-release/*.test.mjs` | **1108 tests** (80 files; prior full-suite links are historical and do not establish the new provider-auth changes) |
 | `services/fabric` | `npm run test:fabric` | **837 tests** (43 files; includes the PyPI yanked-release regression guard) |
 | `apps/web` | `npm run test:web` | **143 tests** (10 files; 143/143 passed locally) |
 | `apps/web` build | `npm run build --prefix apps/web` | production bundle built successfully locally |
@@ -266,7 +266,7 @@ Phases 9 and 10 of that programme are summarised in §4 below.
 
 ## 4. Component status
 
-### `services/core` — Current test inventory (1103 tests) — this inventory includes provider OIDC, token lifecycle, ADC/SSO/Entra, multi-account isolation and live-qualification coverage. Current PR CI is the source of truth for pass/fail; test fixtures do not establish live vendor qualification.
+### `services/core` — Current test inventory (1108 tests) — this inventory includes provider OIDC, token lifecycle, ADC/SSO/Entra, multi-account isolation and live-qualification coverage. Current PR CI is the source of truth for pass/fail; test fixtures do not establish live vendor qualification.
 
 | Subsystem | Status | Notes |
 |---|---|---|
