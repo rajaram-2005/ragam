@@ -46,15 +46,33 @@ export class GenericProviderOAuth {
       }
     }
     if (!providers || typeof providers !== 'object' || Array.isArray(providers)) throw new TypeError('OAuth providers must be an object.')
+    const providerRevocationModes = Object.freeze({
+      google: 'google_token',
+      'microsoft-entra': null,
+      github: 'github_oauth_app_grant',
+      gitlab: 'gitlab_oauth',
+      okta: 'rfc7009',
+      auth0: 'auth0_oauth_revoke',
+      keycloak: 'rfc7009',
+      authentik: 'rfc7009',
+      'cloudflare-access': null,
+      discord: 'discord_oauth_revoke',
+      slack: 'slack_auth_revoke',
+    })
     for (const [providerId, raw] of Object.entries(providers)) {
       const profile = providerOAuthProfile(providerId)
       if (!profile) throw new Error(`Unsupported OAuth provider ID '${providerId}'.`)
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`OAuth client configuration for '${providerId}' is invalid.`)
       if (!profile.genericAuthorizationCode) throw new Error(`Provider '${providerId}' requires its dedicated identity/assertion adapter, not the generic OAuth authorization-code engine.`)
       if (profile.protocols.length === 1 && profile.protocols[0] === 'oidc' && raw.oidc !== true) throw new Error(`Provider '${providerId}' requires an OIDC client configuration.`)
       if (profile.protocols.length === 1 && profile.protocols[0] === 'oauth2' && raw.oidc === true) throw new Error(`Provider '${providerId}' does not use OIDC in this adapter.`)
-      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`OAuth client configuration for '${providerId}' is invalid.`)
-      if (raw.revocationEndpoint && (raw.revocationProtocol !== 'rfc7009' || profile.revocation !== 'rfc7009')) {
-        throw new Error(`Provider '${providerId}' does not have a qualified generic RFC 7009 revocation contract.`)
+      const expectedRevocationMode = providerRevocationModes[providerId]
+      if (raw.revocationEndpoint && (!expectedRevocationMode || raw.revocationMode !== expectedRevocationMode
+          || (expectedRevocationMode === 'rfc7009' ? raw.revocationProtocol !== 'rfc7009' : raw.revocationProtocol != null))) {
+        throw new Error(`Provider '${providerId}' does not have a qualified provider-specific revocation contract.`)
+      }
+      if (raw.revocationMode && raw.revocationMode !== expectedRevocationMode) {
+        throw new Error(`Provider '${providerId}' revocation mode does not match its qualified adapter contract.`)
       }
       const redirectUri = publicOrigin ? `${publicOrigin}${callbackPath(providerId)}` : null
       if (raw.redirectUri && raw.redirectUri !== redirectUri) throw new Error(`OAuth redirect URI for '${providerId}' must match the configured public origin.`)
@@ -234,7 +252,6 @@ export class GenericProviderOAuth {
   async probe(providerId, grantId, ownerAccountId) {
     const client = this.client(providerId)
     const profile = providerOAuthProfile(providerId)
-    if (client.revocationEndpoint && profile.revocation !== 'rfc7009') reject('oauth_revocation_adapter_required', 'This provider requires its vendor-specific revocation adapter; generic RFC 7009 revocation is not qualified.', 409)
     if (!client.probeUrl) reject('oauth_probe_not_configured', 'Configure an operator-approved identity probe URL for this provider.', 409)
     if (profile.probeKind === 'cloudflare_access_jwt') reject('oauth_probe_adapter_required', 'Cloudflare Access JWT validation uses its dedicated adapter, not a bearer user-info probe.', 409)
     const token = await this.accessToken(providerId, grantId, ownerAccountId, client.probeScopes)
