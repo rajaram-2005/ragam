@@ -108,6 +108,7 @@ services:
     volumes:
       - ./openapi.yaml:/zap/wrk/openapi.yaml:ro
       - ${RAGAM_DAST_REPORT_DIR:?set by the security runner}:/zap/wrk/out:rw
+      - ${RAGAM_DAST_ZAP_HOME_DIR:?set by the security runner}:/tmp/zap-home:rw
     networks:
       - isolated
     security_opt:
