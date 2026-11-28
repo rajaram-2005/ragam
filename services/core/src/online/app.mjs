@@ -146,7 +146,155 @@ export const PROVIDER_ROUTES = Object.freeze({
  * only calls routes the router serves — can see the family in the source.
  */
 export const PROVIDER_CONNECTION_PREFIX = '/api/providers/'
-const PROVIDER_CONNECTION = new RegExp(`^${PROVIDER_CONNECTION_PREFIX}([a-z0-9]+(?:-[a-z0-9]+)*)(/test|/hardware)?$`)
+const PROVIDER_CONNECTION = new RegExp(`^${PROVIDER_CONNECTION_PREFIX}([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)(/test|/hardware)?import { createServer } from 'node:http'
+import { isIP } from 'node:net'
+import { chmodSync, mkdirSync, existsSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { OnlineStore } from './store.mjs'
+import { OnlineGateway, gatewayUrl, failure, runtimeFor, privateAddress } from './gateway.mjs'
+import { readBody, sendJson } from './http.mjs'
+import { normalizeChatMessages, redactChatMessages, textFromChatContent } from './chat-content.mjs'
+import { MANUFACTURING_MODE, addIndustryInstruction, industryInstructionFor, industryMediaPrompt } from '../providers/industry-operations.mjs'
+import { contextRoutes } from './context-routes.mjs'
+import { AccountStore, ROLES, DEFAULT_MAX_ACCOUNTS } from './accounts.mjs'
+import { AuditLedger } from '../audit/ledger.mjs'
+import { MemoryStore } from '../memory/store.mjs'
+import { SkillService } from '../skills/product.mjs'
+import { StyleStore, instructionFor } from './styles.mjs'
+import { auditWording } from '../adaptive/wording.mjs'
+import { MediaJobQueue } from '../media/jobs.mjs'
+import { KnowledgePipeline } from '../knowledge/pipeline.mjs'
+import { classifyText, redactDeep } from '../policy/classify.mjs'
+import { mostSensitiveDataClass } from '../policy/egress.mjs'
+import { PluginRegistry } from '../plugins/registry.mjs'
+import { McpRegistry, RISK, SERVER_KINDS } from '../mcp/layer.mjs'
+import { RemoteServerManager } from './remote-servers.mjs'
+import { PROVIDERS, catalogueReport, describeProvider } from '../providers/catalog.mjs'
+import { buildProviderFabricSnapshot } from '../providers/fabric.mjs'
+import { authenticationManifest, validateAuthenticationManifests } from '../providers/auth-manifest.mjs'
+import { ProviderAuthorization } from './provider-authorization.mjs'
+import { connectionHealth, normaliseConnectionCheck, errorCategory } from './provider-verification.mjs'
+import { normaliseCredential, wireFor } from '../providers/wires/index.mjs'
+import { KLYVARON_TIERS, KLYVARON_NOTE } from './klyvaron.mjs'
+import { NativeKlyvaronHost } from './native-klyvaron.mjs'
+import { NativeMultimodalHost } from '../klyvaron/multimodal-host.mjs'
+import { defaultPythonBinary } from '../klyvaron/python-executable.mjs'
+import { monitorFromEnv } from '../telemetry/monitor.mjs'
+import { KLYVARON_PROCESSOR_PROFILES, KLYVARON_PROCESSOR_TASKS } from '../klyvaron/processor.mjs'
+
+/**
+ * Session bounds.
+ *
+ * Eight hours, as before. The per-account cap rolls — the oldest of that person's
+ * sessions is dropped rather than the new sign-in refused, because eight open tabs is a
+ * habit and not an attack. The installation-wide cap is a hard stop: sessions live in
+ * process memory, so an unbounded number of them is an unbounded allocation that any
+ * signed-in caller could drive, and open registration means anybody can become one.
+ * Both caps are asserted by tests rather than left as comments.
+ */
+export const SESSIONS = Object.freeze({ ttlMs: 8 * 3600_000, perAccount: 8, installation: 64 })
+
+/**
+ * Accepted values for the session cookie's SameSite attribute.
+ *
+ * `strict` is the default and the right answer for an installation people visit
+ * directly: the cookie is never sent on a cross-site request. It is the wrong answer
+ * for an installation served inside somebody else's iframe — a portal, a preview
+ * proxy, an internal dashboard — because there *every* request is cross-site, so the
+ * browser stores the cookie at sign-in and then never sends it back. The symptom is
+ * nasty: sign-in succeeds, the workspace appears, and the first fetch after it is a
+ * 401. `none` is the opt-in for that deployment, `lax` is the middle ground for
+ * top-level navigation from another site.
+ */
+export const COOKIE_SAME_SITE = Object.freeze(['strict', 'lax', 'none'])
+
+const LOCAL_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+function normalizeChatTools(value) {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value) || value.length > 8) throw failure('invalid_tools', 'Offer at most eight function tools to a model.', 400)
+  const names = new Set()
+  let total = 0
+  return value.map((tool) => {
+    if (!tool || typeof tool !== 'object' || Array.isArray(tool)
+      || typeof tool.name !== 'string' || !/^[A-Za-z_][A-Za-z0-9_.:-]{0,63}$/.test(tool.name)
+      || names.has(tool.name) || typeof tool.description !== 'string' || tool.description.length > 1000
+      || !tool.parameters || typeof tool.parameters !== 'object' || Array.isArray(tool.parameters)
+      || tool.parameters.type !== 'object') {
+      throw failure('invalid_tools', 'Function tools need unique valid names, short descriptions and object JSON Schemas.', 400)
+    }
+    const encoded = JSON.stringify(tool.parameters)
+    total += encoded.length + tool.name.length + tool.description.length
+    if (encoded.length > 12_000 || total > 32_000) throw failure('invalid_tools', 'Offered function schemas exceed the 32 KiB limit.', 413)
+    names.add(tool.name)
+    return { name: tool.name, description: tool.description, parameters: tool.parameters }
+  })
+}
+
+function isLoopbackWebHost(value) {
+  try {
+    const hostname = new URL(`http://${String(value ?? '')}`).hostname.toLowerCase()
+    return ['localhost', '127.0.0.1', '[::1]'].includes(hostname)
+  } catch {
+    return false
+  }
+}
+
+function localIdentityFor(dir, accounts) {
+  const file = join(dir, 'local-identity.json')
+  let saved = null
+  if (existsSync(file)) {
+    try {
+      saved = JSON.parse(readFileSync(file, 'utf8'))
+    } catch {
+      throw failure('local_identity_invalid', 'The local workspace identity file is unreadable. No account data was changed.', 503)
+    }
+    if (!saved || !LOCAL_ID_PATTERN.test(String(saved.accountId ?? ''))) {
+      throw failure('local_identity_invalid', 'The local workspace identity file is invalid. No account data was changed.', 503)
+    }
+  }
+  const existing = accounts.list()
+  if (existing.length > 1) {
+    throw failure('local_mode_multiple_accounts', 'Local single-user mode cannot safely combine multiple existing accounts. No account data was changed; switch back to account mode and export or remove accounts individually before retrying.', 503)
+  }
+  if (saved && existing[0] && existing[0].id !== saved.accountId) {
+    throw failure('local_identity_mismatch', 'The saved local workspace identity does not match the existing account. No account data was changed.', 503)
+  }
+  const accountId = saved?.accountId ?? existing[0]?.id ?? randomUUID()
+  if (!saved) {
+    const temp = `${file}.${randomBytes(6).toString('hex')}.tmp`
+    writeFileSync(temp, `${JSON.stringify({ version: 1, accountId })}\n`, { mode: 0o600, flag: 'wx' })
+    renameSync(temp, file)
+    chmodSync(file, 0o600)
+  }
+  const retiredId = accounts.prepareLocalSingleUser()
+  if (retiredId && retiredId !== accountId) {
+    throw failure('local_identity_mismatch', 'The existing account changed while local mode was starting. No account data was changed.', 503)
+  }
+  return accountId
+}
+
+/**
+ * The provider routes, one per runtime. Written out as literals, so the route a request
+ * means is visible in the source and can be checked against the client that calls it.
+ */
+export const PROVIDER_ROUTES = Object.freeze({
+  ollama: '/api/providers/ollama',
+  llamacpp: '/api/providers/llamacpp',
+})
+
+/**
+ * The connection family: `/api/providers/<id>` and `/api/providers/<id>/test`.
+ *
+ * Written as a prefix plus a pattern rather than a table of literals, because the set of ids is
+ * now the catalogue plus named custom endpoints, and a table would have to be edited whenever the
+ * catalogue grows. The prefix is a literal so that a reader — and the web test that checks the UI
+ * only calls routes the router serves — can see the family in the source.
+ */
+export const PROVIDER_CONNECTION_PREFIX = '/api/providers/'
+)
 
 /** Answered identically for a known and an unknown address, on purpose. */
 export const RESET_REQUESTED_MESSAGE = 'If an account on this installation uses that email address, a single-use reset code is available through its configured recovery method. It expires in 15 minutes.'
@@ -771,18 +919,19 @@ export class OnlineApp {
     throw failure('capability_unavailable', 'The shared Klyvaron processor does not transcribe audio. No separate voice model weights are loaded.', 410)
   }
 
-  async configure(body, { session, kind } = {}) {
-    const runtime = runtimeFor(kind)
+  async configure(body, { session, kind, createAccount = false } = {}) {
+    const providerId = String(kind).split('--acct-')[0]
+    const runtime = runtimeFor(providerId)
     if (body.activate !== undefined && typeof body.activate !== 'boolean') throw failure('invalid_provider_config', 'activate must be a boolean.')
     if (body.timeoutMs !== undefined && (!Number.isSafeInteger(body.timeoutMs) || body.timeoutMs < 1000 || body.timeoutMs > 120_000)) throw failure('invalid_timeout', 'Connection timeout must be 1000–120000 milliseconds.')
     if (typeof body.baseUrl !== 'string') throw failure('invalid_endpoint', 'A gateway URL is required.')
     const baseUrl = gatewayUrl(body.baseUrl, this.gateway.trustedOrigins)
-    const existing = this.store.connections.find((connection) => connection.id === kind)
+    const existing = createAccount ? null : this.store.connections.find((connection) => connection.id === kind)
     const requestedOptions = body.options ?? (existing?.baseUrl === baseUrl ? existing.options : {})
     if (!requestedOptions || typeof requestedOptions !== 'object' || Array.isArray(requestedOptions)) throw failure('invalid_provider_config', 'Provider options must be a JSON object.')
-    if (kind !== 'fireworks' && Object.keys(requestedOptions).length) throw failure('invalid_provider_config', 'This provider does not accept additional connection options.')
-    const options = kind === 'fireworks' ? { ...(requestedOptions.accountId ? { accountId: requestedOptions.accountId } : {}) } : {}
-    wireFor(runtime.wire).validateConfig?.({ id: kind, wire: runtime.wire, options })
+    if (providerId !== 'fireworks' && Object.keys(requestedOptions).length) throw failure('invalid_provider_config', 'This provider does not accept additional connection options.')
+    const options = providerId === 'fireworks' ? { ...(requestedOptions.accountId ? { accountId: requestedOptions.accountId } : {}) } : {}
+    wireFor(runtime.wire).validateConfig?.({ id: providerId, wire: runtime.wire, options })
     let key = body.apiKey
     if (key !== undefined) {
       const limit = runtime.credential === 'api_key' ? 8192 : 16384
@@ -802,9 +951,17 @@ export class OnlineApp {
     }
     const stored = key ? this.store.seal(key) : (sameDestination ? existing.key : null)
     wireFor(runtime.wire).forgetCredentials?.()
-    this.store.saveConnection(kind, { baseUrl, options, key: stored, providerUsage: null, models: [], modelDetails: [], selectedModel: '', verified: {}, checkedAt: null, connectionCheck: normaliseConnectionCheck(), timeoutMs: body.timeoutMs ?? existing?.timeoutMs ?? 120_000, credentialExpiresAt: runtime.credential === 'aws_credentials' && key ? JSON.parse(key).expiration ?? null : sameDestination && !key ? existing?.credentialExpiresAt ?? null : null }, { activate: body.activate !== false })
-    this.ledger.record({ category: 'provider', action: 'configure', outcome: 'success', subject: session?.accountId ?? 'owner', detail: { kind, role: session?.role ?? null, keyStored: Boolean(stored) } })
-    return this.store.public()
+    const patch = { baseUrl, options, key: stored, providerUsage: null, models: [], modelDetails: [], selectedModel: '', verified: {}, checkedAt: null, connectionCheck: normaliseConnectionCheck(), timeoutMs: body.timeoutMs ?? existing?.timeoutMs ?? 120_000, credentialExpiresAt: runtime.credential === 'aws_credentials' && key ? JSON.parse(key).expiration ?? null : sameDestination && !key ? existing?.credentialExpiresAt ?? null : null }
+    let result
+    if (createAccount) {
+      result = this.store.saveProviderAccount(providerId, { ...patch, accountLabel: body.accountLabel, scopes: body.scopes }, { activate: body.activate === true })
+    } else if (kind.includes('--acct-')) {
+      result = this.store.updateProviderAccount(kind, patch, { activate: body.activate !== false })
+    } else {
+      result = this.store.saveConnection(kind, patch, { activate: body.activate !== false })
+    }
+    this.ledger.record({ category: 'provider', action: createAccount ? 'account_create' : 'configure', outcome: 'success', subject: session?.accountId ?? 'owner', detail: { kind: providerId, role: session?.role ?? null, keyStored: Boolean(stored), accountId: createAccount ? result.createdConnectionId : kind } })
+    return result
   }
   /** A route for a saved connection must not act on another one. */
   requireSavedConnection(kind) {
@@ -851,7 +1008,7 @@ export class OnlineApp {
           const token = await wire.verifyAuthentication(this.gateway.request.bind(this.gateway), config)
           tokenExpiresAt = token?.expiresAt ?? null
           authentication = 'accepted'
-        } else if (kind === 'openrouter') {
+        } else if (config.kind === 'openrouter') {
           // The public /models endpoint alone does not establish credential validity.
           const info = await this.gateway.request(config, '/key', { headers: { authorization: `Bearer ${config.apiKey}` } })
           if (!info?.data || typeof info.data !== 'object' || Array.isArray(info.data)) throw failure('invalid_response', 'OpenRouter returned no credential verification result.', 502)
@@ -859,7 +1016,7 @@ export class OnlineApp {
           credentialExpiresAt = typeof info.data.expires_at === 'string' && Number.isFinite(Date.parse(info.data.expires_at)) ? new Date(info.data.expires_at).toISOString() : null
           if (credentialExpiresAt && Date.parse(credentialExpiresAt) <= Date.now()) throw failure('credential_expired', 'OpenRouter reports that this credential expired. Reconnect or replace it.', 409)
           authentication = 'accepted'
-        } else if (['ollama', 'llamacpp', 'vllm', 'localai', 'comfyui'].includes(kind) && !config.apiKey) authentication = 'not_required'
+        } else if (['ollama', 'llamacpp', 'vllm', 'localai', 'comfyui'].includes(config.kind) && !config.apiKey) authentication = 'not_required'
         const modelDetails = await this.gateway.modelCatalogue(config)
         if (!Array.isArray(modelDetails) || modelDetails.length > 500 || modelDetails.some((row) => typeof row?.id !== 'string' || !row.id || row.id.length > 240 || /[\x00-\x1f\x7f]/.test(row.id))) throw failure('invalid_model_list', 'Provider returned an invalid or oversized model list.', 502)
         const serialized = JSON.stringify(modelDetails)
@@ -1298,15 +1455,30 @@ export class OnlineApp {
         }
         const healthMatch = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*)\/health$/.exec(path)
         if (req.method === 'GET' && healthMatch) {
-          const provider = this.providerCatalogue().providers.find((entry) => entry.id === healthMatch[1])
+          const connectionId = healthMatch[1]
+          this.requireSavedConnection(connectionId)
+          const record = this.store.connections.find((entry) => entry.id === connectionId)
+          const provider = this.providerCatalogue().providers.find((entry) => entry.id === connectionId.split('--acct-')[0])
           if (!provider) throw failure('provider_not_found', 'No such catalogue provider.', 404)
-          return sendJson(res, 200, { id: provider.id, health: provider.health, connection: provider.connection })
+          return sendJson(res, 200, { id: connectionId, health: connectionHealth(provider, record), connection: this.store.public().connections.find((entry) => entry.id === connectionId) })
         }
         const inferenceMatch = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*)\/verify-inference$/.exec(path)
         if (req.method === 'POST' && inferenceMatch) {
           requireOwner()
           const body = await readBody(req, { principal: session.accountId, maxBytes: 32768 })
           return sendJson(res, 200, await this.verifyProviderInference(inferenceMatch[1], body, { signal: controller.signal, session }))
+        }
+        const accountCollection = /^\\/api\\/providers\\/([a-z0-9]+(?:-[a-z0-9]+)*)\\/accounts$/.exec(path)
+        if (accountCollection && req.method === 'GET') {
+          requireOwner()
+          runtimeFor(accountCollection[1])
+          return sendJson(res, 200, { accounts: this.store.providerAccounts(accountCollection[1]) })
+        }
+        if (accountCollection && req.method === 'POST') {
+          requireOwner()
+          const body = await readBody(req, { principal: session.accountId })
+          const result = await this.configure(body, { session, kind: accountCollection[1], createAccount: true })
+          return sendJson(res, 201, result)
         }
         const connectionMatch = PROVIDER_CONNECTION.exec(path)
         const connectionId = connectionMatch?.[1] === 'catalog' || connectionMatch?.[1] === 'active' ? null : (connectionMatch?.[1] ?? null)
@@ -1328,8 +1500,8 @@ export class OnlineApp {
         if (req.method === 'PUT' && connectionId && !providerTest) { requireOwner(); return sendJson(res, 200, await this.configure(await readBody(req, { principal: session.accountId }), { session, kind: connectionId })) }
         if (req.method === 'DELETE' && connectionId && !providerTest) {
           requireOwner(); this.requireSavedConnection(connectionId)
-          this.providerAuthorization.cancel(connectionId)
-          wireFor(runtimeFor(connectionId).wire).forgetCredentials?.()
+          this.providerAuthorization.cancel(connectionId.split('--acct-')[0])
+          wireFor(runtimeFor(connectionId.split('--acct-')[0]).wire).forgetCredentials?.()
           const next = this.store.removeConnection(connectionId)
           this.ledger.record({ category: 'provider', action: 'remove', outcome: 'success', subject: session.accountId, detail: { kind: connectionId, role: session.role } })
           return sendJson(res, 200, next)
