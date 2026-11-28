@@ -771,17 +771,17 @@ test('the status doc reports the real test totals', () => {
   // media workflow, the industry packs, the benchmark harness and the release verifier.
   // If a suite file is added or removed, the counts in docs/03-status.md and README.md have
   // to move with it.
-  assert.equal(count('services/core/test', /\.test\.mjs$/), 78)
+  assert.equal(count('services/core/test', /\.test\.mjs$/), 80)
   assert.equal(count('apps/web/test', /\.test\.mjs$/), 10)
-  assert.equal(count('services/fabric/tests', /^test_.*\.py$/), 42)
+  assert.equal(count('services/fabric/tests', /^test_.*\.py$/), 43)
 
   const status = squash(doc.status())
-  assert.ok(status.includes('**1086 tests**'), 'current core test inventory must be stated')
-  assert.ok(status.includes('**832 tests**'), 'fabric test inventory must be stated')
+  assert.ok(status.includes('**1103 tests**'), 'current core test inventory must be stated')
+  assert.ok(status.includes('**837 tests**'), 'fabric test inventory must be stated')
   assert.ok(status.includes('**143 tests**'), 'web test inventory must be stated')
-  assert.ok(status.includes('2061 cases across the three suites'), 'the grand total must equal the current suite inventory')
+  assert.ok(status.includes('2083 cases across the three suites'), 'the grand total must equal the current suite inventory')
   // README and docs/03 must state the *same* total.
-  assert.ok(squash(doc.readme()).includes('2061 tests: core 1086, web 143, fabric 832'),
+  assert.ok(squash(doc.readme()).includes('2083 tests: core 1103, web 143, fabric 837'),
     'README must state the current inventory as docs/03 does')
   assert.ok(squash(doc.readme()).includes('An earlier full CI run')
     && squash(doc.readme()).includes('41394564087')
