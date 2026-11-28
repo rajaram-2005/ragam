@@ -9,7 +9,7 @@ import {
 import { failure } from './failure.mjs'
 
 const SAFE_ID = /^[a-z][a-z0-9-]{0,63}$/
-const SAFE_SCOPE = /^[!#-\[\]-~]{1,128}$/
+const SAFE_SCOPE = /^[!\x23-\x5B\x5D-\x7E]{1,128}$/
 const TOKEN_TYPES = new Set(['bearer'])
 const SIGNING_ALGORITHMS = new Set(['RS256', 'PS256', 'ES256', 'EdDSA'])
 const CLIENT_AUTH_METHODS = new Set(['none', 'client_secret_post', 'client_secret_basic'])
