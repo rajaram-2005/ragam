@@ -31,6 +31,32 @@ export function parseOAuthProviderClients(value = '') {
   return parsed
 }
 
+export function parseGitHubAppConfig(value = '') {
+  if (!String(value).trim()) return null
+  let parsed
+  try { parsed = JSON.parse(String(value)) }
+  catch { throw new Error('AETHERIS_GITHUB_APP must be a valid JSON object.') }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('AETHERIS_GITHUB_APP must be a JSON object.')
+  }
+  if (typeof parsed.appId !== 'string' && typeof parsed.appId !== 'number') {
+    throw new Error('AETHERIS_GITHUB_APP requires an appId.')
+  }
+  if (typeof parsed.privateKey !== 'string' || !parsed.privateKey.trim()) {
+    throw new Error('AETHERIS_GITHUB_APP requires a privateKey.')
+  }
+  if (!Array.isArray(parsed.installationIds) || !parsed.installationIds.length
+      || parsed.installationIds.length > 1000
+      || parsed.installationIds.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+    throw new Error('AETHERIS_GITHUB_APP requires an explicit list of positive installationIds.')
+  }
+  return {
+    appId: String(parsed.appId),
+    privateKey: parsed.privateKey.replace(/\\n/g, '\n'),
+    installationIds: [...new Set(parsed.installationIds)],
+  }
+}
+
 export async function main({ env = process.env, stdout = console.log } = {}) {
   const log = (record) => stdout(JSON.stringify({ timestamp: new Date().toISOString(), ...record }))
   let trustedWebOrigins
@@ -47,6 +73,13 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
     log({ event: 'configuration_invalid', variable: 'AETHERIS_OAUTH_PROVIDERS', errorCode: 'invalid_oauth_provider_configuration' })
     throw error
   }
+  let githubApp
+  try {
+    githubApp = parseGitHubAppConfig(env.AETHERIS_GITHUB_APP || '')
+  } catch (error) {
+    log({ event: 'configuration_invalid', variable: 'AETHERIS_GITHUB_APP', errorCode: 'invalid_github_app_configuration' })
+    throw error
+  }
 
   const maxAccounts = env.AETHERIS_MAX_ACCOUNTS?.trim() ? Number(env.AETHERIS_MAX_ACCOUNTS) : 1
   if (!Number.isSafeInteger(maxAccounts) || maxAccounts < 1 || maxAccounts > 10_000) {
@@ -58,6 +91,7 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
     localSingleUser,
     providerPublicOrigin: env.AETHERIS_PROVIDER_PUBLIC_ORIGIN?.trim() || null,
     providerOAuthClients,
+    githubApp,
     cloudflareAccess: {
       teamDomain: env.AETHERIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN?.trim() || null,
       audience: env.AETHERIS_CLOUDFLARE_ACCESS_AUD?.trim() || null,
