@@ -4,7 +4,7 @@
  * operator supplies the provider's registered client and trusted endpoints. It does
  * not qualify the provider's vendor-specific APIs, ADC, app installations, or live access.
  */
-const profile = (id, protocols, { special = [], scopeResponseSeparator = ' ', revocation = 'operator_configured', discovery = 'operator_configured', probeKind = 'oidc_userinfo', genericAuthorizationCode = true, notes = '' } = {}) => Object.freeze({
+const profile = (id, protocols, { special = [], scopeResponseSeparator = ' ', revocation = 'operator_configured', discovery = 'operator_configured', probeKind = 'oidc_userinfo', probeMethod = 'GET', probeScopes = [], genericAuthorizationCode = true, notes = '' } = {}) => Object.freeze({
   id,
   protocols: Object.freeze(protocols),
   genericAuthorizationCode,
