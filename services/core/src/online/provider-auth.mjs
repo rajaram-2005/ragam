@@ -398,7 +398,7 @@ export async function acquireAwsSsoCredentials({
   try { value = JSON.parse(output) } catch { throw failure('aws_sso_credentials_invalid', 'AWS CLI returned invalid credential JSON.', 502) }
   if (typeof value.AccessKeyId !== 'string' || typeof value.SecretAccessKey !== 'string') throw failure('aws_sso_credentials_invalid', 'AWS CLI did not return usable credentials.', 502)
   const expiresAt = value.Expiration ? Date.parse(value.Expiration) : null
-  if (value.Expiration && (!Number.isFinite(expiresAt) || expiresAt <= now())) throw failure('aws_sso_credentials_expired', 'AWS CLI returned expired credentials.', 502)
+  if (!value.Expiration || !Number.isFinite(expiresAt) || expiresAt <= now()) throw failure('aws_sso_expiration_missing', 'AWS SSO must return temporary credentials with an expiry; static IAM keys are not accepted by this acquisition flow.', 502)
   return Object.freeze({
     source: 'aws_sso_cli', accessKeyId: value.AccessKeyId, secretAccessKey: value.SecretAccessKey,
     sessionToken: typeof value.SessionToken === 'string' ? value.SessionToken : null,
@@ -418,7 +418,11 @@ export async function acquireEntraCliToken({
   const output = await runCredentialCommand(binary, args, runCommand)
   let value
   try { value = JSON.parse(output) } catch { throw failure('entra_token_invalid', 'Azure CLI returned invalid token JSON.', 502) }
-  const expiry = Number(value.expires_on) * 1000
+  const rawExpiry = value.expires_on ?? value.expiresOn
+  const numericExpiry = Number(rawExpiry)
+  const expiry = Number.isFinite(numericExpiry) && numericExpiry > 0
+    ? (numericExpiry < 10_000_000_000 ? numericExpiry * 1000 : numericExpiry)
+    : Date.parse(rawExpiry)
   if (typeof value.accessToken !== 'string' || value.accessToken.length < 8 || !Number.isFinite(expiry) || expiry <= now()) throw failure('entra_token_invalid', 'Azure CLI returned an invalid or expired access token.', 502)
   return Object.freeze({
     source: 'entra_cli', tokenType: 'Bearer', accessToken: value.accessToken,
