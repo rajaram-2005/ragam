@@ -263,7 +263,7 @@ export function readInstallationDoc(name) {
 
 
 export class OnlineApp {
-  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null }) {
+  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, entraAzureCLIOptions = {}, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null }) {
     // Checked before anything is created on disk: a configuration this service refuses
     // should refuse without leaving a half-written data directory behind.
     const sameSite = String(cookieSameSite ?? 'strict').trim().toLowerCase()
@@ -295,8 +295,8 @@ export class OnlineApp {
       throw new TypeError('providerStore must implement the OnlineStore API and durable flush()')
     }
     this.gateway = new OnlineGateway({ trustedOrigins, timeoutMs })
-    this.googleADC = new GoogleADCAdapter()
-    this.entraAzureCLI = new EntraAzureCLIAdapter()
+    this.googleADC = new GoogleADCAdapter(googleADCOptions ?? {})
+    this.entraAzureCLI = new EntraAzureCLIAdapter(entraAzureCLIOptions ?? {})
     this.githubAppAuth = githubApp ? new GitHubAppAdapter({ gateway: this.gateway, ...githubApp }) : null
     this.oauthGrants = typeof this.store.seal === 'function' && typeof this.store.unseal === 'function'
       ? new OAuthGrantStore({ dir: this.dir, vault: this.store }) : null
