@@ -513,10 +513,15 @@ export class OnlineApp {
       providers: PROVIDERS.map((provider) => {
         const connection = connections.find((entry) => entry.id === provider.id)
           ?? connections.find((entry) => entry.id.startsWith(`${provider.id}--acct-`)) ?? null
-        const authentication = authenticationManifest(provider)
-        if (authentication.cloudIdentityMode) authentication.cloudIdentityMode = {
-          ...authentication.cloudIdentityMode,
-          enabled: authentication.cloudIdentityMode.mode === 'google_adc' ? this.googleADCEnabled : this.entraInferenceEnabled,
+        const manifest = authenticationManifest(provider)
+        const authentication = {
+          ...manifest,
+          ...(manifest.cloudIdentityMode ? {
+            cloudIdentityMode: {
+              ...manifest.cloudIdentityMode,
+              enabled: manifest.cloudIdentityMode.mode === 'google_adc' ? this.googleADCEnabled : this.entraInferenceEnabled,
+            },
+          } : {}),
         }
         return { ...describeProvider(provider.id), authentication: { ...authentication, browserAuthorizationEnabled: provider.id === 'openrouter' && this.providerAuthorization.enabled }, connection, health: connectionHealth(provider, connection, { testing: this.providerChecks.has(provider.id), authorizationPending: provider.id === 'openrouter' && this.providerAuthorization.pending.size > 0 }) }
       }),
