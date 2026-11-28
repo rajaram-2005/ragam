@@ -73,7 +73,7 @@ export class GenericProviderOAuth {
           || (expectedRevocationMode === 'rfc7009' ? raw.revocationProtocol !== 'rfc7009' : raw.revocationProtocol != null))) {
         throw new Error(`Provider '${providerId}' does not have a qualified provider-specific revocation contract.`)
       }
-      if (providerId === 'microsoft-entra' && !/^\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/v2\.0\/?$/i.test(new URL(raw.issuer).pathname)) {
+      if (providerId === 'microsoft-entra' && !/^\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/v2\.0\/?$/i.test(new URL(raw.issuer).pathname)) {
         throw new Error('Microsoft Entra requires a tenant-specific v2.0 issuer; common, organizations and consumers authorities are not accepted.')
       }
       if (raw.revocationMode && raw.revocationMode !== expectedRevocationMode) {
@@ -87,7 +87,7 @@ export class GenericProviderOAuth {
         if (entries.length > 5000) throw new Error('Microsoft Entra identityMap cannot contain more than 5000 object-id mappings.')
         const identityMap = Object.create(null)
         for (const [objectId, email] of entries) {
-          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(objectId)
+          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(objectId)
               || typeof email !== 'string' || email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
             throw new Error('Microsoft Entra identityMap entries must map object GUIDs to valid pre-provisioned account emails.')
           }
