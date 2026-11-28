@@ -176,16 +176,15 @@ test('provider identity probe verifies a provider-specific response without retu
   assert.equal(f.requests.some((entry) => entry.path === '/user' && entry.options.headers.authorization === 'Bearer provider-access'), true)
 })
 
-test('identity probes require an allowlisted HTTPS endpoint and a stored scope grant', async (t) => {
-  const f = fixture(t, {
+test('identity probes require an allowlisted HTTPS endpoint and a stored scope grant', (t) => {
+  assert.throws(() => fixture(t, {
     providerId: 'github',
     provider: config({
       allowedOrigins: ['https://id.example.test'],
       probeUrl: 'https://attacker.example/user',
       probeScopes: ['read:user'],
     }),
-  })
-  assert.throws(() => f.oauth.client('github'), { code: 'oauth_invalid_configuration' })
+  }), { code: 'oauth_endpoint_not_allowed' })
 })
 
 test('Cloudflare Access is reserved for the dedicated assertion adapter, not generic OAuth code flow', (t) => {
