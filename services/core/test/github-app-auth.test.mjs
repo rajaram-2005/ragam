@@ -1,0 +1,55 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createPublicKey, createSign, generateKeyPairSync, verify as cryptoVerify } from 'node:crypto'
+import { GitHubAppAdapter, githubAppJwt } from '../src/online/github-app-auth.mjs'
+
+const decode = (value) => JSON.parse(Buffer.from(value, 'base64url').toString('utf8'))
+
+test('GitHub App JWT uses RS256 and the documented bounded issue/expiry window', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const now = 1_800_000_000_000
+  const token = githubAppJwt({ appId: '123456', privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(), now: () => now })
+  const parts = token.split('.')
+  assert.equal(parts.length, 3)
+  assert.deepEqual(decode(parts[0]), { alg: 'RS256', typ: 'JWT' })
+  const claims = decode(parts[1])
+  assert.equal(claims.iss, '123456')
+  assert.equal(claims.iat, Math.floor(now / 1000) - 60)
+  assert.equal(claims.exp, Math.floor(now / 1000) + 540)
+  assert.equal(cryptoVerify('RSA-SHA256', Buffer.from(`${parts[0]}.${parts[1]}`), publicKey, Buffer.from(parts[2], 'base64url')), true)
+  assert.throws(() => githubAppJwt({ appId: 'not-an-id', privateKey: 'bad' }), { code: 'github_app_invalid_configuration' })
+})
+
+test('GitHub App installation tokens are restricted, cached per owner and never returned by probe', async () => {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+  const calls = []
+  const now = 1_800_000_000_000
+  const gateway = {
+    async request(config, path, options) {
+      calls.push({ config, path, options })
+      if (path.endsWith('/access_tokens')) {
+        return { token: 'github-installation-token', expires_at: new Date(now + 3600_000).toISOString(), permissions: { contents: 'read' }, repository_selection: 'selected' }
+      }
+      if (path === '/installation/repositories') return { total_count: 2, repositories: [{ id: 1 }, { id: 2 }] }
+      throw new Error('unexpected GitHub App fixture request')
+    },
+  }
+  const app = new GitHubAppAdapter({ gateway, appId: '123456', privateKey: pem, installationIds: [987], now: () => now })
+  const first = await app.getInstallationToken(987, { ownerAccountId: 'owner-a', repositoryIds: [1, 2], permissions: { contents: 'read' } })
+  const second = await app.getInstallationToken(987, { ownerAccountId: 'owner-a', repositoryIds: [1, 2], permissions: { contents: 'read' } })
+  assert.equal(first.cacheHit, false)
+  assert.equal(second.cacheHit, true)
+  assert.equal(calls.filter((item) => item.path.endsWith('/access_tokens')).length, 1)
+  const body = calls[0].options.body
+  assert.deepEqual(body, { repositoryIds: [1, 2], permissions: { contents: 'read' } })
+  const jwt = calls[0].options.headers.authorization.slice('Bearer '.length)
+  assert.equal(decode(jwt.split('.')[1]).iss, '123456')
+  const probe = await app.probe(987, 'owner-a')
+  assert.deepEqual(probe, { installationId: 987, authenticated: true, repositoryCount: 2, expiresAt: now + 3600_000, checkedAt: new Date(now).toISOString() })
+  assert.equal(JSON.stringify(probe).includes('github-installation-token'), false)
+  await app.getInstallationToken(987, { ownerAccountId: 'owner-b', repositoryIds: [1, 2], permissions: { contents: 'read' } })
+  assert.equal(calls.filter((item) => item.path.endsWith('/access_tokens')).length, 2)
+  await assert.rejects(app.getInstallationToken(999, { ownerAccountId: 'owner-a' }), { code: 'github_app_installation_not_allowed' })
+  await assert.rejects(app.getInstallationToken(987, { ownerAccountId: 'owner-a', repositories: ['../../private'] }), { code: 'github_app_invalid_repository_filter' })
+})
