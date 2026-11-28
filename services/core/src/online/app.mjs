@@ -511,7 +511,8 @@ export class OnlineApp {
       summary: report.summary,
       counts: report.counts,
       providers: PROVIDERS.map((provider) => {
-        const connection = connections.find((entry) => entry.id === provider.id) ?? null
+        const connection = connections.find((entry) => entry.id === provider.id)
+          ?? connections.find((entry) => entry.id.startsWith(`${provider.id}--acct-`)) ?? null
         const authentication = authenticationManifest(provider)
         if (authentication.cloudIdentityMode) authentication.cloudIdentityMode = {
           ...authentication.cloudIdentityMode,
