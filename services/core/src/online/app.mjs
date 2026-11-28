@@ -826,7 +826,17 @@ export class OnlineApp {
     this.providerChecks.add(kind)
     try { return await task() } finally { this.providerChecks.delete(kind) }
   }
+  /** Provider account records are addressed by opaque connection ID; resolve provider identity separately. */
+  resolveConnectionId(id) {
+    if (typeof id !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?$/.test(id)) {
+      throw failure('invalid_runtime', 'Choose a valid provider connection ID.', 400)
+    }
+    const record = this.store.connections.find((connection) => connection.id === id)
+    if (!record) throw failure('provider_not_found', 'No such saved provider connection.', 404)
+    return id
+  }
   async refreshModels(kind = this.store.kind()) {
+    kind = this.resolveConnectionId(kind)
     return this.withProviderCheck(kind, async () => {
       const revision = this.store.revision
       const config = this.store.config(kind)
