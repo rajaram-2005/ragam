@@ -30,7 +30,7 @@
   "zap": {
     "name": "OWASP ZAP",
     "version": "2.17.0",
-    "image": "ghcr.io/zaproxy/zaproxy:2.17.0@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa992348a80831e",
+    "image": "ghcr.io/zaproxy/zaproxy:2.17.0@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af",
     "imageDigestVerified": false,
     "imageDigestVerification": "Before pulling/running ZAP, the runner compares the pinned OCI index digest with the official GHCR 2.17.0 tag and records the digest-bearing manifest selected for locked linux/amd64; Compose receives only the locked platform. A mismatch, missing platform manifest digest, or unavailable check blocks DAST. No verification date is claimed until an actual registry check completes.",
     "networkPolicy": "Docker internal network; only http://edge:8080 is in scope; no external egress"
