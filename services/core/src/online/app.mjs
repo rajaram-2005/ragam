@@ -1439,6 +1439,12 @@ export class OnlineApp {
         }
         // The installation owner controls its gateway connection.
         const requireOwner = () => { if (session.role !== ROLES.OWNER) throw failure('owner_required', 'Only the owner account of this installation can change its gateway connection.', 403) }
+        const cliAcquire = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*)\/auth\/cli$/.exec(path)
+        if (req.method === 'POST' && cliAcquire) {
+          requireOwner()
+          const result = await this.acquireManagedProviderCredential(cliAcquire[1], await readBody(req, { principal: session.accountId }), session)
+          return sendJson(res, 201, result)
+        }
         const oauthStart = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*)\/oauth\/start$/.exec(path)
         if (req.method === 'POST' && oauthStart) {
           requireOwner()
