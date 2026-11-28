@@ -4,10 +4,10 @@
  * operator supplies the provider's registered client and trusted endpoints. It does
  * not qualify the provider's vendor-specific APIs, ADC, app installations, or live access.
  */
-const profile = (id, protocols, { special = [], scopeResponseSeparator = ' ', revocation = 'operator_configured', discovery = 'operator_configured', probeKind = 'oidc_userinfo', notes = '' } = {}) => Object.freeze({
+const profile = (id, protocols, { special = [], scopeResponseSeparator = ' ', revocation = 'operator_configured', discovery = 'operator_configured', probeKind = 'oidc_userinfo', genericAuthorizationCode = true, notes = '' } = {}) => Object.freeze({
   id,
   protocols: Object.freeze(protocols),
-  genericAuthorizationCode: true,
+  genericAuthorizationCode,
   pkce: 'S256',
   scopeResponseSeparator,
   discovery,
@@ -26,6 +26,7 @@ export const PROVIDER_OAUTH_PROFILES = Object.freeze([
     notes: 'Browser OAuth/OIDC is generic. Google ADC and workload identity are separate acquisition adapters.',
   }),
   profile('microsoft-entra', ['oauth2', 'oidc'], {
+    probeKind: 'entra_user',
     special: ['tenant_aware_sso', 'workload_identity', 'managed_identity'],
     discovery: 'tenant_specific_oidc',
     revocation: 'entra_session_or_graph',
@@ -40,6 +41,7 @@ export const PROVIDER_OAUTH_PROFILES = Object.freeze([
     notes: 'OAuth App authorization is generic. GitHub App signing and installation tokens require a distinct adapter.',
   }),
   profile('gitlab', ['oauth2', 'oidc'], {
+    probeKind: 'gitlab_user',
     discovery: 'gitlab_oidc',
     revocation: 'rfc7009',
     notes: 'GitLab.com and self-managed instances require an explicitly trusted instance origin.',
@@ -65,6 +67,8 @@ export const PROVIDER_OAUTH_PROFILES = Object.freeze([
     notes: 'Endpoints and issuer include the Authentik application slug.',
   }),
   profile('cloudflare-access', ['oidc'], {
+    genericAuthorizationCode: false,
+    probeKind: 'cloudflare_access_jwt',
     special: ['access_jwt_validation', 'service_tokens', 'managed_oauth'],
     discovery: 'operator_configured',
     revocation: 'cloudflare_access_session',
