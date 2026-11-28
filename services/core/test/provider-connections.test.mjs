@@ -249,6 +249,8 @@ test('AWS Identity Center bridge accepts SSO profiles only, strips environment c
     run: async (binary, args, options) => {
       calls.push({ binary, args, env: options.env, shell: options.shell })
       if (args[0] === 'configure' && args[1] === 'get' && args[2] === 'sso_session') return { stdout: 'ragam-sso\n' }
+      if (args[0] === 'configure' && args[1] === 'get' && args[2] === 'sso_account_id') return { stdout: '123456789012\\n' }
+      if (args[0] === 'configure' && args[1] === 'get' && args[2] === 'sso_role_name') return { stdout: 'ReadOnly\\n' }
       if (args[0] === 'configure' && args[1] === 'export-credentials') return { stdout: JSON.stringify({
         Version: 1, AccessKeyId: 'ASIA' + 'A'.repeat(16), SecretAccessKey: 'b'.repeat(40),
         SessionToken: 'c'.repeat(160), Expiration: new Date(now + 3600_000).toISOString(),
@@ -259,11 +261,11 @@ test('AWS Identity Center bridge accepts SSO profiles only, strips environment c
   const credentials = await adapter.getCredentials('ragam-dev')
   assert.equal(credentials.accessKeyId, 'ASIA' + 'A'.repeat(16))
   assert.equal(credentials.region, undefined)
-  assert.equal(calls.length, 2)
-  assert.deepEqual(calls[1].args, ['configure', 'export-credentials', '--profile', 'ragam-dev', '--format', 'process'])
-  assert.equal(calls[1].shell, false)
+  assert.equal(calls.length, 4)
+  assert.deepEqual(calls[3].args, ['configure', 'export-credentials', '--profile', 'ragam-dev', '--format', 'process'])
+  assert.equal(calls[3].shell, false)
   for (const name of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'AWS_PROFILE', 'AWS_WEB_IDENTITY_TOKEN_FILE']) {
-    assert.equal(Object.hasOwn(calls[1].env, name), false, name)
+    assert.equal(Object.hasOwn(calls[3].env, name), false, name)
   }
   const probe = await adapter.acquire('ragam-dev')
   assert.equal(probe.authenticated, true)
