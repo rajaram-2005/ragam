@@ -94,9 +94,9 @@ export function validateOAuthClientConfig(config) {
   const revocationProtocol = config.revocationProtocol ?? null
   if (revocationProtocol !== null && revocationProtocol !== 'rfc7009') invalid('oauth_invalid_configuration', 'Revocation protocol must be explicitly qualified as rfc7009.')
   const revocationMode = config.revocationMode ?? (revocationProtocol === 'rfc7009' ? 'rfc7009' : null)
-  const revocationModes = new Set(['rfc7009', 'google_token', 'github_oauth_app_grant', 'gitlab_oauth'])
+  const revocationModes = new Set(['rfc7009', 'google_token', 'github_oauth_app_grant', 'gitlab_oauth', 'auth0_oauth_revoke', 'discord_oauth_revoke', 'slack_auth_revoke'])
   if (revocationMode !== null && !revocationModes.has(revocationMode)) invalid('oauth_invalid_configuration', 'Provider revocation mode is unsupported.')
-  const requiredProviderForRevocation = { google_token: 'google', github_oauth_app_grant: 'github', gitlab_oauth: 'gitlab' }
+  const requiredProviderForRevocation = { google_token: 'google', github_oauth_app_grant: 'github', gitlab_oauth: 'gitlab', auth0_oauth_revoke: 'auth0', discord_oauth_revoke: 'discord', slack_auth_revoke: 'slack' }
   if (requiredProviderForRevocation[revocationMode] && config.providerId !== requiredProviderForRevocation[revocationMode]) {
     invalid('oauth_invalid_configuration', 'Provider-specific revocation mode does not match the configured provider.')
   }
@@ -113,7 +113,7 @@ export function validateOAuthClientConfig(config) {
   if (revocationEndpoint && !revocationMode) invalid('oauth_invalid_configuration', 'A revocation endpoint requires an explicitly qualified provider revocation mode.')
   if (!revocationEndpoint && revocationMode) invalid('oauth_invalid_configuration', 'A provider revocation mode requires an endpoint.')
   if (revocationMode === 'rfc7009' && revocationProtocol !== 'rfc7009') invalid('oauth_invalid_configuration', 'RFC 7009 revocation must be explicitly qualified as such.')
-  if (['github_oauth_app_grant', 'gitlab_oauth'].includes(revocationMode) && (!config.clientSecret || config.clientAuthMethod === 'none')) {
+  if (['github_oauth_app_grant', 'gitlab_oauth', 'discord_oauth_revoke'].includes(revocationMode) && (!config.clientSecret || config.clientAuthMethod === 'none')) {
     invalid('oauth_invalid_configuration', 'This provider revocation contract requires a confidential OAuth client.')
   }
   const scopes = normalizeOAuthScopes(config.scopes ?? [])
@@ -274,12 +274,44 @@ export function createProviderRevocationRequest(config, token, tokenTypeHint = '
       allowEmpty: true,
     })
   }
+  if (client.revocationMode === 'slack_auth_revoke') {
+    return Object.freeze({
+      url: client.revocationEndpoint,
+      method: 'GET',
+      headers: { authorization: `Bearer ${token}` },
+      allowEmpty: false,
+    })
+  }
   if (client.revocationMode === 'gitlab_oauth') {
     const body = new URLSearchParams({ client_id: client.clientId, client_secret: client.clientSecret, token })
     return Object.freeze({
       url: client.revocationEndpoint,
       method: 'POST',
       headers: {},
+      contentType: 'application/x-www-form-urlencoded',
+      body: body.toString(),
+      allowEmpty: true,
+    })
+  }
+  if (client.revocationMode === 'auth0_oauth_revoke') {
+    const body = new URLSearchParams({ client_id: client.clientId, token })
+    if (client.clientAuthMethod !== 'none') body.set('client_secret', client.clientSecret)
+    return Object.freeze({
+      url: client.revocationEndpoint,
+      method: 'POST',
+      headers: {},
+      contentType: 'application/x-www-form-urlencoded',
+      body: body.toString(),
+      allowEmpty: true,
+    })
+  }
+  if (client.revocationMode === 'discord_oauth_revoke') {
+    const body = new URLSearchParams({ token })
+    const basic = Buffer.from(`${client.clientId}:${client.clientSecret}`).toString('base64')
+    return Object.freeze({
+      url: client.revocationEndpoint,
+      method: 'POST',
+      headers: { authorization: `Basic ${basic}` },
       contentType: 'application/x-www-form-urlencoded',
       body: body.toString(),
       allowEmpty: true,
