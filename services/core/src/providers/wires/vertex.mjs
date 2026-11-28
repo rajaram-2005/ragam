@@ -17,7 +17,7 @@
 // and the service account is the principal. The private key never leaves the Core host; only the
 // short-lived access token does, and only to `aiplatform.googleapis.com`.
 
-import { createSign, createHash } from 'node:crypto'
+import { createSign, createHash, createPrivateKey } from 'node:crypto'
 import { failure } from '../../online/failure.mjs'
 import { bodyFor, textOf, usageOf, blockedMessage } from './gemini.mjs'
 import { unique } from './common.mjs'
@@ -50,6 +50,10 @@ export function readCredential(value) {
   if (typeof private_key !== 'string' || !private_key.includes('-----BEGIN PRIVATE KEY-----') || !private_key.includes('-----END PRIVATE KEY-----') || private_key.length > 8192) {
     throw failure('invalid_credential', 'private_key must be the PEM private key from the service-account JSON.', 400)
   }
+  try {
+    const key = createPrivateKey(private_key)
+    if (key.asymmetricKeyType !== 'rsa' || (key.asymmetricKeyDetails?.modulusLength ?? 0) < 2048) throw Error()
+  } catch { throw failure('invalid_credential', 'private_key must be a valid RSA service-account key of at least 2048 bits.', 400) }
   if (token_uri !== undefined && (typeof token_uri !== 'string' || token_uri.length > 300)) {
     throw failure('invalid_credential', 'token_uri must be a URL.', 400)
   }
@@ -94,6 +98,9 @@ function tokenUriOf(config, parsed) {
 // Access tokens live one hour. Cached per credential so a chat request does not pay for a token
 // exchange every time; bounded so a stream of distinct credentials cannot grow memory forever.
 const tokenCache = new Map()
+const exchanges = new Map()
+let generation = 0
+export function forgetCredentials() { generation++; tokenCache.clear(); exchanges.clear() }
 const CACHE_LIMIT = 16
 // The audience is part of the cache key: a token minted for one token endpoint must not be reused
 // against another, and two installations configured with the same key are still different targets.
@@ -105,6 +112,14 @@ async function accessToken(transport, config, parsed, signal) {
   const cached = tokenCache.get(key)
   if (cached && cached.expires > Date.now() + 60_000) return cached.token
 
+  if (exchanges.has(key)) return exchanges.get(key)
+  if (exchanges.size >= CACHE_LIMIT) throw failure('provider_auth_busy', 'Too many token exchanges. Retry later.', 429)
+  const version = generation
+  const pending = exchangeToken(transport, config, parsed, uri, key, version, signal)
+  exchanges.set(key, pending)
+  try { return await pending } finally { if (exchanges.get(key) === pending) exchanges.delete(key) }
+}
+async function exchangeToken(transport, config, parsed, uri, key, version, signal) {
   const now = Math.floor(Date.now() / 1000)
   const header = base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))
   const claims = base64url(JSON.stringify({ iss: parsed.client_email, scope: SCOPE, aud: uri, iat: now, exp: now + 3600 }))
@@ -117,12 +132,14 @@ async function accessToken(transport, config, parsed, signal) {
     body,
     signal,
   })
-  if (typeof data?.access_token !== 'string' || !data.access_token) {
+  if (typeof data?.access_token !== 'string' || !data.access_token || data.access_token.length > 16384 || /[\x00-\x20\x7f]/.test(data.access_token)) {
     throw failure('provider_auth_failed', 'Vertex did not return an access token for this service account.', 502)
   }
-  const expires = Date.now() + Math.max(60, Number(data.expires_in) || 3600) * 1000
-  if (tokenCache.size >= CACHE_LIMIT) tokenCache.delete(tokenCache.keys().next().value)
-  tokenCache.set(key, { token: data.access_token, expires })
+  const expires = Date.now() + Math.min(3600, Math.max(1, Number(data.expires_in) || 3600)) * 1000
+  if (version === generation) {
+    if (tokenCache.size >= CACHE_LIMIT) tokenCache.delete(tokenCache.keys().next().value)
+    tokenCache.set(key, { token: data.access_token, expires })
+  }
   return data.access_token
 }
 

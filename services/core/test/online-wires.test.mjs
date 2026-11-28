@@ -86,6 +86,8 @@ async function fixture(t) {
     f.calls.push(call)
     const json = (value) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(value)) }
 
+    if (req.method === 'GET' && req.url === '/api/v1/key') return json({ data: { limit: 10, usage: 0 } })
+
     // OpenAI Responses web_search contract, exercised through OpenAI, Azure and OpenAI-compatible paths.
     if (['/v1/responses', '/openai/v1/responses', '/api/v1/responses'].includes(req.url)) {
       const response = {

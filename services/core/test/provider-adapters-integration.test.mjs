@@ -21,6 +21,7 @@ async function appFixture(t) {
     const body = text ? JSON.parse(text) : null
     calls.push({ path: req.url, headers: req.headers, body })
     res.setHeader('content-type', 'application/json')
+    if (req.method === 'GET' && req.url === '/api/v1/key') return res.end(JSON.stringify({ data: { limit: 10, usage: 0 } }))
     if (req.method === 'GET' && req.url.startsWith('/v1/accounts/')) return res.end(JSON.stringify({ models: [{ name: 'accounts/acct_test/models/fixture-a', displayName: 'Fixture Chat A' }] }))
     if (req.method === 'GET' && req.url === '/v1/language-models') return res.end(JSON.stringify({ models: [{ id: 'grok-fixture', input_modalities: ['text'], output_modalities: ['text'], context_length: 128000 }] }))
     if (req.method === 'GET') return res.end(JSON.stringify({ data: [{ id: 'fixture/model-a' }, { id: 'fixture/model-b' }] }))
@@ -62,7 +63,8 @@ test('OpenRouter adapter traverses owner-protected settings, model discovery and
   assert.deepEqual(tested.data.models, ['fixture/model-a', 'fixture/model-b'])
   assert.equal(tested.data.modelDetails[0].capabilities.streaming, 'unknown')
   assert.equal(Object.keys(tested.data.verified).length, 0, 'catalogue success is not inference verification')
-  assert.equal(f.calls[0].path, '/api/v1/models')
+  assert.equal(f.calls[0].path, '/api/v1/key')
+  assert.equal(f.calls[1].path, '/api/v1/models')
   assert.equal(f.calls[0].headers.authorization, 'Bearer synthetic-openrouter-key')
   const selected = await f.request('PUT', '/api/models/selection', { model: 'fixture/model-a' })
   assert.equal(selected.status, 200)

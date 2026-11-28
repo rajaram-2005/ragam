@@ -542,3 +542,7 @@ no credential value, raw endpoint, model weight, weight download, provider call,
 quality benchmark result. A catalogue row is not implementation proof; a fixture is not live
 verification. `services/core/test/provider-fabric.test.mjs` and the `/api/ready` regression test pin
 these boundaries.
+
+## Provider Connection Center increment (2026-11-28)
+
+The historical single-slot audit above is superseded by the existing schema-3 multi-connection vault and the [Provider Connection Center](provider-connection-center.md). The authoritative catalogue and wire evidence are unchanged. New authentication metadata is derived from those descriptors, and connection dashboards distinguish curated lists, provider model lists, independent auth checks and consented text inference. OpenRouter's documented provider-specific PKCE key flow is implemented; generic delegated OAuth/OIDC, automatic cloud identity acquisition, same-provider multiple accounts and scope-aware shared credentials remain unqualified. Read the [implementation report](provider-connection-report.md) and [security assessment](provider-connection-security.md) before interpreting fixture support as live qualification.

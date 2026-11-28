@@ -4,6 +4,7 @@ import { Shell } from './components/Shell.jsx'
 import { AREAS } from './areas.js'
 import { AUTH_PAGES, DEFAULT_AUTH_PAGE, SESSION_ENDED_NOTICE, authPageFromHash, isAuthHash } from './auth.js'
 import { Banner } from './components/ui.jsx'
+import ProviderConnectionCenter from './components/ProviderConnectionCenter.jsx'
 import ProviderSettings from './components/ProviderSettings.jsx'
 import ProfileSettings from './components/ProfileSettings.jsx'
 import { readProfile, writeProfile } from './profile.js'
@@ -38,7 +39,7 @@ export default function App() {
 function LocalApp() {
   const [account, setAccount] = useState(null), [checking, setChecking] = useState(true)
   const [authError, setAuthError] = useState(null), [notice, setNotice] = useState('')
-  const [active, setActive] = useState(currentArea), [page, setPage] = useState(currentPage), [settings, setSettings] = useState(false), [profileOpen, setProfileOpen] = useState(false)
+  const [active, setActive] = useState(currentArea), [page, setPage] = useState(currentPage), [settings, setSettings] = useState(() => typeof window !== 'undefined' && window.location.hash === '#provider-authorization-saved'), [profileOpen, setProfileOpen] = useState(false)
   const [profile, setProfile] = useState(readProfile)
   const [industryMode, setIndustryMode] = useState(readIndustryMode)
   const [localOnlyMode, setLocalOnlyMode] = useState(readLocalOnlyMode)
@@ -68,7 +69,7 @@ function LocalApp() {
     api.auth()
       // An already-valid session goes straight to the workspace; a signed-out visitor
       // stays on whichever sign-in page the address bar asked for.
-      .then((status) => { if (status.account) { setAccount(status.account); setActive('chat'); goTo('#/chat') } })
+      .then((status) => { if (status.account) { setAccount(status.account); setActive('chat'); if (window.location.hash !== '#provider-authorization-saved') goTo('#/chat') } })
       .catch(setAuthError)
       .finally(() => setChecking(false))
   }, [])
@@ -137,7 +138,7 @@ function LocalApp() {
     {area.id === 'video' ? <VideoArea {...shared} /> : null}
     {area.id === 'plugins' ? <PluginsArea {...shared} /> : null}
     {area.id === 'mcp' ? <McpArea {...shared} /> : null}
-    {settings ? <ProviderSettings account={account} onClose={() => setSettings(false)} onChanged={refresh} /> : null}
+    {settings === 'advanced' ? <ProviderSettings account={account} onClose={() => setSettings(true)} onChanged={refresh} /> : settings ? <ProviderConnectionCenter account={account} onClose={() => setSettings(false)} onChanged={refresh} onAdvanced={() => setSettings('advanced')} /> : null}
     {profileOpen ? <ProfileSettings profile={profile} onSave={updateProfile} onClose={() => setProfileOpen(false)} /> : null}
   </Shell>
 }

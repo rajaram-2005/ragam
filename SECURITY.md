@@ -93,3 +93,7 @@ Issues affecting third-party dependencies or external services may also need to 
 
 This policy may be updated as the project evolves. Check this file for the latest supported versions and reporting instructions.
 
+
+## Provider connection handling
+
+The self-hosted Provider Connection Center keeps provider secrets in the existing server-side AES-256-GCM vault. Installation owners alone can manage it. Provider authorization is not installation sign-in. Only explicitly qualified browser contracts are enabled; opening vendor documentation never establishes a connection. Review [the provider threat assessment](docs/provider-connection-security.md) for callback binding, PKCE/state replay, guarded outbound requests, finite verification reports and known gaps. Do not enable raw callback-query access logging. Local credential deletion does not revoke remote vendor keys or erase old backups.

@@ -154,12 +154,16 @@ test('one way in: the token sign-in and every third-party method are gone from t
   for (const file of walk(srcDir)) {
     const source = code(file)
     const name = file.replace(basePrefix(), '')
-    assert.doesNotMatch(source, /access[- ]token|installation token|api\.login\(token|single_operator/i,
+    const providerConnectionUI = name.endsWith('/components/ProviderConnectionCenter.jsx')
+    // Provider delegation is distinct from installation login. Keep the browser
+    // storage assertions below for every file, and prohibit login API use here.
+    if (providerConnectionUI) assert.doesNotMatch(source, /api\.(?:login|register)\(/)
+    assert.doesNotMatch(source, providerConnectionUI ? /installation token|api\.login\(token|single_operator/i : /access[- ]token|installation token|api\.login\(token|single_operator/i,
       `${name} still offers the removed token sign-in`)
     // Named providers and passwordless mechanisms. "Sign in with" on its own is too
     // broad a net: it also catches "Sign in with the new one", which is a sentence about
     // a password this product does have.
-    assert.doesNotMatch(source, /oauth|openid connect|magic link|passkey|webauthn|\bsaml\b|sign in with (?:google|github|apple|microsoft|sso|a passkey)/i,
+    assert.doesNotMatch(source, providerConnectionUI ? /magic link|passkey|webauthn|\bsaml\b|sign in with (?:google|github|apple|microsoft|sso|a passkey)/i : /oauth|openid connect|magic link|passkey|webauthn|\bsaml\b|sign in with (?:google|github|apple|microsoft|sso|a passkey)/i,
       `${name} offers a sign-in method this product does not have`)
     // Credentials belong in the request, never in storage the page can read back. The
     // sole exception is the explicitly user-entered, non-secret profession profile: it

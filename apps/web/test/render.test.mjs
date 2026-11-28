@@ -89,6 +89,7 @@ async function loadComponents() {
     "export { default as VideoArea } from '../../src/areas/VideoArea.jsx'",
     "export { default as PluginsArea } from '../../src/areas/PluginsArea.jsx'",
     "export { default as McpArea } from '../../src/areas/McpArea.jsx'",
+    "export { default as ProviderConnectionCenter } from '../../src/components/ProviderConnectionCenter.jsx'",
     "export { default as ProviderSettings } from '../../src/components/ProviderSettings.jsx'",
     "export { default as ProfileSettings } from '../../src/components/ProfileSettings.jsx'",
     "export { default as ProviderCatalogue } from '../../src/components/ProviderCatalogue.jsx'",
@@ -820,4 +821,44 @@ test('the retired training panel communicates that profiles need no weights or t
   assert.match(panel, /do not require separate models, weight downloads or training jobs/)
   assert.match(panel, /account-local knowledge or persistent memory/)
   assert.match(panel, /not used to train model weights/)
+})
+
+
+test('Provider Connection Center renders the actual catalogue with honest pending and verification states', async () => {
+  const { PROVIDERS, describeProvider } = await import('../../../services/core/src/providers/catalog.mjs')
+  const { authenticationManifest } = await import('../../../services/core/src/providers/auth-manifest.mjs')
+  const catalog = { providers: PROVIDERS.map((entry) => ({ ...describeProvider(entry.id), authentication: authenticationManifest(entry), connection: null, health: { state: entry.status === 'pending' ? 'adapter_pending' : 'not_configured' } })) }
+  const markup = render('ProviderConnectionCenter', React.createElement(components.ProviderConnectionCenter, { catalog, account: { role: 'owner' }, onClose: noop, onAdvanced: noop }))
+  assert.match(markup, /Provider Connection Center/)
+  assert.equal((markup.match(/class="connection-card"/g) ?? []).length, PROVIDERS.length)
+  for (const label of ['Search providers', 'Category', 'Authentication method', 'Connection status']) assert.ok(markup.includes(label))
+  assert.match(markup, /View pending integration/)
+  assert.match(markup, /Opening a portal never connects a provider/)
+  assert.match(markup, /Advanced settings &amp; custom endpoints/)
+  assert.doesNotMatch(markup, /value="sk-|inference verified|live-connected/)
+  assert.match(markup, /aria-labelledby="connection-center-title"/)
+})
+
+test('provider dashboard shows instructions, secret input, permission gating and inference consent', async () => {
+  const { PROVIDERS, describeProvider } = await import('../../../services/core/src/providers/catalog.mjs')
+  const { authenticationManifest } = await import('../../../services/core/src/providers/auth-manifest.mjs')
+  const provider = PROVIDERS.find((entry) => entry.id === 'openai')
+  const connection = { id: 'openai', models: ['<script>fixture</script>'], verified: {}, keyConfigured: true, connectionCheck: {} }
+  const catalog = { providers: [{ ...describeProvider(provider.id), authentication: authenticationManifest(provider), connection, health: { state: 'models_discovered', authentication: 'not_separately_verified', discovery: 'provider_endpoint', inference: 'not_checked' } }] }
+  const props = { catalog, provider: { revision: 3, active: 'openai' }, initialProviderId: 'openai', onClose: noop, onAdvanced: noop }
+  const member = render('ProviderConnectionCenter member', React.createElement(components.ProviderConnectionCenter, { ...props, account: { role: 'member' } }))
+  assert.match(member, /Read-only access/)
+  assert.match(member, /type="password"/)
+  assert.match(member, /Authentication validity/)
+  assert.match(member, /not separately verified/)
+  assert.match(member, /I authorize this possibly billable inference request/)
+  assert.match(member, /type="checkbox" disabled=""/)
+  assert.doesNotMatch(member, /<script>/)
+  assert.match(member, /&lt;script&gt;fixture&lt;\/script&gt;/)
+  assert.match(member, /does not revoke|not implicitly shared/)
+  const owner = render('ProviderConnectionCenter owner', React.createElement(components.ProviderConnectionCenter, { ...props, account: { role: 'owner' } }))
+  assert.match(owner, /Official developer portal/)
+  assert.match(owner, /API documentation/)
+  assert.match(owner, /Disconnect/)
+  assert.match(owner, /encrypted on Core/)
 })
