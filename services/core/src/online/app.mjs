@@ -805,6 +805,7 @@ export class OnlineApp {
   }
 
   oauthSessionId(session) {
+    if (this.localSingleUser && session?.mode === 'local') return 'local-owner-session'
     if (!session?.token || session.token.length < 16) {
       throw failure('oauth_session_required', 'OAuth account linking requires a normal signed-in session with a session-bound cookie.', 401)
     }
