@@ -174,7 +174,6 @@ export function createOAuthTokenRequest(config, { code, verifier, redirectUri = 
   const headers = {}
   if (client.clientAuthMethod !== 'client_secret_basic') body.set('client_id', client.clientId)
   for (const [key, value] of Object.entries(client.tokenParams)) body.set(key, value)
-  for (const [key, value] of Object.entries(client.refreshParams)) body.set(key, value)
   if (client.clientAuthMethod === 'client_secret_post') body.set('client_secret', client.clientSecret)
   if (client.clientAuthMethod === 'client_secret_basic') {
     headers.authorization = `Basic ${Buffer.from(`${formEncode(client.clientId)}:${formEncode(client.clientSecret)}`).toString('base64')}`
@@ -188,6 +187,7 @@ export function createOAuthRefreshRequest(config, refreshToken) {
   const body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken })
   const headers = {}
   if (client.clientAuthMethod !== 'client_secret_basic') body.set('client_id', client.clientId)
+  for (const [key, value] of Object.entries(client.refreshParams)) body.set(key, value)
   if (client.clientAuthMethod === 'client_secret_post') body.set('client_secret', client.clientSecret)
   if (client.clientAuthMethod === 'client_secret_basic') {
     headers.authorization = `Basic ${Buffer.from(`${formEncode(client.clientId)}:${formEncode(client.clientSecret)}`).toString('base64')}`
