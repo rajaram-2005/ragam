@@ -162,7 +162,7 @@ export class GenericProviderOAuth {
       reject('unauthenticated', 'Sign in again before saving this OAuth connection.', 401)
     }
     const request = createOAuthTokenRequest(client, { code, verifier: entry.verifier })
-    const response = validateOAuthTokenResponse(await this.#request(client, request))
+    const response = validateOAuthTokenResponse(await this.#request(client, request), { scopeResponseSeparator: client.scopeResponseSeparator })
     const grantedScopes = response.scopes ?? client.scopes
     if (grantedScopes.some((scope) => !client.scopes.includes(scope))) reject('oauth_scope_escalation', 'Provider returned scopes that were not requested.', 502)
     let issuer = null
@@ -194,6 +194,7 @@ export class GenericProviderOAuth {
         tokenType: 'Bearer',
         refreshToken: response.refreshToken,
         expiresAt: response.expiresIn === null ? null : this.now() + response.expiresIn * 1000,
+        refreshExpiresAt: response.refreshExpiresIn === null ? null : this.now() + response.refreshExpiresIn * 1000,
       },
     })
     this.app.ledger.record({ category: 'provider', action: 'oauth_authorize', outcome: 'success', subject: currentSession.accountId, detail: { providerId, grantId: saved.id, oidc: client.oidc } })
