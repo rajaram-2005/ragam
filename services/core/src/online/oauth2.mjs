@@ -116,12 +116,12 @@ export function validateOAuthClientConfig(config) {
   if (['github_oauth_app_grant', 'gitlab_oauth', 'discord_oauth_revoke'].includes(revocationMode) && (!config.clientSecret || config.clientAuthMethod === 'none')) {
     invalid('oauth_invalid_configuration', 'This provider revocation contract requires a confidential OAuth client.')
   }
+  const scopes = normalizeOAuthScopes(config.scopes ?? [])
   const revocationScopes = normalizeOAuthScopes(config.revocationScopes ?? (revocationMode === 'entra_revoke_sessions' ? ['User.RevokeSessions.All'] : []))
   if (revocationScopes.some((scope) => !scopes.includes(scope))) invalid('oauth_invalid_scopes', 'Revocation scopes must be included in the configured OAuth scopes.')
   if (revocationMode === 'entra_revoke_sessions' && !revocationScopes.includes('User.RevokeSessions.All')) {
     invalid('oauth_invalid_scopes', 'Microsoft Entra session revocation requires User.RevokeSessions.All.')
   }
-  const scopes = normalizeOAuthScopes(config.scopes ?? [])
   if (oidc && !scopes.includes('openid')) invalid('oauth_invalid_scopes', 'OIDC clients must request the openid scope.')
   const scopeResponseSeparator = config.scopeResponseSeparator ?? ' '
   if (![' ', ','].includes(scopeResponseSeparator)) invalid('oauth_invalid_configuration', 'OAuth response scope separator must be space or comma.')
