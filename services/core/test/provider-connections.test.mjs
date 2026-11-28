@@ -391,3 +391,51 @@ test('the real OAuth callback route accepts only its separate bound flow and nev
   assert.equal(replay.status, 400)
   assert.equal(JSON.stringify(await replay.json()).includes(SYNTHETIC_KEY), false)
 })
+
+
+test('schema 4 assigns opaque identities to legacy credentials and preserves them after restart', (t) => {
+  const dir = temp(t)
+  const store = new OnlineStore(dir)
+  store.saveConnection('openai', { baseUrl: 'https://api.openai.com/v1', key: store.seal('synthetic-account-secret') })
+  const publicRecord = store.public().connections.find((entry) => entry.id === 'openai')
+  assert.match(publicRecord.accountId, /^[0-9a-f-]{36}$/i)
+  assert.equal(publicRecord.accountLabel, 'Default account')
+  assert.deepEqual(publicRecord.scopes, [])
+  assert.equal(JSON.stringify(store.public()).includes('synthetic-account-secret'), false)
+  const restarted = new OnlineStore(dir)
+  assert.equal(restarted.public().connections.find((entry) => entry.id === 'openai').accountId, publicRecord.accountId)
+  assert.equal(restarted.config('openai').apiKey, 'synthetic-account-secret')
+})
+
+test('same-provider account records remain isolated and scope sets are explicit', (t) => {
+  const store = new OnlineStore(temp(t))
+  store.saveConnection('openai', { baseUrl: 'https://api.openai.com/v1', key: store.seal('synthetic-primary-secret') })
+  const first = store.providerAccounts('openai')[0]
+  const created = store.saveProviderAccount('openai', {
+    baseUrl: 'https://api.openai.com/v1', key: store.seal('synthetic-secondary-secret'),
+    accountLabel: 'Research account', scopes: ['models:read', 'responses:write', 'models:read'],
+  })
+  const secondaryId = created.createdConnectionId
+  assert.match(secondaryId, /^openai--acct-[a-f0-9]{12}$/)
+  assert.equal(store.active, 'openai', 'new account does not silently replace the active request destination')
+  assert.equal(store.config('openai').apiKey, 'synthetic-primary-secret')
+  assert.equal(store.config(secondaryId).apiKey, 'synthetic-secondary-secret')
+  const accounts = store.providerAccounts('openai')
+  assert.equal(accounts.length, 2)
+  assert.equal(accounts[0].accountId, first.accountId)
+  assert.deepEqual(accounts.find((entry) => entry.id === secondaryId).scopes, ['models:read', 'responses:write'])
+  assert.equal(JSON.stringify(store.public()).includes('synthetic-secondary-secret'), false)
+  store.removeConnection(secondaryId)
+  assert.equal(store.config('openai').apiKey, 'synthetic-primary-secret')
+})
+
+test('scope normalization rejects malformed scope values without broadening permissions', (t) => {
+  const store = new OnlineStore(temp(t))
+  store.saveConnection('openai', { baseUrl: 'https://api.openai.com/v1', key: store.seal('synthetic-primary-secret') })
+  const result = store.saveProviderAccount('openai', {
+    baseUrl: 'https://api.openai.com/v1', key: store.seal('synthetic-secondary-secret'),
+    scopes: ['models:read', 'INVALID SCOPE', 'admin:*', 'chat:write'],
+  })
+  const scopes = store.providerAccounts('openai').find((entry) => entry.id === result.createdConnectionId).scopes
+  assert.deepEqual(scopes, ['chat:write', 'models:read'])
+})
