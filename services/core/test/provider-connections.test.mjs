@@ -322,12 +322,11 @@ test('Bedrock verifies IAM Identity Center credentials through SigV4 without per
 test('AWS IAM Identity Center profile probe is owner-authenticated and returns no credential material', async (t) => {
   const f = await apiFixture(t)
   f.app.awsIdentityCenterEnabled = true
-  f.app.awsIdentityCenter = {
-    async acquire(profileName) {
-      assert.equal(profileName, 'ragam-prod')
-      return { providerId: 'bedrock', authenticated: true, source: 'aws_iam_identity_center_cli_profile', profileName, expiresAt: new Date(Date.now() + 3600_000).toISOString(), tokenReturned: false, qualification: 'credential_source_only' }
-    },
-  }
+  f.app.awsIdentityCenter = new AWSIdentityCenterAdapter({
+    run: async (_binary, args) => args[1] === 'get'
+      ? { stdout: 'ragam-sso' }
+      : { stdout: JSON.stringify({ Version: 1, AccessKeyId: 'ASIA' + 'A'.repeat(16), SecretAccessKey: 'b'.repeat(40), SessionToken: 'c'.repeat(160), Expiration: new Date(Date.now() + 3600_000).toISOString() }) },
+  })
   const result = await f.request('POST', '/api/provider-auth/aws/identity-center', { profileName: 'ragam-prod' })
   assert.equal(result.status, 200)
   assert.equal(result.data.tokenReturned, false)
