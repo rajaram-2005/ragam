@@ -51,6 +51,7 @@ services:
         condition: service_healthy
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./openapi.yaml:/usr/share/nginx/html/openapi.yaml:ro
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
