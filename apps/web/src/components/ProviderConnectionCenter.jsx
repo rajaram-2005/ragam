@@ -149,10 +149,6 @@ export default function ProviderConnectionCenter({ account, onClose, onChanged, 
           {!auth.browserAuthorizationEnabled ? <p className="small">Operator setup required: configure AETHERIS_PROVIDER_PUBLIC_ORIGIN. Manual API-key entry remains available.</p> : null}
           <p className="small">This provider’s documented PKCE exchange creates an API key, not a refreshable access token. Revoke keys in its portal. No password or browser session is collected.</p>
         </div> : null}
-        {addingAccount ? <div className="connection-account-add">
-          <Field label="New account label"><input className="input" value={accountLabel} onChange={(event) => setAccountLabel(event.target.value)} maxLength={80} required disabled={!owner || busy} /></Field>
-          <Field label="Account scopes / permissions (comma-separated, optional)" hint="Metadata only. Scopes are not merged between accounts and do not grant extra permissions."><input className="input" value={scopes} onChange={(event) => setScopes(event.target.value)} maxLength={1024} disabled={!owner || busy} /></Field>
-        </div> : null}
         <form key={`${selected.id}:${connectionId}:${addingAccount}`} ref={credentialForm} className="connection-credential-form" onSubmit={(event) => {
           event.preventDefault()
           const form = event.currentTarget
@@ -175,12 +171,36 @@ export default function ProviderConnectionCenter({ account, onClose, onChanged, 
             }
           }, addingAccount ? 'Separate provider account saved and non-inference checks completed. Review the recorded verification stages.' : 'Credential saved and the available non-inference checks completed. Review each verification stage below.')
         }}>
+          {addingAccount ? <>
+            <Field label="New account label"><input className="input" value={accountLabel} onChange={(event) => setAccountLabel(event.target.value)} maxLength={80} required disabled={!owner || busy} /></Field>
+            <Field label="Account scopes / permissions (comma-separated, optional)" hint="Metadata only. Scopes are not merged between accounts and do not grant extra permissions."><input className="input" value={scopes} onChange={(event) => setScopes(event.target.value)} maxLength={1024} disabled={!owner || busy} /></Field>
+          </> : null}
           <Field label="API endpoint URL" hint={auth?.endpoint?.hint ?? 'Enter the documented Core-reachable API base. Private origins require operator approval.'}><input className="input" type="url" required value={url} onChange={(e) => setUrl(e.target.value)} disabled={!owner || busy} placeholder={auth?.endpoint?.placeholder ?? ''} /></Field>
           <Field label="Connection timeout (milliseconds)" hint="Applies per outbound request; bounded to 1–120 seconds."><input className="input" type="number" min={1000} max={120000} step={1000} required value={timeoutMs} onChange={(e) => setTimeoutMs(e.target.value)} disabled={!owner || busy} /></Field>
-          {auth?.configurationFields?.includes('accountId') ? <Field label="Account ID"><input className="input" required maxLength={128} value={accountId} onChange={(e) => setAccountId(e.target.value)} disabled={!owner || busy} /></Field> : null}
-undefined        </form>
-undefined        <p className="small">Chat, Image and Video retain independent selections. Credentials are not implicitly shared across modalities or accounts.</p>
-        <details className="connection-models"><summary>{connection?.models?.length ?? 0} {selected.health?.discovery === 'adapter_catalogue' ? 'adapter-listed (not account-discovered)' : 'provider-listed'} models</summary>
+          {auth?.configurationFields?.includes('accountId') && authMode === 'credential' ? <Field label="Account ID"><input className="input" required maxLength={128} value={accountId} onChange={(e) => setAccountId(e.target.value)} disabled={!owner || busy} /></Field> : null}
+          {authMode === 'google_adc' ? <>
+            <Field label="Google Cloud project ID"><input className="input" value={projectId} onChange={(event) => setProjectId(event.target.value)} required maxLength={128} disabled={!owner || busy} /></Field>
+            <Field label="Vertex AI location"><input className="input" value={location} onChange={(event) => setLocation(event.target.value)} required maxLength={64} disabled={!owner || busy} placeholder="us-central1 or global" /></Field>
+          </> : null}
+          {authMode === 'entra_azure_cli' ? <Field label="Microsoft Entra tenant ID"><input className="input" value={tenantId} onChange={(event) => setTenantId(event.target.value)} required pattern="[0-9a-fA-F-]{36}" maxLength={36} disabled={!owner || busy} /></Field> : null}
+          {authMode === 'credential' && auth?.credentialType !== 'none' ? <Field label={auth?.credentialType === 'api_key' ? 'API key' : `${readableState(auth?.credentialType)} JSON`} hint={connection?.keyConfigured ? 'A credential is encrypted on Core. Leave blank to keep it for the unchanged destination, or enter a replacement.' : 'Encrypted on Core, never returned to this browser. Paste only an official API credential, never passwords or cookies.'}>
+            {auth?.credentialType === 'api_key' ? <input className="input" name="credential" type="password" autoComplete="new-password" maxLength={8192} disabled={!owner || busy} /> : <textarea className="textarea" name="credential" autoComplete="off" spellCheck={false} rows={5} maxLength={16384} disabled={!owner || busy} />}
+          </Field> : null}
+          <div className="row">
+            <Button variant="primary" type="submit" busy={busy} disabled={!owner || !url || (addingAccount && !accountLabel.trim()) || (authMode === 'google_adc' && (!auth?.cloudIdentityMode?.enabled || !projectId.trim() || !location.trim())) || (authMode === 'entra_azure_cli' && (!auth?.cloudIdentityMode?.enabled || !tenantId.trim()))}>{addingAccount ? 'Create isolated account & test' : connection ? 'Save / reconnect & test' : 'Save connection & test'}</Button>
+            {addingAccount ? <Button type="button" disabled={busy} onClick={() => { setAddingAccount(false); setAccountLabel('Additional account'); setScopes('') }}>Cancel new account</Button> : null}
+          </div>
+        </form>
+        <div className="row connection-tools">
+          <Button disabled={!owner || busy || !connection} onClick={() => act(() => api.testProvider(connectionId), 'The selected account non-inference checks completed. Curated model lists do not establish authentication.')}>Test &amp; refresh models</Button>
+          <Button disabled={!owner || busy || !connection || !auth?.modality || activeConnectionId === connectionId} onClick={() => act(() => api.activateProvider(connectionId, auth?.modality), `${selected.label} account selected for ${auth?.modality}.`)}>Use for {readableState(auth?.modality)}</Button>
+          <Button disabled={!owner || busy || !connection || addingAccount} onClick={() => { setAddingAccount(true); setAccountLabel('Additional account'); setScopes(''); setAuthMode(connection?.authMode ?? 'credential') }}>Add another account</Button>
+          <Button variant="danger" disabled={!owner || busy || !connection || addingAccount} onClick={() => {
+            if (window.confirm('Delete only this encrypted account from Core? Other accounts and providers remain. This does not revoke the credential at the vendor.')) void act(() => api.removeProvider(connectionId), 'Selected account and its encrypted credential deleted. Vendor-side revocation is separate.')
+          }}>Disconnect account</Button>
+        </div>
+        <p className="small">Chat, Image and Video retain independent selections. Credentials are not implicitly shared across modalities or accounts.</p>
+        <details className="connection-models"><summary>{connection?.models?.length ?? 0} {health?.discovery === 'adapter_catalogue' ? 'adapter-listed (not account-discovered)' : 'provider-listed'} models</summary>
           <ul>{(connection?.models ?? []).map((id) => <li key={id}><code>{id}</code>{connection.verified?.[id] ? ` · text inference observed ${time(connection.verified[id])}` : ' · inference not verified'}</li>)}</ul>
         </details>
         {connection?.models?.length && auth?.modality === 'chat' ? <form className="connection-inference" onSubmit={(event) => { event.preventDefault(); void act(() => api.verifyProviderInference(connectionId, { model, authorizeBillableRequest: consent, providerRevision: saved?.revision }), 'Minimal text inference verified for the selected account and model. No other capability is implied.') }}>
