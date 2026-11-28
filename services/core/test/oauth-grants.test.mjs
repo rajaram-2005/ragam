@@ -127,6 +127,46 @@ test('OAuth token manager enforces required scopes and refuses scope escalation 
 })
 
 
+
+test('explicit OAuth refresh rotates a still-valid access token immediately', async (t) => {
+  const dir = temp(t), vault = new OnlineStore(dir), grants = new OAuthGrantStore({ dir, vault })
+  const created = grants.save({
+    providerId: 'slack',
+    ownerAccountId: owner,
+    scopes: ['chat:write'],
+    tokens: {
+      accessToken: 'still-valid-access',
+      tokenType: 'Bearer',
+      refreshToken: 'refresh-now',
+      expiresAt: 1_800_000_003_600,
+      refreshExpiresAt: null,
+    },
+  })
+  const provider = {
+    providerId: 'slack', clientId: 'slack-client', clientSecret: null, clientAuthMethod: 'none',
+    authorizationEndpoint: 'https://id.example.test/authorize',
+    tokenEndpoint: 'https://id.example.test/token',
+    redirectUri: 'https://ragam.example.test/callback',
+    allowedOrigins: ['https://id.example.test'], oidc: false, scopes: ['chat:write'],
+  }
+  let calls = 0
+  const manager = new OAuthTokenManager({
+    grants,
+    providers: { slack: provider },
+    now: () => 1_800_000_000_000,
+    request: async (_provider, _request) => {
+      calls += 1
+      return { access_token: 'force-rotated', refresh_token: 'force-refresh-rotated', token_type: 'Bearer', expires_in: 3600, scope: 'chat:write' }
+    },
+  })
+  assert.equal(await manager.accessToken(created.id, owner, ['chat:write']), 'still-valid-access')
+  assert.equal(calls, 0)
+  assert.equal(await manager.refreshNow(created.id, owner, ['chat:write']), 'force-rotated')
+  assert.equal(calls, 1)
+  assert.equal(await manager.accessToken(created.id, owner, ['chat:write']), 'force-rotated')
+  assert.equal(calls, 1)
+})
+
 test('OAuth token manager refuses expired refresh credentials without network calls', async (t) => {
   const dir = temp(t), vault = new OnlineStore(dir), grants = new OAuthGrantStore({ dir, vault })
   const created = grants.save({
