@@ -1965,10 +1965,17 @@ async function runDAST({ context, reportsDir, runDir, project, imageTag, sourceR
 
     const zap = await runZAP({ docker: docker.binary, composeArgs, env, reportsDir, rawReportsDir })
     zapVersion = zap.version
-    runs.push(...zap.runs)
-    findings.push(...zap.findings)
-    reports.push(...zap.reports)
-    zapComplete = zap.ok
+    if (zap.reason) runs.push({
+      name: 'zap-execution-diagnostic',
+      executed: true,
+      exitCode: zap.ok ? 0 : 1,
+      observedVersion: typeof zap.version === 'string' ? zap.version : null,
+      reason: zap.reason,
+    })
+    runs.push(...(Array.isArray(zap.runs) ? zap.runs : []))
+    findings.push(...(Array.isArray(zap.findings) ? zap.findings : []))
+    reports.push(...(Array.isArray(zap.reports) ? zap.reports : []))
+    zapComplete = zap.ok === true
   } finally {
     if (stackStarted) {
       const down = run(docker.binary, [...composeArgs, 'down'], { env, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 })
