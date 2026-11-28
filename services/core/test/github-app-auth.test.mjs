@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { createPublicKey, createSign, generateKeyPairSync, verify as cryptoVerify } from 'node:crypto'
 import { GitHubAppAdapter, githubAppJwt } from '../src/online/github-app-auth.mjs'
 import { parseGitHubAppConfig } from '../src/server.mjs'
-import { parseGitHubAppConfig } from '../src/server.mjs'
 
 const decode = (value) => JSON.parse(Buffer.from(value, 'base64url').toString('utf8'))
 
@@ -58,6 +57,7 @@ test('GitHub App installation tokens are restricted, cached per owner and never 
 
 
 test('GitHub App revokes every cached token for the selected installation and owner only', async () => {
+  const now = 1_800_000_000_000
   const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const calls = []
   const gateway = {
@@ -90,6 +90,7 @@ test('GitHub App revokes every cached token for the selected installation and ow
 })
 
 test('GitHub App retains an unrevoked cached grant if the vendor revocation call fails', async () => {
+  const now = 1_800_000_000_000
   const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   let failRevoke = true, tokenCalls = 0
   const app = new GitHubAppAdapter({
