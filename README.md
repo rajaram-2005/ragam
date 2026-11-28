@@ -301,9 +301,9 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 43,655 | 28,334 | **zero npm packages** | 1086 |
-| `services/fabric` | Python 3.11 | 17,382 | 10,805 | NumPy only | 832 |
-| `apps/web` | React 18 + Vite | 7,631 | 2,616 | pdfjs-dist, react, react-dom | 143 |
+| `services/core` | Node 22 ESM | 44,729 | 29,030 | **zero npm packages** | 1103 |
+| `services/fabric` | Python 3.11 | 17,382 | 10,905 | NumPy only | 837 |
+| `apps/web` | React 18 + Vite | 7,770 | 2,612 | pdfjs-dist, react, react-dom | 143 |
 
 The core service has **no npm dependencies at all** — that is why the root
 `package.json` is a script runner rather than an npm workspace: hoisting the web
