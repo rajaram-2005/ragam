@@ -11,7 +11,7 @@ function boundedSecret(value, label, maximum = 8192) {
   return value
 }
 function privatePem(value, label) {
-  if (typeof value !== 'string' || !value.trim() || value.length > 16_384 || !value.includes('-----BEGIN PRIVATE KEY-----') || !value.includes('-----END PRIVATE KEY-----')) {
+  if (typeof value !== 'string' || !value.trim() || value.length > 16_384 || !(/-----BEGIN (?:RSA )?PRIVATE KEY-----/.test(value)) || !(/-----END (?:RSA )?PRIVATE KEY-----/.test(value))) {
     reject('github_app_private_key_invalid', `${label} is missing or invalid.`)
   }
   return value
@@ -125,4 +125,6 @@ export class GitHubAppAdapter {
     }
     return { installationId, authenticated: true, repositoryCount: result.total_count, expiresAt: grant.expiresAt, checkedAt: new Date(this.now()).toISOString() }
   }
+
+  close() { this.cache.clear(); this.inFlight.clear(); this.privateKey = '' }
 }
