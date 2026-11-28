@@ -1582,6 +1582,7 @@ function webContainerHardeningErrors(sourceRoot) {
   const config = readFileSync(join(sourceRoot, 'deploy/Web.nginx.conf'), 'utf8')
   const errors = []
   if (!dockerfile.includes('FROM node:22.23.5-alpine3.24 AS build')) errors.push('Web build stage must retain the pinned Node 22.23.5 Alpine 3.24 build runtime')
+  if (!dockerfile.includes('RUN apk upgrade --no-cache')) errors.push('Web runtime must upgrade the locked Alpine package set during image construction')
   if (!dockerfile.includes('FROM nginx:1.31.10-alpine')) errors.push('Web runtime must retain the pinned official Nginx 1.31.10 Alpine image')
   if (!/^[ \t]*USER[ \t]+101:101[ \t]*$/m.test(dockerfile)) errors.push('Web image must run as non-root UID/GID 101:101')
   if (!config.includes('pid /tmp/nginx.pid;') || !config.includes('listen 8080;')
@@ -1610,6 +1611,7 @@ function coreContainerHardeningErrors(sourceRoot) {
   const dockerfile = readFileSync(join(sourceRoot, 'Dockerfile.core'), 'utf8')
   const errors = []
   if (!dockerfile.includes('FROM node:22.23.5-alpine3.24')) errors.push('Core image must retain the pinned Node 22.23.5 Alpine 3.24 runtime')
+  if (!dockerfile.includes('RUN apk upgrade --no-cache')) errors.push('Core runtime must upgrade the locked Alpine package set during image construction')
   if (!dockerfile.includes('rm -f /usr/local/bin/npm /usr/local/bin/npx')
     || !dockerfile.includes('rm -rf /usr/local/lib/node_modules/npm')) {
     errors.push('Core runtime must remove the unused bundled npm dependency tree')
