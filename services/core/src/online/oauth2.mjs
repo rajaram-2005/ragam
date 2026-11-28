@@ -79,9 +79,9 @@ export function validateOAuthClientConfig(config) {
   const oidc = config.oidc === true
   let issuer = null, jwksUri = null, revocationEndpoint = null
   if (oidc) {
-    issuer = new URL(config.issuer)
-    if (issuer.protocol !== 'https:' || issuer.username || issuer.password || issuer.search || issuer.hash) {
-      invalid('oauth_invalid_configuration', 'OIDC issuer must be an HTTPS issuer URL.')
+    try { issuer = new URL(config.issuer) } catch { invalid('oauth_invalid_configuration', 'OIDC issuer must be an HTTPS issuer URL.') }
+    if (issuer.protocol !== 'https:' || issuer.username || issuer.password || issuer.search || issuer.hash || !allowedOrigins.includes(issuer.origin)) {
+      invalid('oauth_invalid_configuration', 'OIDC issuer must be an operator-approved HTTPS origin.')
     }
     jwksUri = httpsUrl(config.jwksUri, 'JWKS URI', allowedOrigins)
   } else if (config.issuer || config.jwksUri) {
@@ -98,7 +98,7 @@ export function validateOAuthClientConfig(config) {
     authorizationEndpoint: authorizationEndpoint.href,
     tokenEndpoint: tokenEndpoint.href,
     redirectUri: redirectUri.href,
-    issuer: issuer?.href.replace(/\/$/, '') ?? null,
+    issuer: issuer?.href ?? null,
     jwksUri: jwksUri?.href ?? null,
     revocationEndpoint: revocationEndpoint?.href ?? null,
     oidc,
@@ -107,8 +107,9 @@ export function validateOAuthClientConfig(config) {
   })
 }
 
-export function createOAuthTransaction(config, { state = randomBytes(32).toString('base64url'), verifier = randomBytes(32).toString('base64url'), nonce = config.oidc ? randomBytes(32).toString('base64url') : null } = {}) {
+export function createOAuthTransaction(config, { state = randomBytes(32).toString('base64url'), verifier = randomBytes(32).toString('base64url'), nonce } = {}) {
   const client = validateOAuthClientConfig(config)
+  nonce ??= client.oidc ? randomBytes(32).toString('base64url') : null
   if (!/^[A-Za-z0-9_-]{32,128}$/.test(state) || !/^[A-Za-z0-9_-]{43,128}$/.test(verifier)) {
     invalid('oauth_invalid_transaction', 'OAuth state or PKCE verifier has an invalid format.')
   }
@@ -211,13 +212,16 @@ export function validateOIDCDiscovery(document, { issuer, allowedOrigins }) {
   if (document.response_types_supported && !document.response_types_supported.includes('code')) {
     invalid('oidc_unsupported_response_type', 'OIDC provider does not advertise the authorization code flow.', 502)
   }
+  const revocationEndpoint = document.revocation_endpoint ? httpsUrl(document.revocation_endpoint, 'Discovered revocation endpoint', allowedOrigins).href : null
+  const idTokenSigningAlgorithms = (document.id_token_signing_alg_values_supported ?? ['RS256']).filter((alg) => SIGNING_ALGORITHMS.has(alg))
+  if (!idTokenSigningAlgorithms.length) invalid('oidc_unsupported_algorithm', 'OIDC provider advertises no supported ID-token signing algorithm.', 502)
   return Object.freeze({
     issuer: expectedIssuer,
     authorizationEndpoint: document.authorization_endpoint,
     tokenEndpoint: document.token_endpoint,
     jwksUri: document.jwks_uri,
-    revocationEndpoint: typeof document.revocation_endpoint === 'string' ? document.revocation_endpoint : null,
-    idTokenSigningAlgorithms: Object.freeze((document.id_token_signing_alg_values_supported ?? ['RS256']).filter((alg) => SIGNING_ALGORITHMS.has(alg))),
+    revocationEndpoint,
+    idTokenSigningAlgorithms: Object.freeze(idTokenSigningAlgorithms),
   })
 }
 
@@ -225,20 +229,6 @@ function decodePart(part) {
   if (!/^[A-Za-z0-9_-]+$/.test(part)) invalid('oidc_invalid_id_token', 'OIDC ID token is malformed.', 502)
   try { return JSON.parse(Buffer.from(part, 'base64url').toString('utf8')) }
   catch { invalid('oidc_invalid_id_token', 'OIDC ID token is malformed.', 502) }
-}
-
-function derInteger(buffer) {
-  let value = Buffer.from(buffer)
-  while (value.length > 1 && value[0] === 0) value = value.subarray(1)
-  if (value[0] & 0x80) value = Buffer.concat([Buffer.from([0]), value])
-  return Buffer.concat([Buffer.from([0x02, value.length]), value])
-}
-
-function joseEcdsaToDer(signature) {
-  if (signature.length !== 64) invalid('oidc_invalid_signature', 'OIDC ID token signature is invalid.', 502)
-  const r = derInteger(signature.subarray(0, 32)), s = derInteger(signature.subarray(32))
-  const body = Buffer.concat([r, s])
-  return Buffer.concat([Buffer.from([0x30, body.length]), body])
 }
 
 export function validateOIDCIDToken(token, { issuer, clientId, nonce, jwks, now = Date.now() } = {}) {
@@ -269,7 +259,7 @@ export function validateOIDCIDToken(token, { issuer, clientId, nonce, jwks, now 
   if (claims.iss !== issuer || typeof claims.sub !== 'string' || !claims.sub || claims.sub.length > 255) invalid('oidc_invalid_claims', 'OIDC ID token issuer or subject is invalid.', 502)
   const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud]
   if (!audiences.includes(clientId) || audiences.some((aud) => typeof aud !== 'string')) invalid('oidc_invalid_audience', 'OIDC ID token audience is invalid.', 502)
-  if (audiences.length > 1 && claims.azp !== clientId) invalid('oidc_invalid_audience', 'OIDC ID token authorized party is invalid.', 502)
+  if ((audiences.length > 1 || claims.azp !== undefined) && claims.azp !== clientId) invalid('oidc_invalid_audience', 'OIDC ID token authorized party is invalid.', 502)
   if (!Number.isSafeInteger(expiry) || expiry < current - CLOCK_SKEW_SECONDS || !Number.isSafeInteger(issued) || issued > current + CLOCK_SKEW_SECONDS || issued < 0) {
     invalid('oidc_token_expired', 'OIDC ID token is expired or has an invalid issue time.', 502)
   }
