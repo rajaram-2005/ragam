@@ -1040,14 +1040,14 @@ export class OnlineApp {
     }
     const model = typeof body.model === 'string' && body.model ? body.model : models[0]
     if (!models.includes(model)) throw failure('provider_model_not_listed', 'Choose a model returned by the live model catalogue.', 400)
+    const config = await this.providerConfig(connectionId)
+    const wire = wireFor(config.wire)
+    if (typeof wire.chat !== 'function') throw failure('provider_qualification_unsupported', 'This provider wire has no chat inference path to qualify.', 409)
     if (this.providerQualificationActive.has(connectionId)) throw failure('provider_qualification_in_progress', 'A live qualification is already running for this provider account.', 409)
     const lastRun = this.providerQualificationLastRun.get(connectionId) ?? 0
     if (Date.now() - lastRun < 60_000) throw failure('provider_qualification_rate_limited', 'Wait at least one minute before running another chargeable qualification for this provider account.', 429)
     this.providerQualificationActive.add(connectionId)
     this.providerQualificationLastRun.set(connectionId, Date.now())
-    const config = await this.providerConfig(connectionId)
-    const wire = wireFor(config.wire)
-    if (typeof wire.chat !== 'function') throw failure('provider_qualification_unsupported', 'This provider wire has no chat inference path to qualify.', 409)
     let result
     try {
       result = await wire.chat(gatewayTransport(this.gateway, false), config, {
