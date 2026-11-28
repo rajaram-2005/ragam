@@ -58,8 +58,17 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   // Non-fatal: the catalogue is information, and failing to load it must not stop somebody from
   // configuring or testing their connection.
   const [catalog, setCatalog] = useState(null)
+  const [oauthCatalog, setOAuthCatalog] = useState(null)
+  const [oauthAccounts, setOAuthAccounts] = useState({})
+  const [authBusy, setAuthBusy] = useState(false)
+  const [authError, setAuthError] = useState(null)
+  const [authNotice, setAuthNotice] = useState('')
+  const [cloudIdentity, setCloudIdentity] = useState({ google: null, entra: null, github: null })
+  const [githubInstallationId, setGithubInstallationId] = useState('')
   const [addKind, setAddKind] = useState('')
   const [addUrl, setAddUrl] = useState(''), [addKey, setAddKey] = useState(''), [addAccountId, setAddAccountId] = useState('')
+  const [addAccountLabel, setAddAccountLabel] = useState('Additional account')
+  const [addScopes, setAddScopes] = useState('')
   const connections = provider?.connections ?? []
   // The saved connection, when it is for the runtime on screen. Test and remove act on that.
   const saved = connections.find((connection) => connection.id === kind) ?? null
@@ -79,29 +88,71 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   // which the server, not this component, validates.
   const runtime = runtimeOptions.find((option) => option.id === kind)
     ?? (saved ? connectionOption(saved) : RUNTIME_OPTIONS[0])
-  const savedIds = new Set(connections.map((connection) => connection.id))
   const addOptions = [
     ...(catalog?.providers ?? [])
       // Every catalogue entry this build can actually drive: a native wire or the
       // OpenAI-compatible transport. `pending` is excluded because the server refuses it.
       .filter((entry) => entry.status !== 'pending' && entry.wire !== null)
-      .map((entry) => ({
-        id: entry.id,
-        label: `${entry.recommended ? 'Recommended · ' : ''}${entry.label}${entry.integrationType === 'gateway-routed' ? ' (gateway-routed API)' : entry.integrationType === 'openai-compatible' ? ' (OpenAI-compatible API)' : entry.integrationType === 'native-vendor' ? ' (native API)' : ''}`,
-        recommended: Boolean(entry.recommended),
-        wire: entry.wire,
-        integrationType: entry.integrationType,
-        credential: entry.credential ?? 'api_key',
-        ...(entry.authentication?.endpoint ?? endpointFor(entry.wire)),
-      })),
+      .map((entry) => {
+        const hasAccount = connections.some((connection) => (connection.providerId ?? connection.id.split('--acct-')[0]) === entry.id)
+        return {
+          id: entry.id,
+          label: `${entry.recommended ? 'Recommended · ' : ''}${entry.label}${hasAccount ? ' — add another account' : ''}${entry.integrationType === 'gateway-routed' ? ' (gateway-routed API)' : entry.integrationType === 'openai-compatible' ? ' (OpenAI-compatible API)' : entry.integrationType === 'native-vendor' ? ' (native API)' : ''}`,
+          recommended: Boolean(entry.recommended),
+          wire: entry.wire,
+          integrationType: entry.integrationType,
+          credential: entry.credential ?? 'api_key',
+          ...(entry.authentication?.endpoint ?? endpointFor(entry.wire)),
+        }
+      }),
     CUSTOM_OPTION,
-  ].filter((option) => !savedIds.has(option.id))
-    .sort((a, b) => Number(Boolean(b.recommended)) - Number(Boolean(a.recommended)) || a.label.localeCompare(b.label))
-  // The form always submits an option it actually offers, including after the one that was
-  // selected has just been saved and therefore left the list.
+  ].sort((a, b) => Number(Boolean(b.recommended)) - Number(Boolean(a.recommended)) || a.label.localeCompare(b.label))
+  // A provider may have more than one isolated account. Only the server decides
+  // whether a new connection is an additional account or a new provider connection.
   const nextAddKind = addOptions.some((option) => option.id === addKind) ? addKind : (addOptions[0]?.id ?? '')
   const nextAdd = addOptions.find((option) => option.id === nextAddKind) ?? CUSTOM_OPTION
+  const nextAddHasAccounts = connections.some((connection) => (connection.providerId ?? connection.id.split('--acct-')[0]) === nextAddKind)
   const addCredential = credentialFor(nextAdd.credential)
+  const refreshOAuthState = async () => {
+    const snapshot = await api.providerAuthCatalog()
+    setOAuthCatalog(snapshot)
+    const configured = (snapshot.providers ?? []).filter((entry) => entry.configured)
+    const rows = await Promise.all(configured.map(async (entry) => {
+      try {
+        const result = await api.providerOAuthAccounts(entry.id)
+        return [entry.id, result.accounts ?? []]
+      } catch (error) {
+        return [entry.id, [], error]
+      }
+    }))
+    setOAuthAccounts(Object.fromEntries(rows.map(([id, accounts]) => [id, accounts])))
+    const firstError = rows.find((row) => row[2])?.[2]
+    if (firstError) throw firstError
+    return snapshot
+  }
+  const runAuthAction = async (action) => {
+    setAuthBusy(true); setAuthError(null); setAuthNotice('')
+    try {
+      const result = await action()
+      await refreshOAuthState()
+      return result
+    } catch (error) {
+      setAuthError(error)
+      return null
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+  const startOAuth = async (providerId) => {
+    setAuthBusy(true); setAuthError(null); setAuthNotice('')
+    try {
+      const result = await api.startProviderOAuth(providerId)
+      window.location.assign(result.authorizationUrl)
+    } catch (error) {
+      setAuthError(error)
+      setAuthBusy(false)
+    }
+  }
   useEffect(() => {
     dialog.current?.showModal()
     api.provider().then((s) => {
@@ -110,6 +161,10 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
       setAddAccountId(activeConnection?.options?.accountId ?? s.options?.accountId ?? '')
     }).catch(setError)
     api.catalog().then(setCatalog).catch(() => setCatalog(null))
+    if (owner) {
+      refreshOAuthState().catch(setAuthError)
+      api.githubAppStatus().then((status) => setCloudIdentity((current) => ({ ...current, github: status }))).catch(() => {})
+    }
     return () => { dialog.current?.close() }
   }, [])
   const act = async (action) => {
@@ -136,6 +191,64 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
     {owner ? null : <Banner tone="info" title="Read-only for this account"><p>Only the owner account of this installation can change its gateway connection or key. You can still choose a model and chat through the connection that is configured.</p></Banner>}
     {error ? <Banner tone="bad" title={error.message} /> : null}
     {notice ? <Banner tone="info" title={notice} /> : null}
+    {owner ? <section className="provider-hardware" aria-label="OAuth and provider identity accounts">
+      <strong>Provider identity accounts</strong>
+      <p className="small">Manage OAuth 2.0 / OIDC authorizations separately from inference API keys. Tokens and client secrets stay encrypted on the Core host. Only providers configured by the operator are connectable here; fixture coverage is not live vendor qualification.</p>
+      {authError ? <Banner tone="bad" title={authError.message} /> : null}
+      {authNotice ? <Banner tone="info" title={authNotice} /> : null}
+      {!oauthCatalog ? <p className="small">Loading the Core authentication registry…</p> : <>
+        {(oauthCatalog.providers ?? []).map((entry) => {
+          const grants = oauthAccounts[entry.id] ?? []
+          return <details className="connections" key={entry.id}>
+            <summary>{entry.id} · {entry.protocols.join(' / ')} · {entry.configured ? 'configured on Core' : 'not configured'}</summary>
+            <p className="small">{entry.notes}</p>
+            {entry.configured ? <>
+              <Button busy={authBusy} disabled={authBusy} onClick={() => startOAuth(entry.id)}>Connect {entry.id} account</Button>
+              {grants.length ? <ul className="small" aria-label={`${entry.id} OAuth accounts`}>
+                {grants.map((grant) => <li key={grant.id}>
+                  <strong>{grant.accountLabel}</strong>
+                  {grant.issuer ? ` · ${grant.issuer}` : ''}
+                  <div>Scopes: {grant.scopes?.length ? grant.scopes.join(', ') : 'none reported'}</div>
+                  <div>Access-token expiry: {grant.expiresAt ? new Date(grant.expiresAt).toLocaleString() : 'not reported'}</div>
+                  <div className="row">
+                    <Button busy={authBusy} disabled={authBusy} onClick={() => runAuthAction(async () => {
+                      const result = await api.probeProviderOAuth(entry.id, grant.id)
+                      setAuthNotice(`${entry.id} · ${grant.accountLabel}: authentication probe passed (${result.probeKind}). No model inference was sent.`)
+                      return result
+                    })}>Test authentication</Button>
+                    <Button busy={authBusy} disabled={authBusy} onClick={() => runAuthAction(async () => {
+                      const result = await api.refreshProviderOAuth(entry.id, grant.id)
+                      setAuthNotice(`${entry.id} · ${grant.accountLabel}: token refresh completed.`)
+                      return result
+                    })}>Refresh token</Button>
+                    {entry.id === 'microsoft-entra'
+                      ? <Button color="danger" disabled={authBusy} onClick={() => {
+                          if (!window.confirm('This revokes all Microsoft Entra sign-in sessions and application refresh tokens for this home-tenant member, not just this Ragam grant. Continue?')) return
+                          runAuthAction(async () => {
+                            const result = await api.revokeEntraSessions(grant.id)
+                            setAuthNotice('Microsoft Entra confirmed all-session revocation; the local grant and local Core sessions were removed.')
+                            return result
+                          })
+                        }}>Revoke all Entra sessions</Button>
+                      : <Button color="danger" disabled={authBusy} onClick={() => {
+                          if (!window.confirm(`Remove the ${entry.id} authorization? The server will attempt only the configured vendor revocation contract; otherwise it removes the local encrypted grant.`)) return
+                          runAuthAction(async () => {
+                            const result = await api.revokeProviderOAuth(entry.id, grant.id)
+                            setAuthNotice(result.vendorRevocation === 'confirmed'
+                              ? `${entry.id} vendor revocation was confirmed and the local grant was removed.`
+                              : `${entry.id} local grant was removed; vendor revocation status: ${result.vendorRevocation}. Check the provider console if revocation is unsupported.`)
+                            return result
+                          })
+                        }}>Remove grant</Button>}
+                  </div>
+                </li>)}
+              </ul> : <p className="small">No OAuth accounts are connected for this provider.</p>}
+            </> : <p className="small">Set this provider's registered client configuration in the Core host's AETHERIS_OAUTH_PROVIDERS secret and set AETHERIS_PROVIDER_PUBLIC_ORIGIN. Restart Core to load changes. No client secret is accepted by this browser form.</p>}
+          </details>
+        })}
+      </>}
+      <p className="small">Redirect URIs are generated by Core as <code>/api/provider-auth/{'{provider-id}'}/callback</code>. Register the exact callback shown in the operator setup guide. Never enter website passwords, provider tokens or client secrets in Chat.</p>
+    </section> : null}
     <form onSubmit={async (e) => { e.preventDefault(); if (await act(() => api.saveProvider(kind, { baseUrl: url, ...(key ? { apiKey: key } : {}), ...(kind === 'fireworks' ? { options: { accountId: addAccountId } } : {}) }))) setNotice('Connection saved. Test it to fetch models; no prompt is sent by that test.') }}>
       <Field label="Connection" hint="Which saved connection this form edits. Saving activates it; the other connections and their keys are kept.">
         <select aria-label="Connection" className="select" value={kind} onChange={(e) => chooseRuntime(e.target.value)} disabled={busy || !provider || !owner}>
@@ -199,7 +312,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
       <p className="small">Each connection has its own encrypted credential. Activating one changes where the next request goes; it does not overwrite the others.</p>
       <ul className="small" aria-label="Saved connections">
         {(provider.connections ?? []).map((connection) => <li key={connection.id}>
-          <strong>{connection.label}</strong> — {connection.configured ? (connection.baseUrl || 'configured') : 'not configured'}
+          <strong>{connection.label}</strong>{connection.accountLabel && connection.accountLabel !== 'Default account' ? ` · ${connection.accountLabel}` : ''} — {connection.configured ? (connection.baseUrl || 'configured') : 'not configured'}
           {connection.id === provider.active
             ? <strong> · active</strong>
             : <Button disabled={busy || !owner} onClick={async () => { if (await act(() => api.activateProvider(connection.id))) setNotice(`${connection.label} is now the active connection.`) }}>Use</Button>}
@@ -213,21 +326,44 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
       {addOptions.length ? <form onSubmit={async (e) => {
         e.preventDefault()
         if (!nextAddKind) return
-        const result = await act(() => api.saveProvider(nextAddKind, {
+        const body = {
           baseUrl: addUrl,
           ...(addKey ? { apiKey: addKey } : {}),
           ...(nextAddKind === 'fireworks' ? { options: { accountId: addAccountId } } : {}),
-        }))
-        if (result) { setAddKey(''); setAddUrl(''); setAddAccountId(''); setNotice('Connection saved and made active. Test it to fetch models; no prompt is sent by that test.') }
+        }
+        const result = nextAddHasAccounts
+          ? await act(() => api.createProviderAccount(nextAddKind, {
+              ...body,
+              accountLabel: addAccountLabel.trim() || 'Additional account',
+              scopes: addScopes.split(/[\\s,]+/).map((scope) => scope.trim()).filter(Boolean),
+            }))
+          : await act(() => api.saveProvider(nextAddKind, body))
+        if (result) {
+          const createdId = result.createdConnectionId ?? nextAddKind
+          const created = result.connections?.find((connection) => connection.id === createdId)
+          setKind(createdId)
+          setUrl(created?.baseUrl ?? addUrl)
+          setAddKey(''); setAddUrl(''); setAddAccountId('')
+          setAddAccountLabel('Additional account'); setAddScopes('')
+          setNotice(nextAddHasAccounts
+            ? `Additional ${nextAddKind} account saved as ${created?.accountLabel ?? addAccountLabel}. It was not made the active request destination.`
+            : 'Connection saved and made active. Test it to fetch models; no prompt is sent by that test.')
+        }
       }}>
         <Field label="Add a connection" hint="A catalogue provider whose wire format this build implements, or a custom endpoint. Providers with pending adapters are not listed.">
           <select aria-label="Add a connection" className="select" value={nextAddKind} onChange={(e) => setAddKind(e.target.value)} disabled={busy || !owner}>
             {addOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select>
         </Field>
+        {nextAddHasAccounts ? <Field label="Account label" hint="A separate label for this provider credential. Existing accounts are never overwritten.">
+          <input className="input" type="text" required maxLength={80} value={addAccountLabel} onChange={(e) => setAddAccountLabel(e.target.value)} disabled={busy || !owner} />
+        </Field> : null}
         <Field label="API base URL" hint={`${nextAdd.hint ?? 'Including /v1 if the endpoint needs it.'} Must be public HTTPS unless the operator trusts this exact origin.`}>
           <input className="input" type="url" required value={addUrl} placeholder={nextAdd.placeholder ?? 'https://api.example.com/v1'} onChange={(e) => setAddUrl(e.target.value)} disabled={busy || !owner} />
         </Field>
+        {nextAddHasAccounts ? <Field label="Granted scopes (optional)" hint="Space- or comma-separated scope labels. Only accepted normalized scopes are stored; this does not request new vendor permissions.">
+          <input className="input" type="text" value={addScopes} onChange={(e) => setAddScopes(e.target.value)} disabled={busy || !owner} />
+        </Field> : null}
         {nextAddKind === 'fireworks' ? <Field label="Fireworks account ID" hint="Required for the account-scoped model catalogue. This is configuration metadata, not a credential.">
           <input className="input" type="text" required maxLength={128} pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,127}" value={addAccountId} onChange={(e) => setAddAccountId(e.target.value)} disabled={busy || !owner} />
         </Field> : null}
