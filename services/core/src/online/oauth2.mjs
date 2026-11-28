@@ -78,6 +78,8 @@ export function validateOAuthClientConfig(config) {
   const redirectUri = httpsUrl(config.redirectUri, 'Redirect URI')
   const oidc = config.oidc === true
   let issuer = null, jwksUri = null, revocationEndpoint = null
+  const revocationProtocol = config.revocationProtocol ?? null
+  if (revocationProtocol !== null && revocationProtocol !== 'rfc7009') invalid('oauth_invalid_configuration', 'Revocation protocol must be explicitly qualified as rfc7009.')
   if (oidc) {
     try { issuer = new URL(config.issuer) } catch { invalid('oauth_invalid_configuration', 'OIDC issuer must be an HTTPS issuer URL.') }
     if (issuer.protocol !== 'https:' || issuer.username || issuer.password || issuer.search || issuer.hash || !allowedOrigins.includes(issuer.origin)) {
@@ -88,6 +90,8 @@ export function validateOAuthClientConfig(config) {
     invalid('oauth_invalid_configuration', 'Issuer and JWKS settings are only valid for OIDC clients.')
   }
   if (config.revocationEndpoint) revocationEndpoint = httpsUrl(config.revocationEndpoint, 'Revocation endpoint', allowedOrigins)
+  if (revocationEndpoint && revocationProtocol !== 'rfc7009') invalid('oauth_invalid_configuration', 'A generic revocation endpoint requires an explicitly qualified RFC 7009 contract.')
+  if (!revocationEndpoint && revocationProtocol) invalid('oauth_invalid_configuration', 'RFC 7009 revocation requires an endpoint.')
   const scopes = normalizeOAuthScopes(config.scopes ?? [])
   if (oidc && !scopes.includes('openid')) invalid('oauth_invalid_scopes', 'OIDC clients must request the openid scope.')
   return Object.freeze({
@@ -101,6 +105,7 @@ export function validateOAuthClientConfig(config) {
     issuer: issuer ? config.issuer : null,
     jwksUri: jwksUri?.href ?? null,
     revocationEndpoint: revocationEndpoint?.href ?? null,
+    revocationProtocol,
     oidc,
     scopes: Object.freeze(scopes),
     allowedOrigins: Object.freeze(allowedOrigins),
