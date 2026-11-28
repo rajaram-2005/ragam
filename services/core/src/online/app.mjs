@@ -29,6 +29,7 @@ import { authenticationManifest, validateAuthenticationManifests } from '../prov
 import { ProviderAuthorization } from './provider-authorization.mjs'
 import { OAuthGrantStore } from './oauth-grants.mjs'
 import { GenericProviderOAuth } from './generic-provider-oauth.mjs'
+import { CloudflareAccessAuth } from './cloudflare-access.mjs'
 import { GoogleADCAdapter } from '../providers/google-adc.mjs'
 import { providerOAuthCatalog } from '../providers/provider-oauth-adapters.mjs'
 import { connectionHealth, normaliseConnectionCheck, errorCategory } from './provider-verification.mjs'
@@ -260,7 +261,7 @@ export function readInstallationDoc(name) {
 
 
 export class OnlineApp {
-  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null }) {
+  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null }) {
     // Checked before anything is created on disk: a configuration this service refuses
     // should refuse without leaving a half-written data directory behind.
     const sameSite = String(cookieSameSite ?? 'strict').trim().toLowerCase()
@@ -306,6 +307,7 @@ export class OnlineApp {
     this.genericProviderOAuth = this.oauthGrants
       ? new GenericProviderOAuth(this, { grants: this.oauthGrants, providers: providerOAuthClients, publicOrigin: providerPublicOrigin })
       : null
+    this.cloudflareAccessAuth = new CloudflareAccessAuth(this, cloudflareAccess ?? {})
     const authVerdict = validateAuthenticationManifests(PROVIDERS)
     if (!authVerdict.valid) throw new Error('Invalid provider authentication manifest.')
     this.ledger = auditLedger ?? new AuditLedger(join(this.dir, 'audit.sqlite'))
@@ -415,6 +417,7 @@ export class OnlineApp {
     this.sessions.clear()
     this.providerAuthorization.close()
     this.genericProviderOAuth?.close()
+    this.cloudflareAccessAuth?.close?.()
     const closeContext = (context) => {
       if (!context) return
       context.memory?.close?.()
