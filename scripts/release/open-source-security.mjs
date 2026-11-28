@@ -1121,17 +1121,21 @@ const GITLEAKS_REVIEW_PATH = 'security/reviews/gitleaks-findings.json'
 
 function validGitleaksReview(entry) {
   const dispositions = new Set(['SYNTHETIC_TEST_FIXTURE', 'DOCUMENTATION_EXAMPLE', 'SOURCE_HASH_METADATA'])
-  return entry && typeof entry === 'object'
+  const allowedFields = new Set(['id', 'ruleId', 'file', 'startLine', 'endLine', 'commit', 'fingerprint', 'scan', 'disposition', 'reviewedAt', 'reviewer', 'rationale', 'evidence', 'residualRisk', 'ownerApproval'])
+  return entry && typeof entry === 'object' && Object.keys(entry).every((key) => allowedFields.has(key))
     && /^[a-f0-9]{24}$/.test(String(entry.id ?? ''))
     && typeof entry.ruleId === 'string' && /^[a-z0-9-]{1,80}$/.test(entry.ruleId)
-    && typeof entry.file === 'string' && entry.file.length > 0 && !entry.file.startsWith('/')
+    && typeof entry.file === 'string' && entry.file.length > 0 && !entry.file.startsWith('/') && !entry.file.split('/').includes('..')
     && Number.isInteger(entry.startLine) && entry.startLine > 0
     && Number.isInteger(entry.endLine) && entry.endLine >= entry.startLine
     && /^[a-f0-9]{40}$/.test(String(entry.commit ?? ''))
     && entry.scan === 'git-history'
     && entry.fingerprint === (String(entry.commit) + ':' + entry.file + ':' + entry.ruleId + ':' + String(entry.startLine))
     && dispositions.has(entry.disposition)
-    && entry.reviewedAt === '2026-11-28'
+    && typeof entry.reviewedAt === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(entry.reviewedAt)
+    && Number.isFinite(Date.parse(entry.reviewedAt + 'T00:00:00.000Z'))
+    && new Date(Date.parse(entry.reviewedAt + 'T00:00:00.000Z')).toISOString().slice(0, 10) === entry.reviewedAt
+    && Date.parse(entry.reviewedAt + 'T00:00:00.000Z') <= Date.now()
     && typeof entry.reviewer === 'string' && entry.reviewer.length <= 180 && !/[\r\n\0-\x1f]/.test(entry.reviewer)
     && typeof entry.rationale === 'string' && entry.rationale.length >= 40 && entry.rationale.length <= 1200
     && Array.isArray(entry.evidence) && entry.evidence.length > 0
@@ -2648,6 +2652,7 @@ async function runOpenSourceSecurity(mode) {
       const reviewedCount = allFindings.filter((finding) => finding.reviewState === 'REVIEWED').length
       const unreviewedCount = allFindings.length - reviewedCount
       gates.secrets.findingSummary = summarizeFindings(allFindings)
+      gates.secrets.reviewState = unreviewedCount === 0 ? (reviewedCount ? 'REVIEWED' : 'NO_FINDINGS') : 'UNREVIEWED'
       gates.secrets.details = { ...(gates.secrets.details ?? {}), reviewedCount, unreviewedCount, reviewCatalog: scanners.secrets.scope.reviewCatalog ?? null }
       gates.secrets.reason = unreviewedCount === 0
         ? (reviewedCount
