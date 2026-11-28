@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPublicKey, createSign, generateKeyPairSync, verify as cryptoVerify } from 'node:crypto'
 import { GitHubAppAdapter, githubAppJwt } from '../src/online/github-app-auth.mjs'
+import { parseGitHubAppConfig } from '../src/server.mjs'
 
 const decode = (value) => JSON.parse(Buffer.from(value, 'base64url').toString('utf8'))
 
@@ -53,3 +54,14 @@ test('GitHub App installation tokens are restricted, cached per owner and never 
   await assert.rejects(app.getInstallationToken(999, { ownerAccountId: 'owner-a' }), { code: 'github_app_installation_not_allowed' })
   await assert.rejects(app.getInstallationToken(987, { ownerAccountId: 'owner-a', repositories: ['../../private'] }), { code: 'github_app_invalid_repository_filter' })
 })
+
+test('GitHub App configuration parser accepts a protected PEM and requires installation allowlisting', () => {
+  const pem = '-----BEGIN RSA PRIVATE KEY-----\\nfixture\\n-----END RSA PRIVATE KEY-----'
+  const parsed = parseGitHubAppConfig(JSON.stringify({ appId: 123456, privateKey: pem, installationIds: [987, 654, 987] }))
+  assert.deepEqual(parsed, { appId: '123456', privateKey: '-----BEGIN RSA PRIVATE KEY-----\\nfixture\\n-----END RSA PRIVATE KEY-----', installationIds: [987, 654] })
+  assert.equal(parseGitHubAppConfig(''), null)
+  assert.throws(() => parseGitHubAppConfig('not-json'), /valid JSON object/)
+  assert.throws(() => parseGitHubAppConfig(JSON.stringify({ appId: 123, privateKey: pem })), /installationIds/)
+  assert.throws(() => parseGitHubAppConfig(JSON.stringify({ appId: 123, privateKey: pem, installationIds: [0] })), /positive installationIds/)
+})
+
