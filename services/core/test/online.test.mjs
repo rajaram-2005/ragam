@@ -614,7 +614,7 @@ test('OAuth credentials are encrypted, scope-bound, refreshable and removable pe
   assert.equal(reopened.removeOAuthCredential('openai-personal'), false)
 })
 
-test('provider OAuth start, callback, encrypted account storage, auth probe and vendor revocation are connected end to end', async (t) => {
+test('Azure OpenAI Entra OIDC links an account, probes identity and removes locally when vendor revocation is unavailable', async (t) => {
   const oldEnv = {}
   const envKeys = [
     'AETHERIS_PUBLIC_URL',
@@ -635,27 +635,27 @@ test('provider OAuth start, callback, encrypted account storage, auth probe and 
     }
   })
   process.env.AETHERIS_PUBLIC_URL = 'https://aetheris.example.test'
-  process.env.AETHERIS_OAUTH_AZURE_OPENAI_ISSUER = 'https://login.microsoftonline.com'
+  process.env.AETHERIS_OAUTH_AZURE_OPENAI_ISSUER = 'https://login.microsoftonline.com/example-tenant/v2.0'
   process.env.AETHERIS_OAUTH_AZURE_OPENAI_CLIENT_ID = 'client-id'
   process.env.AETHERIS_OAUTH_AZURE_OPENAI_CLIENT_SECRET = 'synthetic-oauth-client-secret'
-  process.env.AETHERIS_OAUTH_AZURE_OPENAI_AUDIENCE = 'https://azure-openai-api.adobe.io'
+  process.env.AETHERIS_OAUTH_AZURE_OPENAI_AUDIENCE = 'https://cognitiveservices.azure.com'
   process.env.AETHERIS_OAUTH_AZURE_OPENAI_SCOPES = 'openid profile email https://cognitiveservices.azure.com/.default'
-  process.env.AETHERIS_OAUTH_AZURE_OPENAI_API_BASE_URL = 'https://azure-openai-api.adobe.io'
+  process.env.AETHERIS_OAUTH_AZURE_OPENAI_API_BASE_URL = 'https://test-resource.openai.azure.com'
   process.env.AETHERIS_OAUTH_AZURE_OPENAI_TRUSTED_ISSUER_HOSTS = 'login.microsoftonline.com'
-  process.env.AETHERIS_OAUTH_AZURE_OPENAI_TRUSTED_ENDPOINT_HOSTS = 'login.microsoftonline.com login.microsoftonline.com/example-tenant/oauth2/v2.0 www.googleapis.com openidconnect.googleapis.com'
+  process.env.AETHERIS_OAUTH_AZURE_OPENAI_TRUSTED_ENDPOINT_HOSTS = 'login.microsoftonline.com graph.microsoft.com'
 
   const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'provider-fixture-key', use: 'sig', alg: 'RS256' }
   const metadata = {
-    issuer: 'https://login.microsoftonline.com',
+    issuer: 'https://login.microsoftonline.com/example-tenant/v2.0',
     authorization_endpoint: 'https://login.microsoftonline.com/example-tenant/oauth2/v2.0/authorize',
     token_endpoint: 'https://login.microsoftonline.com/example-tenant/oauth2/v2.0/token',
     jwks_uri: 'https://login.microsoftonline.com/example-tenant/discovery/v2.0/keys',
     userinfo_endpoint: 'https://graph.microsoft.com/oidc/userinfo',
-        token_endpoint_auth_methods_supported: ['client_secret_post'],
+    token_endpoint_auth_methods_supported: ['client_secret_post'],
     code_challenge_methods_supported: ['S256'],
   }
-  let fetchCalls = []
+  const fetchCalls = []
   let started = null
   const providerAuthFetch = async (url, options = {}) => {
     const target = String(url)
@@ -672,32 +672,26 @@ test('provider OAuth start, callback, encrypted account storage, auth probe and 
       const claims = Buffer.from(JSON.stringify({
         iss: metadata.issuer, aud: 'client-id', sub: 'provider-subject-azure-openai',
         exp: now + 3600, iat: now, nonce: authorizationUrl.searchParams.get('nonce'),
-        email: 'provider-user@example.test', name: 'Firefly Personal',
+        email: 'provider-user@example.test', name: 'Azure Personal',
       })).toString('base64url')
       const input = header + '.' + claims
       const idToken = input + '.' + sign('RSA-SHA256', Buffer.from(input), privateKey).toString('base64url')
       return { ok: true, status: 200, json: async () => ({
         access_token: 'synthetic-azure-openai-access-token',
         refresh_token: 'synthetic-azure-openai-refresh-token',
-        id_token: idToken,
-        token_type: 'Bearer',
-        expires_in: 3600,
-        scope: 'openid profile email',
+        id_token: idToken, token_type: 'Bearer', expires_in: 3600,
+        scope: 'openid profile email https://cognitiveservices.azure.com/.default',
       }) }
     }
     if (target.endsWith('/userinfo') && options.method === 'GET') return { ok: true, status: 200, json: async () => ({ sub: 'provider-subject-azure-openai' }) }
-        throw new Error('Unexpected auth fixture request: ' + target)
+    throw new Error('Unexpected auth fixture request: ' + target)
   }
   const f = await fixture(t, {
     providerAuthFetch,
     providerAuthResolveHost: async () => [{ address: '20.190.155.130', family: 4 }],
   })
   await f.login()
-
-  started = await f.request('POST', '/api/providers/azure-openai/oauth/start', {
-    accountId: 'personal',
-    label: 'Personal',
-  })
+  started = await f.request('POST', '/api/providers/azure-openai/oauth/start', { accountId: 'personal', label: 'Personal' })
   assert.equal(started.status, 201, JSON.stringify(started.data))
   const authUrl = new URL(started.data.authorizationUrl)
   assert.equal(authUrl.searchParams.get('code_challenge_method'), 'S256')
@@ -711,6 +705,7 @@ test('provider OAuth start, callback, encrypted account storage, auth probe and 
   assert.equal(privateAuth.accessToken, 'synthetic-azure-openai-access-token')
   assert.equal(privateAuth.refreshToken, 'synthetic-azure-openai-refresh-token')
   assert.equal(privateAuth.clientSecret, 'synthetic-oauth-client-secret')
+  assert.equal(f.app.store.config('azure-openai-personal').authType, 'oauth2_oidc')
   assert.equal(f.app.store.config('azure-openai-personal').apiKey, 'synthetic-azure-openai-access-token')
 
   const exposed = JSON.stringify((await f.request('GET', '/api/providers')).data)
@@ -726,8 +721,7 @@ test('provider OAuth start, callback, encrypted account storage, auth probe and 
 
   const removed = await f.request('DELETE', '/api/providers/azure-openai-personal', {})
   assert.equal(removed.status, 200, JSON.stringify(removed.data))
-  assert.equal(removed.data.revocation.supported, false)
-  assert.equal(removed.data.revocation.revoked, false)
+  assert.deepEqual(removed.data.revocation, { supported: false, revoked: false, reason: 'no_vendor_revocation_endpoint' })
   assert.equal(f.app.store.connections.some((connection) => connection.id === 'azure-openai-personal'), false)
   assert.ok(fetchCalls.some((call) => call.url.endsWith('/token') && call.method === 'POST'))
 })
