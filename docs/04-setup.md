@@ -588,8 +588,9 @@ store; never put them in a `VITE_*` variable or browser request.
   creation occurs. Register both `https://<origin>/api/provider-auth/microsoft-entra/callback`
   (account connection) and `https://<origin>/api/auth/microsoft-entra/callback` (sign-in) in the
   Entra app. Users sign in through `GET /api/auth/microsoft-entra/start`. The optional
-  `User.RevokeSessions.All` delegated permission enables explicitly confirmed Entra-wide session
-  revocation; this also invalidates the local Core sessions for that account.
+  `User.Read` plus `User.RevokeSessions.All` delegated permissions enable explicitly confirmed
+  Entra-wide session revocation for home-tenant members; B2B guest revocation is rejected because
+  Microsoft Graph does not support it. This also invalidates local Core sessions for that account.
 - **Google ADC / workload identity:** configure ADC with the Google Cloud CLI on the Core host,
   then call `POST /api/provider-auth/google/adc`. The CLI owns credential refresh. Ragam returns
   only credential-source status, never the access token; ADC scopes are controlled by the ADC
