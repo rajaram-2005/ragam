@@ -412,6 +412,8 @@ export function describeProvider(id) {
     wire: provider.wire,
     credential: provider.credential,
     auth: provider.auth,
+    oauthFlow: provider.oauthFlow ?? null,
+    cliAuth: provider.cliAuth ?? null,
     docsUrl: provider.docsUrl,
     capabilities: provider.capabilities,
     notes: provider.notes,
