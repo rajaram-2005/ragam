@@ -66,7 +66,9 @@ export function readCredential(value) {
   }
 }
 
-const credentialOf = (config) => readCredential(config.apiKey)
+const credentialOf = (config) => config.authType === 'google_adc'
+  ? { type: 'google_adc', accessToken: config.apiKey }
+  : readCredential(config.apiKey)
 
 /** `${location}-aiplatform.googleapis.com`, or the global host. */
 function locationOf(config, parsed) {
@@ -100,6 +102,7 @@ const CACHE_LIMIT = 16
 const cacheKey = (parsed, uri) => createHash('sha256').update(`${parsed.client_email}\n${uri}\n${parsed.private_key}`).digest('hex')
 
 async function accessToken(transport, config, parsed, signal) {
+  if (parsed.type === 'google_adc') return parsed.accessToken
   const uri = tokenUriOf(config, parsed)
   const key = cacheKey(parsed, uri)
   const cached = tokenCache.get(key)
