@@ -486,7 +486,7 @@ export function validateCloudflareAccessJWT(token, { issuer, audience, jwks, now
   if (claims.type !== 'app' || typeof claims.sub !== 'string' || !claims.sub || claims.sub.length > 512) {
     invalid('cloudflare_access_invalid_identity', 'Cloudflare Access assertion is not a user application assertion.', 401)
   }
-  if (typeof claims.email !== 'string' || !claims.email.trim() || claims.email.length > 320 || /[\x00-\x1f\x7f]/.test(claims.email)) {
+  if (typeof claims.email !== 'string' || !claims.email.trim() || claims.email.length > 320 || [...claims.email].some((character) => { const code = character.codePointAt(0); return code <= 0x1f || code === 0x7f })) {
     invalid('cloudflare_access_invalid_identity', 'Cloudflare Access assertion has no valid user email.', 401)
   }
   return Object.freeze({
