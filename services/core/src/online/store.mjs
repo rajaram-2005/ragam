@@ -82,6 +82,7 @@ function normaliseRecord(id, record = {}) {
     accountLabel: typeof record.accountLabel === 'string' && record.accountLabel.trim() ? record.accountLabel.slice(0, 80) : 'Default account',
     scopes: normaliseScopes(record.scopes),
     baseUrl: typeof record.baseUrl === 'string' ? record.baseUrl : '',
+    authMode: ['google_adc', 'entra_azure_cli'].includes(record.authMode) ? record.authMode : 'credential',
     key: record.key ?? null,
     models: Array.isArray(record.models) ? record.models.filter((model) => typeof model === 'string') : [],
     modelDetails: normaliseModelDetails(record.modelDetails),
@@ -177,10 +178,10 @@ export class OnlineStore {
     const record = this.#record(id)
     if (!record) throw failure('provider_not_configured', `No saved connection for ${runtime.label}. Add it in Provider Settings.`, 503)
     if (record.credentialExpiresAt && Date.parse(record.credentialExpiresAt) <= Date.now()) throw failure('credential_expired', 'This connection credential expired. Replace it with a renewed credential.', 409)
-    if (!record.baseUrl || (runtime.keyRequired && !record.key)) {
+    if (!record.baseUrl || (runtime.keyRequired && !record.key && !((providerId === 'vertex' && record.authMode === 'google_adc') || (providerId === 'azure-openai' && record.authMode === 'entra_azure_cli')))) {
       throw failure('provider_not_configured', `Add your ${runtime.label} connection in Provider Settings.`, 503)
     }
-    return { id, kind: providerId, accountId: record.accountId, scopes: [...record.scopes], label: runtime.label, wire: runtime.wire, baseUrl: record.baseUrl, options: { ...record.options }, apiKey: record.key ? this.#open(record.key) : null, timeoutMs: record.timeoutMs ?? 120_000 }
+    return { id, kind: providerId, authMode: record.authMode ?? 'credential', accountId: record.accountId, scopes: [...record.scopes], label: runtime.label, wire: runtime.wire, baseUrl: record.baseUrl, options: { ...record.options }, apiKey: record.key ? this.#open(record.key) : null, timeoutMs: record.timeoutMs ?? 120_000 }
   }
 
   /** Save (create or update) one connection and make it active. */
@@ -338,8 +339,9 @@ export class OnlineStore {
         credential: runtime?.credential ?? null,
         baseUrl: record.baseUrl,
         keyRequired: runtime?.keyRequired ?? true,
+        authMode: record.authMode ?? 'credential',
         keyConfigured: Boolean(record.key),
-        configured: Boolean(runtime) && Boolean(record.baseUrl) && (Boolean(record.key) || !runtime.keyRequired),
+        configured: Boolean(runtime) && Boolean(record.baseUrl) && (Boolean(record.key) || !runtime.keyRequired || runtime.id === 'vertex' && record.authMode === 'google_adc' || runtime.id === 'azure-openai' && record.authMode === 'entra_azure_cli'),
         models: record.models,
         modelDetails: record.modelDetails,
         options: record.options,
@@ -379,6 +381,7 @@ export class OnlineStore {
       credential: runtime?.credential ?? null,
       baseUrl: record?.baseUrl ?? '',
       keyRequired: runtime?.keyRequired ?? true,
+      authMode: record?.authMode ?? 'credential',
       keyConfigured: Boolean(record?.key),
       configured: Boolean(view?.configured),
       models: record?.models ?? [],
@@ -404,6 +407,10 @@ export class OnlineStore {
 
 function normaliseOptions(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  if (Object.hasOwn(value, 'projectId') || Object.hasOwn(value, 'location')) {
+    return { ...(typeof value.projectId === 'string' ? { projectId: value.projectId } : {}), ...(typeof value.location === 'string' ? { location: value.location } : {}) }
+  }
+  if (typeof value.tenantId === 'string' && /^[0-9a-f-]{36}$/i.test(value.tenantId)) return { tenantId: value.tenantId }
   const accountId = value.accountId
   return typeof accountId === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(accountId) ? { accountId } : {}
 }

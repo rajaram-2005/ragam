@@ -187,6 +187,11 @@ export class OAuthTokenManager {
     this.generations = new Map()
   }
 
+  // Mark only pending work; ordinary revocation must not grow an unbounded tombstone map.
+  invalidate(grantId) {
+    if (this.inFlight.has(grantId)) this.generations.set(grantId, (this.generations.get(grantId) ?? 0) + 1)
+  }
+
   async accessToken(grantId, ownerAccountId, requiredScopes = [], { forceRefresh = false } = {}) {
     const required = normalizeOAuthScopes(requiredScopes)
     const grant = this.grants.list(null, ownerAccountId).find((item) => item.id === grantId)
@@ -195,16 +200,16 @@ export class OAuthTokenManager {
       if (required.some((scope) => !actual.includes(scope))) invalid('oauth_scope_insufficient', 'OAuth grant does not include every required scope.', 403)
     }
     assertScopes(grant.scopes)
-    const initial = this.grants.tokens(grantId, ownerAccountId)
-    if (!forceRefresh && (initial.expiresAt === null || initial.expiresAt > this.now() + this.refreshWindowMs)) return initial.accessToken
-    if (!initial.refreshToken) invalid(forceRefresh ? 'oauth_refresh_unavailable' : 'oauth_token_expired', forceRefresh ? 'This OAuth grant has no refresh token.' : 'OAuth access token expired and no refresh token is available.', 409)
-    if (initial.refreshExpiresAt !== null && initial.refreshExpiresAt <= this.now()) invalid('oauth_refresh_token_expired', 'OAuth refresh token expired. Reauthorize this account.', 409)
     const existing = this.inFlight.get(grantId)
     if (existing) {
       const refreshed = await existing
       assertScopes(refreshed.scopes)
       return refreshed.accessToken
     }
+    const initial = this.grants.tokens(grantId, ownerAccountId)
+    if (!forceRefresh && (initial.expiresAt === null || initial.expiresAt > this.now() + this.refreshWindowMs)) return initial.accessToken
+    if (!initial.refreshToken) invalid(forceRefresh ? 'oauth_refresh_unavailable' : 'oauth_token_expired', forceRefresh ? 'This OAuth grant has no refresh token.' : 'OAuth access token expired and no refresh token is available.', 409)
+    if (initial.refreshExpiresAt !== null && initial.refreshExpiresAt <= this.now()) invalid('oauth_refresh_token_expired', 'OAuth refresh token expired. Reauthorize this account.', 409)
     const task = this.#refresh(grant, initial, ownerAccountId)
     this.inFlight.set(grantId, task)
     try {
@@ -226,6 +231,7 @@ export class OAuthTokenManager {
     const config = this.providers[grant.providerId]
     if (!config || config.providerId !== grant.providerId) invalid('oauth_provider_not_configured', 'OAuth client configuration does not match this grant.', 409)
     const request = createOAuthRefreshRequest(config, current.refreshToken)
+    const generation = this.generations.get(grant.id) ?? 0
     const response = validateOAuthTokenResponse(await this.request(config, request), { scopeResponseSeparator: config.scopeResponseSeparator })
     const scopes = response.scopes ?? grant.scopes
     if (scopes.some((scope) => !grant.scopes.includes(scope))) invalid('oauth_scope_escalation', 'Provider attempted to expand OAuth scopes during refresh.', 502)
@@ -238,6 +244,7 @@ export class OAuthTokenManager {
         ? current.refreshExpiresAt
         : this.now() + response.refreshExpiresIn * 1000,
     }
+    if (generation !== (this.generations.get(grant.id) ?? 0)) invalid('oauth_grant_revoked', 'OAuth grant was revoked during refresh.', 409)
     this.grants.replaceTokens(grant.id, ownerAccountId, next, scopes)
     return { ...next, scopes }
   }

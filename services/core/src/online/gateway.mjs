@@ -108,7 +108,9 @@ export class OnlineGateway {
     const responseLimit = Math.max(this.maxBytes, Number(maxResponseBytes) || 0)
     const requestLimit = Number.isSafeInteger(maxRequestBytes) ? Math.max(this.maxBytes, Math.min(maxRequestBytes, 8 * 1024 * 1024)) : this.maxBytes
     if (payload && Buffer.byteLength(payload) > requestLimit) throw failure('payload_too_large', `Assembled request exceeds ${Math.round(requestLimit / (1024 * 1024))} MiB.`, 413)
-    if (runtime.keyRequired && !config.apiKey) throw failure('provider_not_configured', `Configure a ${label} key in Provider Settings.`, 503)
+    const identitySource = typeof config.getAccessToken === 'function' && (runtime.id === 'vertex' && config.authMode === 'google_adc' || runtime.id === 'azure-openai' && config.authMode === 'entra_azure_cli')
+    if (identitySource) wireFor(runtime.wire).validateConfig(config)
+    if (runtime.keyRequired && !config.apiKey && !identitySource) throw failure('provider_not_configured', `Configure a ${label} key in Provider Settings.`, 503)
     if (signal?.aborted) throw failure('cancelled', 'Request cancelled.', 499)
     return await new Promise((resolve, reject) => {
       let req, timer, response, finished = false

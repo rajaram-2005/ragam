@@ -12,7 +12,7 @@
 //       `POST {endpoint}/openai/v1/responses` and the `web_search` server tool.
 //
 // Why this is a wire and not "OpenAI with a different base URL": the credential header is
-// `api-key`, not `authorization`, and the endpoint is `/openai/v1/...`, not `/v1/...`. An OpenAI
+// `api-key` for keys (or Entra Bearer for operator-enabled CLI identity), and the endpoint is `/openai/v1/...`, not `/v1/...`. An OpenAI
 // base pointed at an Azure resource would send the key to a header Azure ignores and a path Azure
 // does not serve, and the failure would look like a bad key. The response and stream shapes are
 // OpenAI's, and the contract test pins that too.
@@ -27,11 +27,30 @@ export const chatInputKinds = Object.freeze(['image'])
 export const chatTools = true
 export const chatNativeSearch = true
 
-const headers = (config) => ({ 'api-key': config.apiKey })
+export function validateConfig(config) {
+  if (config.authMode !== 'entra_azure_cli') {
+    if (Object.keys(config.options ?? {}).length) throw failure('invalid_provider_config', 'API-key Azure connections do not accept identity options.', 400)
+    return
+  }
+  const tenantId = config.options?.tenantId
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId ?? '') || Object.keys(config.options).some((key) => key !== 'tenantId')) throw failure('invalid_provider_config', 'Entra inference requires the exact tenantId GUID.', 400)
+  if (!/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.openai\.azure\.com$/.test(config.baseUrl)) throw failure('invalid_provider_config', 'Entra inference tokens may only be sent to an exact HTTPS Azure OpenAI resource origin.', 400)
+}
+async function headers(config) {
+  if (config.authMode !== 'entra_azure_cli') return { 'api-key': config.apiKey }
+  validateConfig(config)
+  if (typeof config.getAccessToken !== 'function') throw failure('entra_identity_disabled', 'Entra inference credential source is unavailable.', 409)
+  const token = await config.getAccessToken()
+  if (typeof token !== 'string' || !/^[A-Za-z0-9._~-]{20,16384}$/.test(token)) throw failure('entra_azure_cli_invalid_response', 'Entra returned an invalid token.', 502)
+  return { authorization: `Bearer ${token}` }
+}
 const MAX_MODELS = 500
 
 export async function models(transport, config) {
-  const data = await transport(config, '/openai/v1/models', { headers: headers(config) })
+  const requestHeaders = await headers(config)
+  const data = await transport(config, '/openai/v1/models', { headers: requestHeaders })
+  const bearer = requestHeaders.authorization?.slice('Bearer '.length)
+  if (bearer && JSON.stringify(data)?.includes(bearer)) throw failure('invalid_model_list', 'Azure returned unsafe model metadata.', 502)
   if (!Array.isArray(data?.data) || data.data.length > MAX_MODELS) {
     throw failure('invalid_model_list', 'Azure OpenAI must return at most 500 model records.', 502)
   }
@@ -44,7 +63,7 @@ export async function models(transport, config) {
 }
 
 export async function chat(transport, config, { model, messages, maxTokens, temperature, signal, onText, maxRequestBytes, tools = [], nativeSearch = false }) {
-  if (nativeSearch) return chatResponses(transport, config, { path: '/openai/v1/responses', headers: headers(config), model, messages, maxTokens, temperature, signal, onText, maxRequestBytes, tools, nativeSearch })
+  if (nativeSearch) return chatResponses(transport, config, { path: '/openai/v1/responses', headers: await headers(config), model, messages, maxTokens, temperature, signal, onText, maxRequestBytes, tools, nativeSearch })
   if (!model) throw failure('invalid_model', 'Choose an Azure OpenAI deployment.', 400)
   const body = {
     model,
@@ -56,7 +75,7 @@ export async function chat(transport, config, { model, messages, maxTokens, temp
   }
 
   if (!onText) {
-    const data = await transport(config, '/openai/v1/chat/completions', { headers: headers(config), signal, body, maxRequestBytes })
+    const data = await transport(config, '/openai/v1/chat/completions', { headers: await headers(config), signal, body, maxRequestBytes })
     const message = data?.choices?.[0]?.message
     const text = message?.content
     const toolCalls = openAIToolCalls(message?.tool_calls ?? [])
@@ -78,7 +97,7 @@ export async function chat(transport, config, { model, messages, maxTokens, temp
     const delta = choice?.delta?.content
     if (typeof delta === 'string') { text += delta; onText(delta) }
   }
-  await transport(config, '/openai/v1/chat/completions', { headers: headers(config), signal, body, onFrame, maxRequestBytes })
+  await transport(config, '/openai/v1/chat/completions', { headers: await headers(config), signal, body, onFrame, maxRequestBytes })
   const toolCalls = finishOpenAIToolDeltas(toolDeltas)
   if (!text && !toolCalls.length) throw failure('invalid_completion', 'Azure OpenAI returned no text or function proposal.', 502)
   return { text, model: reported, usage, toolCalls }

@@ -776,12 +776,12 @@ test('the status doc reports the real test totals', () => {
   assert.equal(count('services/fabric/tests', /^test_.*\.py$/), 42)
 
   const status = squash(doc.status())
-  assert.ok(status.includes('**1160 tests**'), 'current core test inventory must be stated')
+  assert.ok(status.includes('**1219 tests**'), 'current core test inventory must be stated')
   assert.ok(status.includes('**832 tests**'), 'fabric test inventory must be stated')
   assert.ok(status.includes('**148 tests**'), 'web test inventory must be stated')
-  assert.ok(status.includes('2140 cases across the three suites'), 'the grand total must equal the current suite inventory')
+  assert.ok(status.includes('2199 cases across the three suites'), 'the grand total must equal the current suite inventory')
   // README and docs/03 must state the *same* total.
-  assert.ok(squash(doc.readme()).includes('2140 tests: core 1160, web 148, fabric 832'),
+  assert.ok(squash(doc.readme()).includes('2199 tests: core 1219, web 148, fabric 832'),
     'README must state the current inventory as docs/03 does')
   assert.ok(squash(doc.readme()).includes('An earlier full CI run')
     && squash(doc.readme()).includes('41394564087')
@@ -790,19 +790,19 @@ test('the status doc reports the real test totals', () => {
     && squash(doc.readme()).includes('Documentation/release consistency tests passed 67/67, and the security regression passed 16/16.') && squash(doc.readme()).includes('Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](docs/release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The Compose smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished.')
     && squash(doc.readme()).includes('loopback-only Compose persistence/restore smoke') && squash(doc.status()).includes('Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157]'),
   'README must distinguish the last full CI run from the current full local suite')
-  assert.ok(status.includes('(86 files'), 'the file count must move with the suite')
+  assert.ok(status.includes('(87 files'), 'the file count must move with the suite')
 
   const perComponent = [...doc.status().matchAll(/^### `[^`]+` [^(]*\((\d+) tests?\)/gm)].map((m) => Number(m[1]))
   assert.equal(perComponent.length, 3, `expected three component headings, found ${JSON.stringify(perComponent)}`)
   const fromHeadings = perComponent
-  assert.ok(fromHeadings.includes(1160), `core heading must say 1160, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(1219), `core heading must say 1219, found ${JSON.stringify(fromHeadings)}`)
   assert.ok(fromHeadings.includes(832), `fabric heading must say 832, found ${JSON.stringify(fromHeadings)}`)
   assert.ok(fromHeadings.includes(148), `web heading must say 148, found ${JSON.stringify(fromHeadings)}`)
   // And the headings must sum to the stated grand total, not merely contain it.
   assert.equal(
     fromHeadings.reduce((a, b) => a + b, 0),
-    2140,
-    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2140`,
+    2199,
+    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2199`,
   )
 })
 

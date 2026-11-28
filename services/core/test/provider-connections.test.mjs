@@ -203,7 +203,7 @@ test('temporary AWS expiry is validated and enforced before network access', asy
   assert.equal(calls, 0)
 })
 
-async function apiFixture(t) {
+async function apiFixture(t, options = {}) {
   const dir = temp(t), calls = [], logs = []
   let mode = 'normal', release = null
   const peer = createServer(async (req, res) => {
@@ -217,7 +217,7 @@ async function apiFixture(t) {
     return res.end(JSON.stringify({ model: 'fixture-model', choices: [{ message: { content: 'OK' } }] }))
   })
   const peerUrl = await listen(peer)
-  const app = new OnlineApp({ dataDir: dir, trustedOrigins: [peerUrl], maxAccounts: 3, logger: (row) => logs.push(row), timeoutMs: 2000 })
+  const app = new OnlineApp({ ...options, dataDir: dir, trustedOrigins: [peerUrl], maxAccounts: 3, logger: (row) => logs.push(row), timeoutMs: 2000 })
   const server = app.server(), url = await listen(server)
   let cookie = ''
   const request = async (method, path, body, extra = {}) => {
@@ -758,3 +758,150 @@ test('Microsoft Entra Azure CLI route is owner-only and returns credential-sourc
   assert.equal(JSON.stringify(result.data).includes('accessToken'), false)
 })
 
+
+const adcConfig = Object.freeze({ baseUrl: 'https://us-central1-aiplatform.googleapis.com', authMode: 'google_adc', options: { projectId: 'demo-project', location: 'us-central1' } })
+
+test('operator-enabled ADC reaches actual Vertex discovery and consented inference without persisting tokens', async (t) => {
+  let acquisitions = 0
+  const token = `ya29.${'F'.repeat(48)}`
+  const f = await apiFixture(t, { googleADCEnabled: true, googleADCOptions: { run: async () => { acquisitions++; return { stdout: token } } } })
+  const outgoing = []
+  // Mock only the guarded HTTP boundary; exercise route, store, gateway dispatch and Vertex wire.
+  f.app.gateway.request = async (config, path, request) => {
+    outgoing.push({ path, request })
+    assert.equal(config.baseUrl, adcConfig.baseUrl)
+    assert.equal(request.headers.authorization, `Bearer ${token}`)
+    if (path.startsWith('/v1beta1/publishers/google/models')) return { publisherModels: [{ name: 'publishers/google/models/gemini-fixture' }] }
+    assert.equal(path, '/v1/projects/demo-project/locations/us-central1/publishers/google/models/gemini-fixture:generateContent')
+    return { candidates: [{ content: { parts: [{ text: 'OK' }] }, finishReason: 'STOP' }] }
+  }
+  const saved = await f.request('PUT', '/api/providers/vertex', adcConfig)
+  assert.equal(saved.status, 200)
+  assert.equal(saved.data.connections.find((row) => row.id === 'vertex').configured, true)
+  assert.equal(acquisitions, 0)
+  const discovered = await f.request('POST', '/api/providers/vertex/test', {})
+  assert.equal(discovered.status, 200)
+  assert.deepEqual(discovered.data.models, ['gemini-fixture'])
+  assert.equal(outgoing.length, 1)
+  const consent = { model: 'gemini-fixture', providerRevision: f.app.store.revision }
+  assert.equal((await f.request('POST', '/api/providers/vertex/verify-inference', consent)).status, 403)
+  assert.equal(acquisitions, 1)
+  const verified = await f.request('POST', '/api/providers/vertex/verify-inference', { ...consent, authorizeBillableRequest: true })
+  assert.equal(verified.status, 200)
+  assert.equal(acquisitions, 2)
+  assert.equal(verified.data.connections.find((row) => row.id === 'vertex').connectionCheck.authentication, 'accepted')
+  assert.equal(verified.data.connections.find((row) => row.id === 'vertex').connectionCheck.inference, 'verified')
+  assert.equal(JSON.stringify([saved.data, discovered.data, verified.data, f.logs]).includes(token), false)
+  assert.equal(readFileSync(join(f.dir, 'provider.json'), 'utf8').includes(token), false)
+  const reopened = new OnlineStore(f.dir)
+  assert.equal(reopened.config('vertex').authMode, 'google_adc')
+  assert.deepEqual(reopened.config('vertex').options, adcConfig.options)
+  assert.equal(reopened.config('vertex').apiKey, null)
+  f.app.gateway.request = async () => ({ publisherModels: [{ name: `gemini-${token}` }] })
+  const reflected = await f.request('POST', '/api/providers/vertex/test', {})
+  assert.equal(reflected.data.error, 'invalid_model_list')
+  assert.equal(JSON.stringify(reflected.data).includes(token), false)
+  assert.equal((await f.request('DELETE', '/api/providers/vertex', {})).status, 200)
+  assert.throws(() => f.app.providerConfig('vertex'), { code: 'provider_not_configured' })
+})
+
+test('ADC is disabled by default and rejects credential exfiltration targets before acquisition', async (t) => {
+  let acquisitions = 0
+  const f = await apiFixture(t, { googleADCOptions: { run: async () => { acquisitions++; throw Error('never') } } })
+  assert.equal((await f.request('PUT', '/api/providers/vertex', adcConfig)).data.error, 'invalid_auth_mode')
+  f.app.googleADCEnabled = true
+  for (const patch of [
+    { baseUrl: f.peerUrl }, { baseUrl: 'https://evil.example.test' },
+    { baseUrl: 'https://us-central1-aiplatform.googleapis.com/proxy' },
+    { baseUrl: 'https://europe-west1-aiplatform.googleapis.com' },
+    { options: { projectId: '../bad', location: 'us-central1' } },
+    { apiKey: 'should-not-be-stored' },
+  ]) assert.equal((await f.request('PUT', '/api/providers/vertex', { ...adcConfig, ...patch })).status, 400)
+  assert.equal((await f.request('PUT', '/api/providers/openai', adcConfig)).data.error, 'invalid_provider_config')
+  assert.equal(acquisitions, 0)
+})
+
+test('ADC acquisition fails closed on connection deletion and never forwards the late token', async (t) => {
+  let release
+  const pendingToken = new Promise((resolve) => { release = resolve })
+  const f = await apiFixture(t, { googleADCEnabled: true, googleADCOptions: { run: async () => pendingToken } })
+  await f.request('PUT', '/api/providers/vertex', adcConfig)
+  const config = f.app.providerConfig('vertex')
+  let requests = 0
+  const pending = wireFor('gcp_vertex').models(async () => { requests++; }, config)
+  f.app.store.removeConnection('vertex')
+  release({ stdout: `ya29.${'R'.repeat(48)}` })
+  await assert.rejects(pending, { code: 'provider_changed' })
+  assert.equal(requests, 0)
+})
+
+const entraInferenceConfig = Object.freeze({ baseUrl: 'https://fixture-resource.openai.azure.com', authMode: 'entra_azure_cli', options: { tenantId: '11111111-1111-1111-1111-111111111111' } })
+
+test('Entra CLI identity executes Azure OpenAI discovery and chat with the inference audience and tenant binding', async (t) => {
+  const token = `eyJ.${'E'.repeat(48)}`
+  let acquisitions = 0
+  const f = await apiFixture(t, { entraInferenceEnabled: true, entraAzureCLIOptions: { run: async (_binary, args) => {
+    acquisitions++
+    assert.equal(args[args.indexOf('--resource') + 1], 'https://cognitiveservices.azure.com/')
+    return { stdout: JSON.stringify({ accessToken: token, tenant: entraInferenceConfig.options.tenantId, expires_on: Math.floor(Date.now() / 1000) + 3600 }) }
+  } } })
+  const outgoing = []
+  f.app.gateway.request = async (config, path, options) => {
+    outgoing.push(path)
+    assert.equal(config.baseUrl, entraInferenceConfig.baseUrl)
+    assert.deepEqual(options.headers, { authorization: `Bearer ${token}` })
+    if (path === '/openai/v1/models') return { data: [{ id: 'fixture-deployment' }] }
+    assert.equal(path, '/openai/v1/chat/completions')
+    assert.equal(options.body.model, 'fixture-deployment')
+    return { choices: [{ message: { content: 'OK' } }] }
+  }
+  assert.equal((await f.request('PUT', '/api/providers/azure-openai', entraInferenceConfig)).status, 200)
+  assert.equal(acquisitions, 0)
+  const discovery = await f.request('POST', '/api/providers/azure-openai/test', {})
+  assert.equal(discovery.status, 200)
+  assert.equal(discovery.data.connections.find((row) => row.id === 'azure-openai').connectionCheck.authentication, 'accepted')
+  // Same production config resolver used by ordinary chat, not an isolated credential-source probe.
+  const result = await wireFor('azure_openai').chat(f.app.gateway.request.bind(f.app.gateway), f.app.providerConfig('azure-openai'), { model: 'fixture-deployment', messages: [{ role: 'user', content: 'Hi' }], maxTokens: 8 })
+  assert.equal(result.text, 'OK')
+  assert.equal(acquisitions, 2)
+  assert.deepEqual(outgoing, ['/openai/v1/models', '/openai/v1/chat/completions'])
+  assert.equal(JSON.stringify([discovery.data, f.app.store.public(), f.logs]).includes(token), false)
+  assert.equal(readFileSync(join(f.dir, 'provider.json'), 'utf8').includes(token), false)
+  assert.deepEqual(new OnlineStore(f.dir).config('azure-openai').options, entraInferenceConfig.options)
+  f.app.gateway.request = async () => ({ data: [{ id: token }] })
+  const reflected = await f.request('POST', '/api/providers/azure-openai/test', {})
+  assert.equal(reflected.data.error, 'invalid_model_list')
+  assert.equal(JSON.stringify(reflected.data).includes(token), false)
+})
+
+test('Entra inference refuses disabled sources, arbitrary targets, Graph tokens from the wrong tenant and expired CLI grants', async (t) => {
+  const f = await apiFixture(t)
+  assert.equal((await f.request('PUT', '/api/providers/azure-openai', entraInferenceConfig)).data.error, 'invalid_auth_mode')
+  f.app.entraInferenceEnabled = true
+  for (const patch of [{ baseUrl: f.peerUrl }, { baseUrl: 'https://graph.microsoft.com' }, { baseUrl: 'https://fixture-resource.openai.azure.com.evil.test' }, { options: {} }]) {
+    assert.equal((await f.request('PUT', '/api/providers/azure-openai', { ...entraInferenceConfig, ...patch })).status, 400)
+  }
+  await f.request('PUT', '/api/providers/azure-openai', entraInferenceConfig)
+  let requests = 0
+  f.app.gateway.request = async () => { requests++; throw Error('must not transmit') }
+  f.app.entraAzureCLI.run = async () => ({ stdout: JSON.stringify({ accessToken: `eyJ.${'T'.repeat(48)}`, tenant: '22222222-2222-2222-2222-222222222222', expires_on: Math.floor(Date.now() / 1000) + 3600 }) })
+  assert.equal((await f.request('POST', '/api/providers/azure-openai/test', {})).data.error, 'entra_tenant_mismatch')
+  f.app.entraAzureCLI.run = async () => ({ stdout: JSON.stringify({ accessToken: `eyJ.${'T'.repeat(48)}`, tenant: entraInferenceConfig.options.tenantId, expires_on: 1 }) })
+  assert.equal((await f.request('POST', '/api/providers/azure-openai/test', {})).data.error, 'entra_azure_cli_invalid_response')
+  assert.equal(requests, 0)
+})
+
+test('ADC supports the global endpoint and streamed Vertex completions through the same source callback', async () => {
+  const token = `ya29.${'S'.repeat(48)}`, parts = []
+  let requests = 0
+  const config = { ...adcConfig, baseUrl: 'https://aiplatform.googleapis.com', options: { projectId: 'demo-project', location: 'global' }, getAccessToken: async () => token }
+  const result = await wireFor('gcp_vertex').chat(async (_config, path, options) => {
+    requests++
+    assert.equal(path, '/v1/projects/demo-project/locations/global/publishers/google/models/gemini-fixture:streamGenerateContent?alt=sse')
+    assert.equal(options.headers.authorization, `Bearer ${token}`)
+    options.onFrame({ candidates: [{ content: { parts: [{ text: 'OK' }] }, finishReason: 'STOP' }] })
+  }, config, { model: 'gemini-fixture', messages: [{ role: 'user', content: 'Hi' }], maxTokens: 8, onText: (text) => parts.push(text) })
+  assert.equal(result.text, 'OK')
+  assert.deepEqual(parts, ['OK'])
+  assert.equal(requests, 1)
+})
