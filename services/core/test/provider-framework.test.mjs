@@ -73,6 +73,24 @@ test('the shipped catalogue validates, with unique ids', () => {
   assert.equal(describeProvider('diffusers').recommended, false)
 })
 
+test('provider auth lifecycle metadata is validated and exposed without credentials', () => {
+  assert.deepEqual(
+    [describeProvider('azure-openai').oauthFlow, describeProvider('azure-openai').cliAuth],
+    ['oidc_authorization_code', 'entra_cli'],
+  )
+  assert.equal(describeProvider('vertex').cliAuth, 'google_adc')
+  assert.equal(describeProvider('bedrock').cliAuth, 'aws_sso')
+  assert.equal(describeProvider('openai').oauthFlow, null)
+  for (const candidate of [
+    { ...valid, oauthFlow: 'implicit' },
+    { ...valid, cliAuth: 'browser-password' },
+    { ...valid, auth: AUTH_KINDS.BEARER, cliAuth: 'google_adc' },
+  ]) {
+    const verdict = validateProvider(candidate)
+    assert.equal(verdict.valid, false)
+  }
+})
+
 test('acceptance: a provider cannot claim a capability this build does not implement', () => {
   // A ready entry backed by a vendor document rather than a test is exactly the promotion this
   // framework exists to prevent.
