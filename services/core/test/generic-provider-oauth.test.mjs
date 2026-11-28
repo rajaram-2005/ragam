@@ -40,6 +40,7 @@ function fixture(t, { providerId = 'github', provider = config(), response = { a
         requests.push({ path, options })
         if (path === '/user') return { id: 123, login: 'fixture-user' }
         if (path === '/api/auth.revoke') return revocationResponse
+        if (path === '/api/auth.test') return { ok: true, user_id: 'U12345678', team_id: 'T12345678' }
         if (path === '/v1.0/me/revokeSignInSessions') return revocationResponse
         if (path === '/v1.0/me/revokeSignInSessions') return revocationResponse
         if (path !== '/oauth/token' && path !== '/oauth/revoke') throw new Error('unexpected OAuth endpoint')
@@ -427,6 +428,38 @@ test('Microsoft Entra all-session revocation requires configured Graph scope', (
       revocationScopes: ['User.RevokeSessions.All'],
     }),
   }), { code: 'oauth_invalid_scopes' })
+})
+
+
+test('Slack auth.test probe uses a form-encoded POST token and returns only qualification metadata', async (t) => {
+  const f = fixture(t, {
+    providerId: 'slack',
+    provider: config({
+      allowedOrigins: ['https://id.example.test', 'https://slack.com'],
+      scopes: ['chat:write'],
+    }),
+    response: {
+      access_token: 'slack-probe-token',
+      refresh_token: 'slack-probe-refresh',
+      token_type: 'Bearer',
+      expires_in: 3600,
+      scope: 'chat:write',
+    },
+  })
+  const started = await f.oauth.begin('slack', session)
+  const state = new URL(started.authorizationUrl).searchParams.get('state')
+  const callback = new URL(`https://ragam.example.test/api/provider-auth/slack/callback?state=${state}&code=fixture-code`)
+  const req = { headers: { host: 'ragam.example.test', cookie: started.cookie.split(';')[0] } }
+  const grant = (await f.oauth.complete('slack', req, callback)).grant
+  const result = await f.oauth.probe('slack', grant.id, session.accountId)
+  const probeRequest = f.requests.find((entry) => entry.path === '/api/auth.test')
+  assert.equal(result.authenticated, true)
+  assert.equal(result.probeKind, 'slack_auth')
+  assert.equal(probeRequest.options.method, 'POST')
+  assert.equal(probeRequest.options.contentType, 'application/x-www-form-urlencoded')
+  assert.equal(new URLSearchParams(probeRequest.options.body).get('token'), 'slack-probe-token')
+  assert.equal(probeRequest.options.headers.authorization, undefined)
+  assert.equal(JSON.stringify(result).includes('slack-probe-token'), false)
 })
 
 test('OAuth client configuration parser accepts only a JSON object and never exposes malformed values', () => {
