@@ -1746,7 +1746,7 @@ export function zapTargetHealthPassed(result) {
 }
 export function zapTargetIp(result) {
   if (!zapTargetHealthPassed(result)) return null
-  const matches = String(result?.stdout ?? '').split(/\\r?\\n/)
+  const matches = String(result?.stdout ?? '').split(/\r?\n/)
     .map((line) => line.trim())
     .map((line) => /^RAGAM_DAST_TARGET_IP=([0-9.]+)$/.exec(line))
     .filter(Boolean)
