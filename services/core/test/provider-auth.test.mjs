@@ -74,7 +74,7 @@ test('OIDC discovery requires explicit S256 PKCE support', async () => {
       fetchImpl: async () => response(weakMetadata),
       resolveHost: async () => [{ address: '20.190.155.130', family: 4 }],
       trustedIssuerHosts: ['accounts.google.com'],
-      trustedEndpointHosts: ['issuer.example.test'],
+      trustedEndpointHosts: ['accounts.google.com', 'oauth2.googleapis.com', 'www.googleapis.com', 'openidconnect.googleapis.com'],
     }),
     (error) => error.code === 'oauth_pkce_unsupported',
   )
