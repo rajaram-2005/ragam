@@ -1392,7 +1392,20 @@ export class OnlineApp {
           this.ledger.record({ category: 'provider', action: 'github_app_probe', outcome: 'success', subject: session.accountId, detail: { installationId, repositoryCount: result.repositoryCount } })
           return sendJson(res, 200, result)
         }
-        const githubAppRevoke = new RegExp('^/api/provider-auth/github-app/installations/([1-9][0-9]{0,19})/revoke-tokens
+        const githubAppRevoke = /^\\/api\\/provider-auth\\/github-app\\/installations\\/([1-9][0-9]{0,19})\\/revoke-tokens$/.exec(path)
+        if (req.method === 'POST' && githubAppRevoke) {
+          requireOwner()
+          if (!this.githubAppAuth) throw failure('github_app_not_configured', 'Configure a GitHub App ID, private key and allowlisted installation IDs on the Core server.', 409)
+          const body = await readBody(req, { principal: session.accountId })
+          const installationId = Number(githubAppRevoke[1])
+          if (!Number.isSafeInteger(installationId)) throw failure('github_app_installation_not_allowed', 'GitHub App installation ID is invalid.', 400)
+          const result = await this.githubAppAuth.revokeInstallationTokens(installationId, session.accountId, {
+            confirm: body.confirmInstallationTokenRevocation === true,
+          })
+          this.ledger.record({ category: 'provider', action: 'github_app_revoke_installation_tokens', outcome: 'success', subject: session.accountId, detail: { installationId, revoked: result.revoked } })
+          return sendJson(res, 200, result)
+        }
+        if (req.method === 'POST' && path === '/api/provider-auth/cloudflare-access/revoke-user') {
           requireOwner()
           const body = await readBody(req, { principal: session.accountId })
           return sendJson(res, 200, await this.cloudflareAccessAuth.revokeAllUserSessions(body.email, {
