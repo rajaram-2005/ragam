@@ -183,8 +183,8 @@ export class OnlineStore {
     if (!scopes.length || scopes.some((scope) => !grant.scopes.includes(scope))) throw failure('oauth_scope_mismatch', 'The token scopes must be covered by the verified provider grant.', 400)
     const expiresAt = Number(auth.expiresAt)
     if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw failure('oauth_expiry_invalid', 'OAuth token expiry must be in the future.', 400)
-    if (refreshToken !== null && (typeof refreshToken !== 'string' || refreshToken.length < 8 || refreshToken.length > 16_384 || /[\\r\\n]/.test(refreshToken))) throw failure('oauth_refresh_token_invalid', 'The OAuth refresh token is invalid.', 400)
-    if (clientSecret !== null && (typeof clientSecret !== 'string' || clientSecret.length > 4096 || /[\\r\\n]/.test(clientSecret))) throw failure('oauth_client_secret_invalid', 'The OAuth client secret is invalid.', 400)
+    if (refreshToken !== null && (typeof refreshToken !== 'string' || refreshToken.length < 8 || refreshToken.length > 16_384 || /[\r\n]/.test(refreshToken))) throw failure('oauth_refresh_token_invalid', 'The OAuth refresh token is invalid.', 400)
+    if (clientSecret !== null && (typeof clientSecret !== 'string' || clientSecret.length > 4096 || /[\r\n]/.test(clientSecret))) throw failure('oauth_client_secret_invalid', 'The OAuth client secret is invalid.', 400)
     const oauth = {
       type: 'oauth2_oidc',
       issuer: String(auth.issuer), tokenEndpoint: String(auth.tokenEndpoint), jwksUri: String(auth.jwksUri),
@@ -246,7 +246,7 @@ export class OnlineStore {
     if (typeof accessToken !== 'string' || accessToken.length < 8 || accessToken.length > 16_384 || /[\r\n]/.test(accessToken)) {
       throw failure('oauth_access_token_invalid', 'The refreshed OAuth access token is invalid.', 400)
     }
-    if (refreshToken !== undefined && refreshToken !== null && (typeof refreshToken !== 'string' || refreshToken.length < 8 || refreshToken.length > 16_384 || /[\\r\\n]/.test(refreshToken))) {
+    if (refreshToken !== undefined && refreshToken !== null && (typeof refreshToken !== 'string' || refreshToken.length < 8 || refreshToken.length > 16_384 || /[\r\n]/.test(refreshToken))) {
       throw failure('oauth_refresh_token_invalid', 'The refreshed OAuth refresh token is invalid.', 400)
     }
     const record = this.#record(id)
