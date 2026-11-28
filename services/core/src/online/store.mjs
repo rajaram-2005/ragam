@@ -78,6 +78,9 @@ export function migrateState(raw) {
 function normaliseRecord(id, record = {}) {
   return {
     id,
+    accountId: typeof record.accountId === 'string' && /^[0-9a-f-]{36}$/i.test(record.accountId) ? record.accountId : randomUUID(),
+    accountLabel: typeof record.accountLabel === 'string' && record.accountLabel.trim() ? record.accountLabel.slice(0, 80) : 'Default account',
+    scopes: normaliseScopes(record.scopes),
     baseUrl: typeof record.baseUrl === 'string' ? record.baseUrl : '',
     key: record.key ?? null,
     models: Array.isArray(record.models) ? record.models.filter((model) => typeof model === 'string') : [],
@@ -186,6 +189,9 @@ export class OnlineStore {
     runtimeFor(id)
     const existing = this.data.connections[id] ?? emptyRecord(id)
     const safePatch = { ...patch }
+    if (Object.hasOwn(safePatch, 'accountLabel')) safePatch.accountLabel = normaliseAccountLabel(safePatch.accountLabel)
+    if (Object.hasOwn(safePatch, 'scopes')) safePatch.scopes = normaliseScopes(safePatch.scopes)
+    if (Object.hasOwn(safePatch, 'accountId')) throw failure('invalid_account_id', 'Account IDs are server-generated opaque identifiers.', 400)
     if (Object.hasOwn(safePatch, 'modelDetails')) safePatch.modelDetails = normaliseModelDetails(safePatch.modelDetails)
     if (Object.hasOwn(safePatch, 'options')) safePatch.options = normaliseOptions(safePatch.options)
     if (Object.hasOwn(safePatch, 'connectionCheck')) safePatch.connectionCheck = normaliseConnectionCheck(safePatch.connectionCheck)
@@ -211,9 +217,19 @@ export class OnlineStore {
     const accountId = randomUUID()
     const suffix = accountId.replaceAll('-', '').slice(0, 12)
     const id = `${providerId}--acct-${suffix}`
-    const safePatch = { ...patch, accountLabel: normaliseAccountLabel(patch.accountLabel ?? 'Account'), accountId, scopes: normaliseScopes(patch.scopes) }
-    this.saveConnection(id, safePatch, { activate })
+    const safePatch = { ...patch, accountLabel: normaliseAccountLabel(patch.accountLabel ?? 'Account'), scopes: normaliseScopes(patch.scopes) }
+    const existing = this.data.connections[id]
+    if (existing) throw failure('provider_account_exists', 'Generated account identifier collision. Retry the operation.', 409)
+    const record = { ...emptyRecord(id), ...safePatch, id, accountId }
+    this.#writeProviderAccount(record, { activate })
     return { ...this.public(), createdConnectionId: id }
+  }
+
+  #writeProviderAccount(record, { activate = false } = {}) {
+    this.data.connections[record.id] = record
+    if (activate) this.data.active = record.id
+    this.data.revision += 1
+    this.#persist()
   }
 
   /** List stored accounts for one provider. Scope sets are intentionally not merged. */
@@ -286,6 +302,9 @@ export class OnlineStore {
       const { runtime, unsupported, media } = describe(record.id)
       return {
         id: record.id,
+        accountId: record.accountId,
+        accountLabel: record.accountLabel,
+        scopes: [...record.scopes],
         label: runtime?.label ?? record.id,
         wire: runtime?.wire ?? null,
         credential: runtime?.credential ?? null,
@@ -384,8 +403,18 @@ function normaliseModelDetails(value) {
     }
   })
 }
+function normaliseScopes(value) {
+  if (!Array.isArray(value)) return []
+  return [...new Set(value.filter((scope) => typeof scope === 'string' && /^[a-z][a-z0-9:._/-]{0,127}$/.test(scope)))].slice(0, 64).sort()
+}
+
+function normaliseAccountLabel(value) {
+  if (typeof value !== 'string' || !value.trim() || value.length > 80 || /[\\x00-\\x1f\\x7f]/.test(value)) throw failure('invalid_account_label', 'Account label must be 1–80 printable characters.', 400)
+  return value.trim()
+}
+
 function emptyRecord(id = null) {
-  return { id, baseUrl: '', key: null, models: [], modelDetails: [], options: {}, selectedModel: '', verified: {}, checkedAt: null }
+  return { id, accountId: randomUUID(), accountLabel: 'Default account', scopes: [], baseUrl: '', key: null, models: [], modelDetails: [], options: {}, selectedModel: '', verified: {}, checkedAt: null }
 }
 
 function validTimeout(value) { return Number.isSafeInteger(value) && value >= 1000 && value <= 120_000 ? value : 120_000 }
