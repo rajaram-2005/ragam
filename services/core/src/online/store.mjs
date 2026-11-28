@@ -27,7 +27,7 @@ import { wireFor } from '../providers/wires/index.mjs'
 export const STORE_SCHEMA = 4
 
 /** Ids a connection may carry: a catalogue provider, or a named custom OpenAI-compatible endpoint. */
-export const CONNECTION_ID = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*)$/
+export const CONNECTION_ID = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*)(?:--acct-[a-f0-9]{12})?$/
 
 /**
  * Migrate whatever was on disk into schema 3. LiteLLM records and legacy tier-to-model mappings
@@ -59,7 +59,7 @@ export function migrateState(raw) {
     for (const modality of ['image', 'video']) {
       const id = raw.activeByModality?.[modality]
       if (typeof id === 'string' && Object.hasOwn(connections, id)) {
-        try { if (wireFor(runtimeFor(id).wire).modality === modality) activeByModality[modality] = id } catch {}
+        try { if (wireFor(runtimeFor(id.split('--acct-')[0]).wire).modality === modality) activeByModality[modality] = id } catch {}
       }
     }
     return { schema: STORE_SCHEMA, revision: Number.isInteger(raw.revision) ? raw.revision : 0, active, ...(Object.keys(activeByModality).length ? { activeByModality } : {}), connections }
@@ -172,20 +172,22 @@ export class OnlineStore {
    */
   config(id = this.data.active) {
     if (!id) throw failure('provider_not_configured', 'Add your gateway connection in Provider Settings.', 503)
-    const runtime = runtimeFor(id)
+    const providerId = String(id).split('--acct-')[0]
+    const runtime = runtimeFor(providerId)
     const record = this.#record(id)
     if (!record) throw failure('provider_not_configured', `No saved connection for ${runtime.label}. Add it in Provider Settings.`, 503)
     if (record.credentialExpiresAt && Date.parse(record.credentialExpiresAt) <= Date.now()) throw failure('credential_expired', 'This connection credential expired. Replace it with a renewed credential.', 409)
     if (!record.baseUrl || (runtime.keyRequired && !record.key)) {
       throw failure('provider_not_configured', `Add your ${runtime.label} connection in Provider Settings.`, 503)
     }
-    return { id, kind: id, label: runtime.label, wire: runtime.wire, baseUrl: record.baseUrl, options: { ...record.options }, apiKey: record.key ? this.#open(record.key) : null, timeoutMs: record.timeoutMs ?? 120_000 }
+    return { id, kind: providerId, accountId: record.accountId, scopes: [...record.scopes], label: runtime.label, wire: runtime.wire, baseUrl: record.baseUrl, options: { ...record.options }, apiKey: record.key ? this.#open(record.key) : null, timeoutMs: record.timeoutMs ?? 120_000 }
   }
 
   /** Save (create or update) one connection and make it active. */
   saveConnection(id, patch, { activate = true } = {}) {
-    if (!CONNECTION_ID.test(id)) throw failure('invalid_runtime', 'Connection ids are lower-case words separated by single hyphens.', 400)
+    if (!CONNECTION_ID.test(id) || id.includes('--acct-')) throw failure('invalid_runtime', 'Use a catalogue provider ID; generated account IDs are managed by the account API.', 400)
     // Refuses an id the catalogue knows to be unimplemented, before anything is stored.
+    if (id.includes('--acct-')) throw failure('invalid_runtime', 'Generated account IDs can only be created with saveProviderAccount().', 400)
     runtimeFor(id)
     const existing = this.data.connections[id] ?? emptyRecord(id)
     const safePatch = { ...patch }
@@ -212,7 +214,7 @@ export class OnlineStore {
 
   /** Create a second account for an existing provider without replacing its other credentials. */
   saveProviderAccount(providerId, patch, { activate = false } = {}) {
-    if (!CONNECTION_ID.test(providerId)) throw failure('invalid_runtime', 'Connection ids are lower-case words separated by single hyphens.', 400)
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(providerId)) throw failure('invalid_runtime', 'Choose a catalogue provider ID.', 400)
     runtimeFor(providerId)
     const accountId = randomUUID()
     const suffix = accountId.replaceAll('-', '').slice(0, 12)
@@ -246,7 +248,7 @@ export class OnlineStore {
 
   activate(id, { modality = null } = {}) {
     if (!this.#record(id)) throw failure('provider_not_found', 'No such saved connection.', 404)
-    const runtime = runtimeFor(id)
+    const runtime = runtimeFor(String(id).split('--acct-')[0])
     if (modality && !['chat', 'image', 'video'].includes(modality)) throw failure('invalid_modality', 'Choose Chat, Image or Video.', 400)
     const actual = wireFor(runtime.wire).modality ?? 'chat'
     if (modality && actual !== modality) throw failure('invalid_modality', 'This connection does not support that modality.', 409)
@@ -276,7 +278,7 @@ export class OnlineStore {
     // by `config()` with the catalogue's own code.
     const describe = (id) => {
       try {
-        const runtime = runtimeFor(id)
+        const runtime = runtimeFor(String(id).split('--acct-')[0])
         // The wire's own controls, so the UI does not keep a second copy of which provider
         // accepts a size, an aspect ratio or a resolution. An empty list means the adapter
         // deliberately offers no such control (model-specific geometry), not that the value
@@ -302,6 +304,7 @@ export class OnlineStore {
       const { runtime, unsupported, media } = describe(record.id)
       return {
         id: record.id,
+        providerId: record.id.split('--acct-')[0],
         accountId: record.accountId,
         accountLabel: record.accountLabel,
         scopes: [...record.scopes],
