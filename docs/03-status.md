@@ -7,7 +7,7 @@ something does not work, it says so and says why.
 
 **Core test environment for this implementation pass:** Node v22.22.3 · Python 3.11.2 · isolated `.venv` with NumPy 2.4.6 · **no GPU**. The workspace contains no Klyvaron model-weight artifacts; optional legacy artifact-dependent checks are separate and are not prerequisites for the built-in processor. Reachable package hosts include `github.com`, `codeload.github.com`, `api.github.com`, `registry.npmjs.org`, `pypi.org` and `files.pythonhosted.org`.
 
-**Test inventory: 2,083 cases across the three suites** (Core 1,103, Web 143, Fabric 837). CI results for the current provider-auth PR are pending; synthetic OIDC and CLI fixtures validate protocol behavior but do not establish live vendor access. Live inference qualification is explicitly opt-in and may incur vendor charges. Earlier full-suite CI runs remain historical evidence for their own commits only.
+**Test inventory: 2083 cases across the three suites** (Core 1,103, Web 143, Fabric 837). CI results for the current provider-auth PR are pending; synthetic OIDC and CLI fixtures validate protocol behavior but do not establish live vendor access. Live inference qualification is explicitly opt-in and may incur vendor charges. Earlier full-suite CI runs remain historical evidence for their own commits only.
 
 | Suite | Command | Result |
 |---|---|---|

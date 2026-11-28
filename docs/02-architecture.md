@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 44,729 source lines, 29,030 test lines
+### `services/core` — 44,798 source lines, 29,030 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -80,7 +80,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `legacy-server.mjs` | 153 | Retained offline-first entry; not the active product |
 | `online/accounts.mjs` | 468 | Local Core accounts, scrypt password hashes, lockouts, throttling, owner bootstrap and host-delivered reset codes |
 | `hosted/byok.mjs` | 386 | Stateless Vercel BYOK API: Supabase Auth sessions, per-user AES-GCM provider secrets, strict origin/endpoint checks, explicit request/Search consent, and provider isolation |
-| `online/app.mjs` | 1,730 | Online application with account-scoped provider connections, server-owned OIDC callbacks, refresh-token rotation, host ADC/SSO acquisition, scope-aware grants, independent probes and opt-in live qualification |
+| `online/app.mjs` | 1,769 | Online application with account-scoped provider connections, server-owned OIDC callbacks, refresh-token rotation, host ADC/SSO acquisition, scope-aware grants, independent probes and opt-in live qualification |
 | `online/native-klyvaron.mjs` | 506 | Legacy Pro/Max artifact verifier retained for isolated compatibility tests; artifact scanning and loading are disabled in the active app |
 | `online/context-routes.mjs` | 357 | Authenticated deterministic processor routes, account-scoped retrieval/session context, request-cancellation handling, reviewed read-only tool routes, and owner-managed remote server routes |
 | `online/gateway.mjs` | 259 | Bounded transport for every saved connection: destination validation, deadline, size bounds, SSE, no redirects. Wire adapters supply the request shape; the resolver admits a catalogue id only when its wire is implemented and its status is not pending |
@@ -89,8 +89,8 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/industry-operations.mjs` | 40 | Supplies opt-in advisory guidance for text Chat and bounded safety-first additions to manufacturing image/video prompts |
 | `online/http.mjs` | 33 | Bounded streamed JSON requests and no-store responses |
 | `online/klyvaron.mjs` | 25 | Read-only Klyvaron tier labels and architecture note; external provider/model selection is deliberately not tier-bound |
-| `online/store.mjs` | 514 | Multi-account encrypted local store (schema 4): provider and connection ids are distinct; API, access, refresh and client secrets are sealed; scoped identity grants and rotating credentials persist across restarts |
-| `online/provider-auth.mjs` | 440 | Generic OIDC discovery, S256 PKCE, one-use state and nonce, signed ID-token validation, code exchange, refresh rotation, credential acquisition and RFC 7009 revocation |
+| `online/store.mjs` | 515 | Multi-account encrypted local store (schema 4): provider and connection ids are distinct; API, access, refresh and client secrets are sealed; scoped identity grants and rotating credentials persist across restarts |
+| `online/provider-auth.mjs` | 456 | Generic OIDC discovery, S256 PKCE, one-use state and nonce, signed ID-token validation, code exchange, refresh rotation, credential acquisition and RFC 7009 revocation |
 | `online/provider-identity.mjs` | 56 | Canonical provider identity grants, deterministic fingerprints and issuer/subject/audience-bound scope-subset sharing rules |
 | `online/remote-servers.mjs` | 299 | Owner-managed MCP Streamable HTTP and Ragam plugin endpoints, encrypted credentials, schema-checked discovery, per-call consent, bounded transport and persisted enable state |
 | `app.mjs` | 1,835 | Composition root, the HTTP route table, error→status mapping, chat/image/video/skill entry points, readiness |
@@ -196,7 +196,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `packs/builtin.mjs` | 131 | Three shipped packs — engineering repo maintenance, legal document review (confidential, human review, "reading support, not legal advice"), grounded tutoring — each narrow, and each capability either evidenced by a file in this repository or marked unimplemented |
 | `benchmark/harness.mjs` | 254 | The measured benchmark of the adaptive core: every entry calls the real module, a failed entry is kept in the table with its error and fails the run, and a benchmark that measures nothing is refused rather than reported as zero |
 | `release/manifest.mjs` | 290 | Release verification: one version across `VERSION` and the three packages, a dated changelog entry, documented totals compared against supplied measurements (not against each other), all 8 Pro/Max multimodal cards and run records verified present, and every shipped pack capability evidenced |
-| `providers/catalog.mjs` | 439 | Provider wire formats, auth kinds, documentation, support state and explicit interactive OIDC or host CLI acquisition declarations; pending adapters remain refused by name |
+| `providers/catalog.mjs` | 452 | Provider wire formats, auth kinds, documentation, support state and explicit interactive OIDC or host CLI acquisition declarations; pending adapters remain refused by name |
 | `providers/select.mjs` | 173 | Capability selection with reasons: strict offline refuses a remote request before candidates are considered, an unrecorded context limit does not satisfy a stated minimum, and every rejected candidate is returned with a code rather than silently dropped |
 | `providers/errors.mjs` | 228 | One failure shape for every provider: status→code mapping, retryability decided by code, bounded `Retry-After`, and messages redacted against six credential patterns before they can reach a log |
 | `providers/fabric.mjs` | 485 | Phase 2 provider fabric: versioned local-only snapshot, normalized error envelopes, model-discovery metadata, local/cloud and health/evidence states, cost/latency measurement scaffolding, explainable routing and a fail-closed live-qualification gate; no live call, credential value, endpoint or model weight |
