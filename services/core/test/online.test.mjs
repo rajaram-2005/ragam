@@ -614,6 +614,86 @@ test('OAuth credentials are encrypted, scope-bound, refreshable and removable pe
   assert.equal(reopened.removeOAuthCredential('openai-personal'), false)
 })
 
+test('Google ADC, AWS SSO and Entra CLI credentials are acquired and stored as separate provider accounts', async (t) => {
+  const commands = []
+  const runCommand = async (binary, args) => {
+    commands.push({ binary, args })
+    if (binary === 'gcloud') return { stdout: 'synthetic-google-adc-token' }
+    if (binary === 'aws') return { stdout: JSON.stringify({
+      Version: 1,
+      AccessKeyId: 'ASIAABCDEFGHIJKLMNOP',
+      SecretAccessKey: 'synthetic-aws-secret-key-material-012345',
+      SessionToken: 'synthetic-aws-session-token',
+      Expiration: new Date(Date.now() + 60 * 60_000).toISOString(),
+    }) }
+    if (binary === 'az') return { stdout: JSON.stringify({
+      accessToken: 'synthetic-entra-bearer-token',
+      expires_on: Math.floor(Date.now() / 1000) + 3600,
+      tenant: 'synthetic-tenant',
+      subscription: 'synthetic-subscription',
+    }) }
+    throw new Error('Unexpected CLI binary: ' + binary)
+  }
+  const f = await fixture(t, { providerAuthRunCommand: runCommand })
+  await f.login()
+
+  const vertex = await f.request('POST', '/api/providers/vertex/auth/cli', {
+    accountId: 'work', label: 'GCP Work', baseUrl: 'https://us-central1-aiplatform.googleapis.com',
+  })
+  assert.equal(vertex.status, 201, JSON.stringify(vertex.data))
+  const vertexConnection = f.app.store.connections.find((connection) => connection.id === 'vertex-work')
+  assert.equal(vertexConnection.oauth.type, 'google_adc')
+  assert.equal(f.app.store.config('vertex-work').authType, 'google_adc')
+  assert.equal(f.app.store.config('vertex-work').apiKey, 'synthetic-google-adc-token')
+  assert.deepEqual(f.app.store.managedCredential('vertex-work').scopes, ['https://www.googleapis.com/auth/cloud-platform'])
+
+  const bedrock = await f.request('POST', '/api/providers/bedrock/auth/cli', {
+    accountId: 'engineering', label: 'AWS Engineering',
+    baseUrl: 'https://bedrock-runtime.us-east-1.amazonaws.com',
+    profile: 'engineering', region: 'us-east-1',
+  })
+  assert.equal(bedrock.status, 201, JSON.stringify(bedrock.data))
+  const awsConfig = f.app.store.config('bedrock-engineering')
+  assert.equal(awsConfig.authType, 'aws_sso_cli')
+  const awsCredential = JSON.parse(awsConfig.apiKey)
+  assert.equal(awsCredential.accessKeyId, 'ASIAABCDEFGHIJKLMNOP')
+  assert.equal(awsCredential.region, 'us-east-1')
+  assert.equal(awsCredential.sessionToken, 'synthetic-aws-session-token')
+  assert.equal(f.app.store.managedCredential('bedrock-engineering').profile, 'engineering')
+
+  const azure = await f.request('POST', '/api/providers/azure-openai/auth/cli', {
+    accountId: 'development', label: 'Azure Development',
+    baseUrl: 'https://dev-resource.openai.azure.com',
+    scope: 'https://cognitiveservices.azure.com/.default',
+    tenantId: 'synthetic-tenant',
+  })
+  assert.equal(azure.status, 201, JSON.stringify(azure.data))
+  const entraConfig = f.app.store.config('azure-openai-development')
+  assert.equal(entraConfig.authType, 'entra_cli')
+  assert.equal(entraConfig.apiKey, 'synthetic-entra-bearer-token')
+  assert.equal(f.app.store.managedCredential('azure-openai-development').tenantId, 'synthetic-tenant')
+
+  assert.deepEqual(commands.map((entry) => entry.binary), ['gcloud', 'aws', 'az'])
+  assert.ok(commands[0].args.includes('--scopes=https://www.googleapis.com/auth/cloud-platform'))
+  assert.ok(commands[1].args.includes('--profile') && commands[1].args.includes('engineering'))
+  assert.ok(commands[2].args.includes('--scope') && commands[2].args.includes('https://cognitiveservices.azure.com/.default'))
+
+  const publicState = JSON.stringify(f.app.store.public())
+  for (const secret of [
+    'synthetic-google-adc-token', 'synthetic-aws-secret-key-material-012345',
+    'synthetic-aws-session-token', 'synthetic-entra-bearer-token',
+  ]) assert.equal(publicState.includes(secret), false)
+
+  const originalGoogle = f.app.store.managedCredential('vertex-work')
+  f.app.store.saveConnection('vertex-work', { oauth: { ...vertexConnection.oauth, expiresAt: Date.now() - 1000 } })
+  const refreshed = await f.app.providerConfig('vertex-work')
+  assert.equal(refreshed.authType, 'google_adc')
+  assert.equal(refreshed.apiKey, 'synthetic-google-adc-token')
+  assert.ok(f.app.store.managedCredential('vertex-work').expiresAt > Date.now())
+  assert.equal(originalGoogle.type, 'google_adc')
+  assert.equal(f.app.store.connections.length, 3)
+})
+
 test('Azure OpenAI Entra OIDC links an account, probes identity and removes locally when vendor revocation is unavailable', async (t) => {
   const oldEnv = {}
   const envKeys = [
