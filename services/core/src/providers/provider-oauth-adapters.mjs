@@ -61,8 +61,8 @@ export const PROVIDER_OAUTH_PROFILES = Object.freeze([
   profile('auth0', ['oauth2', 'oidc'], {
     discovery: 'issuer_discovery',
     probeScopes: ['openid'],
-    revocation: 'rfc7009',
-    notes: 'Tenant issuer and API audience are operator-specific.',
+    revocation: 'auth0_oauth_revoke',
+    notes: 'Tenant issuer and API audience are operator-specific; revocation must use the same issuing client.',
   }),
   profile('keycloak', ['oauth2', 'oidc'], {
     discovery: 'realm_discovery',
@@ -88,8 +88,8 @@ export const PROVIDER_OAUTH_PROFILES = Object.freeze([
     discovery: 'not_applicable',
     probeKind: 'discord_user',
     probeScopes: ['identify'],
-    revocation: 'discord_api',
-    notes: 'OAuth2 user authorization; Discord resource access and token revocation require Discord-specific API adapters.',
+    revocation: 'discord_oauth_revoke',
+    notes: 'OAuth2 user authorization; the Discord token-revocation endpoint uses confidential-client authentication.',
   }),
   profile('slack', ['oauth2', 'oidc'], {
     scopeResponseSeparator: ',',
@@ -97,7 +97,7 @@ export const PROVIDER_OAUTH_PROFILES = Object.freeze([
     probeKind: 'slack_auth',
     probeMethod: 'POST',
     revocation: 'slack_auth_revoke',
-    notes: 'Workspace installation OAuth and Sign in with Slack OIDC are distinct products and token types.',
+    notes: 'Workspace installation OAuth and Sign in with Slack OIDC are distinct products; auth.revoke confirms access-token revocation, not refresh-token-family invalidation.',
   }),
 ])
 
