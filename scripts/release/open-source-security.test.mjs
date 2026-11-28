@@ -142,6 +142,17 @@ test('ZAP failure diagnostics expose only allowlisted classes, never scanner out
 })
 
 
+test('isolated DAST and Trivy Compose profiles supply an existing private ZAP home mount', () => {
+  const compose = readFileSync(fileURLToPath(new URL('../../security/dast/compose.yaml', import.meta.url)), 'utf8')
+  const source = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
+  assert.match(compose, /RAGAM_DAST_ZAP_HOME_DIR:\?set by the security runner/)
+  assert.match(compose, /RAGAM_DAST_ZAP_HOME_DIR:\?set by the security runner\}:/)
+  assert.match(source, /RAGAM_DAST_ZAP_HOME_DIR: zapHomeDir/)
+  assert.match(source, /mkdirSync\(rawReportsDir, \{ recursive: true, mode: 0o700 \}\)/)
+  assert.match(source, /mkdirSync\(zapHomeDir, \{ recursive: true, mode: 0o700 \}\)/)
+})
+
+
 test('ZAP registry inspection parser requires the locked OCI index, exact image, and platform manifest', () => {
   const image = 'ghcr.io/zaproxy/zaproxy:2.17.0'
   const digest = `sha256:${'a'.repeat(64)}`
