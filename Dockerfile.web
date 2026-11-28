@@ -1,21 +1,18 @@
-# Build the Vite frontend, then serve its static output with an unprivileged-port
-# Caddy listener. The edge Caddy service handles TLS and /api proxying.
-FROM node:22.23.3-trixie-slim AS build
+# Build the Vite frontend, then serve static assets with a minimal unprivileged Nginx runtime.
+FROM node:22.23.5-trixie-slim AS build
 WORKDIR /app
 COPY apps/web/package.json apps/web/package-lock.json ./
 RUN npm ci
 COPY apps/web/ ./
 RUN npm run build
 
-FROM caddy:2-alpine
-RUN addgroup -S -g 10001 caddy-web \
-    && adduser -S -D -H -u 10001 -G caddy-web caddy-web
-COPY deploy/Web.Caddyfile /etc/caddy/Caddyfile
-COPY --from=build /app/dist /srv
-ENV HOME=/tmp \
-    XDG_CONFIG_HOME=/config \
-    XDG_DATA_HOME=/data
-USER 10001:10001
+# Keep the static server separate from the TLS/API edge proxy. The official
+# Nginx image is launched as UID 101 with all writable runtime paths under /tmp.
+FROM nginx:1.31.10-alpine
+RUN rm -f /etc/nginx/conf.d/default.conf
+COPY deploy/Web.nginx.conf /etc/nginx/nginx.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+USER 101:101
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
