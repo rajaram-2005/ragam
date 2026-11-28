@@ -26,6 +26,7 @@ import { RemoteServerManager } from './remote-servers.mjs'
 import { PROVIDERS, catalogueReport, describeProvider } from '../providers/catalog.mjs'
 import { buildProviderFabricSnapshot } from '../providers/fabric.mjs'
 import { normaliseCredential, wireFor } from '../providers/wires/index.mjs'
+import { OAuthTransactionRegistry, OAuthRefreshCoordinator, discoverOidcMetadata, exchangeAuthorizationCode, verifyOidcIdToken, refreshOAuthTokens, revokeOAuthToken, probeOAuthConnection } from './provider-auth.mjs'
 import { KLYVARON_TIERS, KLYVARON_NOTE } from './klyvaron.mjs'
 import { NativeKlyvaronHost } from './native-klyvaron.mjs'
 import { NativeMultimodalHost } from '../klyvaron/multimodal-host.mjs'
@@ -253,7 +254,7 @@ export function readInstallationDoc(name) {
 
 
 export class OnlineApp {
-  constructor({ dataDir, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null }) {
+  constructor({ dataDir, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null, providerAuthFetch = globalThis.fetch, providerAuthResolveHost = undefined }) {
     // Checked before anything is created on disk: a configuration this service refuses
     // should refuse without leaving a half-written data directory behind.
     const sameSite = String(cookieSameSite ?? 'strict').trim().toLowerCase()
@@ -285,6 +286,11 @@ export class OnlineApp {
       throw new TypeError('providerStore must implement the OnlineStore API and durable flush()')
     }
     this.gateway = new OnlineGateway({ trustedOrigins, timeoutMs })
+    if (typeof providerAuthFetch !== 'function') throw new TypeError('providerAuthFetch must be a fetch-compatible function')
+    this.providerAuthFetch = providerAuthFetch
+    this.providerAuthResolveHost = providerAuthResolveHost
+    this.oauthTransactions = new OAuthTransactionRegistry()
+    this.oauthRefresh = new OAuthRefreshCoordinator()
     // The video wire polls a long-running operation. Tests shorten the interval; production uses
     // the documented 10-second cadence. This is a timing seam, not a behaviour switch.
     this.mediaPoll = mediaPoll
@@ -757,6 +763,174 @@ export class OnlineApp {
 
   async transcribeVoice() {
     throw failure('capability_unavailable', 'The shared Klyvaron processor does not transcribe audio. No separate voice model weights are loaded.', 410)
+  }
+
+  providerOAuthSettings(providerId) {
+    const provider = PROVIDERS.find((entry) => entry.id === providerId)
+    if (!provider || provider.auth !== 'oauth2') throw failure('oauth_not_supported', 'This provider is not catalogued for OAuth 2.0 authorization.', 400)
+    const prefix = 'AETHERIS_OAUTH_' + providerId.replace(/-/g, '_').toUpperCase() + '_'
+    const env = (name) => process.env[prefix + name]
+    const issuer = env('ISSUER')
+    const clientId = env('CLIENT_ID')
+    const audience = env('AUDIENCE')
+    const scopeSetting = env('SCOPES')
+    const apiBaseUrl = env('API_BASE_URL')
+    const publicBase = process.env.AETHERIS_PUBLIC_URL
+    if (![issuer, clientId, audience, scopeSetting, apiBaseUrl, publicBase].every((value) => typeof value === 'string' && value.trim())) {
+      throw failure('oauth_provider_not_configured', 'Set the provider ISSUER, CLIENT_ID, AUDIENCE, SCOPES, API_BASE_URL and AETHERIS_PUBLIC_URL on the Core host.', 503)
+    }
+    let publicUrl
+    try { publicUrl = new URL(publicBase) } catch { throw failure('oauth_public_url_invalid', 'AETHERIS_PUBLIC_URL must be an HTTPS origin.', 503) }
+    if (publicUrl.protocol !== 'https:' || publicUrl.username || publicUrl.password || publicUrl.search || publicUrl.hash) {
+      throw failure('oauth_public_url_invalid', 'AETHERIS_PUBLIC_URL must be a clean HTTPS URL.', 503)
+    }
+    const scopes = scopeSetting.split(/[\s,]+/).filter(Boolean)
+    if (!scopes.length || scopes.length > 128) throw failure('oauth_scopes_not_configured', 'Configure the allowed OAuth scopes as a space- or comma-separated list.', 503)
+    const baseUrl = gatewayUrl(apiBaseUrl, this.gateway.trustedOrigins)
+    const hosts = (name) => env(name) ? env(name).split(/[\s,]+/).filter(Boolean) : undefined
+    return Object.freeze({
+      issuer, clientId, clientSecret: env('CLIENT_SECRET') || null, audience,
+      scopes, baseUrl, redirectUri: new URL('/api/provider-auth/callback', publicUrl.origin).toString(),
+      trustedIssuerHosts: hosts('TRUSTED_ISSUER_HOSTS'),
+      trustedEndpointHosts: hosts('TRUSTED_ENDPOINT_HOSTS'),
+      resourceProbeUrl: env('RESOURCE_PROBE_URL') || null,
+      resourceHosts: hosts('RESOURCE_HOSTS') ?? [],
+    })
+  }
+
+  oauthSessionId(session) {
+    if (!session?.token || session.mode === 'local' || session.token.length < 16) {
+      throw failure('oauth_session_required', 'OAuth account linking requires a normal signed-in session with a session-bound cookie.', 401)
+    }
+    return session.token
+  }
+
+  async startProviderOAuth(providerId, body, session) {
+    const settings = this.providerOAuthSettings(providerId)
+    const accountId = typeof body.accountId === 'string' ? body.accountId.trim() : ''
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(accountId)) {
+      throw failure('invalid_provider_account', 'Provide an account id using letters, numbers, dots, underscores or hyphens.', 400)
+    }
+    const connectionId = providerId + '-' + accountId.toLowerCase()
+    if (connectionId.length > 128) throw failure('invalid_provider_account', 'Provider account id is too long.', 400)
+    const requestedScopes = body.scopes === undefined ? settings.scopes : body.scopes
+    if (!Array.isArray(requestedScopes) || !requestedScopes.length || requestedScopes.some((scope) => typeof scope !== 'string' || !settings.scopes.includes(scope))) {
+      throw failure('oauth_scope_not_allowed', 'Requested scopes must be chosen from the scopes configured by the installation operator.', 403)
+    }
+    const metadataOptions = {
+      fetchImpl: this.providerAuthFetch,
+      ...(this.providerAuthResolveHost ? { resolveHost: this.providerAuthResolveHost } : {}),
+      ...(settings.trustedIssuerHosts ? { trustedIssuerHosts: settings.trustedIssuerHosts } : {}),
+      ...(settings.trustedEndpointHosts ? { trustedEndpointHosts: settings.trustedEndpointHosts } : {}),
+    }
+    const metadata = await discoverOidcMetadata(settings.issuer, metadataOptions)
+    const transaction = this.oauthTransactions.begin({
+      providerId, accountId, accountLabel: typeof body.label === 'string' ? body.label : null,
+      connectionId, baseUrl: settings.baseUrl,
+      sessionId: this.oauthSessionId(session), metadata,
+      clientId: settings.clientId, clientSecret: settings.clientSecret,
+      redirectUri: settings.redirectUri, scopes: requestedScopes, audience: settings.audience,
+    })
+    return Object.freeze({ providerId, connectionId, authorizationUrl: transaction.authorizationUrl, expiresAt: transaction.expiresAt })
+  }
+
+  async completeProviderOAuth(query, session) {
+    const transaction = this.oauthTransactions.consume({
+      state: query.get('state'),
+      sessionId: this.oauthSessionId(session),
+    })
+    if (query.get('error')) {
+      throw failure('oauth_authorization_denied', 'The identity provider did not authorize this connection.', 403)
+    }
+    const code = query.get('code')
+    if (!code) throw failure('oauth_code_missing', 'The OAuth callback did not contain an authorization code.', 400)
+    const tokens = await exchangeAuthorizationCode({
+      tokenEndpoint: transaction.tokenEndpoint,
+      code,
+      codeVerifier: transaction.codeVerifier,
+      redirectUri: transaction.redirectUri,
+      clientId: transaction.clientId,
+      clientSecret: transaction.clientSecret,
+      tokenAuthMethods: transaction.tokenAuthMethods,
+      fetchImpl: this.providerAuthFetch,
+    })
+    if (!tokens.idToken) throw failure('oidc_id_token_missing', 'The identity provider did not return an OIDC ID token.', 502)
+    const identity = await verifyOidcIdToken(tokens.idToken, {
+      issuer: transaction.issuer,
+      clientId: transaction.clientId,
+      nonce: transaction.nonce,
+      jwksUri: transaction.jwksUri,
+      fetchImpl: this.providerAuthFetch,
+    })
+    const grantedScopes = tokens.scope ?? transaction.scopes
+    const requested = new Set(transaction.scopes)
+    if (!grantedScopes.length || grantedScopes.some((scope) => !requested.has(scope))) {
+      throw failure('oauth_scope_escalation', 'The identity provider returned scopes outside the approved request.', 502)
+    }
+    const grant = {
+      accountId: transaction.accountId,
+      identityIssuer: identity.issuer,
+      subject: identity.subject,
+      audience: transaction.audience,
+      scopes: grantedScopes,
+    }
+    const label = transaction.accountLabel || identity.name || identity.email || transaction.accountId
+    this.store.saveOAuthConnection(transaction.connectionId, {
+      providerId: transaction.providerId,
+      account: { id: transaction.accountId, label },
+      baseUrl: transaction.baseUrl,
+      auth: {
+        issuer: transaction.issuer,
+        tokenEndpoint: transaction.tokenEndpoint,
+        jwksUri: transaction.jwksUri,
+        userinfoEndpoint: transaction.userinfoEndpoint,
+        revocationEndpoint: transaction.revocationEndpoint,
+        clientId: transaction.clientId,
+        tokenAuthMethods: transaction.tokenAuthMethods,
+        expiresAt: tokens.expiresAt,
+        scopes: grantedScopes,
+        grant,
+      },
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      clientSecret: transaction.clientSecret,
+    })
+    this.ledger.record({
+      category: 'provider_auth', action: 'oauth_connect', outcome: 'success',
+      subject: session.accountId,
+      detail: { provider: transaction.providerId, connectionId: transaction.connectionId, issuer: identity.issuer, scopes: grantedScopes },
+    })
+    return Object.freeze({ connected: true, providerId: transaction.providerId, connectionId: transaction.connectionId, account: { id: transaction.accountId, label } })
+  }
+
+  async providerConfig(connectionId = this.store.kind()) {
+    const record = this.store.connections.find((entry) => entry.id === connectionId)
+    if (!record?.oauth) return this.store.config(connectionId)
+    const auth = this.store.oauthCredentials(connectionId)
+    if (auth.expiresAt <= Date.now() + 60_000) {
+      if (!auth.refreshToken) throw failure('oauth_refresh_unavailable', 'This provider grant has no refresh token. Reconnect the account before continuing.', 401)
+      const tokens = await this.oauthRefresh.refresh(connectionId, {
+        tokenEndpoint: auth.tokenEndpoint,
+        refreshToken: auth.refreshToken,
+        clientId: auth.clientId,
+        clientSecret: auth.clientSecret,
+        tokenAuthMethods: auth.tokenAuthMethods,
+        grantedScopes: auth.scopes,
+        fetchImpl: this.providerAuthFetch,
+      }, async (rotated) => {
+        this.store.updateOAuthTokens(connectionId, {
+          accessToken: rotated.accessToken,
+          refreshToken: rotated.refreshToken,
+          expiresAt: rotated.expiresAt,
+          scopes: rotated.scope ?? auth.scopes,
+        })
+      })
+      this.ledger.record({
+        category: 'provider_auth', action: 'oauth_refresh', outcome: 'success',
+        subject: 'installation', detail: { provider: record.providerId, connectionId, expiresAt: tokens.expiresAt },
+      })
+    }
+    return this.store.config(connectionId)
   }
 
   async configure(body, { session, kind } = {}) {
