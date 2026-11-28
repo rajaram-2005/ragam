@@ -847,13 +847,14 @@ export class OnlineApp {
   async refreshModels(kind = this.store.kind()) {
     kind = this.resolveConnectionId(kind)
     return this.withProviderCheck(kind, async () => {
-      const revision = this.store.revision
       const config = this.store.config(kind)
       const wire = wireFor(config.wire)
       const source = Array.isArray(wire.MODELS) ? 'adapter_catalogue' : 'provider_endpoint'
       const record = this.store.connections.find((connection) => connection.id === kind)
       const previous = normaliseConnectionCheck(record?.connectionCheck)
       const attempted = new Date().toISOString()
+      this.updateConnectionReport(kind, { connectionCheck: { ...previous, state: 'connection_testing', lastAttemptAt: attempted, errorCategory: null } })
+      const revision = this.store.revision
       try {
         let authentication = 'not_separately_verified', tokenExpiresAt = null, providerUsage = null, credentialExpiresAt = record?.credentialExpiresAt ?? null
         if (typeof wire.verifyAuthentication === 'function') {
