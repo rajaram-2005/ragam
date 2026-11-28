@@ -129,19 +129,20 @@ test('token responses are normalized and reject invalid token types and lifetime
 })
 
 test('OIDC discovery pins issuer and every discovered endpoint to approved HTTPS origins', () => {
-  const metadata = validateOIDCDiscovery({
+  const document = {
     issuer: 'https://id.example.test/',
     authorization_endpoint: 'https://id.example.test/oauth/authorize',
     token_endpoint: 'https://id.example.test/oauth/token',
     jwks_uri: 'https://keys.example.test/jwks',
     response_types_supported: ['code'],
     id_token_signing_alg_values_supported: ['RS256', 'HS256', 'none'],
-  }, { issuer: 'https://id.example.test', allowedOrigins: origins })
+  }
+  const metadata = validateOIDCDiscovery(document, { issuer: 'https://id.example.test', allowedOrigins: origins })
   assert.equal(metadata.issuer, 'https://id.example.test')
   assert.deepEqual(metadata.idTokenSigningAlgorithms, ['RS256'])
-  assert.throws(() => validateOIDCDiscovery({ ...metadata, issuer: 'https://attacker.example' }, { issuer: 'https://id.example.test', allowedOrigins: origins }), { code: 'oidc_issuer_mismatch' })
-  assert.throws(() => validateOIDCDiscovery({ ...metadata, jwks_uri: 'https://attacker.example/jwks' }, { issuer: 'https://id.example.test', allowedOrigins: origins }), { code: 'oauth_endpoint_not_allowed' })
-  assert.throws(() => validateOIDCDiscovery({ ...metadata, response_types_supported: ['token'] }, { issuer: 'https://id.example.test', allowedOrigins: origins }), { code: 'oidc_unsupported_response_type' })
+  assert.throws(() => validateOIDCDiscovery({ ...document, issuer: 'https://attacker.example' }, { issuer: 'https://id.example.test', allowedOrigins: origins }), { code: 'oidc_issuer_mismatch' })
+  assert.throws(() => validateOIDCDiscovery({ ...document, jwks_uri: 'https://attacker.example/jwks' }, { issuer: 'https://id.example.test', allowedOrigins: origins }), { code: 'oauth_endpoint_not_allowed' })
+  assert.throws(() => validateOIDCDiscovery({ ...document, response_types_supported: ['token'] }, { issuer: 'https://id.example.test', allowedOrigins: origins }), { code: 'oidc_unsupported_response_type' })
 })
 
 test('OIDC ID tokens verify RS256 signature, issuer, audience, time bounds and nonce', () => {
