@@ -389,3 +389,17 @@ test('OIDC ID tokens verify RS256 signature, issuer, audience, time bounds and n
     issuer: claims.iss, clientId: 'client-123', nonce: claims.nonce, jwks: { keys: [{ ...jwk, kid: 'test-key' }] }, now,
   }), { code: 'oidc_token_expired' })
 })
+
+test('provider-specific revocation contracts require confidential client credentials where the vendor requires them', () => {
+  const base = {
+    providerId: 'github', clientId: 'client-id', clientSecret: 'client-secret', clientAuthMethod: 'client_secret_post',
+    authorizationEndpoint: 'https://id.example.test/authorize',
+    tokenEndpoint: 'https://id.example.test/token',
+    redirectUri: 'https://ragam.example.test/callback',
+    allowedOrigins: origins, scopes: ['read:user'], oidc: false,
+    revocationEndpoint: 'https://id.example.test/revoke',
+  }
+  assert.throws(() => validateOAuthClientConfig({ ...base, clientSecret: null, clientAuthMethod: 'none', revocationMode: 'github_oauth_app_grant' }), { code: 'oauth_invalid_configuration' })
+  assert.throws(() => validateOAuthClientConfig({ ...base, providerId: 'discord', clientSecret: null, clientAuthMethod: 'none', revocationMode: 'discord_oauth_revoke' }), { code: 'oauth_invalid_configuration' })
+  assert.throws(() => validateOAuthClientConfig({ ...base, providerId: 'gitlab', clientSecret: null, clientAuthMethod: 'none', revocationMode: 'gitlab_oauth' }), { code: 'oauth_invalid_configuration' })
+})
