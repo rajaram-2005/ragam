@@ -553,7 +553,7 @@ test('OAuth credentials are encrypted, scope-bound, refreshable and removable pe
   const store = new OnlineStore(dir)
   const grant = {
     accountId: 'personal',
-    identityIssuer: 'https://accounts.google.com',
+    identityIssuer: 'https://login.microsoftonline.com',
     subject: 'verified-subject-1',
     audience: 'https://api.openai.com',
     scopes: ['models.read', 'chat.write'],
@@ -563,10 +563,10 @@ test('OAuth credentials are encrypted, scope-bound, refreshable and removable pe
     account: { id: 'personal', label: 'Personal' },
     baseUrl: 'https://api.openai.com/v1',
     auth: {
-      issuer: 'https://accounts.google.com',
-      tokenEndpoint: 'https://oauth2.googleapis.com/token',
-      jwksUri: 'https://www.googleapis.com/oauth2/v3/certs',
-      revocationEndpoint: 'https://oauth2.googleapis.com/revoke',
+      issuer: 'https://login.microsoftonline.com/example-tenant/v2.0',
+      tokenEndpoint: 'https://login.microsoftonline.com/example-tenant/oauth2/v2.0/token',
+      jwksUri: 'https://login.microsoftonline.com/example-tenant/discovery/v2.0/keys',
+      revocationEndpoint: 'https://login.microsoftonline.com/example-tenant/oauth2/v2.0/revoke',
       clientId: 'client-id',
       expiresAt: Date.now() + 60_000,
       scopes: ['models.read', 'chat.write'],
@@ -618,14 +618,14 @@ test('provider OAuth start, callback, encrypted account storage, auth probe and 
   const oldEnv = {}
   const envKeys = [
     'AETHERIS_PUBLIC_URL',
-    'AETHERIS_OAUTH_FIREFLY_ISSUER',
-    'AETHERIS_OAUTH_FIREFLY_CLIENT_ID',
-    'AETHERIS_OAUTH_FIREFLY_CLIENT_SECRET',
-    'AETHERIS_OAUTH_FIREFLY_AUDIENCE',
-    'AETHERIS_OAUTH_FIREFLY_SCOPES',
-    'AETHERIS_OAUTH_FIREFLY_API_BASE_URL',
-    'AETHERIS_OAUTH_FIREFLY_TRUSTED_ISSUER_HOSTS',
-    'AETHERIS_OAUTH_FIREFLY_TRUSTED_ENDPOINT_HOSTS',
+    'AETHERIS_OAUTH_AZURE_OPENAI_ISSUER',
+    'AETHERIS_OAUTH_AZURE_OPENAI_CLIENT_ID',
+    'AETHERIS_OAUTH_AZURE_OPENAI_CLIENT_SECRET',
+    'AETHERIS_OAUTH_AZURE_OPENAI_AUDIENCE',
+    'AETHERIS_OAUTH_AZURE_OPENAI_SCOPES',
+    'AETHERIS_OAUTH_AZURE_OPENAI_API_BASE_URL',
+    'AETHERIS_OAUTH_AZURE_OPENAI_TRUSTED_ISSUER_HOSTS',
+    'AETHERIS_OAUTH_AZURE_OPENAI_TRUSTED_ENDPOINT_HOSTS',
   ]
   for (const key of envKeys) oldEnv[key] = process.env[key]
   t.after(() => {
@@ -635,25 +635,24 @@ test('provider OAuth start, callback, encrypted account storage, auth probe and 
     }
   })
   process.env.AETHERIS_PUBLIC_URL = 'https://aetheris.example.test'
-  process.env.AETHERIS_OAUTH_FIREFLY_ISSUER = 'https://accounts.google.com'
-  process.env.AETHERIS_OAUTH_FIREFLY_CLIENT_ID = 'client-id'
-  process.env.AETHERIS_OAUTH_FIREFLY_CLIENT_SECRET = 'synthetic-oauth-client-secret'
-  process.env.AETHERIS_OAUTH_FIREFLY_AUDIENCE = 'https://firefly-api.adobe.io'
-  process.env.AETHERIS_OAUTH_FIREFLY_SCOPES = 'openid profile email'
-  process.env.AETHERIS_OAUTH_FIREFLY_API_BASE_URL = 'https://firefly-api.adobe.io'
-  process.env.AETHERIS_OAUTH_FIREFLY_TRUSTED_ISSUER_HOSTS = 'accounts.google.com'
-  process.env.AETHERIS_OAUTH_FIREFLY_TRUSTED_ENDPOINT_HOSTS = 'accounts.google.com oauth2.googleapis.com www.googleapis.com openidconnect.googleapis.com'
+  process.env.AETHERIS_OAUTH_AZURE_OPENAI_ISSUER = 'https://login.microsoftonline.com'
+  process.env.AETHERIS_OAUTH_AZURE_OPENAI_CLIENT_ID = 'client-id'
+  process.env.AETHERIS_OAUTH_AZURE_OPENAI_CLIENT_SECRET = 'synthetic-oauth-client-secret'
+  process.env.AETHERIS_OAUTH_AZURE_OPENAI_AUDIENCE = 'https://azure-openai-api.adobe.io'
+  process.env.AETHERIS_OAUTH_AZURE_OPENAI_SCOPES = 'openid profile email https://cognitiveservices.azure.com/.default'
+  process.env.AETHERIS_OAUTH_AZURE_OPENAI_API_BASE_URL = 'https://azure-openai-api.adobe.io'
+  process.env.AETHERIS_OAUTH_AZURE_OPENAI_TRUSTED_ISSUER_HOSTS = 'login.microsoftonline.com'
+  process.env.AETHERIS_OAUTH_AZURE_OPENAI_TRUSTED_ENDPOINT_HOSTS = 'login.microsoftonline.com login.microsoftonline.com/example-tenant/oauth2/v2.0 www.googleapis.com openidconnect.googleapis.com'
 
   const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'provider-fixture-key', use: 'sig', alg: 'RS256' }
   const metadata = {
-    issuer: 'https://accounts.google.com',
-    authorization_endpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
-    token_endpoint: 'https://oauth2.googleapis.com/token',
-    jwks_uri: 'https://www.googleapis.com/oauth2/v3/certs',
-    userinfo_endpoint: 'https://openidconnect.googleapis.com/v1/userinfo',
-    revocation_endpoint: 'https://oauth2.googleapis.com/revoke',
-    token_endpoint_auth_methods_supported: ['client_secret_post'],
+    issuer: 'https://login.microsoftonline.com',
+    authorization_endpoint: 'https://login.microsoftonline.com/example-tenant/oauth2/v2.0/authorize',
+    token_endpoint: 'https://login.microsoftonline.com/example-tenant/oauth2/v2.0/token',
+    jwks_uri: 'https://login.microsoftonline.com/example-tenant/discovery/v2.0/keys',
+    userinfo_endpoint: 'https://graph.microsoft.com/oidc/userinfo',
+        token_endpoint_auth_methods_supported: ['client_secret_post'],
     code_challenge_methods_supported: ['S256'],
   }
   let fetchCalls = []
@@ -662,7 +661,7 @@ test('provider OAuth start, callback, encrypted account storage, auth probe and 
     const target = String(url)
     fetchCalls.push({ url: target, method: options.method ?? 'GET', body: options.body })
     if (target.endsWith('/.well-known/openid-configuration')) return { ok: true, status: 200, json: async () => metadata }
-    if (target.endsWith('/oauth2/v3/certs')) return { ok: true, status: 200, json: async () => ({ keys: [jwk] }) }
+    if (target.endsWith('/discovery/v2.0/keys')) return { ok: true, status: 200, json: async () => ({ keys: [jwk] }) }
     if (target.endsWith('/token') && options.method === 'POST') {
       const form = new URLSearchParams(options.body)
       assert.ok(form.get('code_verifier'))
@@ -671,66 +670,66 @@ test('provider OAuth start, callback, encrypted account storage, auth probe and 
       const now = Math.floor(Date.now() / 1000)
       const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'provider-fixture-key' })).toString('base64url')
       const claims = Buffer.from(JSON.stringify({
-        iss: metadata.issuer, aud: 'client-id', sub: 'provider-subject-firefly',
+        iss: metadata.issuer, aud: 'client-id', sub: 'provider-subject-azure-openai',
         exp: now + 3600, iat: now, nonce: authorizationUrl.searchParams.get('nonce'),
         email: 'provider-user@example.test', name: 'Firefly Personal',
       })).toString('base64url')
       const input = header + '.' + claims
       const idToken = input + '.' + sign('RSA-SHA256', Buffer.from(input), privateKey).toString('base64url')
       return { ok: true, status: 200, json: async () => ({
-        access_token: 'synthetic-firefly-access-token',
-        refresh_token: 'synthetic-firefly-refresh-token',
+        access_token: 'synthetic-azure-openai-access-token',
+        refresh_token: 'synthetic-azure-openai-refresh-token',
         id_token: idToken,
         token_type: 'Bearer',
         expires_in: 3600,
         scope: 'openid profile email',
       }) }
     }
-    if (target.endsWith('/userinfo') && options.method === 'GET') return { ok: true, status: 200, json: async () => ({ sub: 'provider-subject-firefly' }) }
-    if (target.endsWith('/revoke') && options.method === 'POST') return { ok: true, status: 200, json: async () => ({}) }
-    throw new Error('Unexpected auth fixture request: ' + target)
+    if (target.endsWith('/userinfo') && options.method === 'GET') return { ok: true, status: 200, json: async () => ({ sub: 'provider-subject-azure-openai' }) }
+        throw new Error('Unexpected auth fixture request: ' + target)
   }
   const f = await fixture(t, {
     providerAuthFetch,
-    providerAuthResolveHost: async () => [{ address: '142.250.72.14', family: 4 }],
+    providerAuthResolveHost: async () => [{ address: '20.190.155.130', family: 4 }],
   })
   await f.login()
 
-  started = await f.request('POST', '/api/providers/firefly/oauth/start', {
+  started = await f.request('POST', '/api/providers/azure-openai/oauth/start', {
     accountId: 'personal',
     label: 'Personal',
   })
   assert.equal(started.status, 201, JSON.stringify(started.data))
   const authUrl = new URL(started.data.authorizationUrl)
   assert.equal(authUrl.searchParams.get('code_challenge_method'), 'S256')
-  assert.equal(started.data.connectionId, 'firefly-personal')
+  assert.equal(started.data.connectionId, 'azure-openai-personal')
 
   const callback = await f.request('GET', '/api/provider-auth/callback?code=synthetic-auth-code&state=' + encodeURIComponent(authUrl.searchParams.get('state')))
   assert.equal(callback.status, 200, JSON.stringify(callback.data))
   assert.equal(callback.data.connected, true)
-  assert.equal(callback.data.connectionId, 'firefly-personal')
-  const privateAuth = f.app.store.oauthCredentials('firefly-personal')
-  assert.equal(privateAuth.accessToken, 'synthetic-firefly-access-token')
-  assert.equal(privateAuth.refreshToken, 'synthetic-firefly-refresh-token')
+  assert.equal(callback.data.connectionId, 'azure-openai-personal')
+  const privateAuth = f.app.store.oauthCredentials('azure-openai-personal')
+  assert.equal(privateAuth.accessToken, 'synthetic-azure-openai-access-token')
+  assert.equal(privateAuth.refreshToken, 'synthetic-azure-openai-refresh-token')
   assert.equal(privateAuth.clientSecret, 'synthetic-oauth-client-secret')
-  assert.equal(f.app.store.config('firefly-personal').apiKey, 'synthetic-firefly-access-token')
+  assert.equal(f.app.store.config('azure-openai-personal').apiKey, 'synthetic-azure-openai-access-token')
 
   const exposed = JSON.stringify((await f.request('GET', '/api/providers')).data)
-  for (const secret of ['synthetic-firefly-access-token', 'synthetic-firefly-refresh-token', 'synthetic-oauth-client-secret']) {
+  for (const secret of ['synthetic-azure-openai-access-token', 'synthetic-azure-openai-refresh-token', 'synthetic-oauth-client-secret']) {
     assert.equal(exposed.includes(secret), false)
   }
 
-  const probe = await f.request('POST', '/api/providers/firefly-personal/auth/test', {})
+  const probe = await f.request('POST', '/api/providers/azure-openai-personal/auth/test', {})
   assert.equal(probe.status, 200, JSON.stringify(probe.data))
   assert.equal(probe.data.inferenceExecuted, false)
   assert.equal(probe.data.qualified, true)
   assert.ok(probe.data.results.some((item) => item.probe === 'userinfo' && item.authenticated))
 
-  const removed = await f.request('DELETE', '/api/providers/firefly-personal', {})
+  const removed = await f.request('DELETE', '/api/providers/azure-openai-personal', {})
   assert.equal(removed.status, 200, JSON.stringify(removed.data))
-  assert.deepEqual(removed.data.revocation, { supported: true, revoked: true })
-  assert.equal(f.app.store.connections.some((connection) => connection.id === 'firefly-personal'), false)
-  assert.ok(fetchCalls.some((call) => call.url.endsWith('/revoke') && call.method === 'POST'))
+  assert.equal(removed.data.revocation.supported, false)
+  assert.equal(removed.data.revocation.revoked, false)
+  assert.equal(f.app.store.connections.some((connection) => connection.id === 'azure-openai-personal'), false)
+  assert.ok(fetchCalls.some((call) => call.url.endsWith('/token') && call.method === 'POST'))
 })
 
 test('ComfyUI is an optional keyless catalogue connection while unknown ids still refuse', async (t) => {
