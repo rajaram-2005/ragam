@@ -149,15 +149,14 @@ export class OAuthGrantStore {
     const record = this.#record(id, ownerAccountId)
     if (!record) invalid('oauth_grant_not_found', 'No such OAuth grant for this account.', 404)
     const normalizedTokens = validateTokens(tokens)
-    record.sealedTokens = this.vault.seal(JSON.stringify(normalizedTokens))
+    const nextScopes = scopes === undefined ? record.scopes : normalizeOAuthScopes(scopes)
+    if (nextScopes.some((scope) => !record.scopes.includes(scope))) invalid('oauth_scope_escalation', 'OAuth token replacement cannot broaden an existing grant; authorize a new grant for additional scopes.', 409)
+    const sealedTokens = this.vault.seal(JSON.stringify(normalizedTokens))
+    record.sealedTokens = sealedTokens
     record.expiresAt = normalizedTokens.expiresAt
     record.refreshExpiresAt = normalizedTokens.refreshExpiresAt
     record.hasRefreshToken = Boolean(normalizedTokens.refreshToken)
-    if (scopes !== undefined) {
-      const nextScopes = normalizeOAuthScopes(scopes)
-      if (nextScopes.some((scope) => !record.scopes.includes(scope))) invalid('oauth_scope_escalation', 'OAuth token replacement cannot broaden an existing grant; authorize a new grant for additional scopes.', 409)
-      record.scopes = nextScopes
-    }
+    record.scopes = nextScopes
     record.updatedAt = new Date().toISOString()
     this.data.revision += 1
     this.#persist()
@@ -234,7 +233,7 @@ export class OAuthTokenManager {
       refreshToken: response.refreshToken ?? current.refreshToken,
       expiresAt: response.expiresIn === null ? null : this.now() + response.expiresIn * 1000,
       refreshExpiresAt: response.refreshExpiresIn === null
-        ? (response.refreshToken ? null : current.refreshExpiresAt)
+        ? current.refreshExpiresAt
         : this.now() + response.refreshExpiresIn * 1000,
     }
     this.grants.replaceTokens(grant.id, ownerAccountId, next, scopes)
