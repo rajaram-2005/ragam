@@ -44,8 +44,9 @@ export function authenticationManifest(provider) {
   const modelSource = pending ? 'unavailable' : Array.isArray(wire?.MODELS) ? 'adapter_catalogue' : 'provider_endpoint'
   const instructions = pending ? 'This catalogue entry has no supported HTTP adapter. It cannot be connected.'
     : local ? 'Start this runtime separately. Enter its Core-reachable URL. The operator must trust its exact origin; connecting does not install a runtime or model.'
-      : provider.credential === 'service_account' ? 'Use a least-privileged Google service account authorized for Vertex AI. Paste its validated JSON key. Application Default Credentials and browser login are not implemented by this wire.'
-        : provider.credential === 'aws_credentials' ? 'Use short-lived credentials from an IAM role or IAM Identity Center (never root keys). Enter accessKeyId, secretAccessKey, sessionToken and region as JSON. Renew temporary credentials before expiry. Browser/SSO completion is not implemented.'
+      : provider.id === 'vertex' ? 'Use a least-privileged Google service account JSON key, or enable the separate Core-host Google ADC credential source for this Vertex AI connection. ADC uses the installed gcloud identity; it is not a browser OAuth grant.'
+        : provider.id === 'azure-openai' ? 'Use the resource API key, or enable the separate Core-host Azure CLI credential chain for this Azure OpenAI connection. Set the actual resource endpoint and tenant ID. CLI credential acquisition and inference remain distinct from Microsoft Graph identity grants.'
+        : provider.credential === 'aws_credentials' ? 'Use short-lived accessKeyId, secretAccessKey, sessionToken and region values from an IAM role or an IAM Identity Center session (never root keys). Paste the temporary credential JSON and renew it before expiry. The stock Core image does not automate IAM Identity Center browser login.'
           : provider.credential === 'client_credentials' ? 'Create an Adobe Developer Console project with Firefly Services and OAuth Server-to-Server. Enter clientId and clientSecret JSON. Core exchanges and caches the access token; a consumer Adobe login is not an API credential.'
             : 'Open the official developer documentation, create an API credential with the required API permissions, then return here and paste it. Consumer subscriptions do not imply API access. Never enter your website password, browser cookies or session tokens.'
   return Object.freeze({
@@ -55,6 +56,8 @@ export function authenticationManifest(provider) {
     portalKind: PORTALS[provider.id] ? 'developer_console' : 'developer_documentation',
     docsUrl: provider.docsUrl, apiBaseUrl, endpoint, instructions,
     configurationFields: provider.id === 'fireworks' ? ['accountId'] : [],
+    cloudIdentityMode: provider.id === 'vertex' ? Object.freeze({ mode: 'google_adc', label: 'Google ADC / workload identity via Core host', operatorFlag: 'AETHERIS_GOOGLE_ADC_ENABLED', audience: 'Vertex AI' })
+      : provider.id === 'azure-openai' ? Object.freeze({ mode: 'entra_azure_cli', label: 'Microsoft Entra Azure CLI credential chain', operatorFlag: 'AETHERIS_ENTRA_INFERENCE_ENABLED', audience: 'Azure Cognitive Services' }) : null,
     wire: provider.wire, integrationStatus: provider.status,
     liveVerification: provider.liveVerification ?? 'not_verified',
     modelSource, authenticationProbe: provider.id === 'openrouter' ? 'key_info' : provider.id === 'firefly' ? 'client_credentials_exchange' : 'not_separately_qualified',
