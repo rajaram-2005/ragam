@@ -26,7 +26,7 @@ import { RemoteServerManager } from './remote-servers.mjs'
 import { PROVIDERS, catalogueReport, describeProvider } from '../providers/catalog.mjs'
 import { buildProviderFabricSnapshot } from '../providers/fabric.mjs'
 import { normaliseCredential, wireFor } from '../providers/wires/index.mjs'
-import { OAuthTransactionRegistry, OAuthRefreshCoordinator, discoverOidcMetadata, exchangeAuthorizationCode, verifyOidcIdToken, refreshOAuthTokens, revokeOAuthToken, probeOAuthConnection, acquireGoogleAdc, acquireAwsSsoCredentials, acquireEntraCliToken } from './provider-auth.mjs'
+import { OAuthTransactionRegistry, OAuthRefreshCoordinator, ManagedCredentialRefreshCoordinator, discoverOidcMetadata, exchangeAuthorizationCode, verifyOidcIdToken, refreshOAuthTokens, revokeOAuthToken, probeOAuthConnection, acquireGoogleAdc, acquireAwsSsoCredentials, acquireEntraCliToken } from './provider-auth.mjs'
 import { KLYVARON_TIERS, KLYVARON_NOTE } from './klyvaron.mjs'
 import { NativeKlyvaronHost } from './native-klyvaron.mjs'
 import { NativeMultimodalHost } from '../klyvaron/multimodal-host.mjs'
@@ -293,6 +293,7 @@ export class OnlineApp {
     if (providerAuthRunCommand !== undefined && typeof providerAuthRunCommand !== 'function') throw new TypeError('providerAuthRunCommand must be a function when provided')
     this.oauthTransactions = new OAuthTransactionRegistry()
     this.oauthRefresh = new OAuthRefreshCoordinator()
+    this.managedCredentialRefresh = new ManagedCredentialRefreshCoordinator()
     this.providerQualificationActive = new Set()
     this.providerQualificationLastRun = new Map()
     // The video wire polls a long-running operation. Tests shorten the interval; production uses
@@ -792,17 +793,31 @@ export class OnlineApp {
     if (publicUrl.protocol !== 'https:' || publicUrl.username || publicUrl.password || publicUrl.search || publicUrl.hash) {
       throw failure('oauth_public_url_invalid', 'AETHERIS_PUBLIC_URL must be a clean HTTPS URL.', 503)
     }
-    const scopes = scopeSetting.split(/[\s,]+/).filter(Boolean)
+    const scopes = scopeSetting.split(/[\\s,]+/).filter(Boolean)
     if (!scopes.length || scopes.length > 128) throw failure('oauth_scopes_not_configured', 'Configure the allowed OAuth scopes as a space- or comma-separated list.', 503)
     const baseUrl = gatewayUrl(apiBaseUrl, this.gateway.trustedOrigins)
-    const hosts = (name) => env(name) ? env(name).split(/[\s,]+/).filter(Boolean) : undefined
+    const hosts = (name) => env(name) ? env(name).split(/[\\s,]+/).filter(Boolean) : undefined
+    const resourceProbeUrls = hosts('RESOURCE_PROBE_URLS')
+      ?? (env('RESOURCE_PROBE_URL') ? [env('RESOURCE_PROBE_URL')] : (provider.id === 'azure-openai' ? [`${baseUrl}/openai/v1/models`] : []))
+    const userinfoProbeUrl = env('USERINFO_PROBE_URL') || null
+    const probeHost = (value, label) => {
+      try {
+        const endpoint = new URL(value)
+        if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.hash) throw new Error('invalid URL')
+        return endpoint.hostname
+      } catch {
+        throw failure('oauth_probe_url_invalid', label + ' must be an absolute HTTPS URL without userinfo or fragments.', 503)
+      }
+    }
     return Object.freeze({
       issuer, clientId, clientSecret: env('CLIENT_SECRET') || null, audience,
       scopes, baseUrl, redirectUri: new URL('/api/provider-auth/callback', publicUrl.origin).toString(),
       trustedIssuerHosts: hosts('TRUSTED_ISSUER_HOSTS'),
       trustedEndpointHosts: hosts('TRUSTED_ENDPOINT_HOSTS'),
-      resourceProbeUrl: env('RESOURCE_PROBE_URL') || (provider.id === 'azure-openai' ? `${baseUrl}/openai/v1/models` : null),
+      resourceProbeUrls,
       resourceHosts: hosts('RESOURCE_HOSTS') ?? [new URL(baseUrl).hostname],
+      userinfoProbeUrl,
+      userinfoHosts: hosts('USERINFO_PROBE_HOSTS') ?? (userinfoProbeUrl ? [probeHost(userinfoProbeUrl, 'USERINFO_PROBE_URL')] : []),
     })
   }
 
@@ -961,29 +976,34 @@ export class OnlineApp {
     if (type === 'google_adc' || type === 'aws_sso_cli' || type === 'entra_cli') {
       const auth = this.store.managedCredential(connectionId)
       if (auth.expiresAt <= Date.now() + 60_000) {
-        let credential, expiresAt
-        if (type === 'google_adc') {
-          const refreshed = await acquireGoogleAdc({ scopes: auth.scopes, runCommand: this.providerAuthRunCommand })
-          credential = refreshed.accessToken
-          expiresAt = refreshed.expiresAt
-        } else if (type === 'aws_sso_cli') {
-          const refreshed = await acquireAwsSsoCredentials({ profile: auth.profile, runCommand: this.providerAuthRunCommand })
-          credential = JSON.stringify({
-            accessKeyId: refreshed.accessKeyId, secretAccessKey: refreshed.secretAccessKey,
-            ...(refreshed.sessionToken ? { sessionToken: refreshed.sessionToken } : {}),
-            region: auth.region,
+        await this.managedCredentialRefresh.refresh(connectionId, async () => {
+          // Another request may have renewed this connection while this request was queued.
+          const current = this.store.managedCredential(connectionId)
+          if (current.expiresAt > Date.now() + 60_000) return
+          let credential, expiresAt
+          if (current.type === 'google_adc') {
+            const refreshed = await acquireGoogleAdc({ scopes: current.scopes, runCommand: this.providerAuthRunCommand })
+            credential = refreshed.accessToken
+            expiresAt = refreshed.expiresAt
+          } else if (current.type === 'aws_sso_cli') {
+            const refreshed = await acquireAwsSsoCredentials({ profile: current.profile, runCommand: this.providerAuthRunCommand })
+            credential = JSON.stringify({
+              accessKeyId: refreshed.accessKeyId, secretAccessKey: refreshed.secretAccessKey,
+              ...(refreshed.sessionToken ? { sessionToken: refreshed.sessionToken } : {}),
+              region: current.region,
+            })
+            credential = normaliseCredential(runtimeFor(record.providerId).wire, credential)
+            expiresAt = refreshed.expiresAt
+          } else {
+            const refreshed = await acquireEntraCliToken({ scope: current.scope, tenantId: current.tenantId, runCommand: this.providerAuthRunCommand })
+            credential = refreshed.accessToken
+            expiresAt = refreshed.expiresAt
+          }
+          this.store.updateManagedCredential(connectionId, { credential, expiresAt })
+          this.ledger.record({
+            category: 'provider_auth', action: 'cli_refresh', outcome: 'success',
+            subject: 'installation', detail: { provider: record.providerId, connectionId, type: current.type, expiresAt },
           })
-          credential = normaliseCredential(runtimeFor(record.providerId).wire, credential)
-          expiresAt = refreshed.expiresAt
-        } else {
-          const refreshed = await acquireEntraCliToken({ scope: auth.scope, tenantId: auth.tenantId, runCommand: this.providerAuthRunCommand })
-          credential = refreshed.accessToken
-          expiresAt = refreshed.expiresAt
-        }
-        this.store.updateManagedCredential(connectionId, { credential, expiresAt })
-        this.ledger.record({
-          category: 'provider_auth', action: 'cli_refresh', outcome: 'success',
-          subject: 'installation', detail: { provider: record.providerId, connectionId, type, expiresAt },
         })
       }
       return this.store.config(connectionId)
@@ -1559,12 +1579,12 @@ export class OnlineApp {
             const auth = this.store.oauthCredentials(connectionId)
             const settings = this.providerOAuthSettings(config.providerId)
             report = await probeOAuthConnection({
-              // Azure OpenAI's access token is issued for Cognitive Services, not Microsoft Graph.
-              // Its safe GET models endpoint is the independent resource probe; do not send that
-              // token to the OIDC userinfo endpoint with a different audience.
-              metadata: {},
+              // Userinfo is opt-in because resource access tokens (for example Azure
+              // Cognitive Services) are not valid for the identity provider's userinfo API.
+              userinfoProbeUrl: settings.userinfoProbeUrl,
+              allowedUserinfoHosts: settings.userinfoHosts,
               accessToken: auth.accessToken,
-              resourceProbeUrl: settings.resourceProbeUrl,
+              resourceProbeUrls: settings.resourceProbeUrls,
               allowedResourceHosts: settings.resourceHosts,
               fetchImpl: this.providerAuthFetch,
             })
