@@ -156,6 +156,8 @@ test('provider-specific authorization parameters and comma-separated token scope
   }, { scopeResponseSeparator: client.scopeResponseSeparator })
   assert.deepEqual(parsed.scopes, ['read:user', 'user:email'])
   assert.equal(parsed.refreshExpiresIn, 7200)
+  const commaScopes = validateOAuthTokenResponse({ access_token: 'access', token_type: 'Bearer', scope: 'read:user, user:email' }, { scopeResponseSeparator: ',' })
+  assert.deepEqual(commaScopes.scopes, ['read:user', 'user:email'])
   const refresh = createOAuthRefreshRequest(client, 'refresh')
   assert.equal(new URLSearchParams(refresh.body).get('resource'), 'https://graph.example.test')
   assert.throws(() => validateOAuthClientConfig(config({ authorizationParams: { redirect_uri: 'https://attacker.example' } })), { code: 'oauth_invalid_configuration' })
