@@ -2,7 +2,7 @@ import { mkdirSync, existsSync, readFileSync, writeFileSync, renameSync, chmodSy
 import { join } from 'node:path'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { failure } from './failure.mjs'
-import { normalizeOAuthScopes } from './oauth2.mjs'
+import { createOAuthRefreshRequest, normalizeOAuthScopes, validateOAuthTokenResponse } from './oauth2.mjs'
 
 const PROVIDER_ID = /^[a-z][a-z0-9-]{0,63}$/
 const OWNER_ID = /^[A-Za-z0-9._:-]{1,128}$/
@@ -156,3 +156,62 @@ export class OAuthGrantStore {
     return result
   }
 }
+/** Refresh-token rotation with per-grant single-flight and exact scope preservation. */
+export class OAuthTokenManager {
+  constructor({ grants, providers, request, now = Date.now, refreshWindowMs = 60_000 }) {
+    if (!grants || typeof grants.list !== 'function' || typeof grants.tokens !== 'function' || typeof grants.replaceTokens !== 'function') throw new TypeError('OAuthTokenManager requires an OAuthGrantStore.')
+    if (!providers || typeof providers !== 'object' || typeof request !== 'function') throw new TypeError('OAuthTokenManager requires provider clients and a guarded request function.')
+    this.grants = grants
+    this.providers = providers
+    this.request = request
+    this.now = now
+    this.refreshWindowMs = refreshWindowMs
+    this.inFlight = new Map()
+  }
+
+  async accessToken(grantId, ownerAccountId, requiredScopes = []) {
+    const required = normalizeOAuthScopes(requiredScopes)
+    const grant = this.grants.list(null, ownerAccountId).find((item) => item.id === grantId)
+    if (!grant) invalid('oauth_grant_not_found', 'No such OAuth grant for this account.', 404)
+    const assertScopes = (actual) => {
+      if (required.some((scope) => !actual.includes(scope))) invalid('oauth_scope_insufficient', 'OAuth grant does not include every required scope.', 403)
+    }
+    assertScopes(grant.scopes)
+    const initial = this.grants.tokens(grantId, ownerAccountId)
+    if (initial.expiresAt === null || initial.expiresAt > this.now() + this.refreshWindowMs) return initial.accessToken
+    if (!initial.refreshToken) invalid('oauth_token_expired', 'OAuth access token expired and no refresh token is available.', 409)
+    const existing = this.inFlight.get(grantId)
+    if (existing) {
+      const refreshed = await existing
+      assertScopes(refreshed.scopes)
+      return refreshed.accessToken
+    }
+    const task = this.#refresh(grant, initial)
+    this.inFlight.set(grantId, task)
+    try {
+      const refreshed = await task
+      assertScopes(refreshed.scopes)
+      return refreshed.accessToken
+    } finally {
+      if (this.inFlight.get(grantId) === task) this.inFlight.delete(grantId)
+    }
+  }
+
+  async #refresh(grant, current) {
+    const config = this.providers[grant.providerId]
+    if (!config) invalid('oauth_provider_not_configured', 'OAuth client configuration is unavailable for this provider.', 409)
+    const request = createOAuthRefreshRequest(config, current.refreshToken)
+    const response = validateOAuthTokenResponse(await this.request(request))
+    const scopes = response.scopes ?? grant.scopes
+    if (scopes.some((scope) => !grant.scopes.includes(scope))) invalid('oauth_scope_escalation', 'Provider attempted to expand OAuth scopes during refresh.', 502)
+    const next = {
+      accessToken: response.accessToken,
+      tokenType: 'Bearer',
+      refreshToken: response.refreshToken ?? current.refreshToken,
+      expiresAt: response.expiresIn === null ? null : this.now() + response.expiresIn * 1000,
+    }
+    this.grants.replaceTokens(grant.id, grant.ownerAccountId, next, scopes)
+    return { ...next, scopes }
+  }
+}
+
