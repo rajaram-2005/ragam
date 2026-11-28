@@ -23,7 +23,7 @@ docker compose -f compose.yaml -f compose.provider-auth.yaml up -d --build
 
 Set values in a protected environment file or secret-injection mechanism. Do not commit vendor client secrets, private keys, AWS session tokens, or API keys.
 
-`compose.provider-auth.yaml` passes operator-owned OAuth, GitHub App, Cloudflare Access, trusted-web-origin and cloud-identity variables to Core. It also mounts `AETHERIS_AWS_CONFIG_DIR` (default `./.aws`) at `/home/node/.aws` for the AWS CLI config and SSO cache. The stock minimal Core image does not install the cloud CLIs. Build a controlled Core image containing only the CLI binaries needed by enabled modes. Keep host profile directories outside source control and restrict operator/backup access.
+`compose.provider-auth.yaml` passes operator-owned OAuth, GitHub App, Cloudflare Access, trusted-web-origin and cloud-identity variables to Core. It also mounts `AETHERIS_AWS_CONFIG_DIR` (default `./.aws`) at `/var/lib/ragam-aws-home/.aws` for the AWS CLI config and SSO cache. The stock minimal Core image does not install the cloud CLIs. Build a controlled Core image containing only the CLI binaries needed by enabled modes. Keep host profile directories outside source control and restrict operator/backup access.
 
 ## Generic OAuth 2.0 / OIDC
 
@@ -54,7 +54,7 @@ AWS CLI v2 is not installed in the stock Core image. Enable this option only in 
 
 1. Configure a named SSO profile on the host using `aws configure sso`.
 2. Authenticate it using `aws sso login --profile <profile>`.
-3. Ensure the host `.aws` directory is mounted at `/home/node/.aws` through the overlay. The container's `node` user must be able to read the config and write the SSO cache; restrict this directory to the service operator (commonly owner-only permissions such as mode 0700 for directories and 0600 for files).
+3. Ensure the host `.aws` directory is mounted at `/var/lib/ragam-aws-home/.aws` through the overlay. The container's `node` user must be able to read the config and write the SSO cache; restrict this directory to the service operator (commonly owner-only permissions such as mode 0700 for directories and 0600 for files).
 4. Set `AETHERIS_AWS_IAM_IDENTITY_CENTER_ENABLED=true` and `AETHERIS_AWS_CLI_BIN` if required.
 5. In the Center's Bedrock form, select **AWS IAM Identity Center CLI profile**, enter the named SSO profile and Bedrock region, then save and test.
 
