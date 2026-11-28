@@ -1,10 +1,12 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { failure } from '../online/failure.mjs'
 
 const execFileAsync = promisify(execFile)
 const PROFILE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/
-const ACCESS_KEY = /^[A-Z0-9]{16,128}$/
+const ACCESS_KEY = /^ASIA[A-Z0-9]{16}$/
 const SECRET_KEY = /^[A-Za-z0-9/+=]{32,128}$/
 const SESSION_TOKEN = /^[A-Za-z0-9/+=_.-]{20,8192}$/
 
@@ -46,6 +48,12 @@ export class AWSIdentityCenterAdapter {
       'AWS_CONTAINER_CREDENTIALS_RELATIVE_URI', 'AWS_CONTAINER_CREDENTIALS_FULL_URI',
       'AWS_CONTAINER_AUTHORIZATION_TOKEN', 'AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE',
     ]) delete env[key]
+    for (const key of Object.keys(env)) {
+      if (key === 'AWS_ENDPOINT_URL' || key.startsWith('AWS_ENDPOINT_URL_')) delete env[key]
+    }
+    env.AWS_CONFIG_FILE = join(homedir(), '.aws', 'config')
+    env.AWS_SHARED_CREDENTIALS_FILE = process.platform === 'win32' ? 'NUL' : '/dev/null'
+    env.AWS_IGNORE_CONFIGURED_ENDPOINT_URLS = 'true'
     env.AWS_PAGER = ''
     env.AWS_CLI_AUTO_PROMPT = 'off'
     env.AWS_EC2_METADATA_DISABLED = 'true'
