@@ -462,7 +462,7 @@ export function validateCloudflareAccessJWT(token, { issuer, audience, jwks, now
     invalid('cloudflare_access_invalid_jwt', 'Cloudflare Access assertion uses an unsupported signing header.', 401)
   }
   jwks = validateOIDCJwks(jwks)
-  const candidates = jwks.keys.filter((key) => key.kid === header.kid && (!key.use || key.use === 'sig') && (!key.alg || key.alg === 'RS256'))
+  const candidates = jwks.keys.filter((key) => key.kty === 'RSA' && key.kid === header.kid && (!key.use || key.use === 'sig') && (!key.alg || key.alg === 'RS256'))
   if (candidates.length !== 1) invalid('cloudflare_access_signing_key_not_found', 'Cloudflare Access signing key could not be uniquely resolved.', 401)
   let key
   try { key = createPublicKey({ key: candidates[0], format: 'jwk' }) }
