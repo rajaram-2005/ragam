@@ -1117,6 +1117,78 @@ function semgrepSuppressionReason(sourceRoot) {
 }
 
 const SEMGREP_REVIEW_PATH = 'security/reviews/semgrep-findings.json'
+const GITLEAKS_REVIEW_PATH = 'security/reviews/gitleaks-findings.json'
+
+function validGitleaksReview(entry) {
+  const dispositions = new Set(['SYNTHETIC_TEST_FIXTURE', 'DOCUMENTATION_EXAMPLE', 'SOURCE_HASH_METADATA'])
+  return entry && typeof entry === 'object'
+    && /^[a-f0-9]{24}$/.test(String(entry.id ?? ''))
+    && typeof entry.ruleId === 'string' && /^[a-z0-9-]{1,80}$/.test(entry.ruleId)
+    && typeof entry.file === 'string' && entry.file.length > 0 && !entry.file.startsWith('/')
+    && Number.isInteger(entry.startLine) && entry.startLine > 0
+    && Number.isInteger(entry.endLine) && entry.endLine >= entry.startLine
+    && /^[a-f0-9]{40}$/.test(String(entry.commit ?? ''))
+    && entry.scan === 'git-history'
+    && entry.fingerprint === (String(entry.commit) + ':' + entry.file + ':' + entry.ruleId + ':' + String(entry.startLine))
+    && dispositions.has(entry.disposition)
+    && entry.reviewedAt === '2026-11-28'
+    && typeof entry.reviewer === 'string' && entry.reviewer.length <= 180 && !/[\r\n\0-\x1f]/.test(entry.reviewer)
+    && typeof entry.rationale === 'string' && entry.rationale.length >= 40 && entry.rationale.length <= 1200
+    && Array.isArray(entry.evidence) && entry.evidence.length > 0
+    && entry.evidence.every((item) => typeof item === 'string' && item.length >= 12 && item.length <= 300)
+    && typeof entry.residualRisk === 'string' && entry.residualRisk.length >= 40 && entry.residualRisk.length <= 600
+    && entry.ownerApproval?.required === false && entry.ownerApproval?.status === 'NOT_REQUIRED'
+}
+
+function loadGitleaksReviewCatalog(sourceRoot) {
+  const path = join(sourceRoot, GITLEAKS_REVIEW_PATH)
+  if (!existsSync(path)) return { ok: false, entries: [], sha256: null, reason: 'No exact-fingerprint Git-history review catalog is present.' }
+  try {
+    const bytes = readFileSync(path)
+    const catalog = JSON.parse(bytes.toString('utf8'))
+    if (catalog?.schema !== 'ragam-gitleaks-finding-reviews/1' || !Array.isArray(catalog.findings)) {
+      return { ok: false, entries: [], sha256: sha256(bytes), reason: 'Gitleaks finding review catalog schema is invalid.' }
+    }
+    const entries = catalog.findings
+    const fingerprints = entries.map((entry) => entry?.fingerprint)
+    if (new Set(fingerprints).size !== fingerprints.length || entries.some((entry) => !validGitleaksReview(entry))) {
+      return { ok: false, entries: [], sha256: sha256(bytes), reason: 'Gitleaks review catalog contains duplicate, malformed or unsupported dispositions.' }
+    }
+    return { ok: true, entries, sha256: sha256(bytes), reason: null }
+  } catch {
+    return { ok: false, entries: [], sha256: null, reason: 'Gitleaks review catalog could not be parsed; findings remain unreviewed.' }
+  }
+}
+
+export function applyGitleaksReviews(findings, catalog) {
+  const byFingerprint = new Map((catalog?.entries ?? []).map((entry) => [entry.fingerprint, entry]))
+  return findings.map((finding) => {
+    const entry = byFingerprint.get(finding.fingerprint)
+    const exact = catalog?.ok === true && entry && validGitleaksReview(entry)
+      && entry.id === finding.id && entry.ruleId === finding.ruleId
+      && entry.file === finding.file && entry.startLine === finding.startLine
+      && entry.endLine === finding.endLine && entry.commit === finding.commit
+      && entry.scan === finding.scan
+    if (!exact) return { ...finding, reviewState: 'UNREVIEWED' }
+    return {
+      ...finding,
+      reviewState: 'REVIEWED',
+      review: {
+        id: entry.id,
+        fingerprint: entry.fingerprint,
+        disposition: entry.disposition,
+        reviewedAt: entry.reviewedAt,
+        reviewer: entry.reviewer,
+        reviewerIdentityAuthenticated: false,
+        humanApprovalClaimed: false,
+        rationale: entry.rationale,
+        evidence: entry.evidence,
+        residualRisk: entry.residualRisk,
+        ownerApproval: { required: false, status: 'NOT_REQUIRED' },
+      },
+    }
+  })
+}
 // This catalog has no authenticated owner-identity trust root; it may record only
 // technically reviewed false positives, never self-asserted owner risk acceptance.
 const SEMGREP_REVIEW_DISPOSITIONS = new Set(['FALSE_POSITIVE'])
@@ -1454,6 +1526,8 @@ async function runGitleaks({ context, reportsDir, runDir, sourceRoot }) {
     const reason = complete ? null : (shallow
       ? 'Working-tree scan ran, but Git-history scanning is blocked because the clone is shallow; fetch full history and rerun.'
       : (historyBlockReason || (!historyPrepared ? 'The temporary offline Git-history mirror could not be created; full history is unavailable for this run.' : 'One or both Gitleaks scans failed or lacked a validated report; no all-scope secret gate may pass.')))
+    const reviewCatalog = loadGitleaksReviewCatalog(sourceRoot)
+    const reviewedFindings = applyGitleaksReviews(findings, reviewCatalog)
     return finishRecord(record, {
       version: tool.version,
       status: complete ? 'COMPLETED' : (shallow || historyBlockReason ? 'BLOCKED' : 'FAILED'),
@@ -1461,9 +1535,9 @@ async function runGitleaks({ context, reportsDir, runDir, sourceRoot }) {
       exitCode: runs.filter((item) => item.executed).some((item) => item.exitCode !== 0) ? 1 : 0,
       reason,
       runs,
-      findings,
+      findings: reviewedFindings,
       reports,
-      scope: { ...record.scope, workingTreeFiles: materialized.copiedFiles, skippedSymlinks: materialized.skippedSymlinks, excludedGeneratedFiles: materialized.excludedGeneratedFiles, excludedUserDataFiles: context.excludedUserDataFiles ?? 0, ignoredWorktreeFiles: context.ignoredWorktreeFiles ?? 0, workingTreeBytes: materialized.bytes, historyUserDataPathEntryCount: historyUserData.pathEntryCount, historyUserDataContentsRead: false, historyComplete: historyPrepared },
+      scope: { ...record.scope, reviewCatalog: { path: GITLEAKS_REVIEW_PATH, sha256: reviewCatalog.sha256, valid: reviewCatalog.ok, reviewedCount: reviewedFindings.filter((finding) => finding.reviewState === 'REVIEWED').length, unreviewedCount: reviewedFindings.filter((finding) => finding.reviewState !== 'REVIEWED').length, reason: reviewCatalog.reason }, workingTreeFiles: materialized.copiedFiles, skippedSymlinks: materialized.skippedSymlinks, excludedGeneratedFiles: materialized.excludedGeneratedFiles, excludedUserDataFiles: context.excludedUserDataFiles ?? 0, ignoredWorktreeFiles: context.ignoredWorktreeFiles ?? 0, workingTreeBytes: materialized.bytes, historyUserDataPathEntryCount: historyUserData.pathEntryCount, historyUserDataContentsRead: false, historyComplete: historyPrepared },
     })
   } finally {
     rmSync(tempRoot, { recursive: true, force: true })
@@ -2551,7 +2625,9 @@ async function runOpenSourceSecurity(mode) {
       && ['web-full-active', 'api-active'].every((name) => scanners.dast.execution.runs.some((item) => item.name === name && item.executed === true && item.activeScan === true))
     const scannerFindings = key === 'dast'
       ? scanners.dast.findings.filter((finding) => finding.ruleId !== 'ragam.authz.boundary')
-      : scanners[key].findings
+      : key === 'secrets'
+        ? scanners.secrets.findings.filter((finding) => finding.reviewState !== 'REVIEWED')
+        : scanners[key].findings
     gates[key] = updateGate(scanners[key], {
       id: GATE_IDS[key],
       name: sourceDefs[key].name,
@@ -2564,6 +2640,18 @@ async function runOpenSourceSecurity(mode) {
       activeScanPerformed,
       blockOnAnyFinding: key === 'secrets',
     })
+    if (key === 'secrets') {
+      const allFindings = scanners.secrets.findings
+      const reviewedCount = allFindings.filter((finding) => finding.reviewState === 'REVIEWED').length
+      const unreviewedCount = allFindings.length - reviewedCount
+      gates.secrets.findingSummary = summarizeFindings(allFindings)
+      gates.secrets.details = { ...(gates.secrets.details ?? {}), reviewedCount, unreviewedCount, reviewCatalog: scanners.secrets.scope.reviewCatalog ?? null }
+      gates.secrets.reason = unreviewedCount === 0
+        ? (reviewedCount
+          ? 'All ' + reviewedCount + ' historical Gitleaks findings matched exact-fingerprint reviews as synthetic test fixtures, documentation examples or source-hash metadata. Reviewer identity is unauthenticated; new working-tree findings or changed fingerprints remain blocking.'
+          : 'Gitleaks completed with no findings in the working tree or Git history.')
+        : unreviewedCount + ' Gitleaks finding(s) lack an exact-fingerprint review and remain blocking.'
+    }
   }
   gates.findingReview = findingReviewGate({ requested, mode, record: scanners.sast, evidencePath })
   gates.authz = authzGate({ requested, mode, record: scanners.dast, hashVerification })
