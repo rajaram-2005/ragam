@@ -1,0 +1,241 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto'
+import {
+  createOAuthRevocationRequest,
+  createOAuthTokenRequest,
+  createOAuthTransaction,
+  discoverOIDC,
+  validateOAuthClientConfig,
+  validateOAuthTokenResponse,
+  validateOIDCIDToken,
+} from './oauth2.mjs'
+import { OAuthTokenManager } from './oauth-grants.mjs'
+import { failure } from './failure.mjs'
+
+const TTL = 10 * 60_000
+const MAX_PENDING = 64
+const PROVIDERS = new Set([
+  'google', 'microsoft-entra', 'github', 'gitlab', 'okta', 'auth0',
+  'keycloak', 'authentik', 'cloudflare-access', 'discord', 'slack',
+])
+const safeEqual = (left, right) => typeof left === 'string' && typeof right === 'string'
+  && left.length === right.length && timingSafeEqual(Buffer.from(left), Buffer.from(right))
+
+function reject(code, message, status = 400) { throw failure(code, message, status) }
+function cookieName(providerId) { return `ragam_oauth_${providerId.replaceAll('-', '_')}` }
+function callbackPath(providerId) { return `/api/provider-auth/${providerId}/callback` }
+function endpointPath(value) {
+  const url = new URL(value)
+  return `${url.pathname}${url.search}`
+}
+
+/** Generic owner-authorized OAuth 2.0/OIDC authorization controller. */
+export class GenericProviderOAuth {
+  constructor(app, { grants, providers = {}, publicOrigin = null, now = Date.now } = {}) {
+    if (!grants || typeof grants.save !== 'function' || typeof grants.list !== 'function' || typeof grants.tokens !== 'function') {
+      throw new TypeError('GenericProviderOAuth requires the encrypted OAuth grant store.')
+    }
+    this.app = app
+    this.grants = grants
+    this.now = now
+    this.publicOrigin = publicOrigin
+    this.pending = new Map()
+    this.providers = Object.create(null)
+    if (publicOrigin) {
+      let origin
+      try { origin = new URL(publicOrigin) } catch { throw new Error('Invalid OAuth public origin.') }
+      if (origin.origin !== publicOrigin || origin.username || origin.password
+          || (origin.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname))) {
+        throw new Error('OAuth public origin must be an exact HTTPS origin (HTTP loopback only for development).')
+      }
+    }
+    if (!providers || typeof providers !== 'object' || Array.isArray(providers)) throw new TypeError('OAuth providers must be an object.')
+    for (const [providerId, raw] of Object.entries(providers)) {
+      if (!PROVIDERS.has(providerId)) throw new Error(`Unsupported OAuth provider ID '${providerId}'.`)
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`OAuth client configuration for '${providerId}' is invalid.`)
+      const redirectUri = publicOrigin ? `${publicOrigin}${callbackPath(providerId)}` : null
+      if (raw.redirectUri && raw.redirectUri !== redirectUri) throw new Error(`OAuth redirect URI for '${providerId}' must match the configured public origin.`)
+      if (!redirectUri) throw new Error('AETHERIS_PROVIDER_PUBLIC_ORIGIN is required when OAuth clients are configured.')
+      this.providers[providerId] = validateOAuthClientConfig({ ...raw, providerId, redirectUri })
+    }
+    this.tokenManager = new OAuthTokenManager({
+      grants: this.grants,
+      providers: this.providers,
+      request: (request) => this.#request(null, request),
+      now,
+    })
+  }
+
+  get enabled() { return Boolean(this.publicOrigin) && Object.keys(this.providers).length > 0 }
+  configured(providerId) { return Object.hasOwn(this.providers, providerId) }
+  client(providerId) {
+    if (!this.configured(providerId)) reject('oauth_provider_not_configured', 'OAuth is not configured for this provider.', 404)
+    return this.providers[providerId]
+  }
+  cookie(binding, providerId, maxAge = TTL / 1000) {
+    const secure = this.publicOrigin.startsWith('https://') ? '; Secure' : ''
+    return `${cookieName(providerId)}=${binding}; Path=${callbackPath(providerId)}; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`
+  }
+  prune() {
+    for (const [state, entry] of this.pending) if (entry.expiresAt <= this.now()) this.pending.delete(state)
+  }
+
+  async #request(client, request) {
+    const url = new URL(request.url)
+    const allowedOrigins = client?.allowedOrigins ?? Object.values(this.providers).flatMap((entry) => entry.allowedOrigins)
+    if (!allowedOrigins.includes(url.origin)) reject('oauth_endpoint_not_allowed', 'OAuth endpoint is outside the configured HTTPS origin allowlist.', 403)
+    return this.app.gateway.request({
+      id: 'ollama', kind: 'ollama', label: 'OAuth identity provider', baseUrl: url.origin, apiKey: null,
+    }, endpointPath(url.href), {
+      method: request.method ?? 'GET',
+      ...(request.body !== undefined ? { body: request.body } : {}),
+      ...(request.contentType ? { contentType: request.contentType } : {}),
+      headers: { accept: 'application/json', ...(request.headers ?? {}) },
+      allowEmpty: request.allowEmpty === true,
+      maxRequestBytes: 65_536,
+      maxResponseBytes: 262_144,
+    })
+  }
+
+  async #discover(client) {
+    if (!client.oidc) return null
+    const result = await discoverOIDC({
+      issuer: client.issuer,
+      allowedOrigins: client.allowedOrigins,
+      request: (url) => this.#request(client, { url: url.href, method: 'GET' }),
+    })
+    if (result.metadata.authorizationEndpoint !== client.authorizationEndpoint
+        || result.metadata.tokenEndpoint !== client.tokenEndpoint
+        || result.metadata.jwksUri !== client.jwksUri) {
+      reject('oidc_discovery_configuration_mismatch', 'OIDC discovery endpoints differ from the operator-configured endpoints.', 502)
+    }
+    return result
+  }
+
+  async begin(providerId, session) {
+    if (!this.enabled) reject('oauth_not_configured', 'Configure OAuth clients and AETHERIS_PROVIDER_PUBLIC_ORIGIN first.', 409)
+    if (session?.role !== 'owner') reject('owner_required', 'Only the installation owner can authorize providers.', 403)
+    const client = this.client(providerId)
+    this.prune()
+    for (const [state, entry] of this.pending) {
+      if (entry.providerId === providerId && entry.sessionToken === session.token) this.pending.delete(state)
+    }
+    if (this.pending.size >= MAX_PENDING) reject('authorization_capacity', 'Too many pending OAuth authorizations. Retry later.', 429)
+    await this.#discover(client)
+    const transaction = createOAuthTransaction(client)
+    const binding = randomBytes(32).toString('base64url')
+    this.pending.set(transaction.state, {
+      providerId, verifier: transaction.verifier, nonce: transaction.nonce, binding,
+      expiresAt: this.now() + TTL, sessionToken: session.token, ownerAccountId: session.accountId,
+    })
+    return {
+      authorizationUrl: transaction.authorizationUrl,
+      cookie: this.cookie(binding, providerId),
+    }
+  }
+
+  async complete(providerId, req, url) {
+    const client = this.client(providerId)
+    if (url.pathname !== callbackPath(providerId) || req.headers.host !== new URL(this.publicOrigin).host) {
+      reject('invalid_oauth_callback', 'Invalid OAuth callback.', 400)
+    }
+    for (const key of url.searchParams.keys()) {
+      if (!['code', 'state', 'error', 'error_description'].includes(key) || url.searchParams.getAll(key).length !== 1) {
+        reject('invalid_oauth_callback', 'Invalid OAuth callback.', 400)
+      }
+    }
+    const state = url.searchParams.get('state')
+    const entry = this.pending.get(state)
+    const name = cookieName(providerId)
+    const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const binding = new RegExp(`(?:^|;\\s*)${escapedName}=([A-Za-z0-9_-]+)`).exec(req.headers.cookie ?? '')?.[1]
+    if (!entry || entry.providerId !== providerId || !safeEqual(binding, entry.binding)) {
+      reject('invalid_oauth_state', 'OAuth state is missing or does not belong to this browser. Start again.', 400)
+    }
+    this.pending.delete(state)
+    if (entry.expiresAt <= this.now()) reject('oauth_expired', 'OAuth authorization expired. Start again.', 400)
+    if (url.searchParams.has('error')) reject('oauth_authorization_denied', 'The provider did not authorize this connection.', 400)
+    const code = url.searchParams.get('code')
+    if (typeof code !== 'string' || !/^[A-Za-z0-9._~-]{1,2048}$/.test(code)) reject('invalid_oauth_code', 'OAuth authorization code is invalid.', 400)
+    const session = await this.app.sessionFor({ headers: { cookie: `aetheris_session=${entry.sessionToken}` } })
+    if (!session || session.role !== 'owner' || session.accountId !== entry.ownerAccountId || session.expires <= this.now()) {
+      reject('unauthenticated', 'Sign in again before saving this OAuth connection.', 401)
+    }
+    const request = createOAuthTokenRequest(client, { code, verifier: entry.verifier })
+    const response = validateOAuthTokenResponse(await this.#request(client, request))
+    const grantedScopes = response.scopes ?? client.scopes
+    if (grantedScopes.some((scope) => !client.scopes.includes(scope))) reject('oauth_scope_escalation', 'Provider returned scopes that were not requested.', 502)
+    let issuer = null
+    if (client.oidc) {
+      const discovery = await this.#discover(client)
+      if (!response.idToken) reject('oidc_id_token_missing', 'OIDC provider returned no ID token.', 502)
+      const identity = validateOIDCIDToken(response.idToken, {
+        issuer: discovery.metadata.issuer,
+        clientId: client.clientId,
+        nonce: entry.nonce,
+        jwks: discovery.jwks,
+        now: this.now(),
+      })
+      issuer = identity.issuer
+    }
+    const currentSession = await this.app.sessionFor({ headers: { cookie: `aetheris_session=${entry.sessionToken}` } })
+    if (!currentSession || currentSession.role !== 'owner' || currentSession.accountId !== entry.ownerAccountId || currentSession.expires <= this.now()) {
+      reject('unauthenticated', 'Owner session ended during OAuth authorization. Sign in again.', 401)
+    }
+    const currentCount = this.grants.list(providerId, currentSession.accountId).length
+    const saved = this.grants.save({
+      providerId,
+      ownerAccountId: currentSession.accountId,
+      accountLabel: `Account ${currentCount + 1}`,
+      issuer,
+      scopes: grantedScopes,
+      tokens: {
+        accessToken: response.accessToken,
+        tokenType: 'Bearer',
+        refreshToken: response.refreshToken,
+        expiresAt: response.expiresIn === null ? null : this.now() + response.expiresIn * 1000,
+      },
+    })
+    this.app.ledger.record({ category: 'provider', action: 'oauth_authorize', outcome: 'success', subject: currentSession.accountId, detail: { providerId, grantId: saved.id, oidc: client.oidc } })
+    return { location: `${this.publicOrigin}/#provider-authorization-saved`, cookie: this.cookie('', providerId, 0), grant: saved }
+  }
+
+  list(providerId, ownerAccountId) {
+    this.client(providerId)
+    return this.grants.list(providerId, ownerAccountId)
+  }
+
+  async refresh(providerId, grantId, ownerAccountId) {
+    const grant = this.list(providerId, ownerAccountId).find((item) => item.id === grantId)
+    if (!grant) reject('oauth_grant_not_found', 'No such OAuth grant for this account.', 404)
+    await this.tokenManager.accessToken(grantId, ownerAccountId, [])
+    return this.list(providerId, ownerAccountId).find((item) => item.id === grantId)
+  }
+
+  async accessToken(providerId, grantId, ownerAccountId, requiredScopes = []) {
+    const grant = this.list(providerId, ownerAccountId).find((item) => item.id === grantId)
+    if (!grant) reject('oauth_grant_not_found', 'No such OAuth grant for this account.', 404)
+    return this.tokenManager.accessToken(grantId, ownerAccountId, requiredScopes)
+  }
+
+  async revoke(providerId, grantId, ownerAccountId) {
+    const grant = this.list(providerId, ownerAccountId).find((item) => item.id === grantId)
+    if (!grant) reject('oauth_grant_not_found', 'No such OAuth grant for this account.', 404)
+    const client = this.client(providerId)
+    const tokens = this.grants.tokens(grantId, ownerAccountId)
+    let vendorRevocation = 'unsupported'
+    if (client.revocationEndpoint) {
+      const token = tokens.refreshToken ?? tokens.accessToken
+      const request = createOAuthRevocationRequest(client, token, tokens.refreshToken ? 'refresh_token' : 'access_token')
+      await this.#request(client, { ...request, allowEmpty: true })
+      vendorRevocation = 'confirmed'
+    }
+    this.grants.remove(grantId, ownerAccountId)
+    this.app.ledger.record({ category: 'provider', action: 'oauth_revoke', outcome: 'success', subject: ownerAccountId, detail: { providerId, grantId, vendorRevocation } })
+    return { removed: true, vendorRevocation }
+  }
+
+  cancel(providerId) {
+    for (const [state, entry] of this.pending) if (!providerId || entry.providerId === providerId) this.pending.delete(state)
+  }
+  close() { this.pending.clear() }
+}
