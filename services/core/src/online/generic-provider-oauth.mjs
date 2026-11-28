@@ -225,6 +225,41 @@ export class GenericProviderOAuth {
     return this.tokenManager.accessToken(grantId, ownerAccountId, requiredScopes)
   }
 
+  async probe(providerId, grantId, ownerAccountId) {
+    const client = this.client(providerId)
+    const profile = providerOAuthProfile(providerId)
+    if (!client.probeUrl) reject('oauth_probe_not_configured', 'Configure an operator-approved identity probe URL for this provider.', 409)
+    if (profile.probeKind === 'cloudflare_access_jwt') reject('oauth_probe_adapter_required', 'Cloudflare Access JWT validation uses its dedicated adapter, not a bearer user-info probe.', 409)
+    const token = await this.accessToken(providerId, grantId, ownerAccountId, client.probeScopes)
+    const result = await this.#request(client, {
+      url: client.probeUrl,
+      method: 'GET',
+      headers: { authorization: `Bearer ${token}` },
+    })
+    if (!result || typeof result !== 'object' || Array.isArray(result)) reject('oauth_probe_invalid_response', 'Provider identity probe returned an invalid response.', 502)
+    const nonEmpty = (value) => (typeof value === 'string' && value.length > 0) || (Number.isSafeInteger(value) && value > 0)
+    const valid = profile.probeKind === 'slack_auth'
+      ? result.ok === true && nonEmpty(result.user_id ?? result.team_id)
+      : profile.probeKind === 'github_user'
+        ? nonEmpty(result.id) && typeof result.login === 'string' && result.login.length > 0
+        : profile.probeKind === 'discord_user'
+          ? nonEmpty(result.id) && typeof result.username === 'string' && result.username.length > 0
+          : profile.probeKind === 'gitlab_user'
+            ? nonEmpty(result.id) && typeof result.username === 'string' && result.username.length > 0
+            : profile.probeKind === 'entra_user'
+              ? nonEmpty(result.id)
+              : typeof result.sub === 'string' && result.sub.length > 0
+    if (!valid) reject('oauth_probe_rejected', 'Provider did not return its expected authenticated identity response.', 502)
+    this.app.ledger.record({
+      category: 'provider',
+      action: 'oauth_probe',
+      outcome: 'success',
+      subject: ownerAccountId,
+      detail: { providerId, grantId, probeKind: profile.probeKind },
+    })
+    return { providerId, grantId, authenticated: true, probeKind: profile.probeKind, checkedAt: new Date(this.now()).toISOString() }
+  }
+
   async revoke(providerId, grantId, ownerAccountId) {
     const grant = this.list(providerId, ownerAccountId).find((item) => item.id === grantId)
     if (!grant) reject('oauth_grant_not_found', 'No such OAuth grant for this account.', 404)
