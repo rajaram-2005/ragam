@@ -771,7 +771,7 @@ export class OnlineApp {
 
   providerOAuthSettings(providerId) {
     const provider = PROVIDERS.find((entry) => entry.id === providerId)
-    if (!provider || provider.auth !== 'oauth2') throw failure('oauth_not_supported', 'This provider is not catalogued for OAuth 2.0 authorization.', 400)
+    if (!provider || provider.oauthFlow !== 'oidc_authorization_code') throw failure('oauth_not_supported', 'This provider does not declare a compatible OIDC authorization-code flow.', 400)
     const prefix = 'AETHERIS_OAUTH_' + providerId.replace(/-/g, '_').toUpperCase() + '_'
     const env = (name) => process.env[prefix + name]
     const issuer = env('ISSUER')
