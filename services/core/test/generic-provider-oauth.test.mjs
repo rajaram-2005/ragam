@@ -35,6 +35,7 @@ function fixture(t, { providerId = 'github', provider = config(), response = { a
   const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const fJwk = { ...publicKey.export({ format: 'jwk' }), kid: 'fixture-key', alg: 'RS256', use: 'sig' }
   const app = {
+    entraUserType,
     store: vault,
     ledger: { record(event) { requests.push({ ledger: event }) } },
     async sessionFor() { return session },
@@ -463,6 +464,32 @@ test('Microsoft Entra broad session revocation requires confirmation and User.Re
   assert.equal(graph.options.method, 'POST')
   assert.equal(graph.options.headers.authorization, 'Bearer entra-access')
   assert.equal(graph.options.headers['content-type'], 'application/json')
+})
+
+
+test('Microsoft Entra all-session revocation refuses external guest accounts', async (t) => {
+  const f = fixture(t, {
+    providerId: 'microsoft-entra',
+    provider: config({
+      scopes: ['openid', 'User.Read', 'User.RevokeSessions.All'],
+      allowedOrigins: ['https://id.example.test', 'https://graph.microsoft.com'],
+      revocationEndpoint: 'https://graph.microsoft.com/v1.0/me/revokeSignInSessions',
+      revocationProtocol: null,
+      revocationMode: 'entra_revoke_sessions',
+      revocationScopes: ['User.Read', 'User.RevokeSessions.All'],
+    }),
+    entraUserType: 'Guest',
+    response: { access_token: 'entra-access', refresh_token: 'entra-refresh', token_type: 'Bearer', expires_in: 3600, scope: 'openid User.Read User.RevokeSessions.All' },
+  })
+  const started = await f.oauth.begin('microsoft-entra', session)
+  const state = new URL(started.authorizationUrl).searchParams.get('state')
+  const callback = new URL(`https://ragam.example.test/api/provider-auth/microsoft-entra/callback?state=${state}&code=fixture-code`)
+  const req = { headers: { host: 'ragam.example.test', cookie: started.cookie.split(';')[0] } }
+  const grant = (await f.oauth.complete('microsoft-entra', req, callback)).grant
+  await assert.rejects(f.oauth.revokeEntraAllSessions('microsoft-entra', grant.id, session.accountId, { confirmAllSessions: true }), { code: 'oauth_external_user_revocation_unsupported' })
+  assert.ok(f.oauth.list('microsoft-entra', session.accountId).some((entry) => entry.id === grant.id))
+  assert.equal(f.requests.some((entry) => entry.path === '/v1.0/me/revokeSignInSessions'), false)
+  assert.deepEqual(f.requests.filter((entry) => entry.path.startsWith('/v1.0/me?')).map((entry) => entry.options.method), ['GET'])
 })
 
 test('Microsoft Entra all-session revocation requires configured Graph scope', (t) => {
