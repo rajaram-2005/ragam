@@ -249,8 +249,8 @@ test('AWS Identity Center bridge accepts SSO profiles only, strips environment c
     run: async (binary, args, options) => {
       calls.push({ binary, args, env: options.env, shell: options.shell })
       if (args[0] === 'configure' && args[1] === 'get' && args[2] === 'sso_session') return { stdout: 'ragam-sso\n' }
-      if (args[0] === 'configure' && args[1] === 'get' && args[2] === 'sso_account_id') return { stdout: '123456789012\\n' }
-      if (args[0] === 'configure' && args[1] === 'get' && args[2] === 'sso_role_name') return { stdout: 'ReadOnly\\n' }
+      if (args[0] === 'configure' && args[1] === 'get' && args[2] === 'sso_account_id') return { stdout: '123456789012\n' }
+      if (args[0] === 'configure' && args[1] === 'get' && args[2] === 'sso_role_name') return { stdout: 'ReadOnly\n' }
       if (args[0] === 'configure' && args[1] === 'export-credentials') return { stdout: JSON.stringify({
         Version: 1, AccessKeyId: 'ASIA' + 'A'.repeat(16), SecretAccessKey: 'b'.repeat(40),
         SessionToken: 'c'.repeat(160), Expiration: new Date(now + 3600_000).toISOString(),
