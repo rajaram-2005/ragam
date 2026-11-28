@@ -26,7 +26,7 @@ import { RemoteServerManager } from './remote-servers.mjs'
 import { PROVIDERS, catalogueReport, describeProvider } from '../providers/catalog.mjs'
 import { buildProviderFabricSnapshot } from '../providers/fabric.mjs'
 import { normaliseCredential, wireFor } from '../providers/wires/index.mjs'
-import { OAuthTransactionRegistry, OAuthRefreshCoordinator, discoverOidcMetadata, exchangeAuthorizationCode, verifyOidcIdToken, refreshOAuthTokens, revokeOAuthToken, probeOAuthConnection } from './provider-auth.mjs'
+import { OAuthTransactionRegistry, OAuthRefreshCoordinator, discoverOidcMetadata, exchangeAuthorizationCode, verifyOidcIdToken, refreshOAuthTokens, revokeOAuthToken, probeOAuthConnection, acquireGoogleAdc, acquireAwsSsoCredentials, acquireEntraCliToken } from './provider-auth.mjs'
 import { KLYVARON_TIERS, KLYVARON_NOTE } from './klyvaron.mjs'
 import { NativeKlyvaronHost } from './native-klyvaron.mjs'
 import { NativeMultimodalHost } from '../klyvaron/multimodal-host.mjs'
@@ -907,9 +907,83 @@ export class OnlineApp {
     return Object.freeze({ connected: true, providerId: transaction.providerId, connectionId: transaction.connectionId, account: { id: transaction.accountId, label } })
   }
 
+  async acquireManagedProviderCredential(providerId, body, session) {
+    const provider = PROVIDERS.find((entry) => entry.id === providerId)
+    if (!provider?.cliAuth) throw failure('managed_auth_not_supported', 'This provider does not declare a supported host CLI authentication method.', 400)
+    const accountId = typeof body.accountId === 'string' ? body.accountId.trim() : 'primary'
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(accountId)) throw failure('invalid_provider_account', 'Provide a valid account id.', 400)
+    const connectionId = providerId + '-' + accountId.toLowerCase()
+    const baseUrl = gatewayUrl(body.baseUrl, this.gateway.trustedOrigins)
+    const account = { id: accountId.toLowerCase(), ...(typeof body.label === 'string' && body.label.trim() ? { label: body.label.trim().slice(0, 100) } : {}) }
+    let credential, auth
+    if (provider.cliAuth === 'google_adc') {
+      const scopes = body.scopes ?? ['https://www.googleapis.com/auth/cloud-platform']
+      const result = await acquireGoogleAdc({ scopes })
+      credential = result.accessToken
+      auth = { type: 'google_adc', expiresAt: result.expiresAt, scopes: result.scopes }
+    } else if (provider.cliAuth === 'aws_sso') {
+      const profile = typeof body.profile === 'string' ? body.profile : 'default'
+      const region = typeof body.region === 'string' ? body.region : ''
+      if (!/^[a-z]{2}(-[a-z]+)+-\d$/.test(region)) throw failure('aws_region_invalid', 'Provide the Bedrock AWS region, for example us-east-1.', 400)
+      const result = await acquireAwsSsoCredentials({ profile })
+      credential = normaliseCredential(wireFor(runtimeFor(providerId).wire).wire, JSON.stringify({
+        accessKeyId: result.accessKeyId, secretAccessKey: result.secretAccessKey,
+        ...(result.sessionToken ? { sessionToken: result.sessionToken } : {}), region,
+      }))
+      auth = { type: 'aws_sso_cli', expiresAt: result.expiresAt, profile, region }
+    } else if (provider.cliAuth === 'entra_cli') {
+      const scope = typeof body.scope === 'string' ? body.scope : 'https://cognitiveservices.azure.com/.default'
+      const tenantId = typeof body.tenantId === 'string' && body.tenantId ? body.tenantId : null
+      const result = await acquireEntraCliToken({ scope, tenantId })
+      credential = result.accessToken
+      auth = { type: 'entra_cli', expiresAt: result.expiresAt, scope: result.scope, tenantId: result.tenantId }
+    } else {
+      throw failure('managed_auth_not_supported', 'The provider CLI auth method is not implemented.', 400)
+    }
+    this.store.saveManagedCredential(connectionId, { providerId, account, baseUrl, credential, auth })
+    this.ledger.record({
+      category: 'provider_auth', action: 'cli_acquire', outcome: 'success',
+      subject: session.accountId,
+      detail: { provider: providerId, connectionId, method: provider.cliAuth, expiresAt: auth.expiresAt },
+    })
+    return this.store.public()
+  }
+
   async providerConfig(connectionId = this.store.kind()) {
     const record = this.store.connections.find((entry) => entry.id === connectionId)
     if (!record?.oauth) return this.store.config(connectionId)
+    const type = record.oauth.type
+    if (type === 'google_adc' || type === 'aws_sso_cli' || type === 'entra_cli') {
+      const auth = this.store.managedCredential(connectionId)
+      if (auth.expiresAt <= Date.now() + 60_000) {
+        let credential, expiresAt
+        if (type === 'google_adc') {
+          const refreshed = await acquireGoogleAdc({ scopes: auth.scopes })
+          credential = refreshed.accessToken
+          expiresAt = refreshed.expiresAt
+        } else if (type === 'aws_sso_cli') {
+          const refreshed = await acquireAwsSsoCredentials({ profile: auth.profile })
+          credential = JSON.stringify({
+            accessKeyId: refreshed.accessKeyId, secretAccessKey: refreshed.secretAccessKey,
+            ...(refreshed.sessionToken ? { sessionToken: refreshed.sessionToken } : {}),
+            region: auth.region,
+          })
+          credential = normaliseCredential(wireFor(runtimeFor(record.providerId).wire).wire, credential)
+          expiresAt = refreshed.expiresAt
+        } else {
+          const refreshed = await acquireEntraCliToken({ scope: auth.scope, tenantId: auth.tenantId })
+          credential = refreshed.accessToken
+          expiresAt = refreshed.expiresAt
+        }
+        this.store.updateManagedCredential(connectionId, { credential, expiresAt })
+        this.ledger.record({
+          category: 'provider_auth', action: 'cli_refresh', outcome: 'success',
+          subject: 'installation', detail: { provider: record.providerId, connectionId, type, expiresAt },
+        })
+      }
+      return this.store.config(connectionId)
+    }
+    if (type !== 'oauth2_oidc') return this.store.config(connectionId)
     const auth = this.store.oauthCredentials(connectionId)
     if (auth.expiresAt <= Date.now() + 60_000) {
       if (!auth.refreshToken) throw failure('oauth_refresh_unavailable', 'This provider grant has no refresh token. Reconnect the account before continuing.', 401)
