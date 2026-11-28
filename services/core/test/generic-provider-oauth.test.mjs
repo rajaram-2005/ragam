@@ -1,0 +1,115 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { OnlineStore } from '../src/online/store.mjs'
+import { OAuthGrantStore } from '../src/online/oauth-grants.mjs'
+import { GenericProviderOAuth } from '../src/online/generic-provider-oauth.mjs'
+
+const temp = (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ragam-generic-oauth-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  return dir
+}
+const session = { token: 'owner-session-fixture', accountId: 'owner-account-fixture', role: 'owner', expires: Date.now() + 60_000 }
+const config = (patch = {}) => ({
+  clientId: 'provider-client',
+  clientSecret: null,
+  clientAuthMethod: 'none',
+  authorizationEndpoint: 'https://id.example.test/oauth/authorize',
+  tokenEndpoint: 'https://id.example.test/oauth/token',
+  scopes: ['read:user'],
+  allowedOrigins: ['https://id.example.test'],
+  oidc: false,
+  ...patch,
+})
+
+function fixture(t, { providerId = 'github', provider = config(), response = { access_token: 'provider-access', token_type: 'Bearer', expires_in: 3600, scope: 'read:user' } } = {}) {
+  const dir = temp(t), vault = new OnlineStore(dir), grants = new OAuthGrantStore({ dir, vault })
+  const requests = []
+  const app = {
+    store: vault,
+    ledger: { record(event) { requests.push({ ledger: event }) } },
+    async sessionFor() { return session },
+    gateway: {
+      async request(_config, path, options) {
+        requests.push({ path, options })
+        if (path !== '/oauth/token' && path !== '/oauth/revoke') throw new Error('unexpected OAuth endpoint')
+        return response
+      },
+    },
+  }
+  const oauth = new GenericProviderOAuth(app, {
+    grants,
+    providers: { [providerId]: provider },
+    publicOrigin: 'https://ragam.example.test',
+  })
+  return { oauth, grants, requests }
+}
+
+test('generic OAuth authorization binds state to browser and owner, then stores only encrypted grant tokens', async (t) => {
+  const f = fixture(t)
+  const started = await f.oauth.begin('github', session)
+  const authorization = new URL(started.authorizationUrl)
+  assert.equal(authorization.origin, 'https://id.example.test')
+  assert.equal(authorization.searchParams.get('response_type'), 'code')
+  assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256')
+  assert.equal(authorization.searchParams.get('scope'), 'read:user')
+  const state = authorization.searchParams.get('state')
+  const callback = new URL(`https://ragam.example.test/api/provider-auth/github/callback?state=${state}&code=fixture-code`)
+  const req = { headers: { host: 'ragam.example.test', cookie: started.cookie.split(';')[0] } }
+  const completed = await f.oauth.complete('github', req, callback)
+  assert.equal(completed.location, 'https://ragam.example.test/#provider-authorization-saved')
+  assert.equal(completed.grant.providerId, 'github')
+  assert.equal(completed.grant.hasRefreshToken, false)
+  assert.equal(JSON.stringify(completed.grant).includes('provider-access'), false)
+  assert.deepEqual(f.oauth.list('github', session.accountId), [completed.grant])
+  assert.equal(await f.oauth.accessToken('github', completed.grant.id, session.accountId, ['read:user']), 'provider-access')
+  assert.equal(f.requests.filter((entry) => entry.path === '/oauth/token').length, 1)
+  assert.equal(f.grants.tokens(completed.grant.id, session.accountId).accessToken, 'provider-access')
+  assert.deepEqual(f.oauth.list('github', 'other-owner'), [])
+  assert.equal(f.requests.some((entry) => entry.ledger?.detail?.providerId === 'github'), true)
+})
+
+test('generic OAuth rejects callback replay, cross-browser state, cross-host callbacks and non-owner starts', async (t) => {
+  const f = fixture(t)
+  await assert.rejects(f.oauth.begin('github', { ...session, role: 'member' }), { code: 'owner_required' })
+  const started = await f.oauth.begin('github', session)
+  const state = new URL(started.authorizationUrl).searchParams.get('state')
+  const callback = new URL(`https://ragam.example.test/api/provider-auth/github/callback?state=${state}&code=fixture-code`)
+  const req = { headers: { host: 'ragam.example.test', cookie: '' } }
+  await assert.rejects(f.oauth.complete('github', req, callback), { code: 'invalid_oauth_state' })
+  assert.equal(f.requests.some((entry) => entry.path === '/oauth/token'), false)
+
+  const next = await f.oauth.begin('github', session)
+  const nextState = new URL(next.authorizationUrl).searchParams.get('state')
+  const nextCallback = new URL(`https://ragam.example.test/api/provider-auth/github/callback?state=${nextState}&code=fixture-code`)
+  const wrongHost = { headers: { host: 'attacker.example.test', cookie: next.cookie.split(';')[0] } }
+  await assert.rejects(f.oauth.complete('github', wrongHost, nextCallback), { code: 'invalid_oauth_callback' })
+  const validReq = { headers: { host: 'ragam.example.test', cookie: next.cookie.split(';')[0] } }
+  await f.oauth.complete('github', validReq, nextCallback)
+  await assert.rejects(f.oauth.complete('github', validReq, nextCallback), { code: 'invalid_oauth_state' })
+})
+
+test('generic OAuth scopes are bounded and the provider response cannot grant unrequested scopes', async (t) => {
+  const f = fixture(t, { provider: config({ scopes: ['read:user'] }), response: { access_token: 'provider-access', token_type: 'Bearer', expires_in: 3600, scope: 'read:user admin:org' } })
+  const started = await f.oauth.begin('github', session)
+  const state = new URL(started.authorizationUrl).searchParams.get('state')
+  const callback = new URL(`https://ragam.example.test/api/provider-auth/github/callback?state=${state}&code=fixture-code`)
+  const req = { headers: { host: 'ragam.example.test', cookie: started.cookie.split(';')[0] } }
+  await assert.rejects(f.oauth.complete('github', req, callback), { code: 'oauth_scope_escalation' })
+  assert.deepEqual(f.oauth.list('github', session.accountId), [])
+})
+
+test('generic OAuth revocation reports unsupported vendor revocation without claiming it succeeded', async (t) => {
+  const f = fixture(t)
+  const started = await f.oauth.begin('github', session)
+  const state = new URL(started.authorizationUrl).searchParams.get('state')
+  const callback = new URL(`https://ragam.example.test/api/provider-auth/github/callback?state=${state}&code=fixture-code`)
+  const req = { headers: { host: 'ragam.example.test', cookie: started.cookie.split(';')[0] } }
+  const completed = await f.oauth.complete('github', req, callback)
+  const result = await f.oauth.revoke('github', completed.grant.id, session.accountId)
+  assert.deepEqual(result, { removed: true, vendorRevocation: 'unsupported' })
+  assert.deepEqual(f.oauth.list('github', session.accountId), [])
+})
