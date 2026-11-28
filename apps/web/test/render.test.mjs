@@ -843,6 +843,44 @@ test('Provider Connection Center renders the actual catalogue with honest pendin
   assert.match(markup, /aria-labelledby="connection-center-title"/)
 })
 
+
+
+test('Provider Connection Center renders the operator-enabled Vertex ADC credential source', async () => {
+  const { PROVIDERS, describeProvider } = await import('../../../services/core/src/providers/catalog.mjs')
+  const { authenticationManifest } = await import('../../../services/core/src/providers/auth-manifest.mjs')
+  const provider = PROVIDERS.find((entry) => entry.id === 'vertex')
+  const auth = authenticationManifest(provider)
+  auth.cloudIdentityMode = { ...auth.cloudIdentityMode, enabled: true }
+  const catalog = { providers: [{ ...describeProvider(provider.id), authentication: auth, connection: null, health: { state: 'credential_saved' } }] }
+  const saved = { revision: 3, connections: [{ id: 'vertex', accountLabel: 'Default', baseUrl: 'https://us-central1-aiplatform.googleapis.com', authMode: 'google_adc', keyConfigured: false, models: [], options: { projectId: 'fixture-project', location: 'us-central1' }, connectionCheck: {} }] }
+  const markup = render('ProviderConnectionCenter Vertex ADC', React.createElement(components.ProviderConnectionCenter, {
+    catalog, provider: saved, initialProviderId: 'vertex', account: { role: 'owner' }, onClose: noop, onAdvanced: noop,
+  }))
+  assert.match(markup, /Google ADC \/ workload identity via Core host/)
+  assert.match(markup, /Google Cloud project ID/)
+  assert.match(markup, /Vertex AI location/)
+  assert.doesNotMatch(markup, /name="credential"/)
+})
+
+test('Provider Connection Center lists isolated accounts and selects the chosen account record', async () => {
+  const { PROVIDERS, describeProvider } = await import('../../../services/core/src/providers/catalog.mjs')
+  const { authenticationManifest } = await import('../../../services/core/src/providers/auth-manifest.mjs')
+  const provider = PROVIDERS.find((entry) => entry.id === 'openai')
+  const catalog = { providers: [{ ...describeProvider(provider.id), authentication: authenticationManifest(provider), connection: null, health: { state: 'not_configured' } }] }
+  const saved = { revision: 7, active: 'openai--acct-222222222222', connections: [
+    { id: 'openai', accountLabel: 'Primary', baseUrl: 'https://api.openai.com/v1', authMode: 'credential', keyConfigured: true, models: [], options: {}, connectionCheck: {} },
+    { id: 'openai--acct-222222222222', accountLabel: 'Research', baseUrl: 'https://api.openai.com/v1', authMode: 'credential', keyConfigured: true, models: ['gpt-test'], options: {}, connectionCheck: {} },
+  ] }
+  const markup = render('ProviderConnectionCenter multiple accounts', React.createElement(components.ProviderConnectionCenter, {
+    catalog, provider: saved, initialProviderId: 'openai', account: { role: 'owner' }, onClose: noop, onAdvanced: noop,
+  }))
+  assert.match(markup, /Saved provider account/)
+  assert.match(markup, /Primary/)
+  assert.match(markup, /Research/)
+  assert.match(markup, /Add another account/)
+  assert.match(markup, /Disconnect account/)
+})
+
 test('provider dashboard shows instructions, secret input, permission gating and inference consent', async () => {
   const { PROVIDERS, describeProvider } = await import('../../../services/core/src/providers/catalog.mjs')
   const { authenticationManifest } = await import('../../../services/core/src/providers/auth-manifest.mjs')
@@ -852,6 +890,7 @@ test('provider dashboard shows instructions, secret input, permission gating and
   const props = { catalog, provider: { revision: 3, active: 'openai' }, initialProviderId: 'openai', onClose: noop, onAdvanced: noop }
   const member = render('ProviderConnectionCenter member', React.createElement(components.ProviderConnectionCenter, { ...props, account: { role: 'member' } }))
   assert.match(member, /Read-only access/)
+  assert.doesNotMatch(member, /Identity and cloud authentication/)
   assert.match(member, /type="password"/)
   assert.match(member, /Authentication validity/)
   assert.match(member, /not separately verified/)
@@ -862,6 +901,8 @@ test('provider dashboard shows instructions, secret input, permission gating and
   assert.match(member, /does not revoke|not implicitly shared/)
   const owner = render('ProviderConnectionCenter owner', React.createElement(components.ProviderConnectionCenter, { ...props, account: { role: 'owner' } }))
   assert.match(owner, /Official developer portal/)
+  assert.match(owner, /Identity and cloud authentication/)
+  assert.match(owner, /separate from inference API keys/)
   assert.match(owner, /API documentation/)
   assert.match(owner, /Disconnect/)
   assert.match(owner, /encrypted on Core/)
