@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 44,798 source lines, 29,171 test lines
+### `services/core` — 44,872 source lines, 29,210 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -80,7 +80,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `legacy-server.mjs` | 153 | Retained offline-first entry; not the active product |
 | `online/accounts.mjs` | 468 | Local Core accounts, scrypt password hashes, lockouts, throttling, owner bootstrap and host-delivered reset codes |
 | `hosted/byok.mjs` | 386 | Stateless Vercel BYOK API: Supabase Auth sessions, per-user AES-GCM provider secrets, strict origin/endpoint checks, explicit request/Search consent, and provider isolation |
-| `online/app.mjs` | 1,769 | Online application with account-scoped provider connections, server-owned OIDC callbacks, refresh-token rotation, host ADC/SSO acquisition, scope-aware grants, independent probes and opt-in live qualification |
+| `online/app.mjs` | 1,789 | Online application with account-scoped provider connections, server-owned OIDC callbacks, refresh-token rotation, host ADC/SSO acquisition, scope-aware grants, independent probes and opt-in live qualification |
 | `online/native-klyvaron.mjs` | 506 | Legacy Pro/Max artifact verifier retained for isolated compatibility tests; artifact scanning and loading are disabled in the active app |
 | `online/context-routes.mjs` | 357 | Authenticated deterministic processor routes, account-scoped retrieval/session context, request-cancellation handling, reviewed read-only tool routes, and owner-managed remote server routes |
 | `online/gateway.mjs` | 259 | Bounded transport for every saved connection: destination validation, deadline, size bounds, SSE, no redirects. Wire adapters supply the request shape; the resolver admits a catalogue id only when its wire is implemented and its status is not pending |
@@ -90,7 +90,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/http.mjs` | 33 | Bounded streamed JSON requests and no-store responses |
 | `online/klyvaron.mjs` | 25 | Read-only Klyvaron tier labels and architecture note; external provider/model selection is deliberately not tier-bound |
 | `online/store.mjs` | 515 | Multi-account encrypted local store (schema 4): provider and connection ids are distinct; API, access, refresh and client secrets are sealed; scoped identity grants and rotating credentials persist across restarts |
-| `online/provider-auth.mjs` | 456 | Generic OIDC discovery, S256 PKCE, one-use state and nonce, signed ID-token validation, code exchange, refresh rotation, credential acquisition and RFC 7009 revocation |
+| `online/provider-auth.mjs` | 510 | Generic OIDC discovery, S256 PKCE, one-use state and nonce, signed ID-token validation, code exchange, refresh rotation, credential acquisition and RFC 7009 revocation |
 | `online/provider-identity.mjs` | 56 | Canonical provider identity grants, deterministic fingerprints and issuer/subject/audience-bound scope-subset sharing rules |
 | `online/remote-servers.mjs` | 299 | Owner-managed MCP Streamable HTTP and Ragam plugin endpoints, encrypted credentials, schema-checked discovery, per-call consent, bounded transport and persisted enable state |
 | `app.mjs` | 1,835 | Composition root, the HTTP route table, error→status mapping, chat/image/video/skill entry points, readiness |
