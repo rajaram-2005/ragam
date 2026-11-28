@@ -118,6 +118,9 @@ export function createOAuthTransaction(config, { state = randomBytes(32).toStrin
   }
   const challenge = createHash('sha256').update(verifier).digest('base64url')
   const target = new URL(client.authorizationEndpoint)
+  for (const parameter of ['response_type', 'client_id', 'redirect_uri', 'scope', 'state', 'code_challenge', 'code_challenge_method', 'nonce']) {
+    if (target.searchParams.has(parameter)) invalid('oauth_invalid_configuration', 'Authorization endpoint contains a reserved OAuth parameter.', 400)
+  }
   target.searchParams.set('response_type', 'code')
   target.searchParams.set('client_id', client.clientId)
   target.searchParams.set('redirect_uri', client.redirectUri)
@@ -138,10 +141,10 @@ export function createOAuthTokenRequest(config, { code, verifier, redirectUri = 
     grant_type: 'authorization_code',
     code,
     redirect_uri: client.redirectUri,
-    client_id: client.clientId,
     code_verifier: verifier,
   })
   const headers = {}
+  if (client.clientAuthMethod !== 'client_secret_basic') body.set('client_id', client.clientId)
   if (client.clientAuthMethod === 'client_secret_post') body.set('client_secret', client.clientSecret)
   if (client.clientAuthMethod === 'client_secret_basic') {
     headers.authorization = `Basic ${Buffer.from(`${formEncode(client.clientId)}:${formEncode(client.clientSecret)}`).toString('base64')}`
@@ -152,8 +155,9 @@ export function createOAuthTokenRequest(config, { code, verifier, redirectUri = 
 export function createOAuthRefreshRequest(config, refreshToken) {
   const client = validateOAuthClientConfig(config)
   if (typeof refreshToken !== 'string' || !refreshToken || refreshToken.length > 8192) invalid('oauth_invalid_refresh_token', 'Refresh token is invalid.')
-  const body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken, client_id: client.clientId })
+  const body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken })
   const headers = {}
+  if (client.clientAuthMethod !== 'client_secret_basic') body.set('client_id', client.clientId)
   if (client.clientAuthMethod === 'client_secret_post') body.set('client_secret', client.clientSecret)
   if (client.clientAuthMethod === 'client_secret_basic') {
     headers.authorization = `Basic ${Buffer.from(`${formEncode(client.clientId)}:${formEncode(client.clientSecret)}`).toString('base64')}`
@@ -166,8 +170,9 @@ export function createOAuthRevocationRequest(config, token, tokenTypeHint = 'ref
   if (!client.revocationEndpoint) return null
   if (typeof token !== 'string' || !token || token.length > 8192) invalid('oauth_invalid_token', 'Revocation token is invalid.')
   if (!['access_token', 'refresh_token'].includes(tokenTypeHint)) invalid('oauth_invalid_token', 'Revocation token hint is invalid.')
-  const body = new URLSearchParams({ token, token_type_hint: tokenTypeHint, client_id: client.clientId })
+  const body = new URLSearchParams({ token, token_type_hint: tokenTypeHint })
   const headers = {}
+  if (client.clientAuthMethod !== 'client_secret_basic') body.set('client_id', client.clientId)
   if (client.clientAuthMethod === 'client_secret_post') body.set('client_secret', client.clientSecret)
   if (client.clientAuthMethod === 'client_secret_basic') {
     headers.authorization = `Basic ${Buffer.from(`${formEncode(client.clientId)}:${formEncode(client.clientSecret)}`).toString('base64')}`
