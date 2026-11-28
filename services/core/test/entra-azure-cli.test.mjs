@@ -7,7 +7,8 @@ const TOKEN = `eyJ.fixture.${'a'.repeat(32)}`
 const TENANT = '11111111-1111-4111-8111-111111111111'
 const response = () => ({
   accessToken: TOKEN,
-  expires_on: Math.floor(NOW / 1000) + 3600,
+  expiresOnTimestamp: Math.floor(NOW / 1000) + 3600,
+  expiresOn: '2027-01-01 00:00:00.000000',
   tenant: TENANT,
   tokenType: 'Bearer',
 })
@@ -57,7 +58,7 @@ test('Entra Azure CLI rejects invalid JSON, weak tokens and invalid expiry witho
   })
   const malformed = new EntraAzureCLIAdapter({ run: async () => ({ stdout: JSON.stringify({ ...response(), accessToken: 'short' }) }) })
   await assert.rejects(malformed.getAccessToken(), { code: 'entra_azure_cli_invalid_response' })
-  const expired = new EntraAzureCLIAdapter({ now: () => NOW, run: async () => ({ stdout: JSON.stringify({ ...response(), expires_on: Math.floor(NOW / 1000) - 1 }) }) })
+  const expired = new EntraAzureCLIAdapter({ now: () => NOW, run: async () => ({ stdout: JSON.stringify({ ...response(), expiresOnTimestamp: Math.floor(NOW / 1000) - 1 }) }) })
   await assert.rejects(expired.getAccessToken(), { code: 'entra_azure_cli_invalid_response' })
 })
 
@@ -72,4 +73,18 @@ test('Entra Azure CLI sanitizes acquisition failures and bounds its configuratio
   assert.throws(() => new EntraAzureCLIAdapter({ binary: '' }), /binary/)
   assert.throws(() => new EntraAzureCLIAdapter({ timeoutMs: 100 }), /timeout/)
   assert.throws(() => new EntraAzureCLIAdapter({ run: null }), /runner/)
+})
+
+
+test('Entra Azure CLI accepts the expiresOn date-string compatibility field', async () => {
+  const adapter = new EntraAzureCLIAdapter({
+    now: () => NOW,
+    run: async () => ({ stdout: JSON.stringify({
+      accessToken: TOKEN,
+      expiresOn: new Date(NOW + 30 * 60_000).toISOString(),
+      tenant: TENANT,
+    }) }),
+  })
+  const token = await adapter.getAccessToken()
+  assert.equal(token, TOKEN)
 })
