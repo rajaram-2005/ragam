@@ -285,7 +285,8 @@ export async function discoverOIDC({ issuer, allowedOrigins, request } = {}) {
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash || !allowedOrigins?.includes(parsed.origin)) {
     invalid('oauth_invalid_configuration', 'Configured OIDC issuer is not an operator-approved HTTPS origin.', 403)
   }
-  const discoveryUrl = new URL(`${parsed.pathname.replace(/\\/+$/, '')}/.well-known/openid-configuration`, parsed.origin)
+  const issuerPath = parsed.pathname.endsWith('/') ? parsed.pathname.slice(0, -1) : parsed.pathname
+  const discoveryUrl = new URL(`${issuerPath}/.well-known/openid-configuration`, parsed.origin)
   const document = await request(discoveryUrl)
   const metadata = validateOIDCDiscovery(document, { issuer, allowedOrigins })
   const jwks = validateOIDCJwks(await request(new URL(metadata.jwksUri)))
