@@ -496,6 +496,7 @@ test('Microsoft Entra revoke-all-sessions route is owner-gated and forwards expl
   const f = await apiFixture(t)
   const calls = []
   f.app.genericProviderOAuth = {
+    close() {},
     async revokeEntraAllSessions(providerId, grantId, ownerAccountId, options) {
       calls.push({ providerId, grantId, ownerAccountId, options })
       return { removed: true, vendorRevocation: 'confirmed_all_user_sessions' }
