@@ -66,8 +66,8 @@ export function controlUrl(baseUrl) {
 const credentialOf = async (config) => typeof config.getAwsCredentials === 'function' ? config.getAwsCredentials() : readCredential(config.apiKey)
 
 /** A signed request; the body is the exact string that is signed and sent. */
-async function signed(transport, config, { method, url, body, signal }) {
-  const credentials = await credentialOf(config)
+async function signed(transport, config, { method, url, body, signal, credentials: suppliedCredentials }) {
+  const credentials = suppliedCredentials ?? await credentialOf(config)
   if (credentials.expiration && Date.parse(credentials.expiration) <= Date.now()) throw failure('credential_expired', 'Temporary IAM credentials expired. Renew them through your IAM role or Identity Center.', 409)
   // A region declared in the credential must agree with the endpoint it will sign for. Signing
   // with the wrong scope produces a request AWS rejects as an auth failure, which reads like a bad
@@ -95,7 +95,7 @@ async function signed(transport, config, { method, url, body, signal }) {
 export async function verifyAuthentication(transport, config) {
   const credentials = await credentialOf(config)
   const base = controlUrl(config.baseUrl)
-  await signed(transport, config, { method: 'GET', url: `${base}/foundation-models` })
+  await signed(transport, config, { method: 'GET', url: `${base}/foundation-models`, credentials })
   return { ...(credentials.expiration ? { expiresAt: credentials.expiration } : {}) }
 }
 
