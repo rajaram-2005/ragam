@@ -10,6 +10,7 @@ const PROVIDER_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const ACCOUNT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 const SCOPE = /^[A-Za-z0-9:._/-]{1,256}$/
 const DEFAULT_ISSUER_HOSTS = Object.freeze(['accounts.google.com', 'login.microsoftonline.com', 'login.microsoft.com', 'auth.services.adobe.com'])
+const DEFAULT_ENDPOINT_HOSTS = Object.freeze(['accounts.google.com', 'oauth2.googleapis.com', 'www.googleapis.com', 'login.microsoftonline.com', 'login.microsoft.com', 'auth.services.adobe.com'])
 const CLOCK_SKEW_MS = 5 * 60 * 1000
 const TRANSACTION_TTL_MS = 10 * 60 * 1000
 
@@ -84,25 +85,23 @@ async function fetchJson(fetchImpl, url, { method = 'GET', headers = {}, body, t
 
 export async function discoverOidcMetadata(issuer, {
   fetchImpl = globalThis.fetch, resolveHost = lookup,
-  trustedIssuerHosts = DEFAULT_ISSUER_HOSTS, timeoutMs = 10_000,
+  trustedIssuerHosts = DEFAULT_ISSUER_HOSTS, trustedEndpointHosts = DEFAULT_ENDPOINT_HOSTS,
+  timeoutMs = 10_000,
 } = {}) {
   const url = httpsUrl(issuer, 'OIDC issuer')
   const normalizedIssuer = issuer.replace(/\/+$/, '')
   const allowed = new Set(trustedIssuerHosts.map((host) => String(host).toLowerCase()))
+  const endpointHosts = new Set(trustedEndpointHosts.map((host) => String(host).toLowerCase()))
   if (!allowed.has(url.hostname.toLowerCase())) throw failure('oauth_issuer_not_allowed', 'This OIDC issuer host is not allow-listed by the installation operator.', 403)
   await assertPublicHost(url.hostname, resolveHost)
   const discoveryUrl = normalizedIssuer + '/.well-known/openid-configuration'
   const metadata = await fetchJson(fetchImpl, discoveryUrl, { timeoutMs })
   if (metadata.issuer !== normalizedIssuer) throw failure('oauth_issuer_mismatch', 'OIDC discovery returned a different issuer.', 400)
-  for (const field of ['authorization_endpoint', 'token_endpoint', 'jwks_uri']) {
+  for (const field of ['authorization_endpoint', 'token_endpoint', 'jwks_uri', 'userinfo_endpoint', 'revocation_endpoint']) {
+    if (!metadata[field] && ['userinfo_endpoint', 'revocation_endpoint'].includes(field)) continue
     const endpoint = httpsUrl(metadata[field], field)
-    if (endpoint.hostname.toLowerCase() !== url.hostname.toLowerCase()) throw failure('oauth_endpoint_host_mismatch', 'OIDC ' + field + ' must use the allow-listed issuer host.', 400)
-  }
-  for (const field of ['userinfo_endpoint', 'revocation_endpoint']) {
-    if (metadata[field]) {
-      const endpoint = httpsUrl(metadata[field], field)
-      if (endpoint.hostname.toLowerCase() !== url.hostname.toLowerCase()) throw failure('oauth_endpoint_host_mismatch', 'OIDC ' + field + ' must use the allow-listed issuer host.', 400)
-    }
+    if (!endpointHosts.has(endpoint.hostname.toLowerCase())) throw failure('oauth_endpoint_host_mismatch', 'OIDC ' + field + ' host is not allow-listed by the installation operator.', 400)
+    await assertPublicHost(endpoint.hostname, resolveHost)
   }
   if (Array.isArray(metadata.code_challenge_methods_supported) && !metadata.code_challenge_methods_supported.includes('S256')) {
     throw failure('oauth_pkce_unsupported', 'The identity provider does not advertise S256 PKCE support.', 400)
@@ -270,7 +269,7 @@ export async function exchangeAuthorizationCode({
 
 export async function refreshOAuthTokens({
   tokenEndpoint, refreshToken, clientId, clientSecret = null, tokenAuthMethods = [],
-  fetchImpl = globalThis.fetch, now = Date.now,
+  grantedScopes = null, fetchImpl = globalThis.fetch, now = Date.now,
 } = {}) {
   const endpoint = httpsUrl(tokenEndpoint, 'token endpoint')
   if (typeof refreshToken !== 'string' || refreshToken.length < 8 || refreshToken.length > 16_384 || /[\r\n]/.test(refreshToken)) throw failure('oauth_refresh_token_invalid', 'A valid refresh token is required.', 400)
@@ -279,11 +278,18 @@ export async function refreshOAuthTokens({
   addClientAuthentication(form, headers, clientId, clientSecret, tokenAuthMethods)
   const response = await fetchJson(fetchImpl, endpoint.toString(), { method: 'POST', headers, body: form.toString() })
   const normalized = tokenEndpointBody(response, now)
+  const nextScopes = typeof response.scope === 'string' ? scopesFor(response.scope.split(/\s+/).filter(Boolean)) : (grantedScopes ? scopesFor(grantedScopes) : null)
+  if (grantedScopes !== null) {
+    const ceiling = new Set(scopesFor(grantedScopes))
+    if (!nextScopes || nextScopes.some((scope) => !ceiling.has(scope))) {
+      throw failure('oauth_scope_escalation', 'The identity provider returned scopes outside the previously approved grant.', 502)
+    }
+  }
   return Object.freeze({
     ...normalized, tokenType: 'Bearer',
     refreshToken: typeof response.refresh_token === 'string' ? response.refresh_token : refreshToken,
     idToken: typeof response.id_token === 'string' ? response.id_token : null,
-    scope: typeof response.scope === 'string' ? response.scope.split(/\s+/).filter(Boolean) : null,
+    scope: nextScopes,
     refreshedAt: now(),
   })
 }
@@ -323,24 +329,30 @@ export async function revokeOAuthToken({
 export async function probeOAuthConnection({
   metadata, accessToken, resourceProbeUrl = null, allowedResourceHosts = [], fetchImpl = globalThis.fetch,
 } = {}) {
+  if (typeof accessToken !== 'string' || accessToken.length < 8 || accessToken.length > 16_384 || /[\\r\\n]/.test(accessToken)) {
+    throw failure('oauth_probe_token_invalid', 'A valid access token is required for authentication probes.', 400)
+  }
   const results = []
-  if (metadata?.userinfo_endpoint && typeof accessToken === 'string') {
+  const runGet = async (probe, url) => {
+    try {
+      const response = await fetchImpl(url, {
+        method: 'GET', headers: { authorization: 'Bearer ' + accessToken, accept: 'application/json' },
+        redirect: 'error', signal: AbortSignal.timeout(10_000),
+      })
+      return { probe, status: response.status, authenticated: response.ok }
+    } catch {
+      return { probe, status: null, authenticated: false, error: 'probe_unreachable' }
+    }
+  }
+  if (metadata?.userinfo_endpoint) {
     const endpoint = httpsUrl(metadata.userinfo_endpoint, 'userinfo endpoint')
-    const response = await fetchImpl(endpoint.toString(), {
-      method: 'GET', headers: { authorization: 'Bearer ' + accessToken, accept: 'application/json' },
-      redirect: 'error', signal: AbortSignal.timeout(10_000),
-    })
-    results.push({ probe: 'userinfo', status: response.status, authenticated: response.ok })
+    results.push(await runGet('userinfo', endpoint.toString()))
   } else results.push({ probe: 'userinfo', status: null, authenticated: false, skipped: 'provider_does_not_publish_userinfo' })
   if (resourceProbeUrl) {
     const endpoint = httpsUrl(resourceProbeUrl, 'resource probe URL')
     const allowed = new Set(allowedResourceHosts.map((host) => String(host).toLowerCase()))
     if (!allowed.has(endpoint.hostname.toLowerCase())) throw failure('oauth_probe_host_rejected', 'Resource probe host is not in the provider allow-list.', 403)
-    const response = await fetchImpl(endpoint.toString(), {
-      method: 'GET', headers: { authorization: 'Bearer ' + accessToken, accept: 'application/json' },
-      redirect: 'error', signal: AbortSignal.timeout(10_000),
-    })
-    results.push({ probe: 'resource', status: response.status, authenticated: response.ok })
+    results.push(await runGet('resource', endpoint.toString()))
   }
   return Object.freeze({ results, qualified: results.some((item) => item.authenticated), inferenceExecuted: false })
 }
