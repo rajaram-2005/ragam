@@ -267,6 +267,11 @@ test('AWS Identity Center bridge accepts SSO profiles only, strips environment c
   for (const name of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'AWS_PROFILE', 'AWS_WEB_IDENTITY_TOKEN_FILE']) {
     assert.equal(Object.hasOwn(calls[3].env, name), false, name)
   }
+  assert.equal(calls[3].env.AWS_SHARED_CREDENTIALS_FILE, process.platform === 'win32' ? 'NUL' : '/dev/null')
+  assert.equal(calls[3].env.AWS_IGNORE_CONFIGURED_ENDPOINT_URLS, 'true')
+  assert.ok(calls[3].env.AWS_CONFIG_FILE.endsWith('/.aws/config'))
+  assert.equal(Object.hasOwn(calls[3].env, 'AWS_ENDPOINT_URL'), false)
+  assert.equal(Object.hasOwn(calls[3].env, 'AWS_ENDPOINT_URL_STS'), false)
   const probe = await adapter.acquire('ragam-dev')
   assert.equal(probe.authenticated, true)
   assert.equal(probe.tokenReturned, false)
