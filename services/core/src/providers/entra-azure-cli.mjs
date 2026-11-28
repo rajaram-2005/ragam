@@ -4,7 +4,7 @@ import { failure } from '../online/failure.mjs'
 
 const execFileAsync = promisify(execFile)
 const TOKEN = /^[A-Za-z0-9._~-]{20,16384}$/
-const TENANT = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const TENANT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Azure CLI token source for a pre-authenticated user, service principal, or managed identity. */
 export class EntraAzureCLIAdapter {
