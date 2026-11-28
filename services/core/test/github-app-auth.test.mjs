@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createPublicKey, createSign, generateKeyPairSync, verify as cryptoVerify } from 'node:crypto'
 import { GitHubAppAdapter, githubAppJwt } from '../src/online/github-app-auth.mjs'
 import { parseGitHubAppConfig } from '../src/server.mjs'
+import { parseGitHubAppConfig } from '../src/server.mjs'
 
 const decode = (value) => JSON.parse(Buffer.from(value, 'base64url').toString('utf8'))
 
@@ -63,5 +64,19 @@ test('GitHub App configuration parser accepts a protected PEM and requires insta
   assert.throws(() => parseGitHubAppConfig('not-json'), /valid JSON object/)
   assert.throws(() => parseGitHubAppConfig(JSON.stringify({ appId: 123, privateKey: pem })), /installationIds/)
   assert.throws(() => parseGitHubAppConfig(JSON.stringify({ appId: 123, privateKey: pem, installationIds: [0] })), /positive installationIds/)
+})
+
+
+test('GitHub App environment configuration is strict and converts escaped PEM newlines', () => {
+  const pem = '-----BEGIN PRIVATE KEY-----\\nfixture\\n-----END PRIVATE KEY-----'
+  const parsed = parseGitHubAppConfig(JSON.stringify({ appId: 123456, privateKey: pem, installationIds: [987, 654, 987] }))
+  assert.equal(parsed.appId, '123456')
+  assert.equal(parsed.privateKey, '-----BEGIN PRIVATE KEY-----\nfixture\n-----END PRIVATE KEY-----')
+  assert.deepEqual(parsed.installationIds, [987, 654])
+  assert.equal(parseGitHubAppConfig(''), null)
+  assert.throws(() => parseGitHubAppConfig('not-json'), /valid JSON object/)
+  assert.throws(() => parseGitHubAppConfig('[]'), /JSON object/)
+  assert.throws(() => parseGitHubAppConfig(JSON.stringify({ appId: '123', privateKey: pem })), /installationIds/)
+  assert.throws(() => parseGitHubAppConfig(JSON.stringify({ appId: '123', privateKey: pem, installationIds: [0] })), /positive installationIds/)
 })
 
