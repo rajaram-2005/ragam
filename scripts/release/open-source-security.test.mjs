@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary } from './open-source-security.mjs'
+import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary } from './open-source-security.mjs'
 import {
   gateFromScanner,
   TRIVY_PIP_REQUIREMENTS_LOCK_PATTERN,
@@ -205,15 +205,15 @@ test('production and isolated Core/Web containers preserve non-root and read-onl
     }
 
     const regressions = [
-      ['Dockerfile.core', 'FROM node:22.23.3-trixie-slim', 'FROM node:latest', 'Core image must retain the pinned Node 22.23.3 Trixie runtime'],
-      ['Dockerfile.core', 'RUN rm -f /usr/local/bin/npm /usr/local/bin/npx \\\n    && rm -rf /usr/local/lib/node_modules/npm', 'RUN true', 'Core runtime must remove the unused bundled npm dependency tree'],
-      ['Dockerfile.core', 'USER node', 'USER root', 'Core image must run as the non-root node user'],
+      ['Dockerfile.core', 'FROM node:22.23.3-trixie-slim AS prepare', 'FROM node:latest AS prepare', 'Core source preparation must use the pinned Node 22.23.3 Trixie build runtime'],
+      ['Dockerfile.core', 'FROM gcr.io/distroless/nodejs22-debian13:nonroot', 'FROM node:latest', 'Core final runtime must use the supported Distroless Node 22 Debian 13 nonroot image'],
+      ['Dockerfile.core', 'USER 65532:65532', 'USER 0:0', 'Core image must run as non-root UID/GID 65532'],
       ['Dockerfile.web', 'FROM node:22.23.3-trixie-slim AS build', 'FROM node:latest AS build', 'Web build stage must retain the pinned Node 22.23.3 Trixie build runtime'],
-      ['Dockerfile.web', 'FROM caddy:2-alpine', 'FROM caddy:latest', 'Web runtime must retain the supported official Caddy 2 Alpine image'],
+      ['Dockerfile.web', 'FROM caddy:2.11.9-alpine', 'FROM caddy:latest', 'Web runtime must retain the patched official Caddy 2.11.9 Alpine image'],
       ['Dockerfile.web', 'USER 10001:10001', 'USER root', 'Web image must run as non-root UID/GID 10001'],
       ['compose.yaml', '    volumes:\n      - ragam-data:/var/lib/ragam\n    expose:\n      - "8790"\n    read_only: true\n', '    volumes:\n      - ragam-data:/var/lib/ragam\n    expose:\n      - "8790"\n    read_only: false\n', 'compose.yaml Core root filesystem must be read-only'],
       ['security/dast/compose.yaml', "      AETHERIS_TELEMETRY_ENABLED: 'false'\n    read_only: true\n    tmpfs:\n", "      AETHERIS_TELEMETRY_ENABLED: 'false'\n    read_only: false\n    tmpfs:\n", 'security/dast/compose.yaml Core root filesystem must be read-only'],
-      ['security/dast/compose.yaml', '/var/lib/ragam:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=1000,gid=1000', '/var/lib/ragam:rw', 'security/dast/compose.yaml Core must preserve its expected persistent/ephemeral data mount'],
+      ['security/dast/compose.yaml', '/var/lib/ragam:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=65532,gid=65532', '/var/lib/ragam:rw', 'security/dast/compose.yaml Core must preserve its expected persistent/ephemeral data mount'],
       ['security/dast/compose.yaml', '    cap_drop:\n      - ALL\n    healthcheck:', '    cap_drop:\n      - NET_BIND_SERVICE\n    healthcheck:', 'security/dast/compose.yaml Core must drop all Linux capabilities'],
       ['compose.yaml', '    init: true\n    read_only: true\n', '    init: true\n    read_only: false\n', 'compose.yaml Web root filesystem must be read-only'],
       ['compose.yaml', '      - no-new-privileges:true\n    cap_drop:\n      - ALL\n    expose:\n      - "8080"', '      - no-new-privileges:false\n    cap_drop:\n      - ALL\n    expose:\n      - "8080"', 'compose.yaml Web must enable no-new-privileges'],
@@ -408,6 +408,39 @@ test('Semgrep reviews require the exact source-bound fingerprint; stale location
   assert.equal(applySemgrepReviews([finding], { ok: true, entries: [unverifiedOwnerClaim] })[0].reviewState, 'UNREVIEWED', 'self-asserted owner-risk metadata must not count as authenticated owner approval')
 })
 
+test('Gitleaks reviews require exact finding IDs, location, rule and historical commit', () => {
+  const commit = 'a'.repeat(40)
+  const finding = normalizeGitleaksJson([{
+    RuleID: 'private-key',
+    File: '/tmp/working-tree/services/core/test/github-app-auth.test.mjs',
+    StartLine: 121,
+    EndLine: 132,
+    Commit: commit,
+  }], { basePath: '/tmp/working-tree' })[0]
+  const entry = {
+    id: finding.id,
+    ruleId: finding.ruleId,
+    file: finding.file,
+    startLine: finding.startLine,
+    commit,
+    disposition: 'FALSE_POSITIVE',
+    reviewedAt: '2026-11-28',
+    reviewer: 'repository source review (fixture)',
+    rationale: 'The historical source is an invalid parser fixture; no usable private key is present.',
+    evidence: ['the exact source lines are part of a unit test, not runtime configuration'],
+    ownerApproval: { required: false, status: 'NOT_REQUIRED' },
+  }
+  const catalog = { ok: true, entries: [entry] }
+  const reviewed = applyGitleaksReviews([finding], catalog)[0]
+  assert.equal(reviewed.reviewState, 'REVIEWED')
+  assert.equal(reviewed.review.reviewerIdentityAuthenticated, false)
+  assert.equal(reviewed.review.humanApprovalClaimed, false)
+  assert.equal(applyGitleaksReviews([{ ...finding, id: 'b'.repeat(24) }], catalog)[0].reviewState, 'UNREVIEWED')
+  assert.equal(applyGitleaksReviews([{ ...finding, commit: 'c'.repeat(40) }], catalog)[0].reviewState, 'UNREVIEWED')
+  assert.equal(applyGitleaksReviews([finding], { ok: true, entries: [{ ...entry, ownerApproval: { required: true, status: 'APPROVED' } }] })[0].reviewState, 'UNREVIEWED')
+  assert.equal(applyGitleaksReviews([finding], { ok: false, entries: [entry] })[0].reviewState, 'UNREVIEWED')
+})
+
 test('Gitleaks machine reports retain affected location and rotation guidance, never secret matches', () => {
   const findings = normalizeGitleaksJson([{
     RuleID: 'fixture-api-token',
@@ -540,6 +573,9 @@ test('release gates fail closed on missing, dirty, incomplete, unvalidated, acti
   assert.equal(passingEvidence({ findings: [{ severity: 'HIGH' }] }).status, 'FAIL')
   assert.equal(passingEvidence({ findings: [{ severity: 'MEDIUM' }] }).status, 'PASS')
   assert.equal(passingEvidence({ findings: [{ severity: 'LOW' }], blockOnAnyFinding: true }).status, 'FAIL')
+  assert.equal(passingEvidence({ findings: [{ severity: 'HIGH', reviewState: 'REVIEWED' }], blockOnAnyFinding: true }).status, 'PASS', 'only exact-reviewed technical false positives may leave the secret gate')
+  assert.equal(passingEvidence({ findings: [{ severity: 'HIGH', reviewState: 'UNREVIEWED' }], blockOnAnyFinding: true }).status, 'FAIL', 'new secret candidates remain blocking')
+  assert.equal(passingEvidence({ findings: [{ severity: 'CRITICAL', reviewState: 'REVIEWED' }] }).status, 'PASS')
 })
 
 test('finding summaries and report checksums are deterministic for sanitized evidence', () => {
