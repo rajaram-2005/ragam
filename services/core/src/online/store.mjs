@@ -216,6 +216,12 @@ export class OnlineStore {
 
   /** Replace tokens after refresh and persist rotation before returning the new credentials. */
   updateOAuthTokens(id, { accessToken, refreshToken, expiresAt, scopes = null }) {
+    if (typeof accessToken !== 'string' || accessToken.length < 8 || accessToken.length > 16_384 || /[\\r\\n]/.test(accessToken)) {
+      throw failure('oauth_access_token_invalid', 'The refreshed OAuth access token is invalid.', 400)
+    }
+    if (refreshToken !== undefined && refreshToken !== null && (typeof refreshToken !== 'string' || refreshToken.length < 8 || refreshToken.length > 16_384)) {
+      throw failure('oauth_refresh_token_invalid', 'The refreshed OAuth refresh token is invalid.', 400)
+    }
     const record = this.#record(id)
     if (!record?.oauth) throw failure('oauth_not_configured', 'This provider account has no saved OAuth grant.', 404)
     const effectiveScopes = scopes ?? record.oauth.scopes
