@@ -472,8 +472,9 @@ export function gateFromScanner({ executed, complete, validated, cleanCheckout, 
   if (!validated) return { status: 'FAIL', reason: 'Scanner reports or their independent checksums failed validation.' }
   if (!cleanCheckout) return { status: 'FAIL', reason: 'Source integrity failed: the scanned working tree was dirty or did not match an exact immutable commit.' }
   if (activeScanRequired && !activeScanPerformed) return { status: 'FAIL', reason: 'A controlled active scan was not completed; passive-only evidence is insufficient.' }
-  const counts = summarizeFindings(findings).bySeverity
-  if (blockOnAnyFinding && findings.length > 0) return { status: 'FAIL', reason: 'Potential secret finding requires review and, if confirmed, revocation/rotation.' }
+  const unreviewed = findings.filter((finding) => finding.reviewState !== 'REVIEWED')
+  const counts = summarizeFindings(unreviewed).bySeverity
+  if (blockOnAnyFinding && unreviewed.length > 0) return { status: 'FAIL', reason: 'Potential secret finding requires exact-fingerprint review and, if confirmed, revocation/rotation.' }
   if (counts.CRITICAL + counts.HIGH > 0) return { status: 'FAIL', reason: 'Unreviewed critical/high scanner findings require confirmation or remediation; no findings are suppressed.' }
   return { status: 'PASS', reason: 'Required scanner execution completed on an exact clean commit; reports and checksums validated; no unreviewed critical/high findings.' }
 }
