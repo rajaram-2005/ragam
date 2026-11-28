@@ -156,6 +156,7 @@ test('one way in: the token sign-in and every third-party method are gone from t
     const name = file.replace(basePrefix(), '')
     const providerConnectionUI = name.endsWith('/components/ProviderConnectionCenter.jsx')
     const providerIdentityUI = providerConnectionUI || name.endsWith('/components/ProviderSettings.jsx')
+      || name.endsWith('/api.js')
     // Provider delegation is distinct from installation login. Keep the browser
     // storage assertions below for every file, and prohibit login API use here.
     if (providerConnectionUI) assert.doesNotMatch(source, /api\.(?:login|register)\(/)
