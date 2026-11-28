@@ -447,6 +447,58 @@ export async function discoverOIDC({ issuer, allowedOrigins, request } = {}) {
   return Object.freeze({ metadata, jwks, fetchedAt: Date.now() })
 }
 
+
+/** Validate a Cloudflare Access application assertion; it is not an OIDC ID token. */
+export function validateCloudflareAccessJWT(token, { issuer, audience, jwks, now = Date.now() } = {}) {
+  if (typeof token !== 'string' || token.length > 32768) invalid('cloudflare_access_invalid_jwt', 'Cloudflare Access assertion is missing or oversized.', 401)
+  const segments = token.split('.')
+  if (segments.length !== 3) invalid('cloudflare_access_invalid_jwt', 'Cloudflare Access assertion is malformed.', 401)
+  const header = decodePart(segments[0]), claims = decodePart(segments[1])
+  if (!header || typeof header !== 'object' || !claims || typeof claims !== 'object' || Array.isArray(claims)) {
+    invalid('cloudflare_access_invalid_jwt', 'Cloudflare Access assertion is malformed.', 401)
+  }
+  if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid
+      || header.crit || header.b64 === false || header.jku || header.x5u || header.jwk || header.x5c) {
+    invalid('cloudflare_access_invalid_jwt', 'Cloudflare Access assertion uses an unsupported signing header.', 401)
+  }
+  jwks = validateOIDCJwks(jwks)
+  const candidates = jwks.keys.filter((key) => key.kid === header.kid && (!key.use || key.use === 'sig') && (!key.alg || key.alg === 'RS256'))
+  if (candidates.length !== 1) invalid('cloudflare_access_signing_key_not_found', 'Cloudflare Access signing key could not be uniquely resolved.', 401)
+  let key
+  try { key = createPublicKey({ key: candidates[0], format: 'jwk' }) }
+  catch { invalid('cloudflare_access_invalid_jwks', 'Cloudflare Access signing key is invalid.', 401) }
+  if (!/^[A-Za-z0-9_-]+$/.test(segments[2])) invalid('cloudflare_access_invalid_jwt', 'Cloudflare Access assertion signature is malformed.', 401)
+  const signature = Buffer.from(segments[2], 'base64url')
+  const signingInput = Buffer.from(`${segments[0]}.${segments[1]}`)
+  let valid = false
+  try { valid = cryptoVerify('RSA-SHA256', signingInput, key, signature) } catch { valid = false }
+  if (!valid) invalid('cloudflare_access_invalid_signature', 'Cloudflare Access assertion signature verification failed.', 401)
+  const current = Math.floor(now / 1000), skew = CLOCK_SKEW_SECONDS
+  const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud]
+  if (claims.iss !== issuer || !audiences.includes(audience) || audiences.some((item) => typeof item !== 'string')) {
+    invalid('cloudflare_access_invalid_claims', 'Cloudflare Access assertion issuer or audience is invalid.', 401)
+  }
+  if (!Number.isSafeInteger(claims.exp) || claims.exp <= current - skew
+      || !Number.isSafeInteger(claims.iat) || claims.iat > current + skew || claims.iat < 0
+      || (claims.nbf !== undefined && (!Number.isSafeInteger(claims.nbf) || claims.nbf > current + skew))) {
+    invalid('cloudflare_access_invalid_claims', 'Cloudflare Access assertion is expired or not yet valid.', 401)
+  }
+  if (claims.type !== 'app' || typeof claims.sub !== 'string' || !claims.sub || claims.sub.length > 512) {
+    invalid('cloudflare_access_invalid_identity', 'Cloudflare Access assertion is not a user application assertion.', 401)
+  }
+  if (typeof claims.email !== 'string' || !claims.email.trim() || claims.email.length > 320 || /[\\x00-\\x1f\\x7f]/.test(claims.email)) {
+    invalid('cloudflare_access_invalid_identity', 'Cloudflare Access assertion has no valid user email.', 401)
+  }
+  return Object.freeze({
+    issuer: claims.iss,
+    subject: claims.sub,
+    email: claims.email,
+    audience: Object.freeze(audiences),
+    expiresAt: claims.exp * 1000,
+    issuedAt: claims.iat * 1000,
+  })
+}
+
 export function validateOIDCIDToken(token, { issuer, clientId, nonce, jwks, algorithms = [...SIGNING_ALGORITHMS], now = Date.now() } = {}) {
   if (typeof token !== 'string' || token.length > 32768) invalid('oidc_invalid_id_token', 'OIDC ID token is missing or oversized.', 502)
   const segments = token.split('.')
