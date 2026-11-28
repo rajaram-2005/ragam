@@ -632,7 +632,9 @@ export class OnlineApp {
       throw failure('model_independent_architecture', 'Klyvaron does not load separate image weights. Select an explicitly configured image provider.', 410)
     }
 
-    const config = this.imageConnection()
+    const preferredConnectionId = this.store.public().preferred.image
+    if (!preferredConnectionId) throw failure('provider_not_configured', 'Add and test an image connection in Provider Settings before generating an image.', 503)
+    const config = await this.providerConfig(preferredConnectionId)
     if (localOnly) assertLocalOnlyProvider(body, config, 'image')
     const record = this.store.connections.find((connection) => connection.id === (config.connectionId ?? config.id))
     const models = record?.models ?? []
@@ -706,7 +708,9 @@ export class OnlineApp {
       throw failure('model_independent_architecture', 'Klyvaron does not load separate video weights. Select an explicitly configured video provider.', 410)
     }
 
-    const config = this.videoConnection()
+    const preferredConnectionId = this.store.public().preferred.video
+    if (!preferredConnectionId) throw failure('provider_not_configured', 'Add and test a video connection in Provider Settings before generating a video.', 503)
+    const config = await this.providerConfig(preferredConnectionId)
     if (localOnly) assertLocalOnlyProvider(body, config, 'video')
     const record = this.store.connections.find((connection) => connection.id === (config.connectionId ?? config.id))
     const models = record?.models ?? []
@@ -977,7 +981,7 @@ export class OnlineApp {
   }
   async refreshModels(kind = this.store.kind()) {
     const revision = this.store.revision
-    const config = this.store.config(kind)
+    const config = await this.providerConfig(kind)
     const modelDetails = await this.gateway.modelCatalogue(config)
     const models = modelDetails.map((entry) => entry.id)
     if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed while checking models. Check it again.', 409)
@@ -993,7 +997,7 @@ export class OnlineApp {
   }
   async providerHardware(kind) {
     const revision = this.store.revision
-    const config = this.store.config(kind)
+    const config = await this.providerConfig(kind)
     const report = await this.gateway.systemInfo(config)
     if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed while reading hardware. Check it again.', 409)
     return report
@@ -1026,7 +1030,7 @@ export class OnlineApp {
 
     if (isNativeTarget) throw failure('model_independent_architecture', 'Tier-specific native weights are retired. Use the shared Klyvaron processing endpoint or explicitly select a saved provider model.', 410)
 
-    const config = this.store.config()
+    const config = await this.providerConfig()
     const model = body.model || state.selectedModel
     const modelSource = state.models
     if (!modelSource.includes(model)) throw failure('model_unavailable', 'Choose a listed model. This request will not switch to another model.', 409)
