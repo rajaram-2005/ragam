@@ -208,7 +208,9 @@ export class OnlineStore {
 
   updateConnection(id, patch) {
     if (!this.#record(id)) throw failure('provider_not_found', 'No such saved connection.', 404)
-    return this.saveConnection(id, patch, { activate: false })
+    return id.includes('--acct-')
+      ? this.updateProviderAccount(id, patch, { activate: false })
+      : this.saveConnection(id, patch, { activate: false })
   }
 
   /** Create a second account for an existing provider without replacing its other credentials. */
