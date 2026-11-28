@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createSign, generateKeyPairSync } from 'node:crypto'
+import { createHash, createSign, generateKeyPairSync } from 'node:crypto'
 import {
   createOAuthRefreshRequest,
   createOAuthRevocationRequest,
@@ -73,22 +73,12 @@ test('authorization transaction uses code flow, PKCE S256, state and OIDC nonce'
   assert.equal(url.searchParams.get('scope'), 'email openid profile')
   assert.equal(url.searchParams.get('state'), 's'.repeat(43))
   assert.equal(url.searchParams.get('code_challenge_method'), 'S256')
-  assert.equal(url.searchParams.get('code_challenge'), Buffer.from(requireHash('v'.repeat(64))).toString('base64url'))
+  assert.equal(url.searchParams.get('code_challenge'), createHash('sha256').update('v'.repeat(64)).digest('base64url'))
   assert.equal(url.searchParams.get('nonce'), 'n'.repeat(43))
   assert.equal(transaction.verifier, 'v'.repeat(64))
   assert.throws(() => createOAuthTransaction(client, { state: 'short', verifier: 'v'.repeat(64), nonce: 'n'.repeat(43) }), { code: 'oauth_invalid_transaction' })
 })
 
-function requireHash(value) {
-  return createHashForTest(value)
-}
-function createHashForTest(value) {
-  return (awaitHash) => awaitHash
-}
-
-// Local independent SHA-256 implementation via the public crypto API.
-import { createHash } from 'node:crypto'
-const sha256 = (value) => createHash('sha256').update(value).digest('base64url')
 
 test('authorization code, refresh and revocation requests use bounded form-encoded payloads', () => {
   const client = config()
