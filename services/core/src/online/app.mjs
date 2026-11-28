@@ -928,7 +928,7 @@ export class OnlineApp {
       const region = typeof body.region === 'string' ? body.region : ''
       if (!/^[a-z]{2}(-[a-z]+)+-\d$/.test(region)) throw failure('aws_region_invalid', 'Provide the Bedrock AWS region, for example us-east-1.', 400)
       const result = await acquireAwsSsoCredentials({ profile, runCommand: this.providerAuthRunCommand })
-      credential = normaliseCredential(wireFor(runtimeFor(providerId).wire).wire, JSON.stringify({
+      credential = normaliseCredential(runtimeFor(providerId).wire, JSON.stringify({
         accessKeyId: result.accessKeyId, secretAccessKey: result.secretAccessKey,
         ...(result.sessionToken ? { sessionToken: result.sessionToken } : {}), region,
       }))
@@ -970,7 +970,7 @@ export class OnlineApp {
             ...(refreshed.sessionToken ? { sessionToken: refreshed.sessionToken } : {}),
             region: auth.region,
           })
-          credential = normaliseCredential(wireFor(runtimeFor(record.providerId).wire).wire, credential)
+          credential = normaliseCredential(runtimeFor(record.providerId).wire, credential)
           expiresAt = refreshed.expiresAt
         } else {
           const refreshed = await acquireEntraCliToken({ scope: auth.scope, tenantId: auth.tenantId, runCommand: this.providerAuthRunCommand })
