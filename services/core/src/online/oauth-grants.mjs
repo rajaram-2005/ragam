@@ -213,6 +213,7 @@ export class OAuthTokenManager {
       return refreshed.accessToken
     } finally {
       if (this.inFlight.get(grantId) === task) this.inFlight.delete(grantId)
+      if (!this.inFlight.has(grantId)) this.generations.delete(grantId)
     }
   }
 
