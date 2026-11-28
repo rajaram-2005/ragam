@@ -231,6 +231,54 @@ async function apiFixture(t) {
   return { app, dir, calls, logs, peerUrl, ownerCookie, request, mode: (next) => { mode = next }, cookie: (next) => { cookie = next }, release: () => release?.(), save: (id = 'openai') => request('PUT', `/api/providers/${id}`, { baseUrl: `${peerUrl}/v1`, apiKey: SYNTHETIC_KEY }) }
 }
 
+
+test('Google ADC and Entra Azure CLI probe routes are owner-authenticated and token-redacted', async (t) => {
+  const f = await apiFixture(t)
+  const syntheticToken = 'synthetic-access-token-value'
+  f.app.googleADC = {
+    async acquire() {
+      return { providerId: 'google', authenticated: true, source: 'application_default_credentials', tokenReturned: false, qualification: 'credential_source_only' }
+    },
+  }
+  f.app.entraAzureCLI = {
+    async acquire() {
+      return { providerId: 'microsoft-entra', authenticated: true, source: 'azure_cli_credential_chain', tenant: '11111111-1111-4111-8111-111111111111', tokenReturned: false, qualification: 'credential_source_only' }
+    },
+  }
+  f.app.githubAppAuth = {
+    installationIds: new Set([987]),
+    async probe(installationId, ownerAccountId) {
+      assert.equal(installationId, 987)
+      assert.ok(ownerAccountId)
+      return { installationId, authenticated: true, repositoryCount: 4, tokenReturned: false }
+    },
+    async revokeInstallationTokens(installationId, ownerAccountId, options) {
+      assert.equal(installationId, 987)
+      assert.ok(ownerAccountId)
+      assert.equal(options.confirm, true)
+      return { installationId, revoked: 2, tokenReturned: false }
+    },
+  }
+  const google = await f.request('POST', '/api/provider-auth/google/adc', {})
+  assert.equal(google.status, 200)
+  assert.equal(google.data.qualification, 'credential_source_only')
+  assert.equal(JSON.stringify(google.data).includes(syntheticToken), false)
+
+  const entra = await f.request('POST', '/api/provider-auth/microsoft-entra/azure-cli', {})
+  assert.equal(entra.status, 200)
+  assert.equal(entra.data.providerId, 'microsoft-entra')
+  assert.equal(entra.data.tokenReturned, false)
+
+  const githubProbe = await f.request('POST', '/api/provider-auth/github-app/installations/987/probe', {})
+  assert.equal(githubProbe.status, 200)
+  assert.equal(githubProbe.data.repositoryCount, 4)
+  const denied = await f.request('POST', '/api/provider-auth/github-app/installations/987/revoke-tokens', { confirmInstallationTokenRevocation: false })
+  assert.equal(denied.data.error, 'confirmation_required')
+  const revoked = await f.request('POST', '/api/provider-auth/github-app/installations/987/revoke-tokens', { confirmInstallationTokenRevocation: true })
+  assert.equal(revoked.status, 200)
+  assert.equal(revoked.data.revoked, 2)
+})
+
 test('Core exposes every provider with stages, pending entries cannot connect, and no vendor call happens on catalogue reads', async (t) => {
   const f = await apiFixture(t)
   const catalog = await f.request('GET', '/api/providers/catalog')
