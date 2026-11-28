@@ -337,7 +337,7 @@ export async function revokeOAuthToken({
 export async function probeOAuthConnection({
   metadata, accessToken, resourceProbeUrl = null, allowedResourceHosts = [], fetchImpl = globalThis.fetch,
 } = {}) {
-  if (typeof accessToken !== 'string' || accessToken.length < 8 || accessToken.length > 16_384 || /[\\r\\n]/.test(accessToken)) {
+  if (typeof accessToken !== 'string' || accessToken.length < 8 || accessToken.length > 16_384 || /[\r\n]/.test(accessToken)) {
     throw failure('oauth_probe_token_invalid', 'A valid access token is required for authentication probes.', 400)
   }
   const results = []
