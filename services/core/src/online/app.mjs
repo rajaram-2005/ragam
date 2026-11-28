@@ -805,7 +805,7 @@ export class OnlineApp {
   }
 
   oauthSessionId(session) {
-    if (!session?.token || session.mode === 'local' || session.token.length < 16) {
+    if (!session?.token || session.token.length < 16) {
       throw failure('oauth_session_required', 'OAuth account linking requires a normal signed-in session with a session-bound cookie.', 401)
     }
     return session.token
@@ -1016,6 +1016,7 @@ export class OnlineApp {
   async qualifyProvider(connectionId, body = {}, session, signal) {
     if (!session?.accountId) throw failure('unauthenticated', 'Sign in to this Aetheris installation.', 401)
     this.requireSavedConnection(connectionId)
+    await this.providerConfig(connectionId)
     const checked = await this.refreshModels(connectionId)
     const connection = checked.connections.find((entry) => entry.id === connectionId)
     const models = Array.isArray(connection?.models) ? connection.models : []
