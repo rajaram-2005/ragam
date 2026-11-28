@@ -107,9 +107,15 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   const [catalog, setCatalog] = useState(null)
   const [addKind, setAddKind] = useState('')
   const [addUrl, setAddUrl] = useState(''), [addKey, setAddKey] = useState(''), [addAccountId, setAddAccountId] = useState('')
+  const [authAccountId, setAuthAccountId] = useState('primary'), [authAccountLabel, setAuthAccountLabel] = useState('Primary')
+  const [awsProfile, setAwsProfile] = useState('default'), [awsRegion, setAwsRegion] = useState('us-east-1')
+  const [entraTenantId, setEntraTenantId] = useState(''), [entraScope, setEntraScope] = useState('https://cognitiveservices.azure.com/.default')
   const connections = provider?.connections ?? []
   // The saved connection, when it is for the runtime on screen. Test and remove act on that.
   const saved = connections.find((connection) => connection.id === kind) ?? null
+  const selectedProviderId = saved?.providerId ?? kind
+  const selectedAuthProvider = catalog?.providers?.find((entry) => entry.id === selectedProviderId) ?? null
+  const authConnectionId = `${selectedProviderId}-${authAccountId.trim().toLowerCase()}`
   const selectedEvidence = saved?.modelDetails?.find((entry) => entry.id === saved?.selectedModel) ?? null
   const selectedVerification = saved?.verified?.[saved?.selectedModel] ?? null
   const runtimeOptions = [...RUNTIME_OPTIONS, ...connections
@@ -138,6 +144,8 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
         wire: entry.wire,
         integrationType: entry.integrationType,
         credential: entry.credential ?? 'api_key',
+        oauthFlow: entry.oauthFlow ?? null,
+        cliAuth: entry.cliAuth ?? null,
         ...endpointFor(entry.wire),
       })),
     CUSTOM_OPTION,
@@ -165,6 +173,32 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
       return result
     } catch (e) { setError(e); return null } finally { setBusy(false) }
   }
+  const acquireCliAuth = async () => {
+    const body = {
+      accountId: authAccountId,
+      label: authAccountLabel,
+      baseUrl: url,
+      ...(selectedAuthProvider?.cliAuth === 'aws_sso' ? { profile: awsProfile, region: awsRegion } : {}),
+      ...(selectedAuthProvider?.cliAuth === 'entra_cli' ? { tenantId: entraTenantId || undefined, scope: entraScope } : {}),
+    }
+    const result = await act(() => api.acquireProviderAuth(selectedProviderId, body))
+    if (result) {
+      const id = `${selectedProviderId}-${authAccountId.trim().toLowerCase()}`
+      setKind(id)
+      setNotice(`Host credentials acquired for ${selectedProviderId} (${authAccountLabel || authAccountId}). They renew from the Core host CLI while its sign-in remains valid.`)
+    }
+  }
+  const startOAuth = async () => {
+    setBusy(true); setError(null); setNotice('')
+    try {
+      const started = await api.startProviderOAuth(selectedProviderId, { accountId: authAccountId, label: authAccountLabel })
+      window.location.assign(started.authorizationUrl)
+    } catch (e) { setError(e); setBusy(false) }
+  }
+  const testAuth = async () => {
+    const report = await act(() => api.providerAuthTest(kind))
+    if (report) setNotice(`Authentication probe: ${report.qualified ? 'passed' : 'inconclusive'}. ${report.results.map((item) => `${item.probe}: ${item.authenticated ? 'authenticated' : item.skipped ?? 'not authenticated'}`).join('; ')}. No inference request was sent.`)
+  }
   const inspectComfyHardware = async (connectionId = kind) => {
     setHardwareBusy(true); setHardwareError(null)
     try { setHardwareInfo(await api.providerHardware(connectionId)) } catch (e) { setHardwareError(e) } finally { setHardwareBusy(false) }
@@ -189,6 +223,40 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
         </select>
       </Field>
       <Field label={`${runtime.label} API base URL`} hint={runtime.hint}><input autoFocus className="input" type="url" required value={url} placeholder={runtime.placeholder} onChange={(e) => setUrl(e.target.value)} disabled={busy || !provider || !owner} /></Field>
+      {selectedAuthProvider?.oauthFlow || selectedAuthProvider?.cliAuth ? <section className="provider-hardware" aria-label="Managed provider authentication">
+        <strong>Managed authentication</strong>
+        <p className="small">These options use credentials already authorized on the Core host or the provider’s official OAuth flow. They do not use browser passwords, cookies or consumer-account scraping.</p>
+        <div className="grid">
+          <Field label="Provider account ID" hint="A stable name for this provider account; separate IDs keep accounts for the same provider isolated.">
+            <input className="input" value={authAccountId} maxLength={64} pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,63}" onChange={(e) => setAuthAccountId(e.target.value)} disabled={busy || !owner} />
+          </Field>
+          <Field label="Account label">
+            <input className="input" value={authAccountLabel} maxLength={100} onChange={(e) => setAuthAccountLabel(e.target.value)} disabled={busy || !owner} />
+          </Field>
+        </div>
+        {selectedAuthProvider.cliAuth === 'aws_sso' ? <div className="grid">
+          <Field label="AWS CLI profile" hint="Sign in on the Core host first with aws sso login --profile PROFILE.">
+            <input className="input" value={awsProfile} maxLength={64} onChange={(e) => setAwsProfile(e.target.value)} disabled={busy || !owner} />
+          </Field>
+          <Field label="AWS Region">
+            <input className="input" value={awsRegion} maxLength={32} placeholder="us-east-1" onChange={(e) => setAwsRegion(e.target.value)} disabled={busy || !owner} />
+          </Field>
+        </div> : null}
+        {selectedAuthProvider.cliAuth === 'entra_cli' ? <div className="grid">
+          <Field label="Microsoft Entra tenant (optional)">
+            <input className="input" value={entraTenantId} maxLength={128} onChange={(e) => setEntraTenantId(e.target.value)} disabled={busy || !owner} />
+          </Field>
+          <Field label="Entra resource scope">
+            <input className="input" value={entraScope} maxLength={256} onChange={(e) => setEntraScope(e.target.value)} disabled={busy || !owner} />
+          </Field>
+        </div> : null}
+        <div className="row">
+          {selectedAuthProvider.oauthFlow === 'oidc_authorization_code' ? <Button busy={busy} disabled={!owner || !url || !authAccountId.trim()} onClick={startOAuth}>Connect with OAuth / Entra</Button> : null}
+          {selectedAuthProvider.cliAuth ? <Button busy={busy} disabled={!owner || !url || !authAccountId.trim() || (selectedAuthProvider.cliAuth === 'aws_sso' && (!awsProfile.trim() || !awsRegion.trim())) || (selectedAuthProvider.cliAuth === 'entra_cli' && !entraScope.trim())} onClick={acquireCliAuth}>Acquire host credentials</Button> : null}
+          {saved?.authType && saved.authType !== 'api_key' ? <Button busy={busy} disabled={!owner} onClick={testAuth}>Test authentication (no inference)</Button> : null}
+        </div>
+        <p className="small">CLI sign-in happens on the machine running Core. Ragam stores only short-lived credentials encrypted and re-acquires them from that CLI near expiry. If the Core host signs out, reconnect the CLI there.</p>
+      </section> : null}
       {kind === 'fireworks' ? <Field label="Fireworks account ID" hint="Required to retrieve your account-scoped model list. Changing this account ID requires supplying the API key again because the destination changes.">
         <input className="input" type="text" required maxLength={128} pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,127}" value={addAccountId} onChange={(e) => setAddAccountId(e.target.value)} disabled={busy || !provider || !owner} />
       </Field> : null}
