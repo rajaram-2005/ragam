@@ -49,6 +49,7 @@ export class GenericProviderOAuth {
     for (const [providerId, raw] of Object.entries(providers)) {
       const profile = providerOAuthProfile(providerId)
       if (!profile) throw new Error(`Unsupported OAuth provider ID '${providerId}'.`)
+      if (!profile.genericAuthorizationCode) throw new Error(`Provider '${providerId}' requires its dedicated identity/assertion adapter, not the generic OAuth authorization-code engine.`)
       if (profile.protocols.length === 1 && profile.protocols[0] === 'oidc' && raw.oidc !== true) throw new Error(`Provider '${providerId}' requires an OIDC client configuration.`)
       if (profile.protocols.length === 1 && profile.protocols[0] === 'oauth2' && raw.oidc === true) throw new Error(`Provider '${providerId}' does not use OIDC in this adapter.`)
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`OAuth client configuration for '${providerId}' is invalid.`)
