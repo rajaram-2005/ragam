@@ -454,7 +454,7 @@ test('Microsoft Entra federated authentication requires a pre-provisioned local 
   const store = new AccountStore({ dir, ownerEmail: OWNER.email, registrationEnabled: false, maxAccounts: 1 })
   t.after(() => store.close())
   const created = store.register(OWNER)
-  const subject = '123e4567-e89b-42d3-a456-426614174000'
+  const subject = '123e4567-e89b-02d3-0123-456789abcdef'
   const authenticated = store.authenticateFederated({
     email: OWNER.email,
     providerId: 'microsoft-entra',
