@@ -136,16 +136,16 @@ test('ZAP target health probe requires exactly one explicit HTTP 200 marker from
   const result = (stdout, overrides = {}) => ({
     exitCode: 0, errorCode: null, signal: null, stdout, ...overrides,
   })
-  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\\n')), true)
-  assert.equal(zapTargetHealthPassed(result('starting probe\\nRAGAM_DAST_HTTP_STATUS=200\\nprobe complete\\n')), true)
-  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=500\\n')), false)
-  assert.equal(zapTargetHealthPassed(result('200\\n')), false, 'an unlabelled number is not health evidence')
-  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\\nRAGAM_DAST_HTTP_STATUS=200\\n')), false, 'duplicate markers are ambiguous')
-  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\\nRAGAM_DAST_HTTP_STATUS=500\\n')), false, 'conflicting markers are rejected')
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\n')), true)
+  assert.equal(zapTargetHealthPassed(result('starting probe\nRAGAM_DAST_HTTP_STATUS=200\nprobe complete\n')), true)
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=500\n')), false)
+  assert.equal(zapTargetHealthPassed(result('200\n')), false, 'an unlabelled number is not health evidence')
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\nRAGAM_DAST_HTTP_STATUS=200\n')), false, 'duplicate markers are ambiguous')
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\nRAGAM_DAST_HTTP_STATUS=500\n')), false, 'conflicting markers are rejected')
   assert.equal(zapTargetHealthPassed(result('')), false)
-  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\\n', { exitCode: 1 })), false)
-  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\\n', { errorCode: 'ETIMEDOUT' })), false)
-  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\\n', { signal: 'SIGTERM' })), false)
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\n', { exitCode: 1 })), false)
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\n', { errorCode: 'ETIMEDOUT' })), false)
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\n', { signal: 'SIGTERM' })), false)
 })
 
 test('ZAP failure diagnostics expose only allowlisted classes, never scanner output', () => {
