@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 46,039 source lines, 30,046 test lines
+### `services/core` — 46,041 source lines, 30,049 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -83,7 +83,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/github-app-auth.mjs` | 141 | GitHub App RS256 JWTs, allowlisted installation tokens, least-privilege repository/permission filters and in-memory token caching |
 | `online/oauth-grants.mjs` | 244 | Encrypted, owner-scoped OAuth grant storage, access/refresh-token rotation, expiry tracking, metadata redaction and single-flight scope-enforced refresh |
 | `online/cloudflare-access.mjs` | 144 | Cloudflare Access RS256 SSO assertion validation, cached JWKS refresh, pre-provisioned account login and confirmed all-application session revocation with local Core-session invalidation |
-| `online/generic-provider-oauth.mjs` | 361 | Owner-bound generic OAuth 2.0/OIDC callbacks, token exchange, per-provider account listing, refresh, isolated authentication probes and vendor revocation where explicitly supported |
+| `online/generic-provider-oauth.mjs` | 363 | Owner-bound generic OAuth 2.0/OIDC callbacks, token exchange, per-provider account listing, refresh, isolated authentication probes and vendor revocation where explicitly supported |
 | `online/provider-authorization.mjs` | 94 | Server-held OpenRouter PKCE key authorization: exact callback, one-use expiring state, browser binding, live owner-session revalidation and revision guards |
 | `online/oauth2.mjs` | 539 | Shared OAuth 2.0 code/PKCE request construction, form-encoded token lifecycle requests, pinned OIDC discovery validation and cryptographic ID-token verification primitives |
 | `online/provider-verification.mjs` | 47 | Finite credential/endpoint/discovery/inference stage reports, normalized failures and sanitized usage snapshots |
