@@ -608,7 +608,7 @@ export class OnlineApp {
   imageAvailable() {
     try {
       const config = this.imageConnection()
-      const record = this.store.connections.find((connection) => connection.id === config.id)
+      const record = this.store.connections.find((connection) => connection.id === (config.connectionId ?? config.id))
       return Boolean((record?.key || !runtimeFor(config.id).keyRequired) && (record.models ?? []).length)
     } catch { return false }
   }
@@ -628,7 +628,7 @@ export class OnlineApp {
 
     const config = this.imageConnection()
     if (localOnly) assertLocalOnlyProvider(body, config, 'image')
-    const record = this.store.connections.find((connection) => connection.id === config.id)
+    const record = this.store.connections.find((connection) => connection.id === (config.connectionId ?? config.id))
     const models = record?.models ?? []
     const model = typeof body.model === 'string' && body.model ? body.model : (record?.selectedModel || models[0])
     if (!model) throw failure('model_unavailable', 'Test the image connection to list its models, then choose one.', 409)
@@ -681,7 +681,7 @@ export class OnlineApp {
   videoAvailable() {
     try {
       const config = this.videoConnection()
-      const record = this.store.connections.find((connection) => connection.id === config.id)
+      const record = this.store.connections.find((connection) => connection.id === (config.connectionId ?? config.id))
       return Boolean((record?.key || !runtimeFor(config.id).keyRequired) && (record.models ?? []).length)
     } catch { return false }
   }
@@ -702,7 +702,7 @@ export class OnlineApp {
 
     const config = this.videoConnection()
     if (localOnly) assertLocalOnlyProvider(body, config, 'video')
-    const record = this.store.connections.find((connection) => connection.id === config.id)
+    const record = this.store.connections.find((connection) => connection.id === (config.connectionId ?? config.id))
     const models = record?.models ?? []
     const model = typeof body.model === 'string' && body.model ? body.model : (record?.selectedModel || models[0])
     if (!model) throw failure('model_unavailable', 'Test the video connection to list its models, then choose one.', 409)
