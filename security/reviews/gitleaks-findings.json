@@ -1,0 +1,732 @@
+{
+  "schema": "ragam-gitleaks-finding-reviews/1",
+  "purpose": "Exact-fingerprint reviews for historical synthetic test fixtures, local-development examples, and source-hash manifests. This is not a Gitleaks ignore file and does not suppress scanner execution.",
+  "findings": [
+    {
+      "id": "90efe01f45ec918708bdab82",
+      "ruleId": "private-key",
+      "file": "services/core/test/github-app-auth.test.mjs",
+      "startLine": 121,
+      "endLine": 132,
+      "commit": "fd8378aa9fa431cea0004f88b0322dcfa087d0ea",
+      "fingerprint": "fd8378aa9fa431cea0004f88b0322dcfa087d0ea:services/core/test/github-app-auth.test.mjs:private-key:121",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "Historical test input contains only a PEM header, an explicit fixture marker, and no parseable private-key body. Current tests generate ephemeral keys at runtime; no private material is checked into the current tree.",
+      "evidence": [
+        "Historical GitHub App config tests contain an explicit fixture marker and no private-key DER/base64 body."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "41da115ad0fb01eeec69bf9f",
+      "ruleId": "private-key",
+      "file": "services/core/test/github-app-auth.test.mjs",
+      "startLine": 59,
+      "endLine": 61,
+      "commit": "7ddc994d86b5f87c943e1923a983de9fb8478d7b",
+      "fingerprint": "7ddc994d86b5f87c943e1923a983de9fb8478d7b:services/core/test/github-app-auth.test.mjs:private-key:59",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "Historical test input contains only a PEM header, an explicit fixture marker, and no parseable private-key body. Current tests generate ephemeral keys at runtime; no private material is checked into the current tree.",
+      "evidence": [
+        "Historical GitHub App config tests contain an explicit fixture marker and no private-key DER/base64 body."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "415a913ef2e4e10a94372af6",
+      "ruleId": "private-key",
+      "file": "services/core/test/github-app-auth.test.mjs",
+      "startLine": 71,
+      "endLine": 74,
+      "commit": "a32e08a38d5efad9452b3ce84c4cc6b44f5d1097",
+      "fingerprint": "a32e08a38d5efad9452b3ce84c4cc6b44f5d1097:services/core/test/github-app-auth.test.mjs:private-key:71",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "Historical test input contains only a PEM header, an explicit fixture marker, and no parseable private-key body. Current tests generate ephemeral keys at runtime; no private material is checked into the current tree.",
+      "evidence": [
+        "Historical GitHub App config tests contain an explicit fixture marker and no private-key DER/base64 body."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "a44a2ed58e4b8bb8614a4262",
+      "ruleId": "aws-access-token",
+      "file": "services/core/test/online.test.mjs",
+      "startLine": 624,
+      "endLine": 624,
+      "commit": "7aa30b010aa3d21df7e6ac79887db376d3301c31",
+      "fingerprint": "7aa30b010aa3d21df7e6ac79887db376d3301c31:services/core/test/online.test.mjs:aws-access-token:624",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The historical match is a deliberately synthetic/dummy credential string inside a test case that verifies classification, redaction, refusal, or isolation. No vendor account, provider endpoint, or usable credential is present in the reviewed test context.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "39634f69ad067b60fee8ad24",
+      "ruleId": "aws-access-token",
+      "file": "services/core/test/online.test.mjs",
+      "startLine": 659,
+      "endLine": 659,
+      "commit": "7aa30b010aa3d21df7e6ac79887db376d3301c31",
+      "fingerprint": "7aa30b010aa3d21df7e6ac79887db376d3301c31:services/core/test/online.test.mjs:aws-access-token:659",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The historical match is a deliberately synthetic/dummy credential string inside a test case that verifies classification, redaction, refusal, or isolation. No vendor account, provider endpoint, or usable credential is present in the reviewed test context.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "ff46f902f42bf922574c3432",
+      "ruleId": "generic-api-key",
+      "file": "services/core/test/online.test.mjs",
+      "startLine": 625,
+      "endLine": 625,
+      "commit": "7aa30b010aa3d21df7e6ac79887db376d3301c31",
+      "fingerprint": "7aa30b010aa3d21df7e6ac79887db376d3301c31:services/core/test/online.test.mjs:generic-api-key:625",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The historical match is a deliberately synthetic/dummy credential string inside a test case that verifies classification, redaction, refusal, or isolation. No vendor account, provider endpoint, or usable credential is present in the reviewed test context.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "af6b5994103753bb0820182e",
+      "ruleId": "generic-api-key",
+      "file": "services/core/test/online.test.mjs",
+      "startLine": 683,
+      "endLine": 683,
+      "commit": "7aa30b010aa3d21df7e6ac79887db376d3301c31",
+      "fingerprint": "7aa30b010aa3d21df7e6ac79887db376d3301c31:services/core/test/online.test.mjs:generic-api-key:683",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The historical match is a deliberately synthetic/dummy credential string inside a test case that verifies classification, redaction, refusal, or isolation. No vendor account, provider endpoint, or usable credential is present in the reviewed test context.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "dc1f3d920c2ca2291ff71cd7",
+      "ruleId": "gcp-api-key",
+      "file": "services/core/test/provider-framework.test.mjs",
+      "startLine": 229,
+      "endLine": 229,
+      "commit": "48120265441673485b01499ca8dca8ef6318a394",
+      "fingerprint": "48120265441673485b01499ca8dca8ef6318a394:services/core/test/provider-framework.test.mjs:gcp-api-key:229",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The value is an explicit, purpose-built redaction-pattern fixture generated for secret-detection parity tests. It is test data and is not used as a provider credential.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "5316a8275f73284b46ed70b6",
+      "ruleId": "curl-auth-header",
+      "file": "docs/04-setup.md",
+      "startLine": 363,
+      "endLine": 363,
+      "commit": "2fdb9aed66b497a83ff5574d61e816aa7274f546",
+      "fingerprint": "2fdb9aed66b497a83ff5574d61e816aa7274f546:docs/04-setup.md:curl-auth-header:363",
+      "scan": "git-history",
+      "disposition": "DOCUMENTATION_EXAMPLE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The match is a hard-coded local development proxy key in documentation, not a vendor credential. It is an example value only; the active documentation has since been revised.",
+      "evidence": [
+        "Historical setup guide labels this as a local proxy development credential."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "b3c98a001ea3ec97ca5ea782",
+      "ruleId": "curl-auth-header",
+      "file": "docs/04-setup.md",
+      "startLine": 364,
+      "endLine": 364,
+      "commit": "2fdb9aed66b497a83ff5574d61e816aa7274f546",
+      "fingerprint": "2fdb9aed66b497a83ff5574d61e816aa7274f546:docs/04-setup.md:curl-auth-header:364",
+      "scan": "git-history",
+      "disposition": "DOCUMENTATION_EXAMPLE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The match is a hard-coded local development proxy key in documentation, not a vendor credential. It is an example value only; the active documentation has since been revised.",
+      "evidence": [
+        "Historical setup guide labels this as a local proxy development credential."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "6d8fd9f337b3df157c6b56f4",
+      "ruleId": "generic-api-key",
+      "file": "docs/experiments/phase1-audit.json",
+      "startLine": 24,
+      "endLine": 24,
+      "commit": "b9f7beda5b1d5ecb224009b22f2e186c8382a4c6",
+      "fingerprint": "b9f7beda5b1d5ecb224009b22f2e186c8382a4c6:docs/experiments/phase1-audit.json:generic-api-key:24",
+      "scan": "git-history",
+      "disposition": "SOURCE_HASH_METADATA",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The match occurs in a machine-generated audit or model-verification manifest and is a SHA-256 source/artifact digest, not an API key. It is non-authenticating integrity metadata.",
+      "evidence": [
+        "Historical JSON records immutable file/content digests only."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "073a077f307902749cb9aa46",
+      "ruleId": "generic-api-key",
+      "file": "docs/experiments/phase1-audit.json",
+      "startLine": 39,
+      "endLine": 39,
+      "commit": "b9f7beda5b1d5ecb224009b22f2e186c8382a4c6",
+      "fingerprint": "b9f7beda5b1d5ecb224009b22f2e186c8382a4c6:docs/experiments/phase1-audit.json:generic-api-key:39",
+      "scan": "git-history",
+      "disposition": "SOURCE_HASH_METADATA",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The match occurs in a machine-generated audit or model-verification manifest and is a SHA-256 source/artifact digest, not an API key. It is non-authenticating integrity metadata.",
+      "evidence": [
+        "Historical JSON records immutable file/content digests only."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "e79277ff480781e4ca17c8a7",
+      "ruleId": "generic-api-key",
+      "file": "docs/experiments/phase1-audit.json",
+      "startLine": 167,
+      "endLine": 167,
+      "commit": "b9f7beda5b1d5ecb224009b22f2e186c8382a4c6",
+      "fingerprint": "b9f7beda5b1d5ecb224009b22f2e186c8382a4c6:docs/experiments/phase1-audit.json:generic-api-key:167",
+      "scan": "git-history",
+      "disposition": "SOURCE_HASH_METADATA",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The match occurs in a machine-generated audit or model-verification manifest and is a SHA-256 source/artifact digest, not an API key. It is non-authenticating integrity metadata.",
+      "evidence": [
+        "Historical JSON records immutable file/content digests only."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "9ef9cc6dfa9bdbfe78b64487",
+      "ruleId": "generic-api-key",
+      "file": "docs/experiments/phase1-audit.json",
+      "startLine": 209,
+      "endLine": 209,
+      "commit": "b9f7beda5b1d5ecb224009b22f2e186c8382a4c6",
+      "fingerprint": "b9f7beda5b1d5ecb224009b22f2e186c8382a4c6:docs/experiments/phase1-audit.json:generic-api-key:209",
+      "scan": "git-history",
+      "disposition": "SOURCE_HASH_METADATA",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The match occurs in a machine-generated audit or model-verification manifest and is a SHA-256 source/artifact digest, not an API key. It is non-authenticating integrity metadata.",
+      "evidence": [
+        "Historical JSON records immutable file/content digests only."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "cfe826009b4897dcfd7666ed",
+      "ruleId": "generic-api-key",
+      "file": "docs/experiments/lm-verification-run-8d9cdf8.json",
+      "startLine": 338,
+      "endLine": 338,
+      "commit": "7c68cb53d2652ae2a7aaead218ae301ccca3b2df",
+      "fingerprint": "7c68cb53d2652ae2a7aaead218ae301ccca3b2df:docs/experiments/lm-verification-run-8d9cdf8.json:generic-api-key:338",
+      "scan": "git-history",
+      "disposition": "SOURCE_HASH_METADATA",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The match occurs in a machine-generated audit or model-verification manifest and is a SHA-256 source/artifact digest, not an API key. It is non-authenticating integrity metadata.",
+      "evidence": [
+        "Historical JSON records immutable file/content digests only."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "2f74f8d2e2ff0fac91a14319",
+      "ruleId": "generic-api-key",
+      "file": "docs/experiments/lm-verification-run-67cdd58.json",
+      "startLine": 291,
+      "endLine": 291,
+      "commit": "6b2d18d43269af90bbd302474a981b4d945d8e3c",
+      "fingerprint": "6b2d18d43269af90bbd302474a981b4d945d8e3c:docs/experiments/lm-verification-run-67cdd58.json:generic-api-key:291",
+      "scan": "git-history",
+      "disposition": "SOURCE_HASH_METADATA",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The match occurs in a machine-generated audit or model-verification manifest and is a SHA-256 source/artifact digest, not an API key. It is non-authenticating integrity metadata.",
+      "evidence": [
+        "Historical JSON records immutable file/content digests only."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "e32e54eb5ab7c142f91a8bd3",
+      "ruleId": "jwt",
+      "file": "services/fabric/scripts/generate-redaction-parity-fixture.mjs",
+      "startLine": 32,
+      "endLine": 32,
+      "commit": "d445f06df070bad1323db233c6d00e1a4384959c",
+      "fingerprint": "d445f06df070bad1323db233c6d00e1a4384959c:services/fabric/scripts/generate-redaction-parity-fixture.mjs:jwt:32",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The value is an explicit, purpose-built redaction-pattern fixture generated for secret-detection parity tests. It is test data and is not used as a provider credential.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "d002d1c43f241bc50117e05f",
+      "ruleId": "stripe-access-token",
+      "file": "services/fabric/scripts/generate-redaction-parity-fixture.mjs",
+      "startLine": 30,
+      "endLine": 30,
+      "commit": "d445f06df070bad1323db233c6d00e1a4384959c",
+      "fingerprint": "d445f06df070bad1323db233c6d00e1a4384959c:services/fabric/scripts/generate-redaction-parity-fixture.mjs:stripe-access-token:30",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The value is an explicit, purpose-built redaction-pattern fixture generated for secret-detection parity tests. It is test data and is not used as a provider credential.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "0d7caddf793164aea4544afa",
+      "ruleId": "gcp-api-key",
+      "file": "services/fabric/scripts/generate-redaction-parity-fixture.mjs",
+      "startLine": 28,
+      "endLine": 28,
+      "commit": "d445f06df070bad1323db233c6d00e1a4384959c",
+      "fingerprint": "d445f06df070bad1323db233c6d00e1a4384959c:services/fabric/scripts/generate-redaction-parity-fixture.mjs:gcp-api-key:28",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The value is an explicit, purpose-built redaction-pattern fixture generated for secret-detection parity tests. It is test data and is not used as a provider credential.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "8f6d121fb89588662b711b1e",
+      "ruleId": "gcp-api-key",
+      "file": "services/fabric/tests/fixtures/redaction-parity.json",
+      "startLine": 62,
+      "endLine": 62,
+      "commit": "d445f06df070bad1323db233c6d00e1a4384959c",
+      "fingerprint": "d445f06df070bad1323db233c6d00e1a4384959c:services/fabric/tests/fixtures/redaction-parity.json:gcp-api-key:62",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The value is an explicit, purpose-built redaction-pattern fixture generated for secret-detection parity tests. It is test data and is not used as a provider credential.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "187faf0c439855d55f17a158",
+      "ruleId": "jwt",
+      "file": "services/fabric/tests/fixtures/redaction-parity.json",
+      "startLine": 98,
+      "endLine": 98,
+      "commit": "d445f06df070bad1323db233c6d00e1a4384959c",
+      "fingerprint": "d445f06df070bad1323db233c6d00e1a4384959c:services/fabric/tests/fixtures/redaction-parity.json:jwt:98",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The value is an explicit, purpose-built redaction-pattern fixture generated for secret-detection parity tests. It is test data and is not used as a provider credential.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "84d3eff8cd23da7afa278da5",
+      "ruleId": "generic-api-key",
+      "file": "services/fabric/tests/test_failure_memory.py",
+      "startLine": 228,
+      "endLine": 228,
+      "commit": "c3c7f3b09eb14cff0c6e9aa5fd69a96fbbbfb827",
+      "fingerprint": "c3c7f3b09eb14cff0c6e9aa5fd69a96fbbbfb827:services/fabric/tests/test_failure_memory.py:generic-api-key:228",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The historical match is a deliberately synthetic/dummy credential string inside a test case that verifies classification, redaction, refusal, or isolation. No vendor account, provider endpoint, or usable credential is present in the reviewed test context.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "f73d98ffc02faefe74d504a1",
+      "ruleId": "generic-api-key",
+      "file": "services/fabric/tests/test_failure_memory.py",
+      "startLine": 248,
+      "endLine": 248,
+      "commit": "c3c7f3b09eb14cff0c6e9aa5fd69a96fbbbfb827",
+      "fingerprint": "c3c7f3b09eb14cff0c6e9aa5fd69a96fbbbfb827:services/fabric/tests/test_failure_memory.py:generic-api-key:248",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The historical match is a deliberately synthetic/dummy credential string inside a test case that verifies classification, redaction, refusal, or isolation. No vendor account, provider endpoint, or usable credential is present in the reviewed test context.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "41be18c7d1a6e137dccfe157",
+      "ruleId": "generic-api-key",
+      "file": "services/fabric/tests/test_dataforge.py",
+      "startLine": 85,
+      "endLine": 85,
+      "commit": "c3c7f3b09eb14cff0c6e9aa5fd69a96fbbbfb827",
+      "fingerprint": "c3c7f3b09eb14cff0c6e9aa5fd69a96fbbbfb827:services/fabric/tests/test_dataforge.py:generic-api-key:85",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The historical match is a deliberately synthetic/dummy credential string inside a test case that verifies classification, redaction, refusal, or isolation. No vendor account, provider endpoint, or usable credential is present in the reviewed test context.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "fb7e35a312801991aed15635",
+      "ruleId": "generic-api-key",
+      "file": "services/fabric/tests/test_dataforge.py",
+      "startLine": 186,
+      "endLine": 186,
+      "commit": "c3c7f3b09eb14cff0c6e9aa5fd69a96fbbbfb827",
+      "fingerprint": "c3c7f3b09eb14cff0c6e9aa5fd69a96fbbbfb827:services/fabric/tests/test_dataforge.py:generic-api-key:186",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The historical match is a deliberately synthetic/dummy credential string inside a test case that verifies classification, redaction, refusal, or isolation. No vendor account, provider endpoint, or usable credential is present in the reviewed test context.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "8c928b500eba839c4ddef41e",
+      "ruleId": "generic-api-key",
+      "file": "services/fabric/tests/test_dataforge.py",
+      "startLine": 205,
+      "endLine": 205,
+      "commit": "c3c7f3b09eb14cff0c6e9aa5fd69a96fbbbfb827",
+      "fingerprint": "c3c7f3b09eb14cff0c6e9aa5fd69a96fbbbfb827:services/fabric/tests/test_dataforge.py:generic-api-key:205",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The historical match is a deliberately synthetic/dummy credential string inside a test case that verifies classification, redaction, refusal, or isolation. No vendor account, provider endpoint, or usable credential is present in the reviewed test context.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "bb897ca57dc0d546dc140e6f",
+      "ruleId": "generic-api-key",
+      "file": "services/fabric/tests/test_dataforge.py",
+      "startLine": 211,
+      "endLine": 211,
+      "commit": "c3c7f3b09eb14cff0c6e9aa5fd69a96fbbbfb827",
+      "fingerprint": "c3c7f3b09eb14cff0c6e9aa5fd69a96fbbbfb827:services/fabric/tests/test_dataforge.py:generic-api-key:211",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The historical match is a deliberately synthetic/dummy credential string inside a test case that verifies classification, redaction, refusal, or isolation. No vendor account, provider endpoint, or usable credential is present in the reviewed test context.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "6742d67aeeaf7b5534613249",
+      "ruleId": "generic-api-key",
+      "file": "services/fabric/tests/test_dataforge.py",
+      "startLine": 239,
+      "endLine": 239,
+      "commit": "c3c7f3b09eb14cff0c6e9aa5fd69a96fbbbfb827",
+      "fingerprint": "c3c7f3b09eb14cff0c6e9aa5fd69a96fbbbfb827:services/fabric/tests/test_dataforge.py:generic-api-key:239",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The historical match is a deliberately synthetic/dummy credential string inside a test case that verifies classification, redaction, refusal, or isolation. No vendor account, provider endpoint, or usable credential is present in the reviewed test context.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "f33ea289f2cdbe6c676c1719",
+      "ruleId": "generic-api-key",
+      "file": "services/core/test/http.test.mjs",
+      "startLine": 213,
+      "endLine": 213,
+      "commit": "b2c2253488af008a6300e19e98b2de9ee032b8cd",
+      "fingerprint": "b2c2253488af008a6300e19e98b2de9ee032b8cd:services/core/test/http.test.mjs:generic-api-key:213",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The historical match is a deliberately synthetic/dummy credential string inside a test case that verifies classification, redaction, refusal, or isolation. No vendor account, provider endpoint, or usable credential is present in the reviewed test context.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "ef92d056be1780c05e957122",
+      "ruleId": "generic-api-key",
+      "file": "services/core/test/policy.test.mjs",
+      "startLine": 190,
+      "endLine": 190,
+      "commit": "b2c2253488af008a6300e19e98b2de9ee032b8cd",
+      "fingerprint": "b2c2253488af008a6300e19e98b2de9ee032b8cd:services/core/test/policy.test.mjs:generic-api-key:190",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The historical match is a deliberately synthetic/dummy credential string inside a test case that verifies classification, redaction, refusal, or isolation. No vendor account, provider endpoint, or usable credential is present in the reviewed test context.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "6bf36035784673998f645d70",
+      "ruleId": "generic-api-key",
+      "file": "services/core/test/policy.test.mjs",
+      "startLine": 213,
+      "endLine": 213,
+      "commit": "b2c2253488af008a6300e19e98b2de9ee032b8cd",
+      "fingerprint": "b2c2253488af008a6300e19e98b2de9ee032b8cd:services/core/test/policy.test.mjs:generic-api-key:213",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The historical match is a deliberately synthetic/dummy credential string inside a test case that verifies classification, redaction, refusal, or isolation. No vendor account, provider endpoint, or usable credential is present in the reviewed test context.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "df0bffdaa17f78e50b5df54b",
+      "ruleId": "generic-api-key",
+      "file": "services/core/test/policy.test.mjs",
+      "startLine": 216,
+      "endLine": 216,
+      "commit": "b2c2253488af008a6300e19e98b2de9ee032b8cd",
+      "fingerprint": "b2c2253488af008a6300e19e98b2de9ee032b8cd:services/core/test/policy.test.mjs:generic-api-key:216",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The historical match is a deliberately synthetic/dummy credential string inside a test case that verifies classification, redaction, refusal, or isolation. No vendor account, provider endpoint, or usable credential is present in the reviewed test context.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    },
+    {
+      "id": "94366566714fa8020fa53f2c",
+      "ruleId": "generic-api-key",
+      "file": "services/core/test/policy.test.mjs",
+      "startLine": 226,
+      "endLine": 226,
+      "commit": "b2c2253488af008a6300e19e98b2de9ee032b8cd",
+      "fingerprint": "b2c2253488af008a6300e19e98b2de9ee032b8cd:services/core/test/policy.test.mjs:generic-api-key:226",
+      "scan": "git-history",
+      "disposition": "SYNTHETIC_TEST_FIXTURE",
+      "reviewedAt": "2026-11-28",
+      "reviewer": "Automated code-path review; identity unauthenticated and not human owner approval",
+      "rationale": "The historical match is a deliberately synthetic/dummy credential string inside a test case that verifies classification, redaction, refusal, or isolation. No vendor account, provider endpoint, or usable credential is present in the reviewed test context.",
+      "evidence": [
+        "Historical source at the exact commit identifies the value as a synthetic test or redaction-fixture input."
+      ],
+      "residualRisk": "Historical secret-shaped text remains in Git history as reviewed test/example metadata. If any provenance changes or a new fingerprint appears, it is unreviewed and fails the gate.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
+    }
+  ]
+}
