@@ -332,7 +332,7 @@ export class GenericProviderOAuth {
       },
     })
     this.app.ledger.record({ category: 'provider', action: 'oauth_authorize', outcome: 'success', subject: currentSession.accountId, detail: { providerId, grantId: saved.id, oidc: client.oidc } })
-    return { location: `${this.publicOrigin}/#provider-authorization-saved`, cookie: this.cookie('', providerId, 0), grant: saved }
+    return { location: `${this.publicOrigin}/#provider-identity-grant-saved`, cookie: this.cookie('', providerId, 0), grant: saved }
   }
 
   list(providerId, ownerAccountId) {
