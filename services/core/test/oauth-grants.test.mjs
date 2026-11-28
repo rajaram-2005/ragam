@@ -228,6 +228,6 @@ test('OAuth grant revocation invalidates an in-flight refresh before token rotat
   manager.invalidate(created.id)
   resolveResponse({ access_token: 'late-access', refresh_token: 'late-refresh', token_type: 'Bearer', expires_in: 3600, scope: 'chat:write' })
   await assert.rejects(pending, { code: 'oauth_grant_revoked' })
-  assert.deepEqual(grants.tokens(created.id, owner), tokens)
+  assert.deepEqual(grants.tokens(created.id, owner), { ...tokens, expiresAt: 1_700_000_000_000 })
 })
 
