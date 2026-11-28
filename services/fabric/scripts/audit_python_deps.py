@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check installed Python dependencies against the GitHub Advisory Database.
+"""Check installed Python dependencies against GitHub Advisories and PyPI release metadata.
 
 `npm audit` covers the web tree in CI. Nothing covered the Python tree, so a newly
 published numpy advisory would not have failed the build — an asymmetry that existed
@@ -249,7 +249,7 @@ def main(argv: list[str]) -> int:
         print(f"  clean      {line}")
 
     if not findings:
-        print("\nno installed version is covered by a known advisory")
+        print("\nno checked version is covered by an advisory or marked yanked on PyPI")
         return 0
 
     print(f"\n{len(findings)} finding(s):")
