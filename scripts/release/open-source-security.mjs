@@ -1575,10 +1575,17 @@ function composeServiceSection(compose, service) {
 
 function webContainerHardeningErrors(sourceRoot) {
   const dockerfile = readFileSync(join(sourceRoot, 'Dockerfile.web'), 'utf8')
+  const config = readFileSync(join(sourceRoot, 'deploy/Web.nginx.conf'), 'utf8')
   const errors = []
   if (!dockerfile.includes('FROM node:22.23.5-trixie-slim AS build')) errors.push('Web build stage must retain the pinned Node 22.23.5 Trixie build runtime')
   if (!dockerfile.includes('FROM nginx:1.31.10-alpine')) errors.push('Web runtime must retain the pinned official Nginx 1.31.10 Alpine image')
   if (!/^[ \t]*USER[ \t]+101:101[ \t]*$/m.test(dockerfile)) errors.push('Web image must run as non-root UID/GID 101:101')
+  if (!config.includes('pid /tmp/nginx.pid;') || !config.includes('listen 8080;')
+    || !config.includes('root /usr/share/nginx/html;') || !config.includes('try_files $uri $uri/ /index.html;')
+    || !config.includes('return 200 "ok";') || /listen\s+(?:80|443)(?:\s|;)/.test(config)
+    || /autoindex\s+on/.test(config)) {
+    errors.push('Static Nginx config must use the non-privileged port, /tmp pid, SPA fallback, fixed health response and no directory listing')
+  }
   const mounts = [
     '/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777',
     '/config:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=10001,gid=10001',
@@ -1648,7 +1655,7 @@ export function assertDastConfig(sourceRoot) {
   if (!compose.includes(LOCK.zap.image)) errors.push('ZAP image must match the pinned version and digest in scanner-versions.json')
   if (!/^[ \t]*platform:[ \t]*\$\{RAGAM_DAST_PLATFORM:\?set by the security runner\}[ \t]*$/m.test(zap)) errors.push('ZAP platform must be set only from the scanner lock by the security runner')
   if (!/tmpfs:[\s\S]*?\/var\/lib\/ragam/m.test(compose)) errors.push('test data must use fresh ephemeral tmpfs storage')
-  if (!proxy.includes('proxy_set_header Host edge:8080;')) errors.push('Core must receive the exact isolated local host used for same-origin checks')
+  if (!proxy.includes('proxy_pass http://core:8790;') || !proxy.includes('proxy_set_header Host edge:8080;') || !proxy.includes('location ^~ /api/')) errors.push('Nginx must proxy only the isolated API path to Core and preserve the expected local Host')
   if (!/aliases:\s*\n\s+- edge/.test(compose)) errors.push('The only DAST target alias must resolve to the isolated Web service')
   if (!api.includes('url: http://edge:8080')) errors.push('OpenAPI server must target only the isolated edge alias')
   for (const url of [...api.matchAll(/https?:\/\/[^\s"']+/g)].map((match) => match[0])) {
