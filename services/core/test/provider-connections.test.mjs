@@ -309,6 +309,7 @@ test('Bedrock verifies IAM Identity Center credentials through SigV4 without per
   const record = publicState.data.connections.find((entry) => entry.id === 'bedrock')
   assert.equal(record.authMode, 'aws_iam_identity_center')
   assert.equal(record.keyConfigured, false)
+  assert.equal(record.configured, true, 'a validated AWS SSO profile is a configured credential source without a vault API key')
   assert.equal(JSON.stringify(record).includes(secrets.secretAccessKey), false)
   const config = f.app.providerConfig('bedrock')
   assert.equal(config.apiKey, null)
