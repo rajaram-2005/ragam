@@ -60,7 +60,7 @@ export class GenericProviderOAuth {
     this.tokenManager = new OAuthTokenManager({
       grants: this.grants,
       providers: this.providers,
-      request: (request) => this.#request(null, request),
+      request: (client, request) => this.#request(client, request),
       now,
     })
   }
