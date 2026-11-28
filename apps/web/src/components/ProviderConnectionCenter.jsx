@@ -49,7 +49,7 @@ export default function ProviderConnectionCenter({ account, onClose, onChanged, 
   const connection = accountConnections.find((entry) => entry.id === selectedAccountId) ?? defaultConnection
   const connectionId = connection?.id ?? selected?.id
   const activeConnectionId = selected?.authentication?.modality === 'chat' ? saved?.active : saved?.preferred?.[selected?.authentication?.modality]
-  const health = connection?.connectionCheck ?? selected?.health
+  const health = connection?.connectionCheck && Object.keys(connection.connectionCheck).length ? connection.connectionCheck : selected?.health
   const visible = filterConnections(providers, filters)
   const classifications = [...new Set(providers.map((entry) => entry.authentication?.classification).filter(Boolean))].sort()
   const states = [...new Set(providers.map((entry) => entry.health?.state).filter(Boolean))].sort()
