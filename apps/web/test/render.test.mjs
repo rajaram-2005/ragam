@@ -860,6 +860,17 @@ test('Provider Connection Center renders the operator-enabled Vertex ADC credent
   assert.match(markup, /Google Cloud project ID/)
   assert.match(markup, /Vertex AI location/)
   assert.doesNotMatch(markup, /name="credential"/)
+
+  const bedrockProvider = PROVIDERS.find((entry) => entry.id === 'bedrock')
+  const bedrockManifest = authenticationManifest(bedrockProvider)
+  const bedrockAuth = { ...bedrockManifest, cloudIdentityMode: { ...bedrockManifest.cloudIdentityMode, enabled: true } }
+  const bedrockCatalog = { providers: [{ ...describeProvider(bedrockProvider.id), authentication: bedrockAuth, connection: null, health: { state: 'credential_saved' } }] }
+  const bedrockSaved = { revision: 4, connections: [{ id: 'bedrock', accountLabel: 'Production SSO', baseUrl: 'https://bedrock-runtime.us-east-1.amazonaws.com', authMode: 'aws_iam_identity_center', keyConfigured: false, models: [], options: { profileName: 'ragam-prod', region: 'us-east-1' }, connectionCheck: {} }] }
+  const bedrockMarkup = render('ProviderConnectionCenter Bedrock Identity Center', React.createElement(components.ProviderConnectionCenter, {
+    catalog: bedrockCatalog, provider: bedrockSaved, initialProviderId: 'bedrock', account: { role: 'owner' }, onClose: noop, onAdvanced: noop,
+  }))
+  assert.match(bedrockMarkup, /AWS IAM Identity Center profile name/)
+  assert.match(bedrockMarkup, /Amazon Bedrock AWS region/)
 })
 
 test('Provider Connection Center lists isolated accounts and selects the chosen account record', async () => {
