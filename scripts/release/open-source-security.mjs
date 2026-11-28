@@ -9,6 +9,7 @@ import {
 } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
+import { isIP } from 'node:net'
 import { delimiter, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -1743,6 +1744,16 @@ export function zapTargetHealthPassed(result) {
     .filter((line) => /^RAGAM_DAST_HTTP_STATUS=\d{3}$/.test(line))
   return markers.length === 1 && markers[0] === 'RAGAM_DAST_HTTP_STATUS=200'
 }
+export function zapTargetIp(result) {
+  if (!zapTargetHealthPassed(result)) return null
+  const matches = String(result?.stdout ?? '').split(/\\r?\\n/)
+    .map((line) => line.trim())
+    .map((line) => /^RAGAM_DAST_TARGET_IP=([0-9.]+)$/.exec(line))
+    .filter(Boolean)
+  if (matches.length !== 1) return null
+  return isIP(matches[0][1]) === 4 ? matches[0][1] : null
+}
+
 export function zapDnsHosts(result, zapLog = '') {
   const detail = [result?.stderr ?? '', result?.stdout ?? '', zapLog].join('\n').toLowerCase()
   const patterns = [
@@ -1817,16 +1828,18 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zap
       }
     }
 
-    const targetProbeCode = "import urllib.request; r=urllib.request.urlopen('http://edge:8080/healthz', timeout=8); print('RAGAM_DAST_HTTP_STATUS=' + str(r.status), flush=True); r.close()"
+    const targetProbeCode = "import urllib.request,socket; r=urllib.request.urlopen('http://edge:8080/healthz', timeout=8); print('RAGAM_DAST_HTTP_STATUS=' + str(r.status), flush=True); print('RAGAM_DAST_TARGET_IP=' + socket.gethostbyname('edge'), flush=True); r.close()"
     const targetProbe = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'python3', '-c', targetProbeCode], {
       env, timeout: 20_000, maxBuffer: 2 * 1024 * 1024,
     })
-    const targetProbePassed = zapTargetHealthPassed(targetProbe)
+    const targetIp = zapTargetIp(targetProbe)
+    const targetProbePassed = targetIp !== null
     const targetProbeRecord = {
       name: 'zap-container-target-health',
       executed: true,
       exitCode: targetProbe.exitCode,
       httpStatus: targetProbePassed ? 200 : null,
+      targetIp,
       failureClass: targetProbePassed ? null : classifyZapFailure(targetProbe),
       reason: targetProbePassed ? 'The exact ZAP container can reach the isolated target health endpoint.' : 'The exact ZAP container could not verify the isolated target health endpoint; raw process output was withheld.',
     }
@@ -1844,13 +1857,13 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zap
       {
         name: 'web-full-active',
         stem: 'zap-web',
-        args: ['zap-full-scan.py', '-I', '-t', 'http://edge:8080', '-m', '5', '-T', '20', '-r', '/zap/wrk/out/zap-web.html', '-J', '/zap/wrk/out/zap-web.json'],
+        args: ['zap-full-scan.py', '-I', '-t', `http://${targetIp}:8080`, '-m', '5', '-T', '20', '-r', '/zap/wrk/out/zap-web.html', '-J', '/zap/wrk/out/zap-web.json'],
         timeout: 1_500_000,
       },
       {
         name: 'api-active',
         stem: 'zap-api',
-        args: ['zap-api-scan.py', '-I', '-t', '/zap/wrk/openapi.yaml', '-f', 'openapi', '-T', '20', '-z', '-config replacer.full_list(0).description=Ragam-local-mutation-marker -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=x-aetheris-request -config replacer.full_list(0).replacement=1', '-r', '/zap/wrk/out/zap-api.html', '-J', '/zap/wrk/out/zap-api.json'],
+        args: ['zap-api-scan.py', '-I', '-t', '/zap/wrk/openapi.yaml', '-f', 'openapi', '-O', `http://${targetIp}:8080`, '-T', '20', '-z', '-config replacer.full_list(0).description=Ragam-local-mutation-marker -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=x-aetheris-request -config replacer.full_list(0).replacement=1', '-r', '/zap/wrk/out/zap-api.html', '-J', '/zap/wrk/out/zap-api.json'],
         timeout: 1_500_000,
       },
     ]
