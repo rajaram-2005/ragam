@@ -1520,7 +1520,7 @@ async function runGitleaks({ context, reportsDir, runDir, sourceRoot }) {
       const normalized = normalizeGitleaksJson(raw, { basePath: item.base })
       const reviewed = applyGitleaksReviews(normalized, reviewCatalog)
       findings.push(...reviewed.map((finding) => ({ ...finding, scan: item.name })))
-      const jsonPath = writeJson(join(reportsDir, item.output), normalized)
+      const jsonPath = writeJson(join(reportsDir, item.output), reviewed)
       const jsonValid = validateJsonReport(jsonPath, (value) => Array.isArray(value) && value.every((finding) => !Object.hasOwn(finding, 'Secret') && !Object.hasOwn(finding, 'Match')))
       if (jsonValid) addReport(reports, jsonPath, 'json', true)
       else allReportsValid = false
