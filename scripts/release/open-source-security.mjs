@@ -1743,6 +1743,28 @@ export function zapTargetHealthPassed(result) {
     .filter((line) => /^RAGAM_DAST_HTTP_STATUS=\d{3}$/.test(line))
   return markers.length === 1 && markers[0] === 'RAGAM_DAST_HTTP_STATUS=200'
 }
+export function zapDnsHosts(result, zapLog = '') {
+  const detail = `${result?.stderr ?? ''}\\n${result?.stdout ?? ''}\\n${zapLog}`.toLowerCase()
+  const patterns = [
+    /unknownhostexception[:\\s]+([a-z0-9.-]+)/g,
+    /unknown host[:\\s]+([a-z0-9.-]+)/g,
+    /failed to resolve[:\\s]+([a-z0-9.-]+)/g,
+    /could not resolve[:\\s]+([a-z0-9.-]+)/g,
+    /name or service not known[:\\s]+([a-z0-9.-]+)/g,
+    /getaddrinfo enotfound[:\\s]+([a-z0-9.-]+)/g,
+  ]
+  const found = new Set()
+  for (const pattern of patterns) {
+    for (const match of detail.matchAll(pattern)) {
+      const host = String(match[1] ?? '').replace(/\\.$/, '')
+      if (host.length <= 253 && /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host)
+          && !host.includes('..')) found.add(host)
+      if (found.size >= 5) return [...found]
+    }
+  }
+  return [...found]
+}
+
 export function classifyZapFailure(result, zapLog = '') {
   const detail = `${result?.stderr ?? ''}\\n${result?.stdout ?? ''}\\n${zapLog}`.toLowerCase()
   if (/permission denied|read-only file system|operation not permitted|access denied/.test(detail)) return 'filesystem_permission'
@@ -1850,7 +1872,7 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zap
       const nativeHtmlValid = nativeReportsExist && validateNativeZAPHtml(rawHtml)
       if (!nativeReportsExist || !nativeHtmlValid) {
         complete = false
-        runs.push({ name: spec.name, executed: true, startedAt, exitCode: result.exitCode, signal: result.signal, timeout: result.errorCode === 'ETIMEDOUT', failureClass: classifyZapFailure(result, zapLog), zapLogAvailable: Boolean(zapLog), nativeJsonProduced: existsSync(rawJson), nativeHtmlProduced: existsSync(rawHtml), nativeHtmlValidated: nativeHtmlValid, reason: 'ZAP did not produce both a valid native JSON and HTML report; raw scanner output was withheld.' })
+        runs.push({ name: spec.name, executed: true, startedAt, exitCode: result.exitCode, signal: result.signal, timeout: result.errorCode === 'ETIMEDOUT', failureClass: classifyZapFailure(result, zapLog), dnsHosts: zapDnsHosts(result, zapLog), zapLogAvailable: Boolean(zapLog), nativeJsonProduced: existsSync(rawJson), nativeHtmlProduced: existsSync(rawHtml), nativeHtmlValidated: nativeHtmlValid, reason: 'ZAP did not produce both a valid native JSON and HTML report; raw scanner output was withheld.' })
         continue
       }
       let normalized
