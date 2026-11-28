@@ -98,9 +98,9 @@ jobs:
           status=$?
           tail -n 10 /tmp/core.tap
           if [ "$status" -ne 0 ]; then
-            grep -E '^not ok ' /tmp/core.tap | head -n 5 |
+            grep -E '^not ok ' /tmp/core.tap | head -n 10 |
               while IFS= read -r line; do echo "::error::$line"; done
-            awk '/^not ok /{remaining=25} remaining>0{print; remaining--}' /tmp/core.tap | head -n 100 |
+            awk '/^not ok /{remaining=25} remaining>0{print; remaining--}' /tmp/core.tap | head -n 250 |
               while IFS= read -r line; do echo "::error::$(printf '%s' "$line" | cut -c1-300)"; done
           fi
           exit "$status"
@@ -417,7 +417,7 @@ jobs:
           status=$?
           tail -n 10 /tmp/core.tap
           if [ "$status" -ne 0 ]; then
-            grep -E '^not ok ' /tmp/core.tap | head -n 5 |
+            grep -E '^not ok ' /tmp/core.tap | head -n 10 |
               while IFS= read -r line; do echo "::error::$line"; done
             exit "$status"
           fi
