@@ -29,6 +29,7 @@ import { authenticationManifest, validateAuthenticationManifests } from '../prov
 import { ProviderAuthorization } from './provider-authorization.mjs'
 import { OAuthGrantStore } from './oauth-grants.mjs'
 import { GenericProviderOAuth } from './generic-provider-oauth.mjs'
+import { providerOAuthCatalog } from '../providers/provider-oauth-adapters.mjs'
 import { connectionHealth, normaliseConnectionCheck, errorCategory } from './provider-verification.mjs'
 import { normaliseCredential, wireFor } from '../providers/wires/index.mjs'
 import { KLYVARON_TIERS, KLYVARON_NOTE } from './klyvaron.mjs'
@@ -1314,6 +1315,13 @@ export class OnlineApp {
         }
         // The installation owner controls its gateway connection.
         const requireOwner = () => { if (session.role !== ROLES.OWNER) throw failure('owner_required', 'Only the owner account of this installation can change its gateway connection.', 403) }
+        if (req.method === 'GET' && path === '/api/provider-auth/catalog') {
+          requireOwner()
+          return sendJson(res, 200, {
+            providers: this.genericProviderOAuth?.catalog() ?? providerOAuthCatalog([]),
+            enabled: Boolean(this.genericProviderOAuth?.enabled),
+          })
+        }
         // One route per connection, so the connection a request means is in the URL and never
         // guessed from the body. The two built-in local runtimes keep their literal paths; any other catalogue
         // provider or named custom endpoint uses the same shape under its own id.
