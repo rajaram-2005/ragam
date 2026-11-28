@@ -24,7 +24,8 @@ export default function ProviderIdentityConnections({ owner = false, onChanged }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
-  const [cloud, setCloud] = useState({ google: null, entra: null })
+  const [cloud, setCloud] = useState({ google: null, entra: null, aws: null })
+  const [awsProfileName, setAwsProfileName] = useState('default')
   const [github, setGithub] = useState(null)
   const [installationId, setInstallationId] = useState('')
 
@@ -88,6 +89,12 @@ export default function ProviderIdentityConnections({ owner = false, onChanged }
     return result
   }, (result) => `Google ADC source verified: ${result.source}. Qualification: ${result.qualification}; no token was returned.`)
 
+  const checkAws = () => run(async () => {
+    const result = await api.awsIdentityCenterProbe(awsProfileName)
+    setCloud((previous) => ({ ...previous, aws: result }))
+    return result
+  }, (result) => `AWS IAM Identity Center profile ${result.profileName} supplied a temporary credential through the Core-host AWS CLI. Expires ${stamp(result.expiresAt)}; no key or session token was returned.`)
+
   const checkEntra = () => run(async () => {
     const result = await api.entraAzureCliProbe()
     setCloud((previous) => ({ ...previous, entra: result }))
@@ -148,6 +155,13 @@ export default function ProviderIdentityConnections({ owner = false, onChanged }
       })}
     </>}
     <div className="connection-cloud-identity">
+      <div className="connection-aws-identity">
+        <strong>AWS IAM Identity Center (Amazon Bedrock)</strong>
+        <p className="small">Core checks an already configured AWS CLI SSO profile and obtains temporary role credentials through the AWS CLI. Configure with aws configure sso and authenticate with aws sso login on the Core host. The AWS CLI owns its local SSO cache; no credentials are returned to this browser.</p>
+        <Field label="AWS CLI SSO profile name"><input className="input" value={awsProfileName} onChange={(event) => setAwsProfileName(event.target.value)} maxLength={64} pattern="[A-Za-z0-9][A-Za-z0-9_.-]{0,63}" disabled={busy} /></Field>
+        <Button busy={busy} disabled={busy || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(awsProfileName)} onClick={checkAws}>Check AWS SSO profile</Button>
+        {cloud.aws ? <p className="small">AWS SSO checked {stamp(cloud.aws.checkedAt)} · {cloud.aws.qualification} · expires {stamp(cloud.aws.expiresAt)}; key material returned: no.</p> : null}
+      </div>
       <strong>Core-host cloud identity sources</strong>
       <p className="small">These checks prove that a CLI credential source can issue a token. The relevant Vertex AI or Azure OpenAI connection must still be configured and tested separately. CLI identities are not shipped in the stock Compose image.</p>
       <div className="row">
