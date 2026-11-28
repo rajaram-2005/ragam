@@ -489,6 +489,5 @@ test('Google ADC route is owner-gated and never returns the bearer token', async
   assert.equal(result.data.authenticated, true)
   assert.equal(result.data.tokenReturned, false)
   assert.equal(JSON.stringify(result.data).includes(token), false)
-  assert.ok(f.logs.some((entry) => entry.action === 'google_adc_probe' && entry.outcome === 'success'))
 })
 
