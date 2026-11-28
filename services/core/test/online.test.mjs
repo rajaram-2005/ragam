@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
+import { generateKeyPairSync, sign } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -29,7 +30,7 @@ async function fixture(t, options = {}) {
     return res.end(JSON.stringify({ model: body.model, choices: [{ message: { content: `Synthetic fixture ${body.model}` } }] }))
   })
   f.gatewayUrl = await listen(gateway)
-  const create = () => new OnlineApp({ dataDir: dir, trustedOrigins: options.trustedOrigins ?? [f.gatewayUrl], timeoutMs: options.timeoutMs ?? 2000 })
+  const create = () => new OnlineApp({ dataDir: dir, trustedOrigins: options.trustedOrigins ?? [f.gatewayUrl], timeoutMs: options.timeoutMs ?? 2000, ...(options.providerAuthFetch ? { providerAuthFetch: options.providerAuthFetch } : {}), ...(options.providerAuthResolveHost ? { providerAuthResolveHost: options.providerAuthResolveHost } : {}) })
   f.app = create(); const server = f.app.server(); f.url = await listen(server)
   f.request = async (method, path, body, opts = {}) => {
     const response = await fetch(f.url + path, { method, headers: { cookie: opts.cookie ?? f.cookie ?? '', ...(body ? { 'content-type': 'application/json', 'x-aetheris-request': '1' } : {}), ...opts.headers }, ...(body ? { body: JSON.stringify(body) } : {}) })
@@ -611,6 +612,125 @@ test('OAuth credentials are encrypted, scope-bound, refreshable and removable pe
   assert.equal(reopened.removeOAuthCredential('openai-personal'), true)
   assert.throws(() => reopened.oauthCredentials('openai-personal'), (error) => error.code === 'oauth_not_configured')
   assert.equal(reopened.removeOAuthCredential('openai-personal'), false)
+})
+
+test('provider OAuth start, callback, encrypted account storage, auth probe and vendor revocation are connected end to end', async (t) => {
+  const oldEnv = {}
+  const envKeys = [
+    'AETHERIS_PUBLIC_URL',
+    'AETHERIS_OAUTH_FIREFLY_ISSUER',
+    'AETHERIS_OAUTH_FIREFLY_CLIENT_ID',
+    'AETHERIS_OAUTH_FIREFLY_CLIENT_SECRET',
+    'AETHERIS_OAUTH_FIREFLY_AUDIENCE',
+    'AETHERIS_OAUTH_FIREFLY_SCOPES',
+    'AETHERIS_OAUTH_FIREFLY_API_BASE_URL',
+    'AETHERIS_OAUTH_FIREFLY_TRUSTED_ISSUER_HOSTS',
+    'AETHERIS_OAUTH_FIREFLY_TRUSTED_ENDPOINT_HOSTS',
+  ]
+  for (const key of envKeys) oldEnv[key] = process.env[key]
+  t.after(() => {
+    for (const key of envKeys) {
+      if (oldEnv[key] === undefined) delete process.env[key]
+      else process.env[key] = oldEnv[key]
+    }
+  })
+  process.env.AETHERIS_PUBLIC_URL = 'https://aetheris.example.test'
+  process.env.AETHERIS_OAUTH_FIREFLY_ISSUER = 'https://accounts.google.com'
+  process.env.AETHERIS_OAUTH_FIREFLY_CLIENT_ID = 'client-id'
+  process.env.AETHERIS_OAUTH_FIREFLY_CLIENT_SECRET = 'synthetic-oauth-client-secret'
+  process.env.AETHERIS_OAUTH_FIREFLY_AUDIENCE = 'https://firefly-api.adobe.io'
+  process.env.AETHERIS_OAUTH_FIREFLY_SCOPES = 'openid profile email'
+  process.env.AETHERIS_OAUTH_FIREFLY_API_BASE_URL = 'https://firefly-api.adobe.io'
+  process.env.AETHERIS_OAUTH_FIREFLY_TRUSTED_ISSUER_HOSTS = 'accounts.google.com'
+  process.env.AETHERIS_OAUTH_FIREFLY_TRUSTED_ENDPOINT_HOSTS = 'accounts.google.com oauth2.googleapis.com www.googleapis.com openidconnect.googleapis.com'
+
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'provider-fixture-key', use: 'sig', alg: 'RS256' }
+  const metadata = {
+    issuer: 'https://accounts.google.com',
+    authorization_endpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
+    token_endpoint: 'https://oauth2.googleapis.com/token',
+    jwks_uri: 'https://www.googleapis.com/oauth2/v3/certs',
+    userinfo_endpoint: 'https://openidconnect.googleapis.com/v1/userinfo',
+    revocation_endpoint: 'https://oauth2.googleapis.com/revoke',
+    token_endpoint_auth_methods_supported: ['client_secret_post'],
+    code_challenge_methods_supported: ['S256'],
+  }
+  let fetchCalls = []
+  let started = null
+  const providerAuthFetch = async (url, options = {}) => {
+    const target = String(url)
+    fetchCalls.push({ url: target, method: options.method ?? 'GET', body: options.body })
+    if (target.endsWith('/.well-known/openid-configuration')) return { ok: true, status: 200, json: async () => metadata }
+    if (target.endsWith('/oauth2/v3/certs')) return { ok: true, status: 200, json: async () => ({ keys: [jwk] }) }
+    if (target.endsWith('/token') && options.method === 'POST') {
+      const form = new URLSearchParams(options.body)
+      assert.ok(form.get('code_verifier'))
+      assert.equal(form.get('client_secret'), 'synthetic-oauth-client-secret')
+      const authorizationUrl = new URL(started.data.authorizationUrl)
+      const now = Math.floor(Date.now() / 1000)
+      const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'provider-fixture-key' })).toString('base64url')
+      const claims = Buffer.from(JSON.stringify({
+        iss: metadata.issuer, aud: 'client-id', sub: 'provider-subject-firefly',
+        exp: now + 3600, iat: now, nonce: authorizationUrl.searchParams.get('nonce'),
+        email: 'provider-user@example.test', name: 'Firefly Personal',
+      })).toString('base64url')
+      const input = header + '.' + claims
+      const idToken = input + '.' + sign('RSA-SHA256', Buffer.from(input), privateKey).toString('base64url')
+      return { ok: true, status: 200, json: async () => ({
+        access_token: 'synthetic-firefly-access-token',
+        refresh_token: 'synthetic-firefly-refresh-token',
+        id_token: idToken,
+        token_type: 'Bearer',
+        expires_in: 3600,
+        scope: 'openid profile email',
+      }) }
+    }
+    if (target.endsWith('/userinfo') && options.method === 'GET') return { ok: true, status: 200, json: async () => ({ sub: 'provider-subject-firefly' }) }
+    if (target.endsWith('/revoke') && options.method === 'POST') return { ok: true, status: 200, json: async () => ({}) }
+    throw new Error('Unexpected auth fixture request: ' + target)
+  }
+  const f = await fixture(t, {
+    providerAuthFetch,
+    providerAuthResolveHost: async () => [{ address: '142.250.72.14', family: 4 }],
+  })
+  await f.login()
+
+  started = await f.request('POST', '/api/providers/firefly/oauth/start', {
+    accountId: 'personal',
+    label: 'Personal',
+  })
+  assert.equal(started.status, 201, JSON.stringify(started.data))
+  const authUrl = new URL(started.data.authorizationUrl)
+  assert.equal(authUrl.searchParams.get('code_challenge_method'), 'S256')
+  assert.equal(started.data.connectionId, 'firefly-personal')
+
+  const callback = await f.request('GET', '/api/provider-auth/callback?code=synthetic-auth-code&state=' + encodeURIComponent(authUrl.searchParams.get('state')))
+  assert.equal(callback.status, 200, JSON.stringify(callback.data))
+  assert.equal(callback.data.connected, true)
+  assert.equal(callback.data.connectionId, 'firefly-personal')
+  const privateAuth = f.app.store.oauthCredentials('firefly-personal')
+  assert.equal(privateAuth.accessToken, 'synthetic-firefly-access-token')
+  assert.equal(privateAuth.refreshToken, 'synthetic-firefly-refresh-token')
+  assert.equal(privateAuth.clientSecret, 'synthetic-oauth-client-secret')
+  assert.equal(f.app.store.config('firefly-personal').apiKey, 'synthetic-firefly-access-token')
+
+  const exposed = JSON.stringify((await f.request('GET', '/api/providers')).data)
+  for (const secret of ['synthetic-firefly-access-token', 'synthetic-firefly-refresh-token', 'synthetic-oauth-client-secret']) {
+    assert.equal(exposed.includes(secret), false)
+  }
+
+  const probe = await f.request('POST', '/api/providers/firefly-personal/auth/test', {})
+  assert.equal(probe.status, 200, JSON.stringify(probe.data))
+  assert.equal(probe.data.inferenceExecuted, false)
+  assert.equal(probe.data.qualified, true)
+  assert.ok(probe.data.results.some((item) => item.probe === 'userinfo' && item.authenticated))
+
+  const removed = await f.request('DELETE', '/api/providers/firefly-personal', {})
+  assert.equal(removed.status, 200, JSON.stringify(removed.data))
+  assert.deepEqual(removed.data.revocation, { supported: true, revoked: true })
+  assert.equal(f.app.store.connections.some((connection) => connection.id === 'firefly-personal'), false)
+  assert.ok(fetchCalls.some((call) => call.url.endsWith('/revoke') && call.method === 'POST'))
 })
 
 test('ComfyUI is an optional keyless catalogue connection while unknown ids still refuse', async (t) => {
