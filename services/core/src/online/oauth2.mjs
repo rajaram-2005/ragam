@@ -385,6 +385,7 @@ export function validateOIDCDiscovery(document, { issuer, allowedOrigins }) {
     invalid('oidc_unsupported_response_type', 'OIDC provider does not advertise the authorization code flow.', 502)
   }
   const revocationEndpoint = document.revocation_endpoint ? httpsUrl(document.revocation_endpoint, 'Discovered revocation endpoint', allowedOrigins).href : null
+  const userinfoEndpoint = document.userinfo_endpoint ? httpsUrl(document.userinfo_endpoint, 'Discovered user-info endpoint', allowedOrigins).href : null
   const offeredAlgorithms = document.id_token_signing_alg_values_supported ?? ['RS256']
   if (!Array.isArray(offeredAlgorithms)) invalid('oidc_invalid_discovery', 'OIDC signing-algorithm metadata is invalid.', 502)
   const idTokenSigningAlgorithms = offeredAlgorithms.filter((alg) => SIGNING_ALGORITHMS.has(alg))
@@ -395,6 +396,7 @@ export function validateOIDCDiscovery(document, { issuer, allowedOrigins }) {
     tokenEndpoint: document.token_endpoint,
     jwksUri: document.jwks_uri,
     revocationEndpoint,
+    userinfoEndpoint,
     idTokenSigningAlgorithms: Object.freeze(idTokenSigningAlgorithms),
   })
 }
