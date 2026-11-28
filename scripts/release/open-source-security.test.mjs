@@ -135,7 +135,8 @@ test('ZAP version preflight uses inline mode and accepts only bounded exit codes
 test('ZAP failure diagnostics expose only allowlisted classes, never scanner output', () => {
   assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'Permission denied: /private/path/with/token=secret' }), 'filesystem_permission')
   assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'usage: scanner.py --target URL' }), 'command_line_rejected')
-  assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'Connection refused for http://edge:8080' }), 'target_connectivity')
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'Connection refused for http://edge:8080' }), 'connection_refused')
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'Connection refused for localhost:8090' }), 'zap_daemon_connectivity')
   assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'Traceback: ModuleNotFoundError' }), 'python_runtime')
   assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'unmapped failure token=secret' }), 'unclassified_nonzero_exit')
   assert.equal(classifyZapFailure({ exitCode: 3, stderr: '', stdout: '' }, 'ERROR: Permission denied while opening a local ZAP file'), 'filesystem_permission')
