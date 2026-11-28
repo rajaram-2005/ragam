@@ -96,6 +96,8 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
     googleADCOptions: { binary: env.AETHERIS_GCLOUD_BIN?.trim() || 'gcloud' },
     entraInferenceEnabled: env.AETHERIS_ENTRA_INFERENCE_ENABLED === 'true',
     entraAzureCLIOptions: { binary: env.AETHERIS_AZURE_CLI_BIN?.trim() || 'az' },
+    awsIdentityCenterEnabled: env.AETHERIS_AWS_IAM_IDENTITY_CENTER_ENABLED === 'true',
+    awsIdentityCenterOptions: { binary: env.AETHERIS_AWS_CLI_BIN?.trim() || 'aws' },
     cloudflareAccess: {
       teamDomain: env.AETHERIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN?.trim() || null,
       audience: env.AETHERIS_CLOUDFLARE_ACCESS_AUD?.trim() || null,
