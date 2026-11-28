@@ -376,6 +376,7 @@ test('OIDC ID tokens verify RS256 signature, issuer, audience, time bounds and n
   })
   assert.equal(result.subject, 'subject-123')
   assert.equal(result.expiresAt, claims.exp * 1000)
+  assert.throws(() => validateOIDCIDToken(token, { issuer: claims.iss, clientId: 'client-123', nonce: claims.nonce, jwks: { keys: [{ ...jwk, kid: 'test-key' }] }, algorithms: ['ES256'], now }), { code: 'oidc_unsupported_algorithm' })
   assert.throws(() => validateOIDCIDToken(token, { issuer: 'https://wrong.example', clientId: 'client-123', nonce: claims.nonce, jwks: { keys: [{ ...jwk, kid: 'test-key' }] }, now }), { code: 'oidc_invalid_claims' })
   assert.throws(() => validateOIDCIDToken(token, { issuer: claims.iss, clientId: 'wrong-client', nonce: claims.nonce, jwks: { keys: [{ ...jwk, kid: 'test-key' }] }, now }), { code: 'oidc_invalid_audience' })
   assert.throws(() => validateOIDCIDToken(token, { issuer: claims.iss, clientId: 'client-123', nonce: 'other-nonce', jwks: { keys: [{ ...jwk, kid: 'test-key' }] }, now }), { code: 'oidc_nonce_mismatch' })
