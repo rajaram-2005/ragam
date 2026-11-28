@@ -30,7 +30,7 @@ async function fixture(t, options = {}) {
     return res.end(JSON.stringify({ model: body.model, choices: [{ message: { content: `Synthetic fixture ${body.model}` } }] }))
   })
   f.gatewayUrl = await listen(gateway)
-  const create = () => new OnlineApp({ dataDir: dir, trustedOrigins: options.trustedOrigins ?? [f.gatewayUrl], timeoutMs: options.timeoutMs ?? 2000, ...(options.providerAuthFetch ? { providerAuthFetch: options.providerAuthFetch } : {}), ...(options.providerAuthResolveHost ? { providerAuthResolveHost: options.providerAuthResolveHost } : {}) })
+  const create = () => new OnlineApp({ dataDir: dir, trustedOrigins: options.trustedOrigins ?? [f.gatewayUrl], timeoutMs: options.timeoutMs ?? 2000, ...(options.providerAuthFetch ? { providerAuthFetch: options.providerAuthFetch } : {}), ...(options.providerAuthResolveHost ? { providerAuthResolveHost: options.providerAuthResolveHost } : {}), ...(options.providerAuthRunCommand ? { providerAuthRunCommand: options.providerAuthRunCommand } : {}) })
   f.app = create(); const server = f.app.server(); f.url = await listen(server)
   f.request = async (method, path, body, opts = {}) => {
     const response = await fetch(f.url + path, { method, headers: { cookie: opts.cookie ?? f.cookie ?? '', ...(body ? { 'content-type': 'application/json', 'x-aetheris-request': '1' } : {}), ...opts.headers }, ...(body ? { body: JSON.stringify(body) } : {}) })
