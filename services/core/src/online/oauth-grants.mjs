@@ -202,7 +202,7 @@ export class OAuthTokenManager {
     const config = this.providers[grant.providerId]
     if (!config || config.providerId !== grant.providerId) invalid('oauth_provider_not_configured', 'OAuth client configuration does not match this grant.', 409)
     const request = createOAuthRefreshRequest(config, current.refreshToken)
-    const response = validateOAuthTokenResponse(await this.request(request))
+    const response = validateOAuthTokenResponse(await this.request(config, request))
     const scopes = response.scopes ?? grant.scopes
     if (scopes.some((scope) => !grant.scopes.includes(scope))) invalid('oauth_scope_escalation', 'Provider attempted to expand OAuth scopes during refresh.', 502)
     const next = {
