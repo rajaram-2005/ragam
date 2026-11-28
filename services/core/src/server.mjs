@@ -20,6 +20,17 @@ export function parseTrustedWebOrigins(value = '') {
   }))]
 }
 
+export function parseOAuthProviderClients(value = '') {
+  if (!String(value).trim()) return {}
+  let parsed
+  try { parsed = JSON.parse(String(value)) }
+  catch { throw new Error('AETHERIS_OAUTH_PROVIDERS must be a valid JSON object.') }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('AETHERIS_OAUTH_PROVIDERS must be a JSON object keyed by provider ID.')
+  }
+  return parsed
+}
+
 export async function main({ env = process.env, stdout = console.log } = {}) {
   const log = (record) => stdout(JSON.stringify({ timestamp: new Date().toISOString(), ...record }))
   let trustedWebOrigins
@@ -27,6 +38,13 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
     trustedWebOrigins = parseTrustedWebOrigins(env.AETHERIS_TRUSTED_WEB_ORIGINS || '')
   } catch (error) {
     log({ event: 'configuration_invalid', variable: 'AETHERIS_TRUSTED_WEB_ORIGINS', errorCode: 'invalid_trusted_web_origin' })
+    throw error
+  }
+  let providerOAuthClients
+  try {
+    providerOAuthClients = parseOAuthProviderClients(env.AETHERIS_OAUTH_PROVIDERS || '')
+  } catch (error) {
+    log({ event: 'configuration_invalid', variable: 'AETHERIS_OAUTH_PROVIDERS', errorCode: 'invalid_oauth_provider_configuration' })
     throw error
   }
 
@@ -39,6 +57,7 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
   const config = {
     localSingleUser,
     providerPublicOrigin: env.AETHERIS_PROVIDER_PUBLIC_ORIGIN?.trim() || null,
+    providerOAuthClients,
     dataDir: env.AETHERIS_ONLINE_DATA_DIR || resolve('.aetheris-data/online'),
     // Provider destinations are a separate allowlist from browser origins.
     trustedOrigins: (env.AETHERIS_TRUSTED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean),
