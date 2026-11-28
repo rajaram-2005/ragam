@@ -1392,7 +1392,7 @@ export class OnlineApp {
           this.ledger.record({ category: 'provider', action: 'github_app_probe', outcome: 'success', subject: session.accountId, detail: { installationId, repositoryCount: result.repositoryCount } })
           return sendJson(res, 200, result)
         }
-        const githubAppRevoke = new RegExp('^/api/provider-auth/github-app/installations/([1-9][0-9]{0,19})/revoke-tokens
+        const githubAppRevoke = new RegExp('^/api/provider-auth/github-app/installations/([1-9][0-9]{0,19})/revoke-tokens$').exec(path)
         if (req.method === 'POST' && githubAppRevoke) {
           requireOwner()
           if (!this.githubAppAuth) throw failure('github_app_not_configured', 'Configure a GitHub App ID, private key and allowlisted installation IDs on the Core server.', 409)
