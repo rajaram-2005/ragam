@@ -280,9 +280,9 @@ test('AWS IAM Identity Center rejects non-SSO profiles, long-lived keys and expi
   }
   const nonSso = new AWSIdentityCenterAdapter({ run: async () => ({ stdout: '' }) })
   await assert.rejects(nonSso.getCredentials('default'), { code: 'aws_sso_profile_required' })
-  const longLived = new AWSIdentityCenterAdapter({ run: async (_bin, args) => args[1] === 'get' ? { stdout: 'session-name' } : { stdout: JSON.stringify({ ...base, SessionToken: undefined, Expiration: undefined }) } })
+  const longLived = new AWSIdentityCenterAdapter({ run: async (_bin, args) => args[1] === 'get' && args[2] === 'sso_session' ? { stdout: 'session-name' } : args[1] === 'get' && args[2] === 'sso_account_id' ? { stdout: '123456789012' } : args[1] === 'get' && args[2] === 'sso_role_name' ? { stdout: 'ReadOnly' } : { stdout: JSON.stringify({ ...base, SessionToken: undefined, Expiration: undefined }) } })
   await assert.rejects(longLived.getCredentials('default'), { code: 'aws_sso_temporary_credentials_required' })
-  const expired = new AWSIdentityCenterAdapter({ now: () => Date.now(), run: async (_bin, args) => args[1] === 'get' ? { stdout: 'session-name' } : { stdout: JSON.stringify({ ...base, Expiration: new Date(Date.now() - 1000).toISOString() }) } })
+  const expired = new AWSIdentityCenterAdapter({ now: () => Date.now(), run: async (_bin, args) => args[1] === 'get' && args[2] === 'sso_session' ? { stdout: 'session-name' } : args[1] === 'get' && args[2] === 'sso_account_id' ? { stdout: '123456789012' } : args[1] === 'get' && args[2] === 'sso_role_name' ? { stdout: 'ReadOnly' } : { stdout: JSON.stringify({ ...base, Expiration: new Date(Date.now() - 1000).toISOString() }) } })
   await assert.rejects(expired.getCredentials('default'), { code: 'aws_sso_credential_expired' })
 })
 
@@ -323,9 +323,11 @@ test('AWS IAM Identity Center profile probe is owner-authenticated and returns n
   const f = await apiFixture(t)
   f.app.awsIdentityCenterEnabled = true
   f.app.awsIdentityCenter = new AWSIdentityCenterAdapter({
-    run: async (_binary, args) => args[1] === 'get'
+    run: async (_binary, args) => args[1] === 'get' && args[2] === 'sso_session'
       ? { stdout: 'ragam-sso' }
-      : { stdout: JSON.stringify({ Version: 1, AccessKeyId: 'ASIA' + 'A'.repeat(16), SecretAccessKey: 'b'.repeat(40), SessionToken: 'c'.repeat(160), Expiration: new Date(Date.now() + 3600_000).toISOString() }) },
+      : args[1] === 'get' && args[2] === 'sso_account_id' ? { stdout: '123456789012' }
+        : args[1] === 'get' && args[2] === 'sso_role_name' ? { stdout: 'ReadOnly' }
+          : { stdout: JSON.stringify({ Version: 1, AccessKeyId: 'ASIA' + 'A'.repeat(16), SecretAccessKey: 'b'.repeat(40), SessionToken: 'c'.repeat(160), Expiration: new Date(Date.now() + 3600_000).toISOString() }) },
   })
   const result = await f.request('POST', '/api/provider-auth/aws/identity-center', { profileName: 'ragam-prod' })
   assert.equal(result.status, 200)
