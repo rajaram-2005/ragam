@@ -1132,7 +1132,7 @@ function validGitleaksReview(entry) {
     && entry.scan === 'git-history'
     && entry.fingerprint === (String(entry.commit) + ':' + entry.file + ':' + entry.ruleId + ':' + String(entry.startLine))
     && dispositions.has(entry.disposition)
-    && typeof entry.reviewedAt === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(entry.reviewedAt)
+    && typeof entry.reviewedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.reviewedAt)
     && Number.isFinite(Date.parse(entry.reviewedAt + 'T00:00:00.000Z'))
     && new Date(Date.parse(entry.reviewedAt + 'T00:00:00.000Z')).toISOString().slice(0, 10) === entry.reviewedAt
     && Date.parse(entry.reviewedAt + 'T00:00:00.000Z') <= Date.now()
