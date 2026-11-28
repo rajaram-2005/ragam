@@ -535,5 +535,15 @@ export function validateOIDCIDToken(token, { issuer, clientId, nonce, jwks, algo
   if (claims.nbf !== undefined && (!Number.isSafeInteger(claims.nbf) || claims.nbf > current + CLOCK_SKEW_SECONDS)) invalid('oidc_invalid_claims', 'OIDC ID token is not yet valid.', 502)
   if (typeof nonce !== 'string' || typeof claims.nonce !== 'string' || nonce.length !== claims.nonce.length
       || !timingSafeEqual(Buffer.from(nonce), Buffer.from(claims.nonce))) invalid('oidc_nonce_mismatch', 'OIDC ID token nonce validation failed.', 502)
-  return Object.freeze({ issuer: claims.iss, subject: claims.sub, audience: Object.freeze(audiences), expiresAt: expiry * 1000, issuedAt: issued * 1000 })
+  return Object.freeze({
+    issuer: claims.iss,
+    subject: claims.sub,
+    audience: Object.freeze(audiences),
+    expiresAt: expiry * 1000,
+    issuedAt: issued * 1000,
+    tenantId: typeof claims.tid === 'string' ? claims.tid : null,
+    objectId: typeof claims.oid === 'string' ? claims.oid : null,
+    preferredUsername: typeof claims.preferred_username === 'string' ? claims.preferred_username : null,
+    email: typeof claims.email === 'string' ? claims.email : null,
+  })
 }
