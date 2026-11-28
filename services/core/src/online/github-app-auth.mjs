@@ -7,7 +7,7 @@ const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
 
 function reject(code, message, status = 400) { throw failure(code, message, status) }
 function boundedSecret(value, label, maximum = 8192) {
-  if (typeof value !== 'string' || !value || value.length > maximum || /[\\x00-\\x08\\x0a-\\x1f\\x7f]/.test(value)) {
+  if (typeof value !== 'string' || !value || value.length > maximum || /[\x00-\x08\x0a-\x1f\x7f]/.test(value)) {
     reject('github_app_invalid_configuration', `${label} is missing or invalid.`)
   }
   return value
