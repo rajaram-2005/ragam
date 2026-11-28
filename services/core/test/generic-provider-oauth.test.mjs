@@ -102,7 +102,7 @@ test('generic OAuth authorization binds state to browser and owner, then stores 
   const callback = new URL(`https://ragam.example.test/api/provider-auth/github/callback?state=${state}&code=fixture-code`)
   const req = { headers: { host: 'ragam.example.test', cookie: started.cookie.split(';')[0] } }
   const completed = await f.oauth.complete('github', req, callback)
-  assert.equal(completed.location, 'https://ragam.example.test/#provider-authorization-saved')
+  assert.equal(completed.location, 'https://ragam.example.test/#provider-identity-grant-saved')
   assert.equal(completed.grant.providerId, 'github')
   assert.equal(completed.grant.hasRefreshToken, false)
   assert.equal(JSON.stringify(completed.grant).includes('provider-access'), false)
