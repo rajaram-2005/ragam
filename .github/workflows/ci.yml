@@ -295,6 +295,7 @@ jobs:
       - name: Validate Compose configuration and build images
         run: |
           docker compose -f compose.yaml config -q
+          docker compose -f compose.yaml -f compose.provider-auth.yaml config -q
           docker compose -f compose.yaml build
 
       - name: Start the self-hosted stack
