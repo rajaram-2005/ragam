@@ -10,7 +10,7 @@ const PROVIDER_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const ACCOUNT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 const SCOPE = /^[A-Za-z0-9:._/-]{1,256}$/
 const DEFAULT_ISSUER_HOSTS = Object.freeze(['accounts.google.com', 'login.microsoftonline.com', 'login.microsoft.com', 'auth.services.adobe.com'])
-const DEFAULT_ENDPOINT_HOSTS = Object.freeze(['accounts.google.com', 'oauth2.googleapis.com', 'www.googleapis.com', 'openidconnect.googleapis.com', 'login.microsoftonline.com', 'login.microsoft.com', 'auth.services.adobe.com'])
+const DEFAULT_ENDPOINT_HOSTS = Object.freeze(['accounts.google.com', 'oauth2.googleapis.com', 'www.googleapis.com', 'openidconnect.googleapis.com', 'login.microsoftonline.com', 'login.microsoft.com', 'graph.microsoft.com', 'auth.services.adobe.com'])
 const CLOCK_SKEW_MS = 5 * 60 * 1000
 const TRANSACTION_TTL_MS = 10 * 60 * 1000
 
