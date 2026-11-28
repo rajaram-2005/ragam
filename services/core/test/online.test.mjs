@@ -693,13 +693,14 @@ test('Google ADC, AWS SSO and Entra CLI credentials are acquired and stored as s
   assert.equal(originalGoogle.type, 'google_adc')
   assert.equal(f.app.store.connections.length, 3)
 
+  const commandCountBeforeRemoval = commands.length
   const removedGoogle = await f.request('DELETE', '/api/providers/vertex-work', {})
   assert.equal(removedGoogle.status, 200, JSON.stringify(removedGoogle.data))
   assert.deepEqual(removedGoogle.data.revocation, {
     supported: false, revoked: false, reason: 'managed_cli_session_not_revoked',
   })
   assert.equal(f.app.store.connections.some((connection) => connection.id === 'vertex-work'), false)
-  assert.equal(commands.length, 3, 'disconnect does not log out of a shared Core-host CLI session')
+  assert.equal(commands.length, commandCountBeforeRemoval, 'disconnect does not log out of a shared Core-host CLI session')
 })
 
 test('Azure OpenAI Entra OIDC links an account, probes identity and removes locally when vendor revocation is unavailable', async (t) => {
@@ -791,7 +792,6 @@ test('Azure OpenAI Entra OIDC links an account, probes identity and removes loca
     providerAuthResolveHost: async () => [{ address: '20.190.155.130', family: 4 }],
   })
   await f.login()
-  process.env.AETHERIS_OAUTH_AZURE_OPENAI_API_BASE_URL = f.gatewayUrl
   process.env.AETHERIS_OAUTH_AZURE_OPENAI_RESOURCE_PROBE_URL = 'https://test-resource.openai.azure.com/openai/v1/models'
   process.env.AETHERIS_OAUTH_AZURE_OPENAI_RESOURCE_HOSTS = 'test-resource.openai.azure.com'
   started = await f.request('POST', '/api/providers/azure-openai/oauth/start', { accountId: 'personal', label: 'Personal' })

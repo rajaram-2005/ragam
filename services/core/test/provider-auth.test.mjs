@@ -73,7 +73,7 @@ test('OIDC discovery requires explicit S256 PKCE support', async () => {
     () => discoverOidcMetadata(weakMetadata.issuer, {
       fetchImpl: async () => response(weakMetadata),
       resolveHost: async () => [{ address: '20.190.155.130', family: 4 }],
-      trustedIssuerHosts: ['issuer.example.test'],
+      trustedIssuerHosts: ['accounts.google.com'],
       trustedEndpointHosts: ['issuer.example.test'],
     }),
     (error) => error.code === 'oauth_pkce_unsupported',
@@ -129,6 +129,7 @@ test('OAuth authorization starts with state, nonce and S256 PKCE, binds browser 
     sessionId: 'session-token-with-enough-entropy',
     metadata,
     clientId: 'client-id',
+    baseUrl: 'https://api.openai.com/v1',
     redirectUri: 'https://aetheris.example.test/oauth/callback',
     scopes: ['models.read', 'chat.write'],
     audience: 'https://api.openai.com',
@@ -263,6 +264,7 @@ test('refresh token is rotated and cannot expand a previously granted scope set'
     tokenEndpoint: metadata.token_endpoint,
     refreshToken: 'synthetic-old-refresh-token',
     clientId: 'client-id',
+    clientSecret: 'synthetic-client-secret',
     grantedScopes: ['openid', 'models.read'],
     tokenAuthMethods: ['client_secret_post'],
     now: () => 1_800_000_000_000,
@@ -321,6 +323,7 @@ test('vendor revocation reports unsupported endpoints and performs explicit RFC 
     revocationEndpoint: metadata.revocation_endpoint,
     token: 'synthetic-refresh-token',
     clientId: 'client-id',
+    clientSecret: 'synthetic-client-secret',
     tokenAuthMethods: ['client_secret_post'],
     fetchImpl: async (_url, options) => { posted = new URLSearchParams(options.body); return response({}, 200) },
   })
