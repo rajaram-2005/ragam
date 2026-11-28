@@ -512,7 +512,12 @@ export class OnlineApp {
       counts: report.counts,
       providers: PROVIDERS.map((provider) => {
         const connection = connections.find((entry) => entry.id === provider.id) ?? null
-        return { ...describeProvider(provider.id), authentication: { ...authenticationManifest(provider), browserAuthorizationEnabled: provider.id === 'openrouter' && this.providerAuthorization.enabled }, connection, health: connectionHealth(provider, connection, { testing: this.providerChecks.has(provider.id), authorizationPending: provider.id === 'openrouter' && this.providerAuthorization.pending.size > 0 }) }
+        const authentication = authenticationManifest(provider)
+        if (authentication.cloudIdentityMode) authentication.cloudIdentityMode = {
+          ...authentication.cloudIdentityMode,
+          enabled: authentication.cloudIdentityMode.mode === 'google_adc' ? this.googleADCEnabled : this.entraInferenceEnabled,
+        }
+        return { ...describeProvider(provider.id), authentication: { ...authentication, browserAuthorizationEnabled: provider.id === 'openrouter' && this.providerAuthorization.enabled }, connection, health: connectionHealth(provider, connection, { testing: this.providerChecks.has(provider.id), authorizationPending: provider.id === 'openrouter' && this.providerAuthorization.pending.size > 0 }) }
       }),
     }
   }
