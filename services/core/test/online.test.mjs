@@ -842,6 +842,13 @@ test('Azure OpenAI Entra OIDC links an account, probes identity and removes loca
   assert.equal(liveQualification.data.inference.executed, true)
   assert.equal(liveQualification.data.inference.passed, true)
   assert.ok(f.calls.some((call) => call.path === '/openai/v1/chat/completions'))
+  const chargeableCalls = f.calls.filter((call) => call.path === '/openai/v1/chat/completions').length
+  const rateLimited = await f.request('POST', '/api/providers/azure-openai-personal/qualify', {
+    runInference: true, confirmProviderCharges: true, model: 'model-a',
+  })
+  assert.equal(rateLimited.status, 429)
+  assert.equal(rateLimited.data.error, 'provider_qualification_rate_limited')
+  assert.equal(f.calls.filter((call) => call.path === '/openai/v1/chat/completions').length, chargeableCalls)
 
   const removed = await f.request('DELETE', '/api/providers/azure-openai-personal', {})
   assert.equal(removed.status, 200, JSON.stringify(removed.data))
