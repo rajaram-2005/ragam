@@ -141,7 +141,7 @@ test('the sign-in surface is exactly three pages, each with its own file', () =>
     'the sidebar renders the signed-in identity')
 })
 
-test('one way in: the token sign-in and every third-party method are gone from the client', () => {
+test('browser identity stays on the Core server; no consumer sign-in SDK is bundled', () => {
   // The installation access token was a secret on the Core host that a person had to
   // copy into a form. It is removed rather than offered as an alternative, because a
   // second way in is a second thing to phish and a second thing to rotate.
@@ -156,11 +156,11 @@ test('one way in: the token sign-in and every third-party method are gone from t
     const name = file.replace(basePrefix(), '')
     assert.doesNotMatch(source, /access[- ]token|installation token|api\.login\(token|single_operator/i,
       `${name} still offers the removed token sign-in`)
-    // Named providers and passwordless mechanisms. "Sign in with" on its own is too
-    // broad a net: it also catches "Sign in with the new one", which is a sentence about
-    // a password this product does have.
-    assert.doesNotMatch(source, /oauth|openid connect|magic link|passkey|webauthn|\bsaml\b|sign in with (?:google|github|apple|microsoft|sso|a passkey)/i,
-      `${name} offers a sign-in method this product does not have`)
+    // Provider API credentials may use a server-owned, session-bound OIDC authorization-code
+    // callback. The browser must not bundle consumer sign-in SDKs or authenticate directly
+    // to third-party identity APIs; token exchange remains in Core.
+    assert.doesNotMatch(source, /firebase\/auth|gsi\/client|msal-browser|@azure\/msal|auth0-js|passport\.authenticate|sign in with (?:google|github|apple|microsoft|sso|a passkey)/i,
+      `${name} bundles a consumer identity provider SDK`)
     // Credentials belong in the request, never in storage the page can read back. The
     // sole exception is the explicitly user-entered, non-secret profession profile: it
     // is stored under its own versioned key and must never contain provider credentials.
