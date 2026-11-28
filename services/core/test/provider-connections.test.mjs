@@ -318,7 +318,7 @@ test('connection management stays owner-only, authenticated, CSRF-protected and 
   assert.equal((await f.request('POST', '/api/providers/openai/test', {}, { origin: 'https://attacker.example.test' })).data.error, 'origin_rejected')
   const member = await f.request('POST', '/api/auth/register', { email: 'member@example.test', password: 'fixture-member-password-long' })
   f.cookie(member.headers.get('set-cookie').split(';')[0])
-  for (const [method, path, body] of [['POST', '/api/provider-auth/openrouter/start', {}], ['POST', '/api/providers/openai/test', {}], ['POST', '/api/providers/openai/verify-inference', {}], ['DELETE', '/api/providers/openai', {}]]) {
+  for (const [method, path, body] of [['POST', '/api/provider-auth/openrouter/start', {}], ['POST', '/api/provider-auth/google/adc', {}], ['POST', '/api/provider-auth/microsoft-entra/azure-cli', {}], ['POST', '/api/provider-auth/github-app/installations/987/probe', {}], ['POST', '/api/provider-auth/github-app/installations/987/revoke-tokens', {}], ['POST', '/api/providers/openai/test', {}], ['POST', '/api/providers/openai/verify-inference', {}], ['DELETE', '/api/providers/openai', {}]]) {
     assert.equal((await f.request(method, path, body)).data.error, 'owner_required')
   }
   f.cookie('')
