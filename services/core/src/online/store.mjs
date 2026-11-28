@@ -54,7 +54,7 @@ export function migrateState(raw) {
       if (id !== 'litellm' && CONNECTION_ID.test(id)) connections[id] = normaliseRecord(id, record)
     }
     const active = typeof raw.active === 'string' && Object.hasOwn(connections, raw.active)
-      ? raw.active : raw.active === null ? null : (Object.keys(connections)[0] ?? null)
+      ? raw.active : raw.active === null ? null : (Object.keys(connections).find((id) => !id.includes('--acct-')) ?? Object.keys(connections)[0] ?? null)
     const activeByModality = {}
     for (const modality of ['image', 'video']) {
       const id = raw.activeByModality?.[modality]
