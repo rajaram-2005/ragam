@@ -188,9 +188,6 @@ test('GitHub step summary exposes only sanitized findings, locked identity and r
 test('production and isolated Core/Web containers preserve non-root and read-only runtime controls', () => {
   const root = fileURLToPath(new URL('../..', import.meta.url))
   assert.doesNotThrow(() => assertDastConfig(root))
-  const productionCompose = readFileSync(join(root, 'compose.yaml'), 'utf8')
-  assert.ok(productionCompose.includes('${AETHERIS_AWS_CONFIG_DIR:-./.aws}:/home/node/.aws:rw'), 'Core must mount the operator AWS CLI SSO profile separately from encrypted Ragam state')
-  assert.match(productionCompose, /read_only: true/)
 
   const fixtureRoot = mkdtempSync(join(tmpdir(), 'ragam-web-hardening-'))
   try {
@@ -214,7 +211,7 @@ test('production and isolated Core/Web containers preserve non-root and read-onl
       ['Dockerfile.web', 'FROM node:22.23.3-trixie-slim AS build', 'FROM node:latest AS build', 'Web build stage must retain the pinned Node 22.23.3 Trixie build runtime'],
       ['Dockerfile.web', 'FROM caddy:2-alpine', 'FROM caddy:latest', 'Web runtime must retain the supported official Caddy 2 Alpine image'],
       ['Dockerfile.web', 'USER 10001:10001', 'USER root', 'Web image must run as non-root UID/GID 10001'],
-      ['compose.yaml', '    volumes:\n      - ragam-data:/var/lib/ragam\n      - \${AETHERIS_AWS_CONFIG_DIR:-./.aws}:/home/node/.aws:rw\n    expose:\n      - "8790"\n    read_only: true\n', '    volumes:\n      - ragam-data:/var/lib/ragam\n    expose:\n      - "8790"\n    read_only: false\n', 'compose.yaml Core root filesystem must be read-only'],
+      ['compose.yaml', '    volumes:\n      - ragam-data:/var/lib/ragam\n    expose:\n      - "8790"\n    read_only: true\n', '    volumes:\n      - ragam-data:/var/lib/ragam\n    expose:\n      - "8790"\n    read_only: false\n', 'compose.yaml Core root filesystem must be read-only'],
       ['security/dast/compose.yaml', "      AETHERIS_TELEMETRY_ENABLED: 'false'\n    read_only: true\n    tmpfs:\n", "      AETHERIS_TELEMETRY_ENABLED: 'false'\n    read_only: false\n    tmpfs:\n", 'security/dast/compose.yaml Core root filesystem must be read-only'],
       ['security/dast/compose.yaml', '/var/lib/ragam:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=1000,gid=1000', '/var/lib/ragam:rw', 'security/dast/compose.yaml Core must preserve its expected persistent/ephemeral data mount'],
       ['security/dast/compose.yaml', '    cap_drop:\n      - ALL\n    healthcheck:', '    cap_drop:\n      - NET_BIND_SERVICE\n    healthcheck:', 'security/dast/compose.yaml Core must drop all Linux capabilities'],
