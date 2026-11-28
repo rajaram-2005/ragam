@@ -130,7 +130,7 @@ export class OAuthTransactionRegistry {
     while (this.pending.size >= this.maxPending) this.pending.delete(this.pending.keys().next().value)
   }
 
-  begin({ providerId, accountId, sessionId, metadata, clientId, clientSecret = null, redirectUri, scopes, audience }) {
+  begin({ providerId, accountId, accountLabel = null, sessionId, metadata, clientId, clientSecret = null, redirectUri, scopes, audience }) {
     if (typeof providerId !== 'string' || !PROVIDER_ID.test(providerId)) throw failure('invalid_provider', 'Invalid provider id.', 400)
     if (typeof accountId !== 'string' || !ACCOUNT_ID.test(accountId)) throw failure('invalid_provider_account', 'Invalid provider account id.', 400)
     if (typeof sessionId !== 'string' || sessionId.length < 16 || sessionId.length > 512) throw failure('oauth_session_required', 'A signed-in session is required for OAuth.', 401)
@@ -160,7 +160,8 @@ export class OAuthTransactionRegistry {
     url.searchParams.set('code_challenge_method', 'S256')
     const expiresAt = this.now() + this.ttlMs
     this.pending.set(sha256(state), {
-      providerId, accountId, sessionHash: sha256(sessionId), clientId, clientSecret,
+      providerId, accountId, accountLabel: typeof accountLabel === 'string' ? accountLabel.trim().slice(0, 100) : null,
+      sessionHash: sha256(sessionId), clientId, clientSecret,
       redirectUri: redirect.toString(), issuer: metadata.issuer, tokenEndpoint: metadata.token_endpoint,
       jwksUri: metadata.jwks_uri, revocationEndpoint: metadata.revocation_endpoint ?? null,
       userinfoEndpoint: metadata.userinfo_endpoint ?? null, tokenAuthMethods: metadata.token_endpoint_auth_methods_supported ?? [],
