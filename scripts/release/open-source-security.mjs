@@ -1199,6 +1199,72 @@ export function applySemgrepReviews(findings, catalog) {
   })
 }
 
+ 
+const GITLEAKS_REVIEW_PATH = 'security/reviews/gitleaks-findings.json'
+const GITLEAKS_REVIEW_DISPOSITIONS = new Set(['FALSE_POSITIVE'])
+
+function gitleaksReviewKey(entry) {
+  return `${entry?.id}\0${entry?.ruleId}\0${entry?.file}\0${entry?.startLine}\0${entry?.commit}`
+}
+
+function validGitleaksReview(entry) {
+  if (!entry || typeof entry !== 'object' || !GITLEAKS_REVIEW_DISPOSITIONS.has(entry.disposition)) return false
+  if (typeof entry.id !== 'string' || !/^[a-f0-9]{24}$/.test(entry.id)) return false
+  if (typeof entry.ruleId !== 'string' || !entry.ruleId.trim() || typeof entry.file !== 'string' || !entry.file.trim()) return false
+  if (!Number.isInteger(entry.startLine) || entry.startLine < 1 || typeof entry.commit !== 'string' || !/^[a-f0-9]{40}$/.test(entry.commit)) return false
+  if (!validReviewDate(entry.reviewedAt) || !validReviewerLabel(entry.reviewer)) return false
+  if (typeof entry.rationale !== 'string' || !entry.rationale.trim()) return false
+  if (!Array.isArray(entry.evidence) || entry.evidence.length === 0 || entry.evidence.some((item) => typeof item !== 'string' || !item.trim())) return false
+  return entry.ownerApproval?.required === false && entry.disposition === 'FALSE_POSITIVE'
+}
+
+function loadGitleaksReviewCatalog(sourceRoot) {
+  const path = join(sourceRoot, GITLEAKS_REVIEW_PATH)
+  if (!existsSync(path)) return { ok: false, entries: [], sha256: null, reason: 'No exact-fingerprint Gitleaks review catalog is present.' }
+  try {
+    const bytes = readFileSync(path)
+    const catalog = JSON.parse(bytes.toString('utf8'))
+    if (catalog?.schema !== 'ragam-gitleaks-finding-reviews/1' || !Array.isArray(catalog.findings)) {
+      return { ok: false, entries: [], sha256: sha256(bytes), reason: 'Gitleaks review catalog schema is invalid.' }
+    }
+    const entries = catalog.findings
+    const keys = entries.map(gitleaksReviewKey)
+    if (new Set(keys).size !== keys.length || entries.some((entry) => !validGitleaksReview(entry))) {
+      return { ok: false, entries: [], sha256: sha256(bytes), reason: 'Gitleaks review catalog contains duplicate, malformed, or unapproved entries.' }
+    }
+    return { ok: true, entries, sha256: sha256(bytes), reason: null }
+  } catch {
+    return { ok: false, entries: [], sha256: null, reason: 'Gitleaks review catalog could not be parsed; findings remain unreviewed.' }
+  }
+}
+
+export function applyGitleaksReviews(findings, catalog) {
+  const byFingerprint = new Map((catalog?.entries ?? []).map((entry) => [gitleaksReviewKey(entry), entry]))
+  return findings.map((finding) => {
+    const entry = byFingerprint.get(gitleaksReviewKey(finding))
+    if (!catalog?.ok || !entry || !validGitleaksReview(entry)) return finding
+    return {
+      ...finding,
+      reviewState: 'REVIEWED',
+      review: {
+        id: entry.id,
+        ruleId: entry.ruleId,
+        file: entry.file,
+        startLine: entry.startLine,
+        commit: entry.commit,
+        disposition: entry.disposition,
+        reviewedAt: entry.reviewedAt,
+        reviewer: entry.reviewer,
+        reviewerIdentityAuthenticated: false,
+        humanApprovalClaimed: false,
+        rationale: entry.rationale,
+        evidence: entry.evidence,
+        ownerApproval: { required: false, status: 'NOT_REQUIRED' },
+      },
+    }
+  })
+}
+
 async function runSemgrep({ context, reportsDir, runDir, sourceRoot }) {
   const startedAt = now()
   const record = createScannerRecord({
@@ -1383,6 +1449,17 @@ async function runGitleaks({ context, reportsDir, runDir, sourceRoot }) {
   const reports = []
   const findings = []
   const runs = []
+  const reviewCatalog = loadGitleaksReviewCatalog(sourceRoot)
+  record.scope.findingReviewCatalog = {
+    path: GITLEAKS_REVIEW_PATH,
+    valid: reviewCatalog.ok,
+    sha256: reviewCatalog.sha256,
+    entryCount: reviewCatalog.entries.length,
+    reason: reviewCatalog.reason,
+    matchingPolicy: 'exact normalized finding ID + rule ID + repository path + line + full historical commit; no path-wide or rule-wide suppression',
+    reviewerIdentityAuthenticated: false,
+    humanApprovalClaimed: false,
+  }
   const tempRoot = join(runDir, 'private-gitleaks')
   mkdirSync(tempRoot, { recursive: false, mode: 0o700 })
   try {
@@ -1441,7 +1518,8 @@ async function runGitleaks({ context, reportsDir, runDir, sourceRoot }) {
       }
       const raw = JSON.parse(readFileSync(item.raw, 'utf8'))
       const normalized = normalizeGitleaksJson(raw, { basePath: item.base })
-      findings.push(...normalized.map((finding) => ({ ...finding, scan: item.name })))
+      const reviewed = applyGitleaksReviews(normalized, reviewCatalog)
+      findings.push(...reviewed.map((finding) => ({ ...finding, scan: item.name })))
       const jsonPath = writeJson(join(reportsDir, item.output), normalized)
       const jsonValid = validateJsonReport(jsonPath, (value) => Array.isArray(value) && value.every((finding) => !Object.hasOwn(finding, 'Secret') && !Object.hasOwn(finding, 'Match')))
       if (jsonValid) addReport(reports, jsonPath, 'json', true)
@@ -1503,7 +1581,7 @@ function webContainerHardeningErrors(sourceRoot) {
   const dockerfile = readFileSync(join(sourceRoot, 'Dockerfile.web'), 'utf8')
   const errors = []
   if (!dockerfile.includes('FROM node:22.23.3-trixie-slim AS build')) errors.push('Web build stage must retain the pinned Node 22.23.3 Trixie build runtime')
-  if (!dockerfile.includes('FROM caddy:2-alpine')) errors.push('Web runtime must retain the supported official Caddy 2 Alpine image')
+  if (!dockerfile.includes('FROM caddy:2.11.9-alpine')) errors.push('Web runtime must retain the patched official Caddy 2.11.9 Alpine image')
   if (!/^[ \t]*USER[ \t]+10001:10001[ \t]*$/m.test(dockerfile)) errors.push('Web image must run as non-root UID/GID 10001')
   const mounts = [
     '/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777',
@@ -1513,6 +1591,10 @@ function webContainerHardeningErrors(sourceRoot) {
   for (const composePath of ['compose.yaml', 'security/dast/compose.yaml']) {
     const compose = readFileSync(join(sourceRoot, composePath), 'utf8')
     const web = composeServiceSection(compose, 'web') ?? ''
+    if (composePath === 'compose.yaml') {
+      const caddy = composeServiceSection(compose, 'caddy') ?? ''
+      if (!caddy.includes('image: caddy:2.11.9-alpine')) errors.push('compose.yaml edge Caddy must use the patched official 2.11.9 Alpine image')
+    }
     if (!/^[ \t]*read_only:[ \t]*true[ \t]*$/m.test(web)) errors.push(`${composePath} Web root filesystem must be read-only`)
     if (!/^[ \t]*security_opt:[ \t]*\r?\n[ \t]*-[ \t]*no-new-privileges:true[ \t]*$/m.test(web)) errors.push(`${composePath} Web must enable no-new-privileges`)
     if (!/^[ \t]*cap_drop:[ \t]*\r?\n[ \t]*-[ \t]*ALL[ \t]*$/m.test(web)) errors.push(`${composePath} Web must drop all Linux capabilities`)
@@ -1528,12 +1610,10 @@ function webContainerHardeningErrors(sourceRoot) {
 function coreContainerHardeningErrors(sourceRoot) {
   const dockerfile = readFileSync(join(sourceRoot, 'Dockerfile.core'), 'utf8')
   const errors = []
-  if (!dockerfile.includes('FROM node:22.23.3-trixie-slim')) errors.push('Core image must retain the pinned Node 22.23.3 Trixie runtime')
-  if (!dockerfile.includes('rm -f /usr/local/bin/npm /usr/local/bin/npx')
-    || !dockerfile.includes('rm -rf /usr/local/lib/node_modules/npm')) {
-    errors.push('Core runtime must remove the unused bundled npm dependency tree')
-  }
-  if (!dockerfile.includes('USER node')) errors.push('Core image must run as the non-root node user')
+  if (!dockerfile.includes('FROM node:22.23.3-trixie-slim AS prepare')) errors.push('Core source preparation must use the pinned Node 22.23.3 Trixie build runtime')
+  if (!dockerfile.includes('FROM gcr.io/distroless/nodejs22-debian13:nonroot')) errors.push('Core final runtime must use the supported Distroless Node 22 Debian 13 nonroot image')
+  if (!dockerfile.includes('USER 65532:65532')) errors.push('Core image must run as non-root UID/GID 65532')
+  if (!dockerfile.includes('COPY --from=prepare --chown=65532:65532 /var/lib/ragam /var/lib/ragam')) errors.push('Core persistent data directory must be owned by the non-root runtime user')
   if (!dockerfile.includes('AETHERIS_ONLINE_DATA_DIR=/var/lib/ragam/online')) errors.push('Core data directory must remain under /var/lib/ragam/online')
   const profiles = [
     {
@@ -1543,7 +1623,7 @@ function coreContainerHardeningErrors(sourceRoot) {
     },
     {
       path: 'security/dast/compose.yaml',
-      dataMount: '/var/lib/ragam:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=1000,gid=1000',
+      dataMount: '/var/lib/ragam:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=65532,gid=65532',
       tmpfs: '/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777',
     },
   ]
