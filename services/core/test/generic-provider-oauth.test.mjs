@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { OnlineStore } from '../src/online/store.mjs'
 import { OAuthGrantStore } from '../src/online/oauth-grants.mjs'
 import { GenericProviderOAuth } from '../src/online/generic-provider-oauth.mjs'
+import { parseOAuthProviderClients } from '../src/server.mjs'
 
 const temp = (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'ragam-generic-oauth-'))
@@ -113,3 +114,10 @@ test('generic OAuth revocation reports unsupported vendor revocation without cla
   assert.deepEqual(result, { removed: true, vendorRevocation: 'unsupported' })
   assert.deepEqual(f.oauth.list('github', session.accountId), [])
 })
+test('OAuth client configuration parser accepts only a JSON object and never exposes malformed values', () => {
+  assert.deepEqual(parseOAuthProviderClients(''), {})
+  assert.deepEqual(parseOAuthProviderClients('{"github":{"clientId":"configured-in-env"}}'), { github: { clientId: 'configured-in-env' } })
+  assert.throws(() => parseOAuthProviderClients('not-json'), /AETHERIS_OAUTH_PROVIDERS must be a valid JSON object/)
+  assert.throws(() => parseOAuthProviderClients('[]'), /AETHERIS_OAUTH_PROVIDERS must be a JSON object/)
+})
+
