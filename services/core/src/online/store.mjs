@@ -212,6 +212,13 @@ export class OnlineStore {
     return this.saveConnection(id, { providerId, account, baseUrl, key: this.seal(credential), oauth: metadata, models: [], modelDetails: [], selectedModel: '', verified: {}, checkedAt: null })
   }
 
+  /** Privileged internal read for host-owned credential refresh; never expose through public(). */
+  managedCredential(id) {
+    const record = this.#record(id)
+    if (!record?.oauth || !['google_adc', 'aws_sso_cli', 'entra_cli'].includes(record.oauth.type) || !record.key) throw failure('managed_auth_not_configured', 'This provider account does not use managed CLI authentication.', 404)
+    return Object.freeze({ ...record.oauth, credential: this.#open(record.key) })
+  }
+
   /** Atomically replace a CLI-acquired credential while retaining its non-secret acquisition settings. */
   updateManagedCredential(id, { credential, expiresAt }) {
     const record = this.#record(id)
