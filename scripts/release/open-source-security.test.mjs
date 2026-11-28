@@ -26,6 +26,18 @@ import {
 
 const fixtureSecret = ['fixture', 'secret', 'value', 'MUST', 'NEVER', 'BE', 'PERSISTED', '9f41'].join('_')
 
+test('Trivy container coverage includes the exact digest-pinned production Caddy edge image', () => {
+  const compose = readFileSync(fileURLToPath(new URL('../../compose.yaml', import.meta.url)), 'utf8')
+  const lock = JSON.parse(readFileSync(fileURLToPath(new URL('../../security/scanner-versions.json', import.meta.url)), 'utf8'))
+  const scanner = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
+  const edge = compose.match(/^  caddy:\\n(?:(?!^  [a-z0-9_-]+:)[\\s\\S])*?^[ \\t]*image:[ \\t]*(\\S+)[ \\t]*$/m)?.[1] ?? null
+  assert.equal(edge, lock.edgeProxy.image)
+  assert.match(edge, /^caddy:2\\.11\\.9-alpine@sha256:[a-f0-9]{64}$/)
+  assert.match(scanner, /name: 'edge',[\\s\\S]*?stem: 'trivy-container-edge',[\\s\\S]*?pull: true/)
+  assert.match(scanner, /container-image-edge-pull/)
+  assert.match(scanner, /container-image-edge-vulnerabilities-and-secrets/)
+})
+
 test('Trivy lockfile pattern targets the exact Fabric requirements.lock name', () => {
   assert.equal(TRIVY_PIP_REQUIREMENTS_LOCK_PATTERN, String.raw`pip:requirements\.lock`)
 })
