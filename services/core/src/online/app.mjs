@@ -32,6 +32,7 @@ import { GenericProviderOAuth } from './generic-provider-oauth.mjs'
 import { CloudflareAccessAuth } from './cloudflare-access.mjs'
 import { GoogleADCAdapter } from '../providers/google-adc.mjs'
 import { EntraAzureCLIAdapter } from '../providers/entra-azure-cli.mjs'
+import { AWSIdentityCenterAdapter } from '../providers/aws-iam-identity-center.mjs'
 import { GitHubAppAdapter } from './github-app-auth.mjs'
 import { providerOAuthCatalog } from '../providers/provider-oauth-adapters.mjs'
 import { connectionHealth, normaliseConnectionCheck, errorCategory } from './provider-verification.mjs'
@@ -263,7 +264,7 @@ export function readInstallationDoc(name) {
 
 
 export class OnlineApp {
-  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null }) {
+  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, awsIdentityCenterOptions = {}, awsIdentityCenterEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null }) {
     // Checked before anything is created on disk: a configuration this service refuses
     // should refuse without leaving a half-written data directory behind.
     const sameSite = String(cookieSameSite ?? 'strict').trim().toLowerCase()
@@ -299,6 +300,8 @@ export class OnlineApp {
     this.googleADC = new GoogleADCAdapter(googleADCOptions ?? {})
     this.entraInferenceEnabled = entraInferenceEnabled === true
     this.entraAzureCLI = new EntraAzureCLIAdapter(entraAzureCLIOptions ?? {})
+    this.awsIdentityCenterEnabled = awsIdentityCenterEnabled === true
+    this.awsIdentityCenter = new AWSIdentityCenterAdapter(awsIdentityCenterOptions ?? {})
     this.githubAppAuth = githubApp ? new GitHubAppAdapter({ gateway: this.gateway, ...githubApp }) : null
     this.oauthGrants = typeof this.store.seal === 'function' && typeof this.store.unseal === 'function'
       ? new OAuthGrantStore({ dir: this.dir, vault: this.store }) : null
@@ -519,7 +522,8 @@ export class OnlineApp {
           ...(manifest.cloudIdentityMode ? {
             cloudIdentityMode: {
               ...manifest.cloudIdentityMode,
-              enabled: manifest.cloudIdentityMode.mode === 'google_adc' ? this.googleADCEnabled : this.entraInferenceEnabled,
+              enabled: manifest.cloudIdentityMode.mode === 'google_adc' ? this.googleADCEnabled
+                : manifest.cloudIdentityMode.mode === 'entra_azure_cli' ? this.entraInferenceEnabled : this.awsIdentityCenterEnabled,
             },
           } : {}),
         }
@@ -814,10 +818,18 @@ export class OnlineApp {
     const existing = createAccount ? null : this.store.connections.find((connection) => connection.id === kind)
     const requestedOptions = body.options ?? (existing?.baseUrl === baseUrl ? existing.options : {})
     if (!requestedOptions || typeof requestedOptions !== 'object' || Array.isArray(requestedOptions)) throw failure('invalid_provider_config', 'Provider options must be a JSON object.')
-    if (!['fireworks', 'vertex', 'azure-openai'].includes(providerId) && Object.keys(requestedOptions).length) throw failure('invalid_provider_config', 'This provider does not accept additional connection options.')
+    if (!['fireworks', 'vertex', 'azure-openai', 'bedrock'].includes(providerId) && Object.keys(requestedOptions).length) throw failure('invalid_provider_config', 'This provider does not accept additional connection options.')
     const authMode = body.authMode ?? existing?.authMode ?? 'credential'
-    if (!['credential', 'google_adc', 'entra_azure_cli'].includes(authMode) || authMode === 'google_adc' && (providerId !== 'vertex' || !this.googleADCEnabled) || authMode === 'entra_azure_cli' && (providerId !== 'azure-openai' || !this.entraInferenceEnabled)) throw failure('invalid_auth_mode', 'This credential source is not enabled for this provider.', 400)
-    const options = ['vertex', 'azure-openai'].includes(providerId) ? { ...requestedOptions } : providerId === 'fireworks' ? { ...(requestedOptions.accountId ? { accountId: requestedOptions.accountId } : {}) } : {}
+    if (!['credential', 'google_adc', 'entra_azure_cli', 'aws_iam_identity_center'].includes(authMode) || authMode === 'google_adc' && (providerId !== 'vertex' || !this.googleADCEnabled) || authMode === 'entra_azure_cli' && (providerId !== 'azure-openai' || !this.entraInferenceEnabled) || authMode === 'aws_iam_identity_center' && (providerId !== 'bedrock' || !this.awsIdentityCenterEnabled)) throw failure('invalid_auth_mode', 'This credential source is not enabled for this provider.', 400)
+    const options = ['vertex', 'azure-openai'].includes(providerId) ? { ...requestedOptions }
+      : providerId === 'fireworks' ? { ...(requestedOptions.accountId ? { accountId: requestedOptions.accountId } : {}) }
+        : providerId === 'bedrock' && authMode === 'aws_iam_identity_center' ? { profileName: requestedOptions.profileName, region: requestedOptions.region } : {}
+    if (authMode === 'aws_iam_identity_center') {
+      if (typeof options.profileName !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(options.profileName)
+          || typeof options.region !== 'string' || !/^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/.test(options.region)) {
+        throw failure('invalid_aws_identity_config', 'AWS IAM Identity Center requires a valid named SSO profile and AWS region.', 400)
+      }
+    }
     wireFor(runtime.wire).validateConfig?.({ id: providerId, wire: runtime.wire, baseUrl, authMode, options })
     if (authMode !== 'credential' && body.apiKey) throw failure('invalid_key', 'Credential-source connections do not accept a stored credential.', 400)
     let key = body.apiKey
@@ -890,6 +902,15 @@ export class OnlineApp {
         const token = await this.googleADC.getAccessToken()
         if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed during ADC acquisition. Retry the request.', 409)
         return token
+      }
+    }
+    if (config.authMode === 'aws_iam_identity_center') {
+      if (!this.awsIdentityCenterEnabled || config.kind !== 'bedrock') throw failure('aws_identity_center_disabled', 'Bedrock IAM Identity Center must be explicitly enabled by the operator.', 409)
+      const revision = this.store.revision
+      config.getAwsCredentials = async () => {
+        const credentials = await this.awsIdentityCenter.getCredentials(config.options.profileName)
+        if (revision !== this.store.revision) throw failure('provider_changed', 'Bedrock connection changed during AWS credential acquisition. Retry the request.', 409)
+        return { ...credentials, region: config.options.region }
       }
     }
     if (config.authMode === 'entra_azure_cli') {
@@ -1402,6 +1423,14 @@ export class OnlineApp {
           const result = this.providerAuthorization.begin(session)
           res.setHeader('set-cookie', result.cookie)
           return sendJson(res, 200, { authorizationUrl: result.authorizationUrl })
+        }
+        if (req.method === 'POST' && path === '/api/provider-auth/aws/identity-center') {
+          requireOwner()
+          if (!this.awsIdentityCenterEnabled) throw failure('aws_identity_center_disabled', 'Enable AETHERIS_AWS_IAM_IDENTITY_CENTER_ENABLED and configure an AWS CLI SSO profile on the Core host.', 409)
+          const body = await readBody(req, { principal: session.accountId })
+          const result = await this.awsIdentityCenter.acquire(body.profileName)
+          this.ledger.record({ category: 'provider', action: 'aws_identity_center_probe', outcome: 'success', subject: session.accountId, detail: { profileName: result.profileName, qualification: result.qualification } })
+          return sendJson(res, 200, result)
         }
         if (req.method === 'POST' && path === '/api/provider-auth/google/adc') {
           requireOwner()
