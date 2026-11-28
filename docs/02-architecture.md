@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 46,435 source lines, 31,184 test lines
+### `services/core` — 46,449 source lines, 31,184 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -90,9 +90,9 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/provider-oauth-adapters.mjs` | 138 | Explicit OAuth/OIDC protocol and special-acquisition capability matrix for the eleven identity providers; fixture-only qualification claims |
 | `providers/google-adc.mjs` | 56 | Shell-free, bounded Google Application Default Credentials and workload-identity CLI bridge; returns no token to the browser |
 | `providers/entra-azure-cli.mjs` | 75 | Shell-free Azure CLI token acquisition for configured Entra user, service-principal, workload-identity and managed-identity sources; token redacted from metadata |
-| `providers/auth-manifest.mjs` | 88 | Authentication extension derived from catalogue/wire metadata, classified setup instructions and the specifically qualified browser contract |
+| `providers/auth-manifest.mjs` | 91 | Authentication extension derived from catalogue/wire metadata, classified setup instructions and the specifically qualified browser contract |
 | `providers/endpoint-instructions.mjs` | 45 | Central API endpoint presentation hints migrated from advanced Provider Settings; not a provider catalogue |
-| `online/app.mjs` | 1,677 | Online application with authenticated deterministic Klyvaron processing profiles, account-scoped memory and knowledge, optional BYOK providers, and exact-model gateway routing; legacy tier-specific model, qualification, media-weight and training routes are retired |
+| `online/app.mjs` | 1,688 | Online application with authenticated deterministic Klyvaron processing profiles, account-scoped memory and knowledge, optional BYOK providers, and exact-model gateway routing; legacy tier-specific model, qualification, media-weight and training routes are retired |
 | `online/native-klyvaron.mjs` | 506 | Legacy Pro/Max artifact verifier retained for isolated compatibility tests; artifact scanning and loading are disabled in the active app |
 | `online/context-routes.mjs` | 357 | Authenticated deterministic processor routes, account-scoped retrieval/session context, request-cancellation handling, reviewed read-only tool routes, and owner-managed remote server routes |
 | `online/gateway.mjs` | 261 | Bounded transport for every saved connection: destination validation, deadline, size bounds, SSE, no redirects. Wire adapters supply the request shape; the resolver admits a catalogue id only when its wire is implemented and its status is not pending |
