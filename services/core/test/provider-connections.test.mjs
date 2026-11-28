@@ -491,3 +491,29 @@ test('Google ADC route is owner-gated and never returns the bearer token', async
   assert.equal(JSON.stringify(result.data).includes(token), false)
 })
 
+
+test('Microsoft Entra revoke-all-sessions route is owner-gated and forwards explicit confirmation', async (t) => {
+  const f = await apiFixture(t)
+  const calls = []
+  f.app.genericProviderOAuth = {
+    async revokeEntraAllSessions(providerId, grantId, ownerAccountId, options) {
+      calls.push({ providerId, grantId, ownerAccountId, options })
+      return { removed: true, vendorRevocation: 'confirmed_all_user_sessions' }
+    },
+  }
+  const grantId = '123e4567-e89b-42d3-a456-426614174000'
+  f.cookie('')
+  const denied = await f.request('POST', `/api/provider-auth/microsoft-entra/accounts/${grantId}/revoke-all-sessions`, { confirmAllSessions: true })
+  assert.equal(denied.status, 401)
+  f.cookie(f.ownerCookie)
+  const result = await f.request('POST', `/api/provider-auth/microsoft-entra/accounts/${grantId}/revoke-all-sessions`, { confirmAllSessions: true })
+  assert.equal(result.status, 200, JSON.stringify(result.data))
+  assert.deepEqual(calls, [{
+    providerId: 'microsoft-entra',
+    grantId,
+    ownerAccountId: f.app.accounts.owner ? (await f.app.accounts.owner()).id : undefined,
+    options: { confirmAllSessions: true },
+  }])
+  assert.equal(result.data.vendorRevocation, 'confirmed_all_user_sessions')
+})
+
