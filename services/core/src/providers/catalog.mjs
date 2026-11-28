@@ -326,7 +326,7 @@ export function providersByStatus(status) {
 export function validateProvider(provider) {
   const problems = []
   const fail = (message) => problems.push(message)
-  const allowed = new Set(['id', 'label', 'category', 'wire', 'auth', 'credential', 'status', 'docsUrl', 'capabilities', 'egress', 'notes', 'integrationType', 'adapterStatus', 'liveVerification'])
+  const allowed = new Set(['id', 'label', 'category', 'wire', 'auth', 'credential', 'status', 'docsUrl', 'capabilities', 'egress', 'notes', 'integrationType', 'adapterStatus', 'liveVerification', 'oauthFlow', 'cliAuth'])
   for (const key of Object.keys(provider ?? {})) if (!allowed.has(key)) fail(`${key}: unknown field`)
 
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(provider?.id ?? '')) fail(`id '${provider?.id}' is not kebab-case`)
@@ -334,6 +334,19 @@ export function validateProvider(provider) {
   if (!Object.values(AUTH_KINDS).includes(provider?.auth)) fail(`auth '${provider?.auth}' is not a known kind`)
   if (!Object.values(PROVIDER_STATUS).includes(provider?.status)) fail(`status '${provider?.status}' is not a known status`)
   if (typeof provider?.docsUrl !== 'string' || !provider.docsUrl.startsWith('https://')) fail('docsUrl must be an https URL')
+  if (provider?.oauthFlow !== undefined && provider.oauthFlow !== null) {
+    if (provider.oauthFlow !== 'oidc_authorization_code') fail(`oauthFlow '${provider.oauthFlow}' is not a supported authorization flow`)
+    if (![AUTH_KINDS.BEARER, AUTH_KINDS.OAUTH2].includes(provider.auth)) fail('OIDC authorization-code flow requires a bearer or OAuth2 provider')
+  }
+  if (provider?.cliAuth !== undefined && provider.cliAuth !== null) {
+    const cliCredential = {
+      google_adc: AUTH_KINDS.GCP_ADC,
+      aws_sso: AUTH_KINDS.AWS_SIGV4,
+      entra_cli: AUTH_KINDS.BEARER,
+    }[provider.cliAuth]
+    if (!cliCredential) fail(`cliAuth '${provider.cliAuth}' is not a supported host acquisition method`)
+    else if (provider.auth !== cliCredential) fail(`cliAuth '${provider.cliAuth}' does not match provider auth '${provider.auth}'`)
+  }
   // A credential kind is a property of the wire, so the catalogue may only restate it. An entry
   // that claims a different kind would put the wrong form in front of the user.
   if (provider?.wire === null) {
