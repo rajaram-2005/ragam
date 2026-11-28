@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, zapVersionProbeOutcome, classifyZapFailure, zapTargetHealthPassed, zapDnsHosts } from './open-source-security.mjs'
+import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, zapVersionProbeOutcome, classifyZapFailure, zapTargetHealthPassed, zapDnsHosts, zapTargetIp } from './open-source-security.mjs'
 import {
   gateFromScanner,
   TRIVY_PIP_REQUIREMENTS_LOCK_PATTERN,
@@ -149,6 +149,13 @@ test('ZAP DNS diagnostics expose only validated hostnames, never log lines or cr
   assert.deepEqual(result, ['edge', 'api.vendor.example'])
   assert.deepEqual(zapDnsHosts({ exitCode: 3, stderr: 'UnknownHostException: ../../secret' }), [])
   assert.deepEqual(zapDnsHosts({ exitCode: 3, stderr: 'UnknownHostException: edge..internal' }), [])
+})
+
+test('ZAP scan target IP must be one valid IPv4 address reported after HTTP 200', () => {
+  assert.equal(zapTargetIp({ exitCode: 0, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=200\\nRAGAM_DAST_TARGET_IP=172.31.255.3\\n' }), '172.31.255.3')
+  assert.equal(zapTargetIp({ exitCode: 0, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=500\\nRAGAM_DAST_TARGET_IP=172.31.255.3\\n' }), null)
+  assert.equal(zapTargetIp({ exitCode: 0, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=200\\nRAGAM_DAST_TARGET_IP=999.1.1.1\\n' }), null)
+  assert.equal(zapTargetIp({ exitCode: 1, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=200\\nRAGAM_DAST_TARGET_IP=172.31.255.3\\n' }), null)
 })
 
 test('ZAP target health probe requires exactly one explicit HTTP 200 marker from a successful process', () => {
