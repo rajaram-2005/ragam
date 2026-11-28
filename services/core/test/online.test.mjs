@@ -706,6 +706,8 @@ test('Azure OpenAI Entra OIDC links an account, probes identity and removes loca
     'AETHERIS_OAUTH_AZURE_OPENAI_API_BASE_URL',
     'AETHERIS_OAUTH_AZURE_OPENAI_TRUSTED_ISSUER_HOSTS',
     'AETHERIS_OAUTH_AZURE_OPENAI_TRUSTED_ENDPOINT_HOSTS',
+    'AETHERIS_OAUTH_AZURE_OPENAI_RESOURCE_PROBE_URL',
+    'AETHERIS_OAUTH_AZURE_OPENAI_RESOURCE_HOSTS',
   ]
   for (const key of envKeys) oldEnv[key] = process.env[key]
   t.after(() => {
@@ -771,6 +773,9 @@ test('Azure OpenAI Entra OIDC links an account, probes identity and removes loca
     providerAuthResolveHost: async () => [{ address: '20.190.155.130', family: 4 }],
   })
   await f.login()
+  process.env.AETHERIS_OAUTH_AZURE_OPENAI_API_BASE_URL = f.gatewayUrl
+  process.env.AETHERIS_OAUTH_AZURE_OPENAI_RESOURCE_PROBE_URL = 'https://test-resource.openai.azure.com/openai/v1/models'
+  process.env.AETHERIS_OAUTH_AZURE_OPENAI_RESOURCE_HOSTS = 'test-resource.openai.azure.com'
   started = await f.request('POST', '/api/providers/azure-openai/oauth/start', { accountId: 'personal', label: 'Personal' })
   assert.equal(started.status, 201, JSON.stringify(started.data))
   const authUrl = new URL(started.data.authorizationUrl)
@@ -797,7 +802,26 @@ test('Azure OpenAI Entra OIDC links an account, probes identity and removes loca
   assert.equal(probe.status, 200, JSON.stringify(probe.data))
   assert.equal(probe.data.inferenceExecuted, false)
   assert.equal(probe.data.qualified, true)
-  assert.ok(probe.data.results.some((item) => item.probe === 'userinfo' && item.authenticated))
+  assert.ok(probe.data.results.some((item) => item.probe === 'resource' && item.authenticated))
+
+  const callsBeforeQualification = f.calls.length
+  const readOnlyQualification = await f.request('POST', '/api/providers/azure-openai-personal/qualify', {})
+  assert.equal(readOnlyQualification.status, 200, JSON.stringify(readOnlyQualification.data))
+  assert.equal(readOnlyQualification.data.modelCatalogue.passed, true)
+  assert.equal(readOnlyQualification.data.inference.executed, false)
+  assert.equal(f.calls.slice(callsBeforeQualification).some((call) => call.path === '/openai/v1/chat/completions'), false)
+
+  const noConsent = await f.request('POST', '/api/providers/azure-openai-personal/qualify', { runInference: true })
+  assert.equal(noConsent.status, 403)
+  assert.equal(noConsent.data.error, 'provider_charge_consent_required')
+
+  const liveQualification = await f.request('POST', '/api/providers/azure-openai-personal/qualify', {
+    runInference: true, confirmProviderCharges: true, model: 'model-a',
+  })
+  assert.equal(liveQualification.status, 200, JSON.stringify(liveQualification.data))
+  assert.equal(liveQualification.data.inference.executed, true)
+  assert.equal(liveQualification.data.inference.passed, true)
+  assert.ok(f.calls.some((call) => call.path === '/openai/v1/chat/completions'))
 
   const removed = await f.request('DELETE', '/api/providers/azure-openai-personal', {})
   assert.equal(removed.status, 200, JSON.stringify(removed.data))
