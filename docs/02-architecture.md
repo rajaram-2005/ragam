@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 44,560 source lines, 29,022 test lines
+### `services/core` — 44,778 source lines, 29,156 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -80,6 +80,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `legacy-server.mjs` | 153 | Retained offline-first entry; not the active product |
 | `online/accounts.mjs` | 468 | Local Core accounts, scrypt password hashes, lockouts, throttling, owner bootstrap and host-delivered reset codes |
 | `hosted/byok.mjs` | 386 | Stateless Vercel BYOK API: Supabase Auth sessions, per-user AES-GCM provider secrets, strict origin/endpoint checks, explicit request/Search consent, and provider isolation |
+| `online/oauth-grants.mjs` | 218 | Encrypted, owner-scoped OAuth grant storage, access/refresh-token rotation, account metadata redaction and per-grant single-flight refresh with exact scope enforcement |
 | `online/provider-authorization.mjs` | 94 | Server-held OpenRouter PKCE key authorization: exact callback, one-use expiring state, browser binding, live owner-session revalidation and revision guards |
 | `online/oauth2.mjs` | 321 | Shared OAuth 2.0 code/PKCE request construction, form-encoded token lifecycle requests, pinned OIDC discovery validation and cryptographic ID-token verification primitives |
 | `online/provider-verification.mjs` | 47 | Finite credential/endpoint/discovery/inference stage reports, normalized failures and sanitized usage snapshots |
