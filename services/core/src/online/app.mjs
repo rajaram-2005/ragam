@@ -1255,6 +1255,19 @@ export class OnlineApp {
         if (this.localSingleUser && path.startsWith('/api/auth/')) {
           throw failure('accounts_disabled', 'Sign-in, account creation and email recovery are disabled for this local workspace.', 404)
         }
+        if (req.method === 'GET' && path === '/api/auth/microsoft-entra/start') {
+          await this.throttleAuth('entra_sso_start', 'microsoft-entra', req.socket.remoteAddress, { perAddress: 30, perSource: 30, perInstallation: 60 })
+          if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Microsoft Entra SSO is not configured for this installation.', 404)
+          const result = await this.genericProviderOAuth.beginSignIn('microsoft-entra')
+          res.writeHead(302, { location: result.authorizationUrl, 'set-cookie': result.cookie, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); res.end(); return
+        }
+        if (req.method === 'GET' && path === '/api/auth/microsoft-entra/callback') {
+          await this.throttleAuth('entra_sso_callback', 'microsoft-entra', req.socket.remoteAddress, { perAddress: 60, perSource: 30, perInstallation: 60 })
+          if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Microsoft Entra SSO is not configured for this installation.', 404)
+          res.setHeader('referrer-policy', 'no-referrer')
+          const result = await this.genericProviderOAuth.completeSignIn('microsoft-entra', req, url)
+          res.writeHead(303, { location: result.location, 'set-cookie': result.cookies, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); res.end(); return
+        }
         if (req.method === 'POST' && path === '/api/auth/cloudflare-access') {
           await this.throttleAuth('cloudflare_access_login', 'cf-access', req.socket.remoteAddress)
           const result = await this.cloudflareAccessAuth.login(req)
