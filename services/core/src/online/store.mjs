@@ -167,7 +167,7 @@ export class OnlineStore {
       throw failure('provider_not_configured', `Add your ${runtime.label} connection in Provider Settings.`, 503)
     }
     if (record.oauth && record.oauth.expiresAt <= Date.now()) throw failure('oauth_access_token_expired', 'The saved OAuth access token has expired. Refresh the provider account before making requests.', 401)
-    return { id: providerId, providerId, connectionId: id, account: record.account, kind: providerId, label: runtime.label, wire: runtime.wire, baseUrl: record.baseUrl, options: { ...record.options }, apiKey: record.key ? this.#open(record.key) : null, authType: record.oauth ? 'oauth2' : 'api_key', authExpiresAt: record.oauth?.expiresAt ?? null }
+    return { id: providerId, providerId, connectionId: id, account: record.account, kind: providerId, label: runtime.label, wire: runtime.wire, baseUrl: record.baseUrl, options: { ...record.options }, apiKey: record.key ? this.#open(record.key) : null, authType: record.oauth?.type ?? 'api_key', authExpiresAt: record.oauth?.expiresAt ?? null }
   }
 
   /** Provider catalogue id behind a saved connection/account id. */
@@ -186,7 +186,7 @@ export class OnlineStore {
     if (refreshToken !== null && (typeof refreshToken !== 'string' || refreshToken.length < 8 || refreshToken.length > 16_384)) throw failure('oauth_refresh_token_invalid', 'The OAuth refresh token is invalid.', 400)
     if (clientSecret !== null && (typeof clientSecret !== 'string' || clientSecret.length > 4096)) throw failure('oauth_client_secret_invalid', 'The OAuth client secret is invalid.', 400)
     const oauth = {
-      type: 'oauth2',
+      type: 'oauth2_oidc',
       issuer: String(auth.issuer), tokenEndpoint: String(auth.tokenEndpoint), jwksUri: String(auth.jwksUri),
       userinfoEndpoint: typeof auth.userinfoEndpoint === 'string' ? auth.userinfoEndpoint : null,
       revocationEndpoint: typeof auth.revocationEndpoint === 'string' ? auth.revocationEndpoint : null,
@@ -203,10 +203,29 @@ export class OnlineStore {
     })
   }
 
+  /** Save renewable credentials obtained from a host-owned CLI; only the encrypted credential is durable. */
+  saveManagedCredential(id, { providerId, account, baseUrl, credential, auth }) {
+    if (!['google_adc', 'aws_sso_cli', 'entra_cli'].includes(auth?.type)) throw failure('managed_auth_invalid', 'Unsupported managed credential acquisition method.', 400)
+    if (typeof credential !== 'string' || credential.length < 8 || credential.length > 16_384 || /[\\r\\n]/.test(credential)) throw failure('managed_auth_invalid', 'The managed credential payload is invalid.', 400)
+    const metadata = normaliseOAuth({ ...auth, expiresAt: Number(auth.expiresAt) })
+    if (!metadata || metadata.expiresAt <= Date.now()) throw failure('managed_auth_expiry_invalid', 'Managed credential expiry must be in the future.', 400)
+    return this.saveConnection(id, { providerId, account, baseUrl, key: this.seal(credential), oauth: metadata, models: [], modelDetails: [], selectedModel: '', verified: {}, checkedAt: null })
+  }
+
+  /** Atomically replace a CLI-acquired credential while retaining its non-secret acquisition settings. */
+  updateManagedCredential(id, { credential, expiresAt }) {
+    const record = this.#record(id)
+    if (!record?.oauth || !['google_adc', 'aws_sso_cli', 'entra_cli'].includes(record.oauth.type)) throw failure('managed_auth_not_configured', 'This provider account does not use managed CLI authentication.', 404)
+    if (typeof credential !== 'string' || credential.length < 8 || credential.length > 16_384 || /[\\r\\n]/.test(credential)) throw failure('managed_auth_invalid', 'The refreshed managed credential is invalid.', 400)
+    const expiry = Number(expiresAt)
+    if (!Number.isFinite(expiry) || expiry <= Date.now()) throw failure('managed_auth_expiry_invalid', 'Managed credential expiry must be in the future.', 400)
+    return this.saveConnection(id, { key: this.seal(credential), oauth: { ...record.oauth, expiresAt: expiry } })
+  }
+
   /** Privileged internal read; tokens are decrypted only for refresh/revocation operations. */
   oauthCredentials(id) {
     const record = this.#record(id)
-    if (!record?.oauth || !record.key) throw failure('oauth_not_configured', 'This provider account has no saved OAuth grant.', 404)
+    if (!record?.oauth || record.oauth.type !== 'oauth2_oidc' || !record.key) throw failure('oauth_not_configured', 'This provider account has no saved OIDC grant.', 404)
     return Object.freeze({
       ...record.oauth,
       accessToken: this.#open(record.key),
@@ -224,7 +243,7 @@ export class OnlineStore {
       throw failure('oauth_refresh_token_invalid', 'The refreshed OAuth refresh token is invalid.', 400)
     }
     const record = this.#record(id)
-    if (!record?.oauth) throw failure('oauth_not_configured', 'This provider account has no saved OAuth grant.', 404)
+    if (!record?.oauth || record.oauth.type !== 'oauth2_oidc') throw failure('oauth_not_configured', 'This provider account has no saved OIDC grant.', 404)
     const effectiveScopes = scopes ?? record.oauth.scopes
     if (!Array.isArray(effectiveScopes) || !effectiveScopes.length || effectiveScopes.some((scope) => !record.oauth.grant.scopes.includes(scope))) {
       throw failure('oauth_scope_escalation', 'Refreshed token scopes exceed the stored provider grant.', 409)
@@ -243,7 +262,7 @@ export class OnlineStore {
   /** Sharing is allowed only for the exact same issuer, subject, account and audience with subset scopes. */
   canShareOAuthCredential(id, requestedGrant) {
     const record = this.#record(id)
-    if (!record?.oauth) return false
+    if (!record?.oauth || record.oauth.type !== 'oauth2_oidc') return false
     try { return grantAllows(record.oauth.grant, requestedGrant) } catch { return false }
   }
 
@@ -346,7 +365,7 @@ export class OnlineStore {
         baseUrl: record.baseUrl,
         keyRequired: runtime?.keyRequired ?? true,
         keyConfigured: Boolean(record.key),
-        authType: record.oauth ? 'oauth2_oidc' : 'api_key',
+        authType: record.oauth?.type ?? 'api_key',
         authExpiresAt: record.oauth?.expiresAt ?? null,
         authScopes: record.oauth?.scopes ?? [],
         configured: Boolean(runtime) && Boolean(record.baseUrl) && (Boolean(record.key) || !runtime.keyRequired),
@@ -407,7 +426,24 @@ export class OnlineStore {
 }
 
 function normaliseOAuth(value) {
-  if (!value || typeof value !== 'object' || value.type !== 'oauth2') return null
+  if (!value || typeof value !== 'object') return null
+  const expiresAt = Number(value.expiresAt)
+  if (!Number.isFinite(expiresAt)) throw failure('auth_store_corrupt', 'Saved managed credential expiry is invalid.', 500)
+  if (['google_adc', 'aws_sso_cli', 'entra_cli'].includes(value.type)) {
+    if (value.type === 'google_adc') {
+      const scopes = Array.isArray(value.scopes) ? [...new Set(value.scopes.filter((scope) => typeof scope === 'string' && scope.length <= 256))] : []
+      if (!scopes.length) throw failure('auth_store_corrupt', 'Saved Google ADC scopes are invalid.', 500)
+      return { type: value.type, expiresAt, scopes }
+    }
+    if (value.type === 'aws_sso_cli') {
+      if (typeof value.profile !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(value.profile)
+        || typeof value.region !== 'string' || !/^[a-z]{2}(-[a-z]+)+-\\d$/.test(value.region)) throw failure('auth_store_corrupt', 'Saved AWS SSO profile or region is invalid.', 500)
+      return { type: value.type, expiresAt, profile: value.profile, region: value.region }
+    }
+    if (typeof value.scope !== 'string' || !/^[A-Za-z0-9:._/-]{1,256}$/.test(value.scope)) throw failure('auth_store_corrupt', 'Saved Microsoft Entra scope is invalid.', 500)
+    return { type: value.type, expiresAt, scope: value.scope, tenantId: typeof value.tenantId === 'string' ? value.tenantId : null }
+  }
+  if (!['oauth2_oidc', 'oauth2'].includes(value.type)) return null
   const grant = normaliseProviderGrant(value.grant)
   const sealed = (item) => item && typeof item === 'object'
     && ['iv', 'data', 'tag'].every((key) => typeof item[key] === 'string') ? item : null
@@ -417,12 +453,10 @@ function normaliseOAuth(value) {
   }
   const scopes = Array.isArray(value.scopes) ? [...new Set(value.scopes.filter((scope) => typeof scope === 'string' && scope.length <= 256))] : []
   if (!scopes.length || scopes.some((scope) => !grant.scopes.includes(scope))) throw failure('oauth_store_corrupt', 'Saved OAuth scopes are invalid.', 500)
-  const expiresAt = Number(value.expiresAt)
-  if (!Number.isFinite(expiresAt)) throw failure('oauth_store_corrupt', 'Saved OAuth expiry is invalid.', 500)
   if (value.clientSecret && !sealed(value.clientSecret)) throw failure('oauth_store_corrupt', 'Saved OAuth client secret envelope is invalid.', 500)
   if (value.refreshToken && !sealed(value.refreshToken)) throw failure('oauth_store_corrupt', 'Saved OAuth refresh token envelope is invalid.', 500)
   return {
-    type: 'oauth2', issuer: value.issuer, tokenEndpoint: value.tokenEndpoint, jwksUri: value.jwksUri,
+    type: 'oauth2_oidc', issuer: value.issuer, tokenEndpoint: value.tokenEndpoint, jwksUri: value.jwksUri,
     userinfoEndpoint: typeof value.userinfoEndpoint === 'string' ? value.userinfoEndpoint : null,
     revocationEndpoint: typeof value.revocationEndpoint === 'string' ? value.revocationEndpoint : null,
     clientId: value.clientId,
