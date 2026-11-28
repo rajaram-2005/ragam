@@ -207,10 +207,10 @@ test('production and isolated Core/Web containers preserve non-root and read-onl
 
     const regressions = [
       ['Dockerfile.core', 'FROM node:22.23.5-alpine3.24', 'FROM node:latest', 'Core image must retain the pinned Node 22.23.5 Alpine 3.24 runtime'],
-      ['Dockerfile.core', 'RUN rm -f /usr/local/bin/npm /usr/local/bin/npx \\\n    && rm -rf /usr/local/lib/node_modules/npm', 'RUN true', 'Core runtime must remove the unused bundled npm dependency tree'],
+      ['Dockerfile.core', 'rm -f /usr/local/bin/npm /usr/local/bin/npx \\\n    && rm -rf /usr/local/lib/node_modules/npm', 'rm -f /usr/local/bin/npm /usr/local/bin/npx \\\n    && true', 'Core runtime must remove the unused bundled npm dependency tree'],
       ['Dockerfile.core', 'RUN apk upgrade --no-cache', 'RUN rm -f', 'Core runtime must upgrade the locked Alpine package set during image construction'],
       ['Dockerfile.core', 'USER node', 'USER root', 'Core image must run as the non-root node user'],
-      ['Dockerfile.web', 'FROM node:22.23.5-trixie-slim AS build', 'FROM node:latest AS build', 'Web build stage must retain the pinned Node 22.23.5 Alpine 3.24 build runtime'],
+      ['Dockerfile.web', 'FROM node:22.23.5-alpine3.24 AS build', 'FROM node:latest AS build', 'Web build stage must retain the pinned Node 22.23.5 Alpine 3.24 build runtime'],
       ['Dockerfile.web', 'FROM nginx:1.31.10-alpine', 'FROM nginx:latest', 'Web runtime must retain the pinned official Nginx 1.31.10 Alpine image'],
       ['Dockerfile.web', 'RUN apk upgrade --no-cache', 'RUN rm -f /etc/nginx/conf.d/default.conf', 'Web runtime must upgrade the locked Alpine package set during image construction'],
       ['Dockerfile.web', 'USER 101:101', 'USER root', 'Web image must run as non-root UID/GID 101:101'],
