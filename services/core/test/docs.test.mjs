@@ -151,6 +151,11 @@ test('.env.example documents active deployment variables without exposing accoun
   // are documented only in docs/20, not in the end-user environment template.
   const documented = new Set([...doc.env().matchAll(/^#?\s*([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]))
   const real = varsReadByCode()
+  // These AWS CLI environment flags are fixed inside the spawned credential bridge,
+  // not operator-supplied deployment variables and do not belong in .env.example.
+  const internalChildProcessOptions = new Set([
+    'AWS_PAGER', 'AWS_CLI_AUTO_PROMPT', 'AWS_EC2_METADATA_DISABLED', 'AWS_SDK_LOAD_CONFIG',
+  ])
   const directAccountMode = new Set([
     'AETHERIS_LOCAL_SINGLE_USER', 'AETHERIS_MAX_ACCOUNTS', 'AETHERIS_OWNER_EMAIL',
     'AETHERIS_ALLOW_ACCOUNT_REGISTRATION', 'AETHERIS_COOKIE_SECURE',
@@ -165,7 +170,7 @@ test('.env.example documents active deployment variables without exposing accoun
     'RAGAM_SAST_DAST_REPORT', 'RAGAM_SAST_DAST_REPORT_SHA256',
     'RAGAM_SAST_DAST_COMMIT', 'RAGAM_SAST_DAST_CONFIRM',
   ])
-  const deployment = new Set([...real, ...releaseQualificationInputs].filter((name) => !directAccountMode.has(name)))
+  const deployment = new Set([...real, ...releaseQualificationInputs].filter((name) => !directAccountMode.has(name) && !internalChildProcessOptions.has(name)))
 
   const invented = [...documented].filter((name) => !deployment.has(name))
   assert.deepEqual(invented, [], `.env.example documents variables not used by the active deployment: ${invented.join(', ')}`)
