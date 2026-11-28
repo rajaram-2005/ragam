@@ -209,6 +209,7 @@ export class GenericProviderOAuth {
         clientId: client.clientId,
         nonce: entry.nonce,
         jwks: discovery.jwks,
+        algorithms: discovery.metadata.idTokenSigningAlgorithms,
         now: this.now(),
       })
       issuer = identity.issuer
