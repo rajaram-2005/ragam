@@ -849,8 +849,8 @@ test('Provider Connection Center renders the operator-enabled Vertex ADC credent
   const { PROVIDERS, describeProvider } = await import('../../../services/core/src/providers/catalog.mjs')
   const { authenticationManifest } = await import('../../../services/core/src/providers/auth-manifest.mjs')
   const provider = PROVIDERS.find((entry) => entry.id === 'vertex')
-  const auth = authenticationManifest(provider)
-  auth.cloudIdentityMode = { ...auth.cloudIdentityMode, enabled: true }
+  const manifest = authenticationManifest(provider)
+  const auth = { ...manifest, cloudIdentityMode: { ...manifest.cloudIdentityMode, enabled: true } }
   const catalog = { providers: [{ ...describeProvider(provider.id), authentication: auth, connection: null, health: { state: 'credential_saved' } }] }
   const saved = { revision: 3, connections: [{ id: 'vertex', accountLabel: 'Default', baseUrl: 'https://us-central1-aiplatform.googleapis.com', authMode: 'google_adc', keyConfigured: false, models: [], options: { projectId: 'fixture-project', location: 'us-central1' }, connectionCheck: {} }] }
   const markup = render('ProviderConnectionCenter Vertex ADC', React.createElement(components.ProviderConnectionCenter, {
