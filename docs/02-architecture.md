@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 46,041 source lines, 30,049 test lines
+### `services/core` — 46,407 source lines, 30,049 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -80,7 +80,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `legacy-server.mjs` | 153 | Retained offline-first entry; not the active product |
 | `online/accounts.mjs` | 468 | Local Core accounts, scrypt password hashes, lockouts, throttling, owner bootstrap and host-delivered reset codes |
 | `hosted/byok.mjs` | 386 | Stateless Vercel BYOK API: Supabase Auth sessions, per-user AES-GCM provider secrets, strict origin/endpoint checks, explicit request/Search consent, and provider isolation |
-| `online/github-app-auth.mjs` | 141 | GitHub App RS256 JWTs, allowlisted installation tokens, least-privilege repository/permission filters and in-memory token caching |
+| `online/github-app-auth.mjs` | 177 | GitHub App RS256 JWTs, allowlisted installation tokens, least-privilege repository/permission filters and in-memory token caching |
 | `online/oauth-grants.mjs` | 244 | Encrypted, owner-scoped OAuth grant storage, access/refresh-token rotation, expiry tracking, metadata redaction and single-flight scope-enforced refresh |
 | `online/cloudflare-access.mjs` | 144 | Cloudflare Access RS256 SSO assertion validation, cached JWKS refresh, pre-provisioned account login and confirmed all-application session revocation with local Core-session invalidation |
 | `online/generic-provider-oauth.mjs` | 363 | Owner-bound generic OAuth 2.0/OIDC callbacks, token exchange, per-provider account listing, refresh, isolated authentication probes and vendor revocation where explicitly supported |
@@ -88,10 +88,12 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/oauth2.mjs` | 539 | Shared OAuth 2.0 code/PKCE request construction, form-encoded token lifecycle requests, pinned OIDC discovery validation and cryptographic ID-token verification primitives |
 | `online/provider-verification.mjs` | 47 | Finite credential/endpoint/discovery/inference stage reports, normalized failures and sanitized usage snapshots |
 | `providers/provider-oauth-adapters.mjs` | 138 | Explicit OAuth/OIDC protocol and special-acquisition capability matrix for the eleven identity providers; fixture-only qualification claims |
-| `providers/google-adc.mjs` | 56 | Shell-free, bounded Google Application Default Credentials and workload-identity CLI bridge; returns no token to the browser |\n| `providers/provider-oauth-adapters.mjs` | 138 | Explicit OAuth/OIDC protocol and special-acquisition capability matrix for the eleven requested identity providers; fixture-only qualification claims |
+| `providers/google-adc.mjs` | 56 | Shell-free, bounded Google Application Default Credentials and workload-identity CLI bridge; returns no token to the browser |
+| `providers/entra-azure-cli.mjs` | 71 | Shell-free Azure CLI token acquisition for configured Entra user, service-principal, workload-identity and managed-identity sources; token redacted from metadata |
+| `providers/provider-oauth-adapters.mjs` | 138 | Explicit OAuth/OIDC protocol and special-acquisition capability matrix for the eleven identity providers; fixture-only qualification claims |
 | `providers/auth-manifest.mjs` | 88 | Authentication extension derived from catalogue/wire metadata, classified setup instructions and the specifically qualified browser contract |
 | `providers/endpoint-instructions.mjs` | 45 | Central API endpoint presentation hints migrated from advanced Provider Settings; not a provider catalogue |
-| `online/app.mjs` | 1,611 | Online application with authenticated deterministic Klyvaron processing profiles, account-scoped memory and knowledge, optional BYOK providers, and exact-model gateway routing; legacy tier-specific model, qualification, media-weight and training routes are retired |
+| `online/app.mjs` | 1,870 | Online application with authenticated deterministic Klyvaron processing profiles, account-scoped memory and knowledge, optional BYOK providers, and exact-model gateway routing; legacy tier-specific model, qualification, media-weight and training routes are retired |
 | `online/native-klyvaron.mjs` | 506 | Legacy Pro/Max artifact verifier retained for isolated compatibility tests; artifact scanning and loading are disabled in the active app |
 | `online/context-routes.mjs` | 357 | Authenticated deterministic processor routes, account-scoped retrieval/session context, request-cancellation handling, reviewed read-only tool routes, and owner-managed remote server routes |
 | `online/gateway.mjs` | 259 | Bounded transport for every saved connection: destination validation, deadline, size bounds, SSE, no redirects. Wire adapters supply the request shape; the resolver admits a catalogue id only when its wire is implemented and its status is not pending |
