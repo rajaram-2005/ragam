@@ -511,5 +511,5 @@ function normaliseModelDetails(value) {
   })
 }
 function emptyRecord(id = null) {
-  return { id, providerId: id, account: null, baseUrl: '', key: null, oauth: null, models: [], modelDetails: [], options: {}, selectedModel: '', verified: {}, checkedAt: null }
+  return { id, providerId: null, account: null, baseUrl: '', key: null, oauth: null, models: [], modelDetails: [], options: {}, selectedModel: '', verified: {}, checkedAt: null }
 }
