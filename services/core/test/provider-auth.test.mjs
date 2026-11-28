@@ -409,7 +409,7 @@ test('Google ADC, AWS SSO and Entra acquisition use explicit CLI arguments and d
     if (command === 'gcloud') return { stdout: 'synthetic-google-access-token' }
     if (command === 'aws') return { stdout: JSON.stringify({
       Version: 1, AccessKeyId: 'synthetic-access-key', SecretAccessKey: 'synthetic-secret-key',
-      SessionToken: 'synthetic-session-token', Expiration: '2027-01-01T00:00:00Z',
+      SessionToken: 'synthetic-session-token', Expiration: new Date(1_800_003_600_000).toISOString(),
     }) }
     return { stdout: JSON.stringify({
       accessToken: 'synthetic-entra-access-token', expires_on: '1800003600',
