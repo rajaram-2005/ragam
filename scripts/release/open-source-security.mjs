@@ -1934,6 +1934,8 @@ async function runDAST({ context, reportsDir, runDir, project, imageTag, sourceR
   const rawReportsDir = join(runDir, 'private-zap-reports')
   const zapHomeDir = join(rawReportsDir, 'home')
   const env = { ...childEnvironment(), RAGAM_DAST_REPORT_DIR: rawReportsDir, RAGAM_DAST_ZAP_HOME_DIR: zapHomeDir, RAGAM_DAST_IMAGE_TAG: imageTag, RAGAM_DAST_PLATFORM: LOCK.platform, RAGAM_DAST_UID: uid, RAGAM_DAST_GID: gid }
+  mkdirSync(rawReportsDir, { recursive: true, mode: 0o700 })
+  mkdirSync(zapHomeDir, { recursive: true, mode: 0o700 })
   const configResult = run(docker.binary, [...composeArgs, 'config', '-q'], { env, timeout: 30_000, maxBuffer: 4 * 1024 * 1024 })
   if (configResult.exitCode !== 0) {
     return finishRecord(record, { status: 'FAILED', reason: 'docker compose config rejected the isolated DAST profile; raw configuration output was withheld.', startedAt, runs: [digestRun, { name: 'compose config', executed: true, exitCode: configResult.exitCode }] })
@@ -2151,8 +2153,10 @@ async function runDependencies({ context, reportsDir, runDir, project, imageTag,
   let blockedReason = null
   const rawDir = mkdtempSync(join(tmpdir(), 'ragam-trivy-'))
   const cacheDir = join(runDir, 'trivy-cache')
+  const zapHomeDir = join(runDir, 'trivy-zap-home')
   const emptyIgnore = join(rawDir, 'empty.trivyignore')
   mkdirSync(cacheDir, { recursive: true, mode: 0o700 })
+  mkdirSync(zapHomeDir, { recursive: true, mode: 0o700 })
   writeFileSync(emptyIgnore, '', { mode: 0o600 })
   const skipDirs = ['.git', 'build', 'node_modules', '.venv', 'venv', 'dist', 'coverage', '.next', '.vite', '.pytest_cache', '__pycache__']
   const severity = 'UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL'
@@ -2214,6 +2218,7 @@ async function runDependencies({ context, reportsDir, runDir, project, imageTag,
       const env = {
         ...childEnvironment(),
         RAGAM_DAST_REPORT_DIR: reportsDir,
+        RAGAM_DAST_ZAP_HOME_DIR: zapHomeDir,
         RAGAM_DAST_IMAGE_TAG: imageTag,
         RAGAM_DAST_PLATFORM: LOCK.platform,
         RAGAM_DAST_UID: uid,
