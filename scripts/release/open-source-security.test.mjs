@@ -151,6 +151,14 @@ test('ZAP DNS diagnostics expose only validated hostnames, never log lines or cr
   assert.deepEqual(zapDnsHosts({ exitCode: 3, stderr: 'UnknownHostException: edge..internal' }), [])
 })
 
+test('ZAP scans use the resolved edge IP and fetch OpenAPI through the isolated Nginx edge', () => {
+  const source = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
+  const compose = readFileSync(fileURLToPath(new URL('../../security/dast/compose.yaml', import.meta.url)), 'utf8')
+  assert.ok(source.includes("'zap-full-scan.py', '-I', '-t', `http://${targetIp}:8080`"))
+  assert.ok(source.includes("'-t', `http://${targetIp}:8080/openapi.yaml`, '-f', 'openapi', '-O', `${targetIp}:8080`"))
+  assert.match(compose, /\.\/openapi\.yaml:\/usr\/share\/nginx\/html\/openapi\.yaml:ro/)
+})
+
 test('ZAP scan target IP must be one valid IPv4 address reported after HTTP 200', () => {
   assert.equal(zapTargetIp({ exitCode: 0, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=200\\nRAGAM_DAST_TARGET_IP=172.31.255.3\\n' }), '172.31.255.3')
   assert.equal(zapTargetIp({ exitCode: 0, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=500\\nRAGAM_DAST_TARGET_IP=172.31.255.3\\n' }), null)
