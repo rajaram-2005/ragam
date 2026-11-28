@@ -224,7 +224,8 @@ export class OnlineStore {
     // by `config()` with the catalogue's own code.
     const describe = (id) => {
       try {
-        const runtime = runtimeFor(record.providerId ?? record.id)
+        const record = this.#record(id)
+        const runtime = runtimeFor(record?.providerId ?? id)
         // The wire's own controls, so the UI does not keep a second copy of which provider
         // accepts a size, an aspect ratio or a resolution. An empty list means the adapter
         // deliberately offers no such control (model-specific geometry), not that the value
