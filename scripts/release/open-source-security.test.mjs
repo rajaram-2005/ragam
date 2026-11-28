@@ -219,7 +219,7 @@ test('production and isolated Core/Web containers preserve non-root and read-onl
       ['compose.yaml', '    init: true\n    read_only: true\n', '    init: true\n    read_only: false\n', 'compose.yaml Web root filesystem must be read-only'],
       ['compose.yaml', '      - no-new-privileges:true\n    cap_drop:\n      - ALL\n    expose:\n      - "8080"', '      - no-new-privileges:false\n    cap_drop:\n      - ALL\n    expose:\n      - "8080"', 'compose.yaml Web must enable no-new-privileges'],
       ['compose.yaml', '    cap_drop:\n      - ALL\n    expose:\n      - "8080"', '    cap_drop:\n      - NET_BIND_SERVICE\n    expose:\n      - "8080"', 'compose.yaml Web must drop all Linux capabilities'],
-      ['compose.yaml', '      - /data:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=10001,gid=10001', '      - /data:rw', 'compose.yaml Web is missing its restricted ephemeral /data mount'],
+      ['compose.yaml', '      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777', '      - /tmp:rw', 'compose.yaml Web is missing its restricted ephemeral /tmp mount'],
       ['security/dast/compose.yaml', '          - edge\n    security_opt:\n      - no-new-privileges:true\n    cap_drop:\n      - ALL\n    healthcheck:', '          - edge\n    security_opt:\n      - no-new-privileges:false\n    cap_drop:\n      - ALL\n    healthcheck:', 'security/dast/compose.yaml Web must enable no-new-privileges'],
       ['security/dast/compose.yaml', '    platform: ${RAGAM_DAST_PLATFORM:?set by the security runner}\n', '', 'ZAP platform must be set only from the scanner lock by the security runner'],
     ]
