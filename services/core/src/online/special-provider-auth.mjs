@@ -2,8 +2,6 @@ import {
   createPrivateKey,
   createSign,
   createPublicKey,
-  randomBytes,
-  timingSafeEqual,
   verify as cryptoVerify,
 } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
@@ -28,6 +26,12 @@ function boundedSecret(value, label, maximum = 8192) {
   }
   return value
 }
+function privatePem(value, label) {
+  if (typeof value !== 'string' || !value.trim() || value.length > 16_384 || !value.includes('-----BEGIN PRIVATE KEY-----') || !value.includes('-----END PRIVATE KEY-----')) {
+    reject('special_auth_invalid_configuration', `${label} is missing or invalid.`)
+  }
+  return value
+}
 function googleScopes(value = [DEFAULT_SCOPE]) {
   if (!Array.isArray(value) || !value.length || value.length > 32) reject('google_adc_invalid_scopes', 'Google ADC requires a bounded non-empty scope list.')
   const scopes = [...new Set(value)]
@@ -36,14 +40,14 @@ function googleScopes(value = [DEFAULT_SCOPE]) {
   }
   return scopes.sort()
 }
-function tokenLifetime(response, label) {
+function tokenLifetime(response, label, now = Date.now) {
   if (!response || typeof response !== 'object' || typeof response.access_token !== 'string'
       || !response.access_token || response.access_token.length > 16384
       || (response.token_type && response.token_type.toLowerCase() !== 'bearer')
       || !Number.isSafeInteger(response.expires_in) || response.expires_in < 1 || response.expires_in > 86400) {
     reject('special_auth_invalid_token_response', `${label} returned an invalid access token response.`, 502)
   }
-  return { accessToken: response.access_token, expiresAt: Date.now() + response.expires_in * 1000 }
+  return { accessToken: response.access_token, expiresAt: now() + response.expires_in * 1000 }
 }
 
 export class GoogleADCAdapter {
@@ -129,7 +133,7 @@ export class GoogleADCAdapter {
 
   async #serviceAccount(credential, scopes) {
     const email = boundedSecret(credential.client_email, 'Google service-account email', 512)
-    const privateKey = boundedSecret(credential.private_key, 'Google service-account private key', 16_384)
+    const privateKey = privatePem(credential.private_key, 'Google service-account private key')
     let key
     try { key = createPrivateKey(privateKey) } catch { reject('google_adc_private_key_invalid', 'Google service-account private key is invalid.') }
     if (key.asymmetricKeyType !== 'rsa' || (key.asymmetricKeyDetails?.modulusLength ?? 0) < 2048) reject('google_adc_private_key_invalid', 'Google service-account key must be RSA 2048-bit or stronger.')
@@ -144,7 +148,7 @@ export class GoogleADCAdapter {
       grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
       assertion,
     }).toString()
-    return { ...tokenLifetime(await this.request(GOOGLE_TOKEN_ORIGIN, '/token', { body, contentType: 'application/x-www-form-urlencoded' }), 'Google OAuth token endpoint'), source: 'service_account' }
+    return { ...tokenLifetime(await this.request(GOOGLE_TOKEN_ORIGIN, '/token', { body, contentType: 'application/x-www-form-urlencoded' }), 'Google OAuth token endpoint', this.now), source: 'service_account' }
   }
 
   async #authorizedUser(credential) {
@@ -156,7 +160,7 @@ export class GoogleADCAdapter {
       client_secret: boundedSecret(credential.client_secret, 'Google OAuth client secret', 4096),
       refresh_token: boundedSecret(credential.refresh_token, 'Google OAuth refresh token', 8192),
     }).toString()
-    return { ...tokenLifetime(await this.request(GOOGLE_TOKEN_ORIGIN, '/token', { body, contentType: 'application/x-www-form-urlencoded' }), 'Google OAuth refresh'), source: 'authorized_user' }
+    return { ...tokenLifetime(await this.request(GOOGLE_TOKEN_ORIGIN, '/token', { body, contentType: 'application/x-www-form-urlencoded' }), 'Google OAuth refresh', this.now), source: 'authorized_user' }
   }
 
   async #externalAccount(credential, scopes) {
@@ -194,10 +198,12 @@ export class GoogleADCAdapter {
     }).toString()
     const federated = tokenLifetime(await this.request(GOOGLE_STS_ORIGIN, '/v1/token', {
       body: stsBody, contentType: 'application/x-www-form-urlencoded',
-    }), 'Google Security Token Service')
+    }), 'Google Security Token Service', this.now)
     if (!credential.service_account_impersonation_url) return { ...federated, source: 'workload_identity_federation' }
-    const impersonation = new URL(credential.service_account_impersonation_url)
-    if (impersonation.origin !== GOOGLE_IMPERSONATION_ORIGIN || !/^\/v1\/projects\/[-A-Za-z0-9_.]+\/serviceAccounts\/[^/]+:generateAccessToken$/.test(impersonation.pathname)) {
+    let impersonation
+    try { impersonation = new URL(credential.service_account_impersonation_url) } catch { reject('google_adc_wif_invalid', 'Google service-account impersonation URL is invalid.') }
+    if (impersonation.origin !== GOOGLE_IMPERSONATION_ORIGIN || impersonation.username || impersonation.password || impersonation.search || impersonation.hash
+        || !/^\/v1\/projects\/[-A-Za-z0-9_.]+\/serviceAccounts\/[^/]+:generateAccessToken$/.test(impersonation.pathname)) {
       reject('google_adc_wif_invalid', 'Google service-account impersonation endpoint is not an approved IAM Credentials endpoint.')
     }
     const generated = await this.request(GOOGLE_IMPERSONATION_ORIGIN, `${impersonation.pathname}`, {
@@ -216,7 +222,7 @@ export class GoogleADCAdapter {
       headers: { 'metadata-flavor': 'Google' },
       trustEndpoint: true,
     })
-    return tokenLifetime(result, 'Google metadata server')
+    return tokenLifetime(result, 'Google metadata server', this.now)
   }
 }
 
@@ -245,7 +251,7 @@ export class GitHubAppAdapter {
     }
     this.gateway = gateway
     this.appId = String(appId)
-    this.privateKey = boundedSecret(privateKey, 'GitHub App private key', 16_384)
+    this.privateKey = privatePem(privateKey, 'GitHub App private key')
     this.installationIds = new Set(installationIds)
     this.now = now
     this.cache = new Map()
