@@ -1738,12 +1738,11 @@ function validateNativeZAPHtml(path) {
 
 export function zapTargetHealthPassed(result) {
   if (result?.exitCode !== 0 || result?.errorCode != null || result?.signal != null) return false
-  const markers = String(result?.stdout ?? '').split(/\\r?\\n/)
+  const markers = String(result?.stdout ?? '').split(/\r?\n/)
     .map((line) => line.trim())
-    .filter((line) => /^RAGAM_DAST_HTTP_STATUS=\\d{3}$/.test(line))
+    .filter((line) => /^RAGAM_DAST_HTTP_STATUS=\d{3}$/.test(line))
   return markers.length === 1 && markers[0] === 'RAGAM_DAST_HTTP_STATUS=200'
 }
-
 export function classifyZapFailure(result, zapLog = '') {
   const detail = `${result?.stderr ?? ''}\\n${result?.stdout ?? ''}\\n${zapLog}`.toLowerCase()
   if (/permission denied|read-only file system|operation not permitted|access denied/.test(detail)) return 'filesystem_permission'
