@@ -1739,7 +1739,7 @@ function validateNativeZAPHtml(path) {
 async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, timeout = 1_500_000 }) {
   mkdirSync(rawReportsDir, { recursive: true, mode: 0o700 })
   try {
-    const versionResult = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'zap.sh', '-version'], { env, timeout: 120_000, maxBuffer: 2 * 1024 * 1024 })
+    const versionResult = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'zap.sh', '-cmd', '-version'], { env, timeout: 120_000, maxBuffer: 2 * 1024 * 1024 })
     const versionOutput = `${versionResult.stdout}\n${versionResult.stderr}`
     const match = versionOutput.match(/\b(2\.\d+\.\d+)\b/)
     const version = match?.[1] ?? null
