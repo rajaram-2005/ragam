@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { generateKeyPairSync } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { OnlineStore } from '../src/online/store.mjs'
@@ -31,6 +32,8 @@ const config = (patch = {}) => ({
 function fixture(t, { providerId = 'github', provider = config(), response = { access_token: 'provider-access', token_type: 'Bearer', expires_in: 3600, scope: 'read:user' }, revocationResponse = { ok: true, revoked: true } } = {}) {
   const dir = temp(t), vault = new OnlineStore(dir), grants = new OAuthGrantStore({ dir, vault })
   const requests = []
+  const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const fJwk = { ...publicKey.export({ format: 'jwk' }), kid: 'fixture-key', alg: 'RS256', use: 'sig' }
   const app = {
     store: vault,
     ledger: { record(event) { requests.push({ ledger: event }) } },
@@ -40,6 +43,17 @@ function fixture(t, { providerId = 'github', provider = config(), response = { a
       async request(_config, path, options) {
         requests.push({ path, options })
         if (path === '/user') return { id: 123, login: 'fixture-user' }
+        if (path === '/.well-known/openid-configuration') return {
+          issuer: 'https://id.example.test',
+          authorization_endpoint: 'https://id.example.test/oauth/authorize',
+          token_endpoint: 'https://id.example.test/oauth/token',
+          jwks_uri: 'https://keys.example.test/jwks',
+          userinfo_endpoint: 'https://id.example.test/oauth/userinfo',
+          response_types_supported: ['code'],
+          id_token_signing_alg_values_supported: ['RS256'],
+        }
+        if (path === '/jwks') return { keys: [fJwk] }
+        if (path === '/oauth/userinfo') return { sub: 'okta-subject-fixture' }
         if (path === '/api/auth.revoke') return revocationResponse
         if (path === '/api/auth.test') return { ok: true, user_id: 'U12345678', team_id: 'T12345678' }
         if (path === '/v1.0/me/revokeSignInSessions') return revocationResponse
@@ -139,6 +153,38 @@ test('generic OAuth revocation reports unsupported vendor revocation without cla
   const result = await f.oauth.revoke('github', completed.grant.id, session.accountId)
   assert.deepEqual(result, { removed: true, vendorRevocation: 'unsupported' })
   assert.deepEqual(f.oauth.list('github', session.accountId), [])
+})
+
+test('OIDC providers use the pinned discovery userinfo endpoint for an independent identity probe', async (t) => {
+  const f = fixture(t, {
+    providerId: 'okta',
+    provider: config({
+      oidc: true,
+      issuer: 'https://id.example.test',
+      jwksUri: 'https://keys.example.test/jwks',
+      allowedOrigins: ['https://id.example.test', 'https://keys.example.test'],
+      scopes: ['openid', 'profile'],
+    }),
+  })
+  const grant = f.grants.save({
+    providerId: 'okta',
+    ownerAccountId: session.accountId,
+    scopes: ['openid', 'profile'],
+    tokens: { accessToken: 'okta-access-token-fixture', tokenType: 'Bearer', expiresAt: Date.now() + 3_600_000 },
+  })
+  const result = await f.oauth.probe('okta', grant.id, session.accountId)
+  assert.deepEqual(result, {
+    providerId: 'okta',
+    grantId: grant.id,
+    authenticated: true,
+    probeKind: 'oidc_userinfo',
+    checkedAt: result.checkedAt,
+  })
+  const probe = f.requests.find((entry) => entry.path === '/oauth/userinfo')
+  assert.equal(probe.options.headers.authorization, 'Bearer okta-access-token-fixture')
+  assert.equal(probe.options.method, 'GET')
+  assert.equal(f.requests.some((entry) => entry.path === '/.well-known/openid-configuration'), true)
+  assert.equal(f.requests.some((entry) => entry.path === '/jwks'), true)
 })
 
 test('provider OAuth catalog advertises all requested providers without claiming live qualification', () => {
