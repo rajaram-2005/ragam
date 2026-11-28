@@ -79,6 +79,7 @@ test('authorization transaction uses code flow, PKCE S256, state and OIDC nonce'
   assert.equal(url.searchParams.get('nonce'), 'n'.repeat(43))
   assert.equal(transaction.verifier, 'v'.repeat(64))
   assert.throws(() => createOAuthTransaction(client, { state: 'short', verifier: 'v'.repeat(64), nonce: 'n'.repeat(43) }), { code: 'oauth_invalid_transaction' })
+  assert.throws(() => createOAuthTransaction(config({ authorizationEndpoint: 'https://id.example.test/authorize?state=attacker' })), { code: 'oauth_invalid_configuration' })
 })
 
 
@@ -91,6 +92,7 @@ test('authorization code, refresh and revocation requests use bounded form-encod
   assert.equal(exchange.headers.authorization, `Basic ${Buffer.from('client-123:secret-456').toString('base64')}`)
   const fields = new URLSearchParams(exchange.body)
   assert.equal(fields.get('grant_type'), 'authorization_code')
+  assert.equal(fields.has('client_id'), false, 'Basic authentication must not duplicate client credentials in the form body')
   assert.equal(fields.get('code'), 'code-123')
   assert.equal(fields.get('code_verifier'), 'v'.repeat(64))
   assert.equal(fields.has('client_secret'), false)
@@ -107,6 +109,15 @@ test('authorization code, refresh and revocation requests use bounded form-encod
   assert.equal(new URLSearchParams(revoke.body).get('token_type_hint'), 'refresh_token')
   assert.equal(createOAuthRevocationRequest(config({ revocationEndpoint: null }), 'refresh-token'), null)
   assert.throws(() => createOAuthRefreshRequest(client, ''), { code: 'oauth_invalid_refresh_token' })
+})
+
+test('client_secret_post authenticates only in the request body', () => {
+  const client = config({ clientAuthMethod: 'client_secret_post' })
+  const request = createOAuthTokenRequest(client, { code: 'code-123', verifier: 'v'.repeat(64) })
+  assert.equal(request.headers.authorization, undefined)
+  const fields = new URLSearchParams(request.body)
+  assert.equal(fields.get('client_id'), client.clientId)
+  assert.equal(fields.get('client_secret'), client.clientSecret)
 })
 
 test('public OAuth clients use PKCE without leaking a client secret', () => {
