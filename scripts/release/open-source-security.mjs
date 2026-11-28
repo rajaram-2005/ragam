@@ -1744,19 +1744,19 @@ export function zapTargetHealthPassed(result) {
   return markers.length === 1 && markers[0] === 'RAGAM_DAST_HTTP_STATUS=200'
 }
 export function zapDnsHosts(result, zapLog = '') {
-  const detail = `${result?.stderr ?? ''}\\n${result?.stdout ?? ''}\\n${zapLog}`.toLowerCase()
+  const detail = [result?.stderr ?? '', result?.stdout ?? '', zapLog].join('\n').toLowerCase()
   const patterns = [
-    /unknownhostexception[:\\s]+([a-z0-9.-]+)/g,
-    /unknown host[:\\s]+([a-z0-9.-]+)/g,
-    /failed to resolve[:\\s]+([a-z0-9.-]+)/g,
-    /could not resolve[:\\s]+([a-z0-9.-]+)/g,
-    /name or service not known[:\\s]+([a-z0-9.-]+)/g,
-    /getaddrinfo enotfound[:\\s]+([a-z0-9.-]+)/g,
+    /unknownhostexception[:\s]+([a-z0-9.-]+)/g,
+    /unknown host[:\s]+([a-z0-9.-]+)/g,
+    /failed to resolve[:\s]+([a-z0-9.-]+)/g,
+    /could not resolve[:\s]+([a-z0-9.-]+)/g,
+    /name or service not known[:\s]+([a-z0-9.-]+)/g,
+    /getaddrinfo enotfound[:\s]+([a-z0-9.-]+)/g,
   ]
   const found = new Set()
   for (const pattern of patterns) {
     for (const match of detail.matchAll(pattern)) {
-      const host = String(match[1] ?? '').replace(/\\.$/, '')
+      const host = String(match[1] ?? '').replace(/\.$/, '')
       if (host.length <= 253 && /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host)
           && !host.includes('..')) found.add(host)
       if (found.size >= 5) return [...found]
@@ -1766,11 +1766,11 @@ export function zapDnsHosts(result, zapLog = '') {
 }
 
 export function classifyZapFailure(result, zapLog = '') {
-  const detail = `${result?.stderr ?? ''}\\n${result?.stdout ?? ''}\\n${zapLog}`.toLowerCase()
+  const detail = [result?.stderr ?? '', result?.stdout ?? '', zapLog].join('\n').toLowerCase()
   if (/permission denied|read-only file system|operation not permitted|access denied/.test(detail)) return 'filesystem_permission'
   if (/address already in use|failed to bind|cannot bind|unable to bind/.test(detail)) return 'runtime_bind_failure'
   if (/unknown option|unrecognized arguments|usage:/.test(detail)) return 'command_line_rejected'
-  if (/127\\.0\\.0\\.1:8090|localhost:8090|connection to zap.*refused|zap.*proxy.*connection|unable to connect to zap/.test(detail)) return 'zap_daemon_connectivity'
+  if (/127\.0\.0\.1:8090|localhost:8090|connection to zap.*refused|zap.*proxy.*connection|unable to connect to zap/.test(detail)) return 'zap_daemon_connectivity'
   if (/unknownhostexception|unknown host|name or service not known|temporary failure in name resolution/.test(detail)) return 'dns_resolution'
   if (/connection refused/.test(detail)) return 'connection_refused'
   if (/connection reset|unable to connect|could not connect|connect timed out|no route to host|network is unreachable/.test(detail)) return 'network_connectivity'
