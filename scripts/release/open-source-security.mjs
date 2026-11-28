@@ -1744,7 +1744,7 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, tim
     const match = versionOutput.match(/\b(2\.\d+\.\d+)\b/)
     const version = match?.[1] ?? null
     if (versionResult.exitCode !== 0 || version !== LOCK.zap.version) {
-      return { ok: false, version, reason: version ? `ZAP container reports version ${version}, expected ${LOCK.zap.version}; scan refused.` : safeProcessFailure('ZAP version check', versionResult), runs: [] }
+      return { ok: false, version, reason: version ? `ZAP container reports version ${version}, expected ${LOCK.zap.version}; scan refused.` : safeProcessFailure('ZAP version check', versionResult), runs: [], findings: [], reports: [] }
     }
 
     const common = [...composeArgs, 'run', '--rm', '--no-deps', 'zap']
