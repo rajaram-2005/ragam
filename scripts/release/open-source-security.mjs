@@ -2299,7 +2299,7 @@ async function runDependencies({ context, reportsDir, runDir, project, imageTag,
           ]
           const rootCompose = readFileSync(join(sourceRoot, 'compose.yaml'), 'utf8')
           const edgeSection = composeServiceSection(rootCompose, 'caddy') ?? ''
-          const edgeImage = edgeSection.match(/^[ \\t]*image:[ \\t]*(\\S+)[ \\t]*$/m)?.[1] ?? null
+          const edgeImage = edgeSection.match(/^[ \t]*image:[ \t]*(\S+)[ \t]*$/m)?.[1] ?? null
           if (!LOCK.edgeProxy.image || edgeImage !== LOCK.edgeProxy.image
               || !/@sha256:[a-f0-9]{64}$/i.test(LOCK.edgeProxy.image)) {
             complete = false
