@@ -130,7 +130,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   // which the server, not this component, validates.
   const runtime = runtimeOptions.find((option) => option.id === kind)
     ?? (saved ? connectionOption(saved) : RUNTIME_OPTIONS[0])
-  const savedIds = new Set(connections.map((connection) => connection.id))
+  const providerIds = new Set(connections.map((connection) => connection.providerId ?? connection.id))
   const addOptions = [
     ...(catalog?.providers ?? [])
       // Every catalogue entry this build can actually drive: a native wire or the
@@ -148,12 +148,12 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
         ...endpointFor(entry.wire),
       })),
     CUSTOM_OPTION,
-  ].filter((option) => !savedIds.has(option.id))
-    .sort((a, b) => Number(Boolean(b.recommended)) - Number(Boolean(a.recommended)) || a.label.localeCompare(b.label))
+  ].sort((a, b) => Number(Boolean(b.recommended)) - Number(Boolean(a.recommended)) || a.label.localeCompare(b.label))
   // The form always submits an option it actually offers, including after the one that was
   // selected has just been saved and therefore left the list.
   const nextAddKind = addOptions.some((option) => option.id === addKind) ? addKind : (addOptions[0]?.id ?? '')
   const nextAdd = addOptions.find((option) => option.id === nextAddKind) ?? CUSTOM_OPTION
+  const nextAddHasAccounts = connections.some((connection) => (connection.providerId ?? connection.id) === nextAddKind)
   const addCredential = credentialFor(nextAdd.credential)
   useEffect(() => {
     dialog.current?.showModal()
@@ -215,7 +215,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
     {owner ? null : <Banner tone="info" title="Read-only for this account"><p>Only the owner account of this installation can change its gateway connection or key. You can still choose a model and chat through the connection that is configured.</p></Banner>}
     {error ? <Banner tone="bad" title={error.message} /> : null}
     {notice ? <Banner tone="info" title={notice} /> : null}
-    <form onSubmit={async (e) => { e.preventDefault(); if (await act(() => api.saveProvider(kind, { baseUrl: url, ...(key ? { apiKey: key } : {}), ...(kind === 'fireworks' ? { options: { accountId: addAccountId } } : {}) }))) setNotice('Connection saved. Test it to fetch models; no prompt is sent by that test.') }}>
+    <form onSubmit={async (e) => { e.preventDefault(); if (await act(() => api.saveProvider(kind, { providerId: saved?.providerId ?? kind, ...(saved?.account ? { account: saved.account } : {}), baseUrl: url, ...(key ? { apiKey: key } : {}), ...(kind === 'fireworks' ? { options: { accountId: addAccountId } } : {}) }))) setNotice('Connection saved. Test it to fetch models; no prompt is sent by that test.') }}>
       <Field label="Connection" hint="Which saved connection this form edits. Saving activates it; the other connections and their keys are kept.">
         <select aria-label="Connection" className="select" value={kind} onChange={(e) => chooseRuntime(e.target.value)} disabled={busy || !provider || !owner}>
           {runtimeOptions.map((r) => <option key={r.id} value={r.id}>{r.recommended ? `${r.label} · Recommended` : r.label}</option>)}
@@ -326,7 +326,11 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
       {addOptions.length ? <form onSubmit={async (e) => {
         e.preventDefault()
         if (!nextAddKind) return
-        const result = await act(() => api.saveProvider(nextAddKind, {
+        const providerId = nextAddKind
+        const connectionId = nextAddHasAccounts ? providerId + '-' + authAccountId.trim().toLowerCase() : providerId
+        const result = await act(() => api.saveProvider(connectionId, {
+          providerId,
+          ...(nextAddHasAccounts ? { account: { id: authAccountId, label: authAccountLabel } } : {}),
           baseUrl: addUrl,
           ...(addKey ? { apiKey: addKey } : {}),
           ...(nextAddKind === 'fireworks' ? { options: { accountId: addAccountId } } : {}),
@@ -338,7 +342,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
             {addOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select>
         </Field>
-        {nextAdd.oauthFlow || nextAdd.cliAuth ? <div className="grid">
+        {nextAddHasAccounts || nextAdd.oauthFlow || nextAdd.cliAuth ? <div className="grid">
           <Field label="Provider account ID" hint="Unique account name under this provider; a second account does not replace the first.">
             <input className="input" value={authAccountId} maxLength={64} pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,63}" onChange={(e) => setAuthAccountId(e.target.value)} disabled={busy || !owner} />
           </Field>
