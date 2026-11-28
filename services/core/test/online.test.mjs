@@ -692,6 +692,14 @@ test('Google ADC, AWS SSO and Entra CLI credentials are acquired and stored as s
   assert.ok(f.app.store.managedCredential('vertex-work').expiresAt > Date.now())
   assert.equal(originalGoogle.type, 'google_adc')
   assert.equal(f.app.store.connections.length, 3)
+
+  const removedGoogle = await f.request('DELETE', '/api/providers/vertex-work', {})
+  assert.equal(removedGoogle.status, 200, JSON.stringify(removedGoogle.data))
+  assert.deepEqual(removedGoogle.data.revocation, {
+    supported: false, revoked: false, reason: 'managed_cli_session_not_revoked',
+  })
+  assert.equal(f.app.store.connections.some((connection) => connection.id === 'vertex-work'), false)
+  assert.equal(commands.length, 3, 'disconnect does not log out of a shared Core-host CLI session')
 })
 
 test('Azure OpenAI Entra OIDC links an account, probes identity and removes locally when vendor revocation is unavailable', async (t) => {
@@ -815,6 +823,22 @@ test('Azure OpenAI Entra OIDC links an account, probes identity and removes loca
   assert.equal(probe.data.inferenceExecuted, false)
   assert.equal(probe.data.qualified, true)
   assert.ok(probe.data.results.some((item) => item.probe === 'resource' && item.authenticated))
+
+  const shareGrant = {
+    accountId: 'personal',
+    identityIssuer: metadata.issuer,
+    subject: 'provider-subject-azure-openai',
+    audience: 'https://cognitiveservices.azure.com',
+    scopes: ['openid', 'profile'],
+  }
+  const allowedShare = await f.request('POST', '/api/providers/azure-openai-personal/auth/share-check', { grant: shareGrant })
+  assert.equal(allowedShare.status, 200, JSON.stringify(allowedShare.data))
+  assert.equal(allowedShare.data.allowed, true)
+  const deniedShare = await f.request('POST', '/api/providers/azure-openai-personal/auth/share-check', {
+    grant: { ...shareGrant, subject: 'different-provider-subject' },
+  })
+  assert.equal(deniedShare.status, 200, JSON.stringify(deniedShare.data))
+  assert.equal(deniedShare.data.allowed, false)
 
   const savedAccount = f.app.store.connections.find((entry) => entry.id === 'azure-openai-personal')
   f.app.store.saveConnection('azure-openai-personal', { oauth: { ...savedAccount.oauth, expiresAt: Date.now() - 1000 } })

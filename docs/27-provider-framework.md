@@ -382,47 +382,89 @@ No OS-level network isolation is claimed, and none is needed: the product is exp
 
 ---
 
-## 8. Saved connections (store schema 2)
+## 8. Saved connections and identity lifecycle (store schema 4)
 
-The catalogue describes vendors; the store keeps what the user saved. Since the second increment the
-store holds **more than one connection**:
+The store keeps **multiple isolated provider accounts**, not one credential slot per vendor:
 
-```
-{ schema: 2, revision, active, connections: { [id]: { id, baseUrl, key, models, selectedModel,
-                                                       verified, checkedAt } } }
-```
+\`\`\`
+{ schema: 4, revision, active, connections: {
+    [connectionId]: {
+      id, providerId, account, baseUrl, key, oauth,
+      models, modelDetails, selectedModel, verified, checkedAt
+    }
+} }
+\`\`\`
 
-- **A connection id is a catalogue id or `custom-<name>`.** `custom` and `custom-<name>` are
-  first-class keyless OpenAI-compatible endpoints, so an OpenAI-compatible server that is not in the
-  catalogue can be saved without pretending to be one that is.
-- **One sealed credential per connection.** `key` is AES-256-GCM ciphertext under the same
-  `master.key` (directory `0700`, file `0600`, atomic temp-file + rename). It holds either one API
-  key or one compact JSON credential document; the wire's `credential` kind says which, and the
-  document is validated and compacted at save time. No API response returns it: `public()` reports
-  `keyConfigured: true` and the kind, and nothing else.
-- **`revision` is store-wide** and increments on any connection change, so a chat authorisation
-  recorded against an older revision does not silently authorise a newer configuration.
-- **Migration is a read, not a rewrite the user has to trigger.** A schema-1 file — one record whose
-  id was its runtime kind — is read as one connection with `active` set to that kind, the sealed key
-  preserved, and the file is rewritten in schema 2 on construction. A test writes a synthetic
-  schema-1 file and asserts both the key and the revision survive.
+- **Provider id and connection id are distinct.** A provider can have many named accounts, for example
+  \`azure-openai-personal\` and \`azure-openai-work\`. Each account has its own endpoint, encrypted
+  credential, refresh state, model selection and audit trail. Activating one account does not replace
+  another. Earlier schema versions are migrated on open.
+- **Secret material is encrypted at rest.** API keys, OAuth access tokens, refresh tokens, OAuth
+  client secrets and structured cloud credentials are sealed with AES-256-GCM. The public settings
+  response contains account metadata and boolean credential state only; it never returns tokens or
+  ciphertext.
+- **OIDC is a server-owned authorization-code flow.** The Core performs discovery against an
+  operator-allow-listed issuer and endpoint hosts, requires S256 PKCE, and uses a one-time state,
+  nonce and HttpOnly browser-binding cookie. ID tokens are signature-checked against JWKS and their
+  issuer, audience, expiry and nonce are validated before a connection is stored. Discovery and
+  token calls reject redirects and untrusted hosts.
+- **Refresh is per connection and single-flight.** Expiring access tokens are refreshed before a
+  provider request. New access and rotated refresh tokens are encrypted and persisted before the
+  waiting requests continue. Returned scope sets cannot exceed the originally accepted grant.
+  Refresh failure is returned to the request; it is never silently replaced with an API key.
+- **Host CLI acquisition is supported for three cloud paths.** Vertex AI uses Google Application
+  Default Credentials (\`gcloud\`), Bedrock uses temporary credentials exported by an AWS SSO profile
+  (\`aws\`), and Azure OpenAI can acquire a resource token through Microsoft Azure CLI (\`az\`).
+  The corresponding CLI must already be installed and signed in on the machine running Core. Core
+  stores only the short-lived acquired credential encrypted and renews it through that CLI. It does
+  not collect browser passwords, cookies or static IAM keys.
+- **Credential sharing is an identity-and-scope decision.** The share-check requires the same
+  provider account, verified issuer, subject and audience, with requested scopes as a subset of the
+  saved grant. A \`true\` result is an eligibility check, not a token-copy or token-downscoping API:
+  bearer tokens are not duplicated into a broader or differently addressed connection.
+- **Authentication probes are non-generative.** They use GET-only identity/resource or model-catalogue
+  endpoints. They report which independent endpoint authenticated and never make an inference call.
+  Live inference qualification is a separate owner action: it first refreshes the model catalogue,
+  then sends one short fixed prompt only when both \`runInference: true\` and
+  \`confirmProviderCharges: true\` are supplied. A per-account cooldown limits chargeable checks.
+- **Disconnect distinguishes local removal from vendor revocation.** If the OIDC issuer publishes an
+  RFC 7009 revocation endpoint, Core attempts revocation before deleting local credentials and
+  returns the exact result. If no endpoint exists or the attempt fails, local credentials are still
+  removed and the UI directs the owner to the provider portal. Google/AWS/Entra CLI sign-out is not
+  automatic: those sessions may be shared by unrelated workloads on the Core host. Removing an API
+  key also cannot revoke it at the vendor; the owner must delete it in that provider's console.
 
-Routes (all session-gated; mutations owner-only, CSRF-checked, origin-checked):
+The OIDC implementation is generic and configuration-driven, but **only catalogue providers that
+explicitly declare \`oauthFlow: oidc_authorization_code\` can start it**. Azure OpenAI is the currently
+enabled built-in OIDC integration; API-key providers remain API-key providers unless their official
+API supports an appropriate user-consent flow and its metadata is audited. Adobe Firefly's service
+credential is not silently treated as an interactive OIDC sign-in.
+
+OIDC settings are supplied only to the Core process. For Azure OpenAI, set
+\`AETHERIS_PUBLIC_URL\` and
+\`AETHERIS_OAUTH_AZURE_OPENAI_{ISSUER,CLIENT_ID,CLIENT_SECRET,AUDIENCE,SCOPES,API_BASE_URL}\`
+as shown in \`.env.example\`. Register the exact callback URL
+\`https://<public-host>/api/provider-auth/callback\` with the identity provider. Keep
+\`TRUSTED_ISSUER_HOSTS\`, \`TRUSTED_ENDPOINT_HOSTS\` and resource-probe hosts exact and minimal. The
+client secret is optional only for an identity provider which explicitly advertises public-client
+authentication; otherwise a supported confidential-client method is required. Never set these as
+frontend \`VITE_*\` values.
+
+Routes (session-gated; connection mutations and qualification are installation-owner-only):
 
 | Route | Meaning |
 |---|---|
-| `GET /api/providers` | The saved connections plus which one is active. Never a secret |
-| `PUT /api/providers/<id>` | Save that connection and make it active |
-| `POST /api/providers/<id>/test` | Probe **that** connection and store its models |
-| `DELETE /api/providers/<id>` | Remove **that** connection |
-| `PUT /api/providers/active` | Switch the active id without rewriting credentials |
-
-A route names one connection; it cannot act on a different one. `POST /api/providers/openai/test`
-against a store that only holds `ollama` is `404 provider_not_found` and contacts nothing — one key
-is never spent on another vendor's endpoint. `PUT /api/providers/litellm` is `400 invalid_runtime`;
-LiteLLM was removed and is no longer a supported connection. A real catalogue id whose adapter is
-`pending` is `400 adapter_pending`. The two built-in local Chat runtimes (Ollama and llama.cpp)
-keep their existing routes and semantics.
+| \`GET /api/providers\` | List saved accounts and active connection, never credential material |
+| \`POST /api/providers/:providerId/oauth/start\` | Begin S256 PKCE/OIDC account linking |
+| \`GET /api/provider-auth/callback\` | Validate the one-use callback and persist encrypted tokens |
+| \`POST /api/providers/:providerId/auth/cli\` | Acquire a credential using the configured host CLI |
+| \`POST /api/providers/:connectionId/auth/test\` | Run independent GET-only authentication probes |
+| \`POST /api/providers/:connectionId/auth/share-check\` | Enforce exact identity/audience and scope-subset eligibility |
+| \`POST /api/providers/:connectionId/qualify\` | Catalogue check by default; fixed inference only with explicit charge consent |
+| \`DELETE /api/providers/:connectionId\` | Attempt advertised vendor revocation, then remove local secrets and report outcome |
+| \`PUT /api/providers/:connectionId\` | Save that account's API-key connection |
+| \`POST /api/providers/:connectionId/test\` | Refresh the selected account's model catalogue |
+| \`PUT /api/providers/active\` | Switch active connection without rewriting credentials |
 
 ## 9. Known limitations of this increment
 

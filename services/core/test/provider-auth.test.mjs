@@ -276,7 +276,7 @@ test('refresh token is rotated and cannot expand a previously granted scope set'
   assert.equal(refreshed.expiresAt, 1_800_001_800_000)
   await assert.rejects(
     () => refreshOAuthTokens({
-      tokenEndpoint: metadata.token_endpoint, refreshToken: 'synthetic-old-refresh-token', clientId: 'client-id',
+      tokenEndpoint: metadata.token_endpoint, refreshToken: 'synthetic-old-refresh-token', clientId: 'client-id', tokenAuthMethods: ['none'],
       grantedScopes: ['openid', 'models.read'],
       fetchImpl: async () => response({ access_token: 'synthetic-new-access-token', expires_in: 3600, scope: 'openid admin.write' }),
     }),

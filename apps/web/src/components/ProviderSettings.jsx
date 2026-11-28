@@ -20,6 +20,21 @@ export const RUNTIME_OPTIONS = Object.freeze([
 // or a named custom endpoint. Pending adapters are never offered: the server refuses them, and an
 // option that the server refuses is a promise this dialog cannot keep.
 const CUSTOM_OPTION = { id: 'custom', label: 'Custom OpenAI-compatible endpoint', wire: 'openai_chat', credential: 'api_key' }
+
+function providerRemovalNotice(result, label) {
+  const revocation = result?.revocation
+  if (revocation?.revoked) return `${label}: local credentials removed and vendor token revocation succeeded.`
+  if (revocation?.reason === 'managed_cli_session_not_revoked') {
+    return `${label}: local credentials removed. The shared Core-host CLI sign-in was left untouched; sign out there only when no other application needs it.`
+  }
+  if (revocation?.reason === 'no_vendor_revocation_endpoint') {
+    return `${label}: local credentials removed, but the identity provider publishes no revocation endpoint. Revoke the grant in the provider account portal.`
+  }
+  if (revocation?.reason === 'vendor_revocation_failed' || (revocation?.supported && !revocation?.revoked)) {
+    return `${label}: local credentials removed, but vendor revocation did not succeed (${revocation.errorCode ?? 'unknown error'}). Revoke the grant in the provider portal.`
+  }
+  return `${label}: local connection removed. Any API key remains valid until revoked in that provider's console.`
+}
 // A wire decides what the base URL points at and what the credential is. The server returns both
 // on every catalogue entry and every saved connection; this table only supplies the sentence that
 // tells a person what to paste, and a missing entry falls back to the generic OpenAI-compatible one.
@@ -285,7 +300,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
         }
       }}>Test connection &amp; refresh models</Button>
       <Button disabled={busy || !owner || !saved?.configured} onClick={qualifyLive}>Live inference qualification (may cost)</Button>
-      <Button variant="danger" disabled={busy || !owner || !saved} onClick={async () => { if (window.confirm('Remove the connection and any stored key? Your conversations are kept.')) { if (await act(() => api.removeProvider(kind))) setNotice('Connection and stored credential removed.') } }}>Remove connection</Button>
+      <Button variant="danger" disabled={busy || !owner || !saved} onClick={async () => { if (window.confirm('Remove the connection and its locally stored credential? Vendor revocation may be unavailable; host CLI sign-in will not be ended. Your conversations are kept.')) { const removed = await act(() => api.removeProvider(kind)); if (removed) setNotice(providerRemovalNotice(removed, saved.label ?? kind)) } }}>Remove connection</Button>
     </div>
     {runtime.wire === 'comfyui_images' ? <section className="provider-hardware" aria-label="ComfyUI hardware report">
       <div className="row between">
@@ -323,8 +338,9 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
             ? <strong> · active</strong>
             : <Button disabled={busy || !owner} onClick={async () => { if (await act(() => api.activateProvider(connection.id))) setNotice(`${connection.label} is now the active connection.`) }}>Use</Button>}
           <Button variant="danger" disabled={busy || !owner} onClick={async () => {
-            if (window.confirm(`Remove the ${connection.label} connection and its stored key? Other connections are kept.`)) {
-              if (await act(() => api.removeProvider(connection.id))) setNotice(`${connection.label} removed.`)
+            if (window.confirm(`Remove the ${connection.label} connection and its locally stored credential? Vendor revocation may be unavailable; host CLI sign-in will not be ended. Other connections are kept.`)) {
+              const removed = await act(() => api.removeProvider(connection.id))
+              if (removed) setNotice(providerRemovalNotice(removed, connection.label))
             }
           }}>Remove</Button>
         </li>)}

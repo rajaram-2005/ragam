@@ -1618,8 +1618,18 @@ export class OnlineApp {
                 fetchImpl: this.providerAuthFetch,
               })
             } catch (error) {
-              revocation = { supported: true, revoked: false, errorCode: typeof error?.code === 'string' ? error.code : 'oauth_revoke_failed' }
+              revocation = {
+                supported: Boolean(saved.oauth.revocationEndpoint),
+                revoked: false,
+                reason: saved.oauth.revocationEndpoint ? 'vendor_revocation_failed' : 'no_vendor_revocation_endpoint',
+                errorCode: typeof error?.code === 'string' ? error.code : 'oauth_revoke_failed',
+              }
             }
+          } else if (['google_adc', 'aws_sso_cli', 'entra_cli'].includes(saved?.oauth?.type)) {
+            // These credentials come from shared host CLI sessions. Signing out here could
+            // disrupt other applications/profiles on the Core host, so only the per-app
+            // encrypted credential is removed. The owner decides whether to log out of the CLI.
+            revocation = { supported: false, revoked: false, reason: 'managed_cli_session_not_revoked' }
           }
           const next = this.store.removeConnection(connectionId)
           this.ledger.record({ category: 'provider_auth', action: 'oauth_disconnect', outcome: revocation.revoked ? 'revoked' : 'local_removed', subject: session.accountId, detail: { kind: saved?.providerId ?? connectionId, connectionId, vendorRevoked: revocation.revoked, revocationSupported: revocation.supported } })
