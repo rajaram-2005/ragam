@@ -17,13 +17,13 @@ export function normaliseProviderGrant(value = {}) {
   const audience = typeof value.audience === 'string' ? value.audience.trim() : ''
   const identityIssuer = typeof value.identityIssuer === 'string' ? value.identityIssuer.trim() : ''
   const subject = typeof value.subject === 'string' ? value.subject.trim() : ''
-  const scopes = [...new Set(Array.isArray(value.scopes) ? value.scopes : [])].sort()
+  if (!Array.isArray(value.scopes) || value.scopes.length > 256 || value.scopes.some((scope) => typeof scope !== 'string' || !SCOPE.test(scope))) {
+    throw failure('invalid_provider_scopes', 'Provider scopes contain an invalid value.', 400)
+  }
+  const scopes = [...new Set(value.scopes)].sort()
   if (!ACCOUNT_ID.test(accountId)) throw failure('invalid_provider_account', 'A stable provider account id is required.', 400)
   if (!audience || audience.length > 512 || !identityIssuer || identityIssuer.length > 512 || !subject || subject.length > 512) {
     throw failure('invalid_provider_identity', 'Provider identity issuer, subject and audience are required.', 400)
-  }
-  if (scopes.some((scope) => typeof scope !== 'string' || !SCOPE.test(scope))) {
-    throw failure('invalid_provider_scopes', 'Provider scopes contain an invalid value.', 400)
   }
   return Object.freeze({ accountId, identityIssuer, subject, audience, scopes: Object.freeze(scopes) })
 }
