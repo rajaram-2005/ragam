@@ -29,6 +29,7 @@ import { authenticationManifest, validateAuthenticationManifests } from '../prov
 import { ProviderAuthorization } from './provider-authorization.mjs'
 import { OAuthGrantStore } from './oauth-grants.mjs'
 import { GenericProviderOAuth } from './generic-provider-oauth.mjs'
+import { GoogleADCAdapter } from '../providers/google-adc.mjs'
 import { providerOAuthCatalog } from '../providers/provider-oauth-adapters.mjs'
 import { connectionHealth, normaliseConnectionCheck, errorCategory } from './provider-verification.mjs'
 import { normaliseCredential, wireFor } from '../providers/wires/index.mjs'
@@ -291,6 +292,7 @@ export class OnlineApp {
       throw new TypeError('providerStore must implement the OnlineStore API and durable flush()')
     }
     this.gateway = new OnlineGateway({ trustedOrigins, timeoutMs })
+    this.googleADC = new GoogleADCAdapter()
     this.oauthGrants = typeof this.store.seal === 'function' && typeof this.store.unseal === 'function'
       ? new OAuthGrantStore({ dir: this.dir, vault: this.store }) : null
     if (Object.keys(providerOAuthClients ?? {}).length && !this.oauthGrants) throw new TypeError('Configured OAuth providers require the encrypted provider vault.')
@@ -1330,6 +1332,12 @@ export class OnlineApp {
           const result = this.providerAuthorization.begin(session)
           res.setHeader('set-cookie', result.cookie)
           return sendJson(res, 200, { authorizationUrl: result.authorizationUrl })
+        }
+        if (req.method === 'POST' && path === '/api/provider-auth/google/adc') {
+          requireOwner()
+          const result = await this.googleADC.acquire()
+          this.ledger.record({ category: 'provider', action: 'google_adc_probe', outcome: 'success', subject: session.accountId, detail: { source: result.source, qualification: result.qualification } })
+          return sendJson(res, 200, result)
         }
         const oauthStart = /^\/api\/provider-auth\/([a-z][a-z0-9-]{0,63})\/start$/.exec(path)
         if (req.method === 'POST' && oauthStart) {
