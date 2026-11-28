@@ -130,7 +130,7 @@ test('token responses are normalized and reject invalid token types and lifetime
 
 test('OIDC discovery pins issuer and every discovered endpoint to approved HTTPS origins', () => {
   const document = {
-    issuer: 'https://id.example.test/',
+    issuer: 'https://id.example.test',
     authorization_endpoint: 'https://id.example.test/oauth/authorize',
     token_endpoint: 'https://id.example.test/oauth/token',
     jwks_uri: 'https://keys.example.test/jwks',
@@ -167,7 +167,9 @@ test('OIDC ID tokens verify RS256 signature, issuer, audience, time bounds and n
   assert.throws(() => validateOIDCIDToken(token, { issuer: claims.iss, clientId: 'wrong-client', nonce: claims.nonce, jwks: { keys: [{ ...jwk, kid: 'test-key' }] }, now }), { code: 'oidc_invalid_audience' })
   assert.throws(() => validateOIDCIDToken(token, { issuer: claims.iss, clientId: 'client-123', nonce: 'other-nonce', jwks: { keys: [{ ...jwk, kid: 'test-key' }] }, now }), { code: 'oidc_nonce_mismatch' })
   assert.throws(() => validateOIDCIDToken(token, { issuer: claims.iss, clientId: 'client-123', nonce: claims.nonce, jwks: { keys: [{ ...jwk, kid: 'wrong-key' }] }, now }), { code: 'oidc_signing_key_not_found' })
-  const tampered = `${token.slice(0, -2)}aa`
+  const tokenParts = token.split('.')
+  const badSignature = Buffer.from(tokenParts[2], 'base64url'); badSignature[0] ^= 1
+  const tampered = `${tokenParts[0]}.${tokenParts[1]}.${badSignature.toString('base64url')}`
   assert.throws(() => validateOIDCIDToken(tampered, { issuer: claims.iss, clientId: 'client-123', nonce: claims.nonce, jwks: { keys: [{ ...jwk, kid: 'test-key' }] }, now }), { code: 'oidc_invalid_signature' })
   assert.throws(() => validateOIDCIDToken(signedIdToken(privateKey, { ...claims, exp: Math.floor(now / 1000) - 1000 }), {
     issuer: claims.iss, clientId: 'client-123', nonce: claims.nonce, jwks: { keys: [{ ...jwk, kid: 'test-key' }] }, now,
