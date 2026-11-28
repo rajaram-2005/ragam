@@ -94,7 +94,7 @@ test('OAuth authorization starts with state, nonce and S256 PKCE, binds browser 
     createHash('sha256').update(transaction.codeVerifier).digest('base64url'),
   )
   assert.throws(
-    () => registry.consume({ state: started.state, sessionId: 'session-token-with-enough-entropy' }),
+    () => registry.consume({ state: started.state, browserBinding: started.browserBinding }),
     (error) => error.code === 'oauth_state_expired',
   )
 
