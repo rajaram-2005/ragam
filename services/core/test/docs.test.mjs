@@ -776,12 +776,12 @@ test('the status doc reports the real test totals', () => {
   assert.equal(count('services/fabric/tests', /^test_.*\.py$/), 42)
 
   const status = squash(doc.status())
-  assert.ok(status.includes('**1219 tests**'), 'current core test inventory must be stated')
+  assert.ok(status.includes('**1221 tests**'), 'current core test inventory must be stated')
   assert.ok(status.includes('**832 tests**'), 'fabric test inventory must be stated')
-  assert.ok(status.includes('**148 tests**'), 'web test inventory must be stated')
-  assert.ok(status.includes('2199 cases across the three suites'), 'the grand total must equal the current suite inventory')
+  assert.ok(status.includes('**150 tests**'), 'web test inventory must be stated')
+  assert.ok(status.includes('2203 cases across the three suites'), 'the grand total must equal the current suite inventory')
   // README and docs/03 must state the *same* total.
-  assert.ok(squash(doc.readme()).includes('2199 tests: core 1219, web 148, fabric 832'),
+  assert.ok(squash(doc.readme()).includes('2203 tests: core 1221, web 150, fabric 832'),
     'README must state the current inventory as docs/03 does')
   assert.ok(squash(doc.readme()).includes('An earlier full CI run')
     && squash(doc.readme()).includes('41394564087')
