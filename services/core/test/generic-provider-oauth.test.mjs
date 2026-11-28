@@ -40,6 +40,7 @@ function fixture(t, { providerId = 'github', provider = config(), response = { a
         requests.push({ path, options })
         if (path === '/user') return { id: 123, login: 'fixture-user' }
         if (path === '/api/auth.revoke') return revocationResponse
+        if (path === '/v1.0/me/revokeSignInSessions') return revocationResponse
         if (path !== '/oauth/token' && path !== '/oauth/revoke') throw new Error('unexpected OAuth endpoint')
         return response
       },
@@ -365,6 +366,67 @@ test('Slack grant remains stored if auth.revoke does not confirm revocation', as
   const grant = (await f.oauth.complete('slack', req, callback)).grant
   await assert.rejects(f.oauth.revoke('slack', grant.id, session.accountId), { code: 'oauth_vendor_revocation_failed' })
   assert.equal(f.oauth.list('slack', session.accountId).length, 1)
+})
+
+
+test('Microsoft Entra broad session revocation requires confirmation and User.RevokeSessions.All', async (t) => {
+  const f = fixture(t, {
+    providerId: 'microsoft-entra',
+    provider: config({
+      scopes: ['User.Read', 'User.RevokeSessions.All'],
+      allowedOrigins: ['https://id.example.test', 'https://graph.microsoft.com'],
+      revocationEndpoint: 'https://graph.microsoft.com/v1.0/me/revokeSignInSessions',
+      revocationProtocol: null,
+      revocationMode: 'entra_revoke_sessions',
+      revocationScopes: ['User.RevokeSessions.All'],
+      probeScopes: ['User.Read'],
+    }),
+    response: {
+      access_token: 'entra-access',
+      refresh_token: 'entra-refresh',
+      token_type: 'Bearer',
+      expires_in: 3600,
+      scope: 'User.Read User.RevokeSessions.All',
+    },
+    revocationResponse: { value: true },
+  })
+  const started = await f.oauth.begin('microsoft-entra', session)
+  const state = new URL(started.authorizationUrl).searchParams.get('state')
+  const callback = new URL(`https://ragam.example.test/api/provider-auth/microsoft-entra/callback?state=${state}&code=fixture-code`)
+  const req = { headers: { host: 'ragam.example.test', cookie: started.cookie.split(';')[0] } }
+  const grant = (await f.oauth.complete('microsoft-entra', req, callback)).grant
+
+  await assert.rejects(
+    f.oauth.revokeEntraAllSessions('microsoft-entra', grant.id, session.accountId),
+    { code: 'oauth_confirmation_required' },
+  )
+  await assert.rejects(
+    f.oauth.revoke('microsoft-entra', grant.id, session.accountId),
+    { code: 'oauth_confirmation_required' },
+  )
+  const result = await f.oauth.revokeEntraAllSessions('microsoft-entra', grant.id, session.accountId, { confirmAllSessions: true })
+  assert.equal(result.vendorRevocation, 'confirmed_all_user_sessions')
+  assert.equal(result.removed, true)
+  assert.deepEqual(f.oauth.list('microsoft-entra', session.accountId), [])
+  const graph = f.requests.find((entry) => entry.path === '/v1.0/me/revokeSignInSessions')
+  assert.equal(graph.options.method, 'POST')
+  assert.equal(graph.options.headers.authorization, 'Bearer entra-access')
+  assert.equal(graph.options.headers['content-type'], 'application/json')
+})
+
+test('Microsoft Entra all-session revocation requires configured Graph scope and vendor confirmation', (t) => {
+  const f = fixture(t, {
+    providerId: 'microsoft-entra',
+    provider: config({
+      scopes: ['User.Read'],
+      allowedOrigins: ['https://id.example.test', 'https://graph.microsoft.com'],
+      revocationEndpoint: 'https://graph.microsoft.com/v1.0/me/revokeSignInSessions',
+      revocationProtocol: null,
+      revocationMode: 'entra_revoke_sessions',
+      revocationScopes: ['User.RevokeSessions.All'],
+    }),
+  })
+  assert.equal(f.oauth.configured('microsoft-entra'), false)
 })
 
 test('OAuth client configuration parser accepts only a JSON object and never exposes malformed values', () => {
