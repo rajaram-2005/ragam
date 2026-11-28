@@ -112,6 +112,9 @@ export function validateOAuthClientConfig(config) {
   const authorizationParams = normalizeParams(config.authorizationParams, (key) => SAFE_AUTH_PARAMETER.test(key) && !RESERVED_AUTH_PARAMETERS.has(key))
   const tokenParams = normalizeParams(config.tokenParams, (key) => /^[a-z][a-z0-9_]{0,63}$/.test(key) && !RESERVED_TOKEN_PARAMETERS.has(key))
   const refreshParams = normalizeParams(config.refreshParams, (key) => /^[a-z][a-z0-9_]{0,63}$/.test(key) && !RESERVED_TOKEN_PARAMETERS.has(key))
+  const probeUrl = config.probeUrl ? httpsUrl(config.probeUrl, 'Authentication probe URL', allowedOrigins) : null
+  const probeScopes = normalizeOAuthScopes(config.probeScopes ?? [])
+  if (probeScopes.some((scope) => !scopes.includes(scope))) invalid('oauth_invalid_scopes', 'Authentication probe scopes must be included in the configured OAuth scopes.')
   return Object.freeze({
     providerId: config.providerId,
     clientId: config.clientId,
@@ -130,6 +133,8 @@ export function validateOAuthClientConfig(config) {
     authorizationParams,
     tokenParams,
     refreshParams,
+    probeUrl: probeUrl?.href ?? null,
+    probeScopes: Object.freeze(probeScopes),
     allowedOrigins: Object.freeze(allowedOrigins),
   })
 }
