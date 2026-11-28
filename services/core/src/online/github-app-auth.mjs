@@ -49,6 +49,7 @@ export class GitHubAppAdapter {
     this.now = now
     this.cache = new Map()
     this.inFlight = new Map()
+    this.revoking = new Set()
     this.closed = false
     // Parse the key at setup time; the raw private key remains in the process config only.
     githubAppJwt({ appId: this.appId, privateKey: this.privateKey, now })
@@ -71,7 +72,9 @@ export class GitHubAppAdapter {
         || Object.entries(permissions).some(([key, value]) => !/^[a-z_]{1,64}$/.test(key) || !['read', 'write'].includes(value)))) {
       reject('github_app_invalid_permissions', 'GitHub App permissions must be explicit read/write restrictions.')
     }
-    const cacheKey = `${ownerAccountId}:${installationId}:${JSON.stringify({ repositories, repositoryIds, permissions })}`
+    const prefix = `${ownerAccountId}:${installationId}:`
+    if (this.revoking.has(prefix)) reject('github_app_revocation_in_progress', 'GitHub App installation token revocation is in progress.', 409)
+    const cacheKey = `${prefix}${JSON.stringify({ repositories, repositoryIds, permissions })}`
     const cached = this.cache.get(cacheKey)
     if (cached && cached.expiresAt > this.now() + 60_000) return { ...cached, cacheHit: true }
     if (this.inFlight.has(cacheKey)) return this.inFlight.get(cacheKey)
@@ -126,32 +129,38 @@ export class GitHubAppAdapter {
     }
     if (confirm !== true) reject('confirmation_required', 'Confirm revocation of all cached GitHub App installation tokens for this owner and installation.', 403)
     const prefix = `${ownerAccountId}:${installationId}:`
-    const pending = [...this.inFlight.entries()].filter(([key]) => key.startsWith(prefix)).map(([, task]) => task)
-    if (pending.length) await Promise.all(pending)
-    const entries = [...this.cache.entries()].filter(([key]) => key.startsWith(prefix))
-    let revoked = 0
-    for (const [key, grant] of entries) {
-      if (this.closed) reject('github_app_closed', 'GitHub App adapter is closed.', 503)
-      await this.gateway.request({
-        id: 'ollama', kind: 'ollama', label: 'GitHub App token revocation', baseUrl: GITHUB_API_ORIGIN, apiKey: null,
-      }, '/installation/token', {
-        method: 'DELETE',
-        headers: {
-          authorization: `Bearer ${grant.token}`,
-          accept: 'application/vnd.github+json',
-          'x-github-api-version': '2026-03-10',
-        },
-        allowEmpty: true,
-        maxResponseBytes: 65_536,
-      })
-      this.cache.delete(key)
-      revoked += 1
-    }
-    return {
-      installationId,
-      revoked,
-      scope: 'cached installation access tokens for this owner and installation',
-      checkedAt: new Date(this.now()).toISOString(),
+    if (this.revoking.has(prefix)) reject('github_app_revocation_in_progress', 'GitHub App installation token revocation is already in progress.', 409)
+    this.revoking.add(prefix)
+    try {
+      const pending = [...this.inFlight.entries()].filter(([key]) => key.startsWith(prefix)).map(([, task]) => task)
+      if (pending.length) await Promise.all(pending)
+      const entries = [...this.cache.entries()].filter(([key]) => key.startsWith(prefix))
+      let revoked = 0
+      for (const [key, grant] of entries) {
+        if (this.closed) reject('github_app_closed', 'GitHub App adapter is closed.', 503)
+        await this.gateway.request({
+          id: 'ollama', kind: 'ollama', label: 'GitHub App token revocation', baseUrl: GITHUB_API_ORIGIN, apiKey: null,
+        }, '/installation/token', {
+          method: 'DELETE',
+          headers: {
+            authorization: `Bearer ${grant.token}`,
+            accept: 'application/vnd.github+json',
+            'x-github-api-version': '2026-03-10',
+          },
+          allowEmpty: true,
+          maxResponseBytes: 65_536,
+        })
+        this.cache.delete(key)
+        revoked += 1
+      }
+      return {
+        installationId,
+        revoked,
+        scope: 'cached installation access tokens for this owner and installation',
+        checkedAt: new Date(this.now()).toISOString(),
+      }
+    } finally {
+      this.revoking.delete(prefix)
     }
   }
 
@@ -173,5 +182,5 @@ export class GitHubAppAdapter {
     return { installationId, authenticated: true, repositoryCount: result.total_count, expiresAt: grant.expiresAt, checkedAt: new Date(this.now()).toISOString() }
   }
 
-  close() { this.closed = true; this.cache.clear(); this.inFlight.clear(); this.privateKey = '' }
+  close() { this.closed = true; this.cache.clear(); this.inFlight.clear(); this.revoking.clear(); this.privateKey = '' }
 }
