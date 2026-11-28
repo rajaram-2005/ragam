@@ -342,6 +342,30 @@ export class AccountStore {
     return this.get(row.id)
   }
 
+  /** Authenticate an operator-mapped federated identity without provisioning a new local account. */
+  authenticateFederated({ email, providerId, subject }) {
+    const address = normalizeEmail(email)
+    if (providerId !== 'microsoft-entra' || typeof subject !== 'string'
+        || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(subject)) {
+      throw failure('invalid_federated_identity', 'The federated identity is not valid for this installation.', 401)
+    }
+    const row = this.db.prepare('SELECT * FROM accounts WHERE email = ?').get(address)
+    if (!row) {
+      this.audit?.({ category: 'auth', action: 'federated_login', outcome: 'failure', subject: address, detail: { providerId, reason: 'unmapped_local_account' } })
+      throw failure('invalid_credentials', 'This Microsoft Entra identity is not mapped to an account on this installation.', 401)
+    }
+    const now = Date.now()
+    if (row.locked_until && row.locked_until > now) {
+      const minutes = Math.max(1, Math.ceil((row.locked_until - now) / 60_000))
+      this.audit?.({ category: 'auth', action: 'federated_login', outcome: 'failure', subject: row.id, detail: { providerId, reason: 'locked' } })
+      throw failure('account_locked', `Too many failed sign-ins for this account. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`, 423)
+    }
+    this.db.prepare('UPDATE accounts SET failed_logins = 0, locked_until = NULL, last_login_at = ?, updated_at = ? WHERE id = ?')
+      .run(now, now, row.id)
+    this.audit?.({ category: 'auth', action: 'federated_login', outcome: 'success', subject: row.id, detail: { providerId, method: 'oidc' } })
+    return this.get(row.id)
+  }
+
   /** Change a password from inside a signed-in session; the current password is required. */
   changePassword({ accountId, currentPassword, newPassword }) {
     const row = this.db.prepare('SELECT * FROM accounts WHERE id = ?').get(String(accountId))
