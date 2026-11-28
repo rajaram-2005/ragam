@@ -16,6 +16,9 @@ const CLIENT_AUTH_METHODS = new Set(['none', 'client_secret_post', 'client_secre
 const MAX_SCOPE_COUNT = 64
 const MAX_JWKS_KEYS = 64
 const CLOCK_SKEW_SECONDS = 120
+const SAFE_AUTH_PARAMETER = /^(?:access_type|allow_signup|audience|domain_hint|hd|include_granted_scopes|login_hint|prompt|resource|response_mode)$/
+const RESERVED_AUTH_PARAMETERS = new Set(['response_type', 'client_id', 'redirect_uri', 'scope', 'state', 'code_challenge', 'code_challenge_method', 'nonce'])
+const RESERVED_TOKEN_PARAMETERS = new Set(['grant_type', 'code', 'redirect_uri', 'code_verifier', 'client_id', 'client_secret', 'refresh_token'])
 
 function invalid(code, message, status = 400) {
   throw failure(code, message, status)
@@ -94,6 +97,21 @@ export function validateOAuthClientConfig(config) {
   if (!revocationEndpoint && revocationProtocol) invalid('oauth_invalid_configuration', 'RFC 7009 revocation requires an endpoint.')
   const scopes = normalizeOAuthScopes(config.scopes ?? [])
   if (oidc && !scopes.includes('openid')) invalid('oauth_invalid_scopes', 'OIDC clients must request the openid scope.')
+  const scopeResponseSeparator = config.scopeResponseSeparator ?? ' '
+  if (![' ', ','].includes(scopeResponseSeparator)) invalid('oauth_invalid_configuration', 'OAuth response scope separator must be space or comma.')
+  const normalizeParams = (value, allowed) => {
+    if (value === undefined || value === null) return Object.freeze({})
+    if (!value || typeof value !== 'object' || Array.isArray(value)) invalid('oauth_invalid_configuration', 'Provider OAuth parameter overrides must be an object.')
+    const result = {}
+    for (const [key, item] of Object.entries(value)) {
+      if (!allowed(key) || typeof item !== 'string' || !item || item.length > 1024 || /[\\x00-\\x1f\\x7f]/.test(item)) invalid('oauth_invalid_configuration', 'Provider OAuth parameter override is invalid.')
+      result[key] = item
+    }
+    return Object.freeze(result)
+  }
+  const authorizationParams = normalizeParams(config.authorizationParams, (key) => SAFE_AUTH_PARAMETER.test(key) && !RESERVED_AUTH_PARAMETERS.has(key))
+  const tokenParams = normalizeParams(config.tokenParams, (key) => /^[a-z][a-z0-9_]{0,63}$/.test(key) && !RESERVED_TOKEN_PARAMETERS.has(key))
+  const refreshParams = normalizeParams(config.refreshParams, (key) => /^[a-z][a-z0-9_]{0,63}$/.test(key) && !RESERVED_TOKEN_PARAMETERS.has(key))
   return Object.freeze({
     providerId: config.providerId,
     clientId: config.clientId,
@@ -108,6 +126,10 @@ export function validateOAuthClientConfig(config) {
     revocationProtocol,
     oidc,
     scopes: Object.freeze(scopes),
+    scopeResponseSeparator,
+    authorizationParams,
+    tokenParams,
+    refreshParams,
     allowedOrigins: Object.freeze(allowedOrigins),
   })
 }
@@ -134,6 +156,7 @@ export function createOAuthTransaction(config, { state = randomBytes(32).toStrin
   target.searchParams.set('code_challenge', challenge)
   target.searchParams.set('code_challenge_method', 'S256')
   if (nonce) target.searchParams.set('nonce', nonce)
+  for (const [key, value] of Object.entries(client.authorizationParams)) target.searchParams.set(key, value)
   return Object.freeze({ authorizationUrl: target.href, state, verifier, nonce, redirectUri: client.redirectUri, providerId: client.providerId })
 }
 
@@ -150,6 +173,8 @@ export function createOAuthTokenRequest(config, { code, verifier, redirectUri = 
   })
   const headers = {}
   if (client.clientAuthMethod !== 'client_secret_basic') body.set('client_id', client.clientId)
+  for (const [key, value] of Object.entries(client.tokenParams)) body.set(key, value)
+  for (const [key, value] of Object.entries(client.refreshParams)) body.set(key, value)
   if (client.clientAuthMethod === 'client_secret_post') body.set('client_secret', client.clientSecret)
   if (client.clientAuthMethod === 'client_secret_basic') {
     headers.authorization = `Basic ${Buffer.from(`${formEncode(client.clientId)}:${formEncode(client.clientSecret)}`).toString('base64')}`
@@ -185,7 +210,7 @@ export function createOAuthRevocationRequest(config, token, tokenTypeHint = 'ref
   return Object.freeze({ url: client.revocationEndpoint, method: 'POST', headers, contentType: 'application/x-www-form-urlencoded', body: body.toString() })
 }
 
-export function validateOAuthTokenResponse(value) {
+export function validateOAuthTokenResponse(value, { scopeResponseSeparator = ' ' } = {}) {
   if (!value || typeof value !== 'object' || Array.isArray(value)
       || typeof value.access_token !== 'string' || !value.access_token || value.access_token.length > 16384
       || typeof value.token_type !== 'string' || !TOKEN_TYPES.has(value.token_type.toLowerCase())) {
@@ -194,17 +219,20 @@ export function validateOAuthTokenResponse(value) {
   if (value.expires_in !== undefined && (!Number.isSafeInteger(value.expires_in) || value.expires_in < 0 || value.expires_in > 31_536_000)) {
     invalid('oauth_invalid_token_response', 'OAuth provider returned an invalid token lifetime.', 502)
   }
+  if (value.refresh_token_expires_in !== undefined && (!Number.isSafeInteger(value.refresh_token_expires_in) || value.refresh_token_expires_in < 0 || value.refresh_token_expires_in > 31_536_000)) invalid('oauth_invalid_token_response', 'OAuth provider returned an invalid refresh-token lifetime.', 502)
   for (const key of ['refresh_token', 'id_token']) {
     if (value[key] !== undefined && (typeof value[key] !== 'string' || !value[key] || value[key].length > 32768)) {
       invalid('oauth_invalid_token_response', 'OAuth provider returned an invalid token response.', 502)
     }
   }
-  const scope = typeof value.scope === 'string' ? normalizeOAuthScopes(value.scope.split(' ').filter(Boolean)) : null
+  if (![' ', ','].includes(scopeResponseSeparator)) invalid('oauth_invalid_configuration', 'OAuth response scope separator must be space or comma.')
+  const scope = typeof value.scope === 'string' ? normalizeOAuthScopes(value.scope.split(scopeResponseSeparator).filter(Boolean)) : null
   return Object.freeze({
     accessToken: value.access_token,
     tokenType: 'Bearer',
     expiresIn: value.expires_in ?? null,
     refreshToken: value.refresh_token ?? null,
+    refreshExpiresIn: value.refresh_token_expires_in ?? null,
     idToken: value.id_token ?? null,
     scopes: scope,
     issuedAt: Date.now(),
