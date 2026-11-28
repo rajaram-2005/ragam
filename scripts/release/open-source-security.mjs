@@ -1736,6 +1736,13 @@ function validateNativeZAPHtml(path) {
   } catch { return false }
 }
 
+export function zapTargetHealthPassed(result) {
+  return result?.exitCode === 0
+    && result?.errorCode == null
+    && result?.signal == null
+    && String(result?.stdout ?? '').trim() === '200'
+}
+
 export function classifyZapFailure(result, zapLog = '') {
   const detail = `${result?.stderr ?? ''}\\n${result?.stdout ?? ''}\\n${zapLog}`.toLowerCase()
   if (/permission denied|read-only file system|operation not permitted|access denied/.test(detail)) return 'filesystem_permission'
@@ -1792,8 +1799,7 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zap
     const targetProbe = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'python3', '-c', targetProbeCode], {
       env, timeout: 20_000, maxBuffer: 2 * 1024 * 1024,
     })
-    const targetProbePassed = targetProbe.exitCode === 0 && targetProbe.errorCode == null
-      && targetProbe.signal == null && /^\\s*200\\s*$/.test(String(targetProbe.stdout ?? '').trim())
+    const targetProbePassed = zapTargetHealthPassed(targetProbe)
     const targetProbeRecord = {
       name: 'zap-container-target-health',
       executed: true,
