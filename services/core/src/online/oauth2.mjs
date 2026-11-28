@@ -36,6 +36,16 @@ function httpsUrl(value, name, allowedOrigins) {
   return url
 }
 
+function redirectUrl(value) {
+  let url
+  try { url = new URL(value) } catch { invalid('oauth_invalid_configuration', 'Redirect URI must be an absolute URL.') }
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  if (url.username || url.password || url.search || url.hash || (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback))) {
+    invalid('oauth_invalid_configuration', 'Redirect URI must use HTTPS (HTTP is permitted only for loopback development) and cannot contain credentials, query or fragment.')
+  }
+  return url
+}
+
 function formEncode(value) {
   const form = new URLSearchParams()
   form.set('v', String(value))
@@ -78,7 +88,7 @@ export function validateOAuthClientConfig(config) {
   })) invalid('oauth_invalid_configuration', 'Explicit HTTPS endpoint origins are required.')
   const authorizationEndpoint = httpsUrl(config.authorizationEndpoint, 'Authorization endpoint', allowedOrigins)
   const tokenEndpoint = httpsUrl(config.tokenEndpoint, 'Token endpoint', allowedOrigins)
-  const redirectUri = httpsUrl(config.redirectUri, 'Redirect URI')
+  const redirectUri = redirectUrl(config.redirectUri)
   const oidc = config.oidc === true
   let issuer = null, jwksUri = null, revocationEndpoint = null
   const revocationProtocol = config.revocationProtocol ?? null
@@ -124,7 +134,10 @@ export function validateOAuthClientConfig(config) {
   const tokenParams = normalizeParams(config.tokenParams, (key) => /^[a-z][a-z0-9_]{0,63}$/.test(key) && !RESERVED_TOKEN_PARAMETERS.has(key))
   const refreshParams = normalizeParams(config.refreshParams, (key) => /^[a-z][a-z0-9_]{0,63}$/.test(key) && !RESERVED_TOKEN_PARAMETERS.has(key))
   const probeUrl = config.probeUrl ? httpsUrl(config.probeUrl, 'Authentication probe URL', allowedOrigins) : null
+  if (probeUrl?.search) invalid('oauth_invalid_configuration', 'Authentication probe URLs cannot contain query parameters.')
   const probeScopes = normalizeOAuthScopes(config.probeScopes ?? [])
+  const probeMethod = config.probeMethod ?? 'GET'
+  if (!['GET', 'POST'].includes(probeMethod)) invalid('oauth_invalid_configuration', 'Authentication probe method must be GET or POST.')
   if (probeScopes.some((scope) => !scopes.includes(scope))) invalid('oauth_invalid_scopes', 'Authentication probe scopes must be included in the configured OAuth scopes.')
   return Object.freeze({
     providerId: config.providerId,
@@ -146,6 +159,7 @@ export function validateOAuthClientConfig(config) {
     tokenParams,
     refreshParams,
     probeUrl: probeUrl?.href ?? null,
+    probeMethod,
     probeScopes: Object.freeze(probeScopes),
     allowedOrigins: Object.freeze(allowedOrigins),
   })
