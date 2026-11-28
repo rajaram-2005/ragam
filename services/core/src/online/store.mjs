@@ -1,6 +1,6 @@
 import { mkdirSync, existsSync, readFileSync, writeFileSync, renameSync, chmodSync } from 'node:fs'
 import { join } from 'node:path'
-import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto'
+import { randomBytes, randomUUID, createCipheriv, createDecipheriv } from 'node:crypto'
 import { failure, runtimeFor } from './gateway.mjs'
 import { normaliseConnectionCheck, normaliseProviderUsage } from './provider-verification.mjs'
 import { wireFor } from '../providers/wires/index.mjs'
@@ -24,7 +24,7 @@ import { wireFor } from '../providers/wires/index.mjs'
 // record `{ kind, baseUrl, key, models, selectedModel, verified, revision }`; supported connection
 // ids migrate to schema 3. The removed `litellm` id is discarded, including its sealed credential.
 
-export const STORE_SCHEMA = 3
+export const STORE_SCHEMA = 4
 
 /** Ids a connection may carry: a catalogue provider, or a named custom OpenAI-compatible endpoint. */
 export const CONNECTION_ID = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*)$/
@@ -46,7 +46,7 @@ export function migrateState(raw) {
   if (Number.isInteger(raw.schema) && raw.schema > STORE_SCHEMA) {
     throw failure('store_schema_unsupported', `The provider store uses schema ${raw.schema}; this build understands ${STORE_SCHEMA}.`, 500)
   }
-  if ((raw.schema === 2 || raw.schema === STORE_SCHEMA) && raw.connections && typeof raw.connections === 'object') {
+  if ([2, 3, STORE_SCHEMA].includes(raw.schema) && raw.connections && typeof raw.connections === 'object') {
     // Only ids the store itself could have written are loaded. That also keeps a key named
     // `__proto__` in the file from reaching an assignment, where it would set a prototype.
     const connections = {}
@@ -192,7 +192,7 @@ export class OnlineStore {
     if (Object.hasOwn(safePatch, 'providerUsage')) safePatch.providerUsage = normaliseProviderUsage(safePatch.providerUsage)
     if (Object.hasOwn(safePatch, 'timeoutMs')) safePatch.timeoutMs = validTimeout(safePatch.timeoutMs)
     if (Object.hasOwn(safePatch, 'credentialExpiresAt')) safePatch.credentialExpiresAt = validExpiry(safePatch.credentialExpiresAt)
-    this.data.connections[id] = { ...existing, ...safePatch, id }
+    this.data.connections[id] = { ...existing, ...safePatch, id, accountId: existing.accountId ?? randomUUID() }
     if (activate) this.data.active = id
     this.data.revision += 1
     this.#persist()
@@ -202,6 +202,24 @@ export class OnlineStore {
   updateConnection(id, patch) {
     if (!this.#record(id)) throw failure('provider_not_found', 'No such saved connection.', 404)
     return this.saveConnection(id, patch, { activate: false })
+  }
+
+  /** Create a second account for an existing provider without replacing its other credentials. */
+  saveProviderAccount(providerId, patch, { activate = false } = {}) {
+    if (!CONNECTION_ID.test(providerId)) throw failure('invalid_runtime', 'Connection ids are lower-case words separated by single hyphens.', 400)
+    runtimeFor(providerId)
+    const accountId = randomUUID()
+    const suffix = accountId.replaceAll('-', '').slice(0, 12)
+    const id = `${providerId}--acct-${suffix}`
+    const safePatch = { ...patch, accountLabel: normaliseAccountLabel(patch.accountLabel ?? 'Account'), accountId, scopes: normaliseScopes(patch.scopes) }
+    this.saveConnection(id, safePatch, { activate })
+    return { ...this.public(), createdConnectionId: id }
+  }
+
+  /** List stored accounts for one provider. Scope sets are intentionally not merged. */
+  providerAccounts(providerId) {
+    return this.connections.filter((record) => record.id === providerId || record.id.startsWith(`${providerId}--acct-`))
+      .map(({ id, accountId, accountLabel, scopes }) => ({ id, accountId, accountLabel, scopes: [...scopes] }))
   }
 
   /** Update the active connection in place. Kept for the call sites written when there was one. */
