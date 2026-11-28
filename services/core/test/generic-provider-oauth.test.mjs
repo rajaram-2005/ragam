@@ -54,7 +54,6 @@ function fixture(t, { providerId = 'github', provider = config(), response = { a
 
 
 test('loopback HTTP callbacks are allowed only for local development redirects', () => {
-  const { validateOAuthClientConfig } = requireOAuthConfig()
   assert.equal(validateOAuthClientConfig({
     providerId: 'github', clientId: 'client',
     authorizationEndpoint: 'https://id.example.test/authorize',
