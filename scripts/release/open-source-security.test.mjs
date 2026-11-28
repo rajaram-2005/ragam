@@ -115,6 +115,12 @@ test('the OSS workflow keeps scanner failures visible but non-blocking only on P
   assert.doesNotMatch(runnerTestsJob, /continue-on-error:/, 'security runner regression tests remain blocking')
 })
 
+test('ZAP version preflight uses inline command mode and requires the exact locked version', () => {
+  const source = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
+  assert.match(source, /'zap\\.sh', '-cmd', '-version'/)
+  assert.match(source, /versionResult\\.exitCode !== 0 \\|\\| version !== LOCK\\.zap\\.version/)
+})
+
 test('ZAP registry inspection parser requires the locked OCI index, exact image, and platform manifest', () => {
   const image = 'ghcr.io/zaproxy/zaproxy:2.17.0'
   const digest = `sha256:${'a'.repeat(64)}`
