@@ -373,7 +373,7 @@ export async function probeOAuthConnection({
   resourceProbeUrl = null, resourceProbeUrls = null,
   allowedResourceHosts = [], allowedUserinfoHosts = [], fetchImpl = globalThis.fetch,
 } = {}) {
-  if (typeof accessToken !== 'string' || accessToken.length < 8 || accessToken.length > 16_384 || /[\\r\\n]/.test(accessToken)) {
+  if (typeof accessToken !== 'string' || accessToken.length < 8 || accessToken.length > 16_384 || /[\r\n]/.test(accessToken)) {
     throw failure('oauth_probe_token_invalid', 'A valid access token is required for authentication probes.', 400)
   }
 
