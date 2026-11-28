@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 46,569 source lines, 30,178 test lines
+### `services/core` — 46,573 source lines, 30,181 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -83,9 +83,9 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/github-app-auth.mjs` | 177 | GitHub App RS256 JWTs, allowlisted installation tokens, least-privilege repository/permission filters and in-memory token caching |
 | `online/oauth-grants.mjs` | 243 | Encrypted, owner-scoped OAuth grant storage, access/refresh-token rotation, expiry tracking, metadata redaction and single-flight scope-enforced refresh |
 | `online/cloudflare-access.mjs` | 144 | Cloudflare Access RS256 SSO assertion validation, cached JWKS refresh, pre-provisioned account login and confirmed all-application session revocation with local Core-session invalidation |
-| `online/generic-provider-oauth.mjs` | 461 | Owner-bound OAuth 2.0/OIDC account connections and tenant-mapped Microsoft Entra SSO with PKCE, token refresh, isolated identity probes and vendor revocation |
+| `online/generic-provider-oauth.mjs` | 463 | Owner-bound OAuth 2.0/OIDC account connections and tenant-mapped Microsoft Entra SSO with PKCE, token refresh, isolated identity probes and vendor revocation |
 | `online/provider-authorization.mjs` | 94 | Server-held OpenRouter PKCE key authorization: exact callback, one-use expiring state, browser binding, live owner-session revalidation and revision guards |
-| `online/oauth2.mjs` | 549 | Shared OAuth 2.0 code/PKCE request construction, form-encoded token lifecycle requests, pinned OIDC discovery validation and cryptographic ID-token verification primitives |
+| `online/oauth2.mjs` | 551 | Shared OAuth 2.0 code/PKCE request construction, form-encoded token lifecycle requests, pinned OIDC discovery validation and cryptographic ID-token verification primitives |
 | `online/provider-verification.mjs` | 47 | Finite credential/endpoint/discovery/inference stage reports, normalized failures and sanitized usage snapshots |
 | `providers/provider-oauth-adapters.mjs` | 138 | Explicit OAuth/OIDC protocol and special-acquisition capability matrix for the eleven identity providers; fixture-only qualification claims |
 | `providers/google-adc.mjs` | 56 | Shell-free, bounded Google Application Default Credentials and workload-identity CLI bridge; returns no token to the browser |
