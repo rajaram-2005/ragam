@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto'
 import { failure, runtimeFor } from './gateway.mjs'
 import { wireFor } from '../providers/wires/index.mjs'
+import { normaliseProviderGrant, grantAllows, providerGrantFingerprint } from './provider-identity.mjs'
 
 // Server-owned store of provider connections. Several connections, one active at a time.
 //
@@ -71,6 +72,7 @@ function normaliseRecord(id, record = {}) {
     id,
     providerId,
     account: normaliseAccount(record.account),
+    oauth: normaliseOAuth(record.oauth),
     baseUrl: typeof record.baseUrl === 'string' ? record.baseUrl : '',
     key: record.key ?? null,
     models: Array.isArray(record.models) ? record.models.filter((model) => typeof model === 'string') : [],
@@ -164,11 +166,89 @@ export class OnlineStore {
     if (!record.baseUrl || (runtime.keyRequired && !record.key)) {
       throw failure('provider_not_configured', `Add your ${runtime.label} connection in Provider Settings.`, 503)
     }
-    return { id: providerId, providerId, connectionId: id, account: record.account, kind: providerId, label: runtime.label, wire: runtime.wire, baseUrl: record.baseUrl, options: { ...record.options }, apiKey: record.key ? this.#open(record.key) : null }
+    if (record.oauth && record.oauth.expiresAt <= Date.now()) throw failure('oauth_access_token_expired', 'The saved OAuth access token has expired. Refresh the provider account before making requests.', 401)
+    return { id: providerId, providerId, connectionId: id, account: record.account, kind: providerId, label: runtime.label, wire: runtime.wire, baseUrl: record.baseUrl, options: { ...record.options }, apiKey: record.key ? this.#open(record.key) : null, authType: record.oauth ? 'oauth2' : 'api_key', authExpiresAt: record.oauth?.expiresAt ?? null }
   }
 
   /** Provider catalogue id behind a saved connection/account id. */
   providerId(id = this.data.active) { return this.#record(id)?.providerId ?? null }
+
+  /** Save OAuth tokens only as authenticated ciphertext, retaining explicit identity/scope metadata. */
+  saveOAuthConnection(id, { providerId, account, baseUrl, options = {}, auth, accessToken, refreshToken = null, clientSecret = null }) {
+    if (typeof accessToken !== 'string' || accessToken.length < 8 || accessToken.length > 16_384 || /[\\r\\n]/.test(accessToken)) {
+      throw failure('oauth_access_token_invalid', 'The OAuth access token is invalid.', 400)
+    }
+    const grant = normaliseProviderGrant(auth?.grant)
+    const scopes = Array.isArray(auth?.scopes) ? [...new Set(auth.scopes)] : []
+    if (!scopes.length || scopes.some((scope) => !grant.scopes.includes(scope))) throw failure('oauth_scope_mismatch', 'The token scopes must be covered by the verified provider grant.', 400)
+    const expiresAt = Number(auth.expiresAt)
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw failure('oauth_expiry_invalid', 'OAuth token expiry must be in the future.', 400)
+    if (refreshToken !== null && (typeof refreshToken !== 'string' || refreshToken.length < 8 || refreshToken.length > 16_384)) throw failure('oauth_refresh_token_invalid', 'The OAuth refresh token is invalid.', 400)
+    if (clientSecret !== null && (typeof clientSecret !== 'string' || clientSecret.length > 4096)) throw failure('oauth_client_secret_invalid', 'The OAuth client secret is invalid.', 400)
+    const oauth = {
+      type: 'oauth2',
+      issuer: String(auth.issuer), tokenEndpoint: String(auth.tokenEndpoint), jwksUri: String(auth.jwksUri),
+      userinfoEndpoint: typeof auth.userinfoEndpoint === 'string' ? auth.userinfoEndpoint : null,
+      revocationEndpoint: typeof auth.revocationEndpoint === 'string' ? auth.revocationEndpoint : null,
+      clientId: String(auth.clientId),
+      clientSecret: clientSecret ? this.seal(clientSecret) : null,
+      refreshToken: refreshToken ? this.seal(refreshToken) : null,
+      expiresAt, scopes, audience: grant.audience, grant,
+      grantFingerprint: providerGrantFingerprint(providerId, grant),
+    }
+    return this.saveConnection(id, {
+      providerId, account, baseUrl, options, key: this.seal(accessToken), oauth,
+      models: [], modelDetails: [], selectedModel: '', verified: {}, checkedAt: null,
+    })
+  }
+
+  /** Privileged internal read; tokens are decrypted only for refresh/revocation operations. */
+  oauthCredentials(id) {
+    const record = this.#record(id)
+    if (!record?.oauth || !record.key) throw failure('oauth_not_configured', 'This provider account has no saved OAuth grant.', 404)
+    return Object.freeze({
+      ...record.oauth,
+      accessToken: this.#open(record.key),
+      refreshToken: record.oauth.refreshToken ? this.#open(record.oauth.refreshToken) : null,
+      clientSecret: record.oauth.clientSecret ? this.#open(record.oauth.clientSecret) : null,
+    })
+  }
+
+  /** Replace tokens after refresh and persist rotation before returning the new credentials. */
+  updateOAuthTokens(id, { accessToken, refreshToken, expiresAt, scopes = null }) {
+    const record = this.#record(id)
+    if (!record?.oauth) throw failure('oauth_not_configured', 'This provider account has no saved OAuth grant.', 404)
+    const effectiveScopes = scopes ?? record.oauth.scopes
+    if (!Array.isArray(effectiveScopes) || !effectiveScopes.length || effectiveScopes.some((scope) => !record.oauth.grant.scopes.includes(scope))) {
+      throw failure('oauth_scope_escalation', 'Refreshed token scopes exceed the stored provider grant.', 409)
+    }
+    const nextGrant = normaliseProviderGrant({ ...record.oauth.grant, scopes: effectiveScopes })
+    const oauth = {
+      ...record.oauth,
+      refreshToken: refreshToken ? this.seal(refreshToken) : record.oauth.refreshToken,
+      expiresAt: Number(expiresAt), scopes: [...effectiveScopes], grant: nextGrant,
+      grantFingerprint: providerGrantFingerprint(record.providerId, nextGrant),
+    }
+    if (!Number.isFinite(oauth.expiresAt) || oauth.expiresAt <= Date.now()) throw failure('oauth_expiry_invalid', 'Refreshed token expiry must be in the future.', 400)
+    return this.saveConnection(id, { key: this.seal(accessToken), oauth })
+  }
+
+  /** Sharing is allowed only for the exact same issuer, subject, account and audience with subset scopes. */
+  canShareOAuthCredential(id, requestedGrant) {
+    const record = this.#record(id)
+    if (!record?.oauth) return false
+    try { return grantAllows(record.oauth.grant, requestedGrant) } catch { return false }
+  }
+
+  /** Clear OAuth token material locally, regardless of whether vendor revocation is available. */
+  removeOAuthCredential(id) {
+    const record = this.#record(id)
+    if (!record?.oauth) return false
+    this.data.connections[id] = { ...record, key: null, oauth: null }
+    this.data.revision += 1
+    this.#persist()
+    return true
+  }
 
   /** Save (create or update) one provider account and make it active. */
   saveConnection(id, patch) {
@@ -316,6 +396,30 @@ export class OnlineStore {
   }
 }
 
+function normaliseOAuth(value) {
+  if (!value || typeof value !== 'object' || value.type !== 'oauth2') return null
+  const grant = normaliseProviderGrant(value.grant)
+  const sealed = (item) => item && typeof item === 'object'
+    && ['iv', 'data', 'tag'].every((key) => typeof item[key] === 'string') ? item : null
+  const strings = ['issuer', 'tokenEndpoint', 'jwksUri', 'clientId']
+  if (strings.some((key) => typeof value[key] !== 'string' || !value[key] || value[key].length > 1024)) {
+    throw failure('oauth_store_corrupt', 'Saved OAuth metadata is invalid.', 500)
+  }
+  const scopes = Array.isArray(value.scopes) ? [...new Set(value.scopes.filter((scope) => typeof scope === 'string' && scope.length <= 256))] : []
+  if (!scopes.length || scopes.some((scope) => !grant.scopes.includes(scope))) throw failure('oauth_store_corrupt', 'Saved OAuth scopes are invalid.', 500)
+  const expiresAt = Number(value.expiresAt)
+  if (!Number.isFinite(expiresAt)) throw failure('oauth_store_corrupt', 'Saved OAuth expiry is invalid.', 500)
+  if (value.clientSecret && !sealed(value.clientSecret)) throw failure('oauth_store_corrupt', 'Saved OAuth client secret envelope is invalid.', 500)
+  if (value.refreshToken && !sealed(value.refreshToken)) throw failure('oauth_store_corrupt', 'Saved OAuth refresh token envelope is invalid.', 500)
+  return {
+    type: 'oauth2', issuer: value.issuer, tokenEndpoint: value.tokenEndpoint, jwksUri: value.jwksUri,
+    userinfoEndpoint: typeof value.userinfoEndpoint === 'string' ? value.userinfoEndpoint : null,
+    revocationEndpoint: typeof value.revocationEndpoint === 'string' ? value.revocationEndpoint : null,
+    clientId: value.clientId, clientSecret: value.clientSecret ?? null, refreshToken: value.refreshToken ?? null,
+    expiresAt, scopes, audience: grant.audience, grant,
+    grantFingerprint: typeof value.grantFingerprint === 'string' ? value.grantFingerprint : null,
+  }
+}
 function normaliseAccount(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const id = typeof value.id === 'string' ? value.id.trim() : ''
@@ -353,5 +457,5 @@ function normaliseModelDetails(value) {
   })
 }
 function emptyRecord(id = null) {
-  return { id, baseUrl: '', key: null, models: [], modelDetails: [], options: {}, selectedModel: '', verified: {}, checkedAt: null }
+  return { id, providerId: id, account: null, baseUrl: '', key: null, oauth: null, models: [], modelDetails: [], options: {}, selectedModel: '', verified: {}, checkedAt: null }
 }
