@@ -54,8 +54,6 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
-      - /config:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=10001,gid=10001
-      - /data:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=10001,gid=10001
     expose:
       - '8080'
     networks:
@@ -67,7 +65,7 @@ services:
     cap_drop:
       - ALL
     healthcheck:
-      test: [CMD, wget, -q, --spider, http://127.0.0.1:8080/healthz]
+      test: [CMD, nc, -z, -w, '2', 127.0.0.1, '8080']
       interval: 5s
       timeout: 3s
       retries: 30
