@@ -1576,9 +1576,9 @@ function composeServiceSection(compose, service) {
 function webContainerHardeningErrors(sourceRoot) {
   const dockerfile = readFileSync(join(sourceRoot, 'Dockerfile.web'), 'utf8')
   const errors = []
-  if (!dockerfile.includes('FROM node:22.23.3-trixie-slim AS build')) errors.push('Web build stage must retain the pinned Node 22.23.3 Trixie build runtime')
-  if (!dockerfile.includes('FROM caddy:2-alpine')) errors.push('Web runtime must retain the supported official Caddy 2 Alpine image')
-  if (!/^[ \t]*USER[ \t]+10001:10001[ \t]*$/m.test(dockerfile)) errors.push('Web image must run as non-root UID/GID 10001')
+  if (!dockerfile.includes('FROM node:22.23.5-trixie-slim AS build')) errors.push('Web build stage must retain the pinned Node 22.23.5 Trixie build runtime')
+  if (!dockerfile.includes('FROM nginx:1.31.10-alpine')) errors.push('Web runtime must retain the pinned official Nginx 1.31.10 Alpine image')
+  if (!/^[ \t]*USER[ \t]+101:101[ \t]*$/m.test(dockerfile)) errors.push('Web image must run as non-root UID/GID 101:101')
   const mounts = [
     '/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777',
     '/config:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=10001,gid=10001',
@@ -1602,7 +1602,7 @@ function webContainerHardeningErrors(sourceRoot) {
 function coreContainerHardeningErrors(sourceRoot) {
   const dockerfile = readFileSync(join(sourceRoot, 'Dockerfile.core'), 'utf8')
   const errors = []
-  if (!dockerfile.includes('FROM node:22.23.3-trixie-slim')) errors.push('Core image must retain the pinned Node 22.23.3 Trixie runtime')
+  if (!dockerfile.includes('FROM node:22.23.5-trixie-slim')) errors.push('Core image must retain the pinned Node 22.23.5 Trixie runtime')
   if (!dockerfile.includes('rm -f /usr/local/bin/npm /usr/local/bin/npx')
     || !dockerfile.includes('rm -rf /usr/local/lib/node_modules/npm')) {
     errors.push('Core runtime must remove the unused bundled npm dependency tree')
@@ -1640,7 +1640,7 @@ function coreContainerHardeningErrors(sourceRoot) {
 export function assertDastConfig(sourceRoot) {
   const compose = readFileSync(join(sourceRoot, 'security/dast/compose.yaml'), 'utf8')
   const zap = composeServiceSection(compose, 'zap') ?? ''
-  const proxy = readFileSync(join(sourceRoot, 'security/dast/Caddyfile'), 'utf8')
+  const proxy = readFileSync(join(sourceRoot, 'security/dast/nginx.conf'), 'utf8')
   const api = readFileSync(join(sourceRoot, 'security/dast/openapi.yaml'), 'utf8')
   const errors = [...webContainerHardeningErrors(sourceRoot), ...coreContainerHardeningErrors(sourceRoot)]
   if (!/^\s+internal:\s+true\s*$/m.test(compose)) errors.push('isolated Docker network must be internal')
@@ -1648,7 +1648,7 @@ export function assertDastConfig(sourceRoot) {
   if (!compose.includes(LOCK.zap.image)) errors.push('ZAP image must match the pinned version and digest in scanner-versions.json')
   if (!/^[ \t]*platform:[ \t]*\$\{RAGAM_DAST_PLATFORM:\?set by the security runner\}[ \t]*$/m.test(zap)) errors.push('ZAP platform must be set only from the scanner lock by the security runner')
   if (!/tmpfs:[\s\S]*?\/var\/lib\/ragam/m.test(compose)) errors.push('test data must use fresh ephemeral tmpfs storage')
-  if (!proxy.includes('header_up Host edge:8080')) errors.push('Core must receive the exact isolated local host used for same-origin checks')
+  if (!proxy.includes('proxy_set_header Host edge:8080;')) errors.push('Core must receive the exact isolated local host used for same-origin checks')
   if (!/aliases:\s*\n\s+- edge/.test(compose)) errors.push('The only DAST target alias must resolve to the isolated Web service')
   if (!api.includes('url: http://edge:8080')) errors.push('OpenAPI server must target only the isolated edge alias')
   for (const url of [...api.matchAll(/https?:\/\/[^\s"']+/g)].map((match) => match[0])) {
