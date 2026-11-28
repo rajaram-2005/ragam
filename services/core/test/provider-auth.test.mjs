@@ -245,6 +245,17 @@ test('authorization-code exchange sends PKCE verifier and validates the token re
   assert.equal(tokens.expiresAt > Date.now(), true)
 })
 
+test('OIDC rejects unsupported advertised token endpoint authentication methods', async () => {
+  await assert.rejects(
+    () => exchangeAuthorizationCode({
+      tokenEndpoint: metadata.token_endpoint, code: 'one-time-code', codeVerifier: 'a-secure-pkce-verifier-value',
+      redirectUri: 'https://aetheris.example.test/oauth/callback', clientId: 'client-id', clientSecret: 'client-secret',
+      tokenAuthMethods: ['private_key_jwt'], fetchImpl: async () => { throw new Error('must not make a request') },
+    }),
+    (error) => error.code === 'oauth_client_auth_unsupported',
+  )
+})
+
 test('refresh token is rotated and cannot expand a previously granted scope set', async () => {
   let posted
   const refreshed = await refreshOAuthTokens({
