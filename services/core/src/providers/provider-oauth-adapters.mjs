@@ -1,0 +1,103 @@
+/**
+ * Provider-specific authentication contracts layered over the shared OAuth/OIDC engine.
+ * "generic" means the standards-based authorization-code path is available once an
+ * operator supplies the provider's registered client and trusted endpoints. It does
+ * not qualify the provider's vendor-specific APIs, ADC, app installations, or live access.
+ */
+const profile = (id, protocols, { special = [], scopeResponseSeparator = ' ', revocation = 'operator_configured', discovery = 'operator_configured', notes = '' } = {}) => Object.freeze({
+  id,
+  protocols: Object.freeze(protocols),
+  genericAuthorizationCode: true,
+  pkce: 'S256',
+  scopeResponseSeparator,
+  discovery,
+  revocation,
+  special: Object.freeze(special),
+  qualification: 'fixture_only',
+  notes,
+})
+
+export const PROVIDER_OAUTH_PROFILES = Object.freeze([
+  profile('google', ['oauth2', 'oidc'], {
+    special: ['application_default_credentials', 'workload_identity'],
+    discovery: 'google_oidc',
+    revocation: 'rfc7009',
+    notes: 'Browser OAuth/OIDC is generic. Google ADC and workload identity are separate acquisition adapters.',
+  }),
+  profile('microsoft-entra', ['oauth2', 'oidc'], {
+    special: ['tenant_aware_sso', 'workload_identity', 'managed_identity'],
+    discovery: 'tenant_specific_oidc',
+    revocation: 'entra_session_or_graph',
+    notes: 'Tenant-specific issuer and authority are required. Browser SSO is generic; managed/workload identity and Graph session revocation are separate adapters.',
+  }),
+  profile('github', ['oauth2'], {
+    special: ['github_app_jwt', 'installation_tokens', 'refresh_token_rotation'],
+    scopeResponseSeparator: ',',
+    discovery: 'not_applicable',
+    revocation: 'github_app_or_oauth_api',
+    notes: 'OAuth App authorization is generic. GitHub App signing and installation tokens require a distinct adapter.',
+  }),
+  profile('gitlab', ['oauth2', 'oidc'], {
+    discovery: 'gitlab_oidc',
+    revocation: 'rfc7009',
+    notes: 'GitLab.com and self-managed instances require an explicitly trusted instance origin.',
+  }),
+  profile('okta', ['oauth2', 'oidc'], {
+    discovery: 'issuer_discovery',
+    revocation: 'rfc7009',
+    notes: 'Use the intended Okta authorization-server issuer, not an arbitrary org API origin.',
+  }),
+  profile('auth0', ['oauth2', 'oidc'], {
+    discovery: 'issuer_discovery',
+    revocation: 'rfc7009',
+    notes: 'Tenant issuer and API audience are operator-specific.',
+  }),
+  profile('keycloak', ['oauth2', 'oidc'], {
+    discovery: 'realm_discovery',
+    revocation: 'rfc7009',
+    notes: 'Issuer and endpoints are realm-specific; public and confidential client modes differ.',
+  }),
+  profile('authentik', ['oauth2', 'oidc'], {
+    discovery: 'application_slug_discovery',
+    revocation: 'rfc7009',
+    notes: 'Endpoints and issuer include the Authentik application slug.',
+  }),
+  profile('cloudflare-access', ['oidc'], {
+    special: ['access_jwt_validation', 'service_tokens', 'managed_oauth'],
+    discovery: 'operator_configured',
+    revocation: 'cloudflare_access_session',
+    notes: 'Use explicit Access application issuer/audience configuration. Access JWT validation, service tokens and Managed OAuth are distinct paths.',
+  }),
+  profile('discord', ['oauth2'], {
+    discovery: 'not_applicable',
+    revocation: 'discord_api',
+    notes: 'OAuth2 user authorization; Discord resource access and token revocation require Discord-specific API adapters.',
+  }),
+  profile('slack', ['oauth2', 'oidc'], {
+    scopeResponseSeparator: ',',
+    discovery: 'slack_oidc_or_operator',
+    revocation: 'slack_auth_revoke',
+    notes: 'Workspace installation OAuth and Sign in with Slack OIDC are distinct products and token types.',
+  }),
+])
+
+const byId = new Map(PROVIDER_OAUTH_PROFILES.map((entry) => [entry.id, entry]))
+
+export function providerOAuthProfile(providerId) {
+  return byId.get(providerId) ?? null
+}
+
+export function providerOAuthCatalog(configured = []) {
+  const active = new Set(configured)
+  return PROVIDER_OAUTH_PROFILES.map((entry) => ({
+    id: entry.id,
+    protocols: [...entry.protocols],
+    genericAuthorizationCode: entry.genericAuthorizationCode,
+    pkce: entry.pkce,
+    configured: active.has(entry.id),
+    qualification: entry.qualification,
+    special: [...entry.special],
+    revocation: entry.revocation,
+    notes: entry.notes,
+  }))
+}
