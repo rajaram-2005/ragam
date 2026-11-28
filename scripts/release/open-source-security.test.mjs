@@ -138,6 +138,7 @@ test('ZAP failure diagnostics expose only allowlisted classes, never scanner out
   assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'Connection refused for http://edge:8080' }), 'target_connectivity')
   assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'Traceback: ModuleNotFoundError' }), 'python_runtime')
   assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'unmapped failure token=secret' }), 'unclassified_nonzero_exit')
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: '', stdout: '' }, 'ERROR: Permission denied while opening a local ZAP file'), 'filesystem_permission')
 })
 
 
