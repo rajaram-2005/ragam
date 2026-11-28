@@ -31,6 +31,7 @@ import { OAuthGrantStore } from './oauth-grants.mjs'
 import { GenericProviderOAuth } from './generic-provider-oauth.mjs'
 import { CloudflareAccessAuth } from './cloudflare-access.mjs'
 import { GoogleADCAdapter } from '../providers/google-adc.mjs'
+import { GitHubAppAdapter } from './github-app-auth.mjs'
 import { providerOAuthCatalog } from '../providers/provider-oauth-adapters.mjs'
 import { connectionHealth, normaliseConnectionCheck, errorCategory } from './provider-verification.mjs'
 import { normaliseCredential, wireFor } from '../providers/wires/index.mjs'
@@ -261,7 +262,7 @@ export function readInstallationDoc(name) {
 
 
 export class OnlineApp {
-  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null }) {
+  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null }) {
     // Checked before anything is created on disk: a configuration this service refuses
     // should refuse without leaving a half-written data directory behind.
     const sameSite = String(cookieSameSite ?? 'strict').trim().toLowerCase()
@@ -294,6 +295,7 @@ export class OnlineApp {
     }
     this.gateway = new OnlineGateway({ trustedOrigins, timeoutMs })
     this.googleADC = new GoogleADCAdapter()
+    this.githubAppAuth = githubApp ? new GitHubAppAdapter({ gateway: this.gateway, ...githubApp }) : null
     this.oauthGrants = typeof this.store.seal === 'function' && typeof this.store.unseal === 'function'
       ? new OAuthGrantStore({ dir: this.dir, vault: this.store }) : null
     if (Object.keys(providerOAuthClients ?? {}).length && !this.oauthGrants) throw new TypeError('Configured OAuth providers require the encrypted provider vault.')
@@ -417,6 +419,7 @@ export class OnlineApp {
     this.sessions.clear()
     this.providerAuthorization.close()
     this.genericProviderOAuth?.close()
+    this.githubAppAuth?.close()
     this.cloudflareAccessAuth?.close?.()
     const closeContext = (context) => {
       if (!context) return
@@ -1347,6 +1350,25 @@ export class OnlineApp {
           requireOwner()
           const result = await this.googleADC.acquire()
           this.ledger.record({ category: 'provider', action: 'google_adc_probe', outcome: 'success', subject: session.accountId, detail: { source: result.source, qualification: result.qualification } })
+          return sendJson(res, 200, result)
+        }
+        if (req.method === 'GET' && path === '/api/provider-auth/github-app/status') {
+          requireOwner()
+          return sendJson(res, 200, {
+            configured: Boolean(this.githubAppAuth),
+            allowedInstallations: this.githubAppAuth?.installationIds.size ?? 0,
+            protocol: 'github_app_jwt_installation_token',
+            tokenReturned: false,
+          })
+        }
+        const githubAppProbe = /^\/api\\/provider-auth\\/github-app\\/installations\\/([1-9][0-9]{0,19})\\/probe$/.exec(path)
+        if (req.method === 'POST' && githubAppProbe) {
+          requireOwner()
+          if (!this.githubAppAuth) throw failure('github_app_not_configured', 'Configure a GitHub App ID, private key and allowlisted installation IDs on the Core server.', 409)
+          const installationId = Number(githubAppProbe[1])
+          if (!Number.isSafeInteger(installationId)) throw failure('github_app_installation_not_allowed', 'GitHub App installation ID is invalid.', 400)
+          const result = await this.githubAppAuth.probe(installationId, session.accountId)
+          this.ledger.record({ category: 'provider', action: 'github_app_probe', outcome: 'success', subject: session.accountId, detail: { installationId, repositoryCount: result.repositoryCount } })
           return sendJson(res, 200, result)
         }
         if (req.method === 'POST' && path === '/api/provider-auth/cloudflare-access/revoke-user') {
