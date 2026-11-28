@@ -30,8 +30,8 @@ function signAssertion(patch = {}, headerPatch = {}) {
   signer.end()
   return `${signingInput}.${signer.sign(privateKey).toString('base64url')}`
 }
-function fixture({ accountRecord = account, apiToken = null, accountId = null, response = { success: true, result: {} } } = {}) {
-  const requests = [], ledger = []
+function fixture({ accountRecord = account, apiToken = null, accountId = null, response = { success: true, result: true } } = {}) {
+  const requests = [], ledger = [], sessionRevocations = []
   const app = {
     gateway: {
       async request(config, path, options = {}) {
@@ -42,6 +42,7 @@ function fixture({ accountRecord = account, apiToken = null, accountId = null, r
     },
     accounts: { async findByEmail(email) { return accountRecord && email.toLowerCase() === accountRecord.email.toLowerCase() ? accountRecord : null } },
     async createSession(value) { assert.equal(value.id, account.id); return 'core-session-token' },
+    async revokeSessions(accountId) { sessionRevocations.push(accountId); return 2 },
     ledger: { record(event) { ledger.push(event) } },
   }
   const auth = new CloudflareAccessAuth(app, {
@@ -51,7 +52,7 @@ function fixture({ accountRecord = account, apiToken = null, accountId = null, r
     apiToken,
     now: () => NOW,
   })
-  return { auth, app, requests, ledger }
+  return { auth, app, requests, ledger, sessionRevocations }
 }
 
 test('Cloudflare Access validates RS256 signature, exact issuer, audience, app type and time claims', () => {
@@ -113,6 +114,7 @@ test('Cloudflare Access all-app revocation is owner-driven, explicit and confirm
     vendorRevocation: 'confirmed_all_access_applications',
     scope: 'all Cloudflare Access applications for this user',
     devicesRevoked: false,
+    coreSessionsRevoked: 2,
   })
   const request = f.requests[0]
   assert.equal(request.config.baseUrl, 'https://api.cloudflare.com')
@@ -121,6 +123,7 @@ test('Cloudflare Access all-app revocation is owner-driven, explicit and confirm
   assert.equal(request.options.headers.authorization, 'Bearer cloudflare-api-token-fixture-0123456789')
   assert.deepEqual(request.options.body, { email: account.email })
   assert.equal(f.ledger.at(-1).action, 'cloudflare_access_revoke_all_sessions')
+  assert.deepEqual(f.sessionRevocations, [account.id])
 })
 
 test('Cloudflare Access revocation preserves local status when Cloudflare does not confirm success', async () => {
