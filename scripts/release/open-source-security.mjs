@@ -1736,9 +1736,10 @@ function validateNativeZAPHtml(path) {
   } catch { return false }
 }
 
-export function classifyZapFailure(result) {
-  const detail = `${result?.stderr ?? ''}\\n${result?.stdout ?? ''}`.toLowerCase()
-  if (/permission denied|read-only file system|operation not permitted/.test(detail)) return 'filesystem_permission'
+export function classifyZapFailure(result, zapLog = '') {
+  const detail = `${result?.stderr ?? ''}\\n${result?.stdout ?? ''}\\n${zapLog}`.toLowerCase()
+  if (/permission denied|read-only file system|operation not permitted|access denied/.test(detail)) return 'filesystem_permission'
+  if (/address already in use|failed to bind|cannot bind|unable to bind/.test(detail)) return 'runtime_bind_failure'
   if (/unknown option|unrecognized arguments|usage:/.test(detail)) return 'command_line_rejected'
   if (/connection refused|connection reset|unable to connect|could not connect|unknown host|name or service not known|temporary failure in name resolution/.test(detail)) return 'target_connectivity'
   if (/no space left|out of memory|cannot allocate memory|killed process/.test(detail)) return 'resource_exhaustion'
@@ -1761,8 +1762,9 @@ export function zapVersionProbeOutcome(result, observedVersion, expectedVersion)
   }
 }
 
-async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, timeout = 1_500_000 }) {
+async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zapHomeDir, timeout = 1_500_000 }) {
   mkdirSync(rawReportsDir, { recursive: true, mode: 0o700 })
+  mkdirSync(zapHomeDir, { recursive: true, mode: 0o700 })
   try {
     const versionResult = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'zap.sh', '-cmd', '-version'], { env, timeout: 120_000, maxBuffer: 2 * 1024 * 1024 })
     const versionOutput = `${versionResult.stdout}\n${versionResult.stderr}`
@@ -1809,11 +1811,14 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, tim
       const jsonPath = join(reportsDir, `${spec.stem}.json`)
       const htmlPath = join(reportsDir, `${spec.stem}.html`)
       const result = run(docker, [...common, ...spec.args], { env, timeout: spec.timeout ?? timeout, maxBuffer: 32 * 1024 * 1024 })
+      const zapLogPath = join(zapHomeDir, '.ZAP', 'zap.log')
+      let zapLog = ''
+      try { if (existsSync(zapLogPath)) zapLog = readFileSync(zapLogPath, 'utf8').slice(-512 * 1024) } catch {}
       const nativeReportsExist = existsSync(rawJson) && existsSync(rawHtml)
       const nativeHtmlValid = nativeReportsExist && validateNativeZAPHtml(rawHtml)
       if (!nativeReportsExist || !nativeHtmlValid) {
         complete = false
-        runs.push({ name: spec.name, executed: true, startedAt, exitCode: result.exitCode, signal: result.signal, timeout: result.errorCode === 'ETIMEDOUT', failureClass: classifyZapFailure(result), nativeJsonProduced: existsSync(rawJson), nativeHtmlProduced: existsSync(rawHtml), nativeHtmlValidated: nativeHtmlValid, reason: 'ZAP did not produce both a valid native JSON and HTML report; raw scanner output was withheld.' })
+        runs.push({ name: spec.name, executed: true, startedAt, exitCode: result.exitCode, signal: result.signal, timeout: result.errorCode === 'ETIMEDOUT', failureClass: classifyZapFailure(result, zapLog), zapLogAvailable: Boolean(zapLog), nativeJsonProduced: existsSync(rawJson), nativeHtmlProduced: existsSync(rawHtml), nativeHtmlValidated: nativeHtmlValid, reason: 'ZAP did not produce both a valid native JSON and HTML report; raw scanner output was withheld.' })
         continue
       }
       let normalized
@@ -1927,7 +1932,8 @@ async function runDAST({ context, reportsDir, runDir, project, imageTag, sourceR
   const uid = typeof process.getuid === 'function' ? String(process.getuid()) : '1000'
   const gid = typeof process.getgid === 'function' ? String(process.getgid()) : '1000'
   const rawReportsDir = join(runDir, 'private-zap-reports')
-  const env = { ...childEnvironment(), RAGAM_DAST_REPORT_DIR: rawReportsDir, RAGAM_DAST_IMAGE_TAG: imageTag, RAGAM_DAST_PLATFORM: LOCK.platform, RAGAM_DAST_UID: uid, RAGAM_DAST_GID: gid }
+  const zapHomeDir = join(rawReportsDir, 'home')
+  const env = { ...childEnvironment(), RAGAM_DAST_REPORT_DIR: rawReportsDir, RAGAM_DAST_ZAP_HOME_DIR: zapHomeDir, RAGAM_DAST_IMAGE_TAG: imageTag, RAGAM_DAST_PLATFORM: LOCK.platform, RAGAM_DAST_UID: uid, RAGAM_DAST_GID: gid }
   const configResult = run(docker.binary, [...composeArgs, 'config', '-q'], { env, timeout: 30_000, maxBuffer: 4 * 1024 * 1024 })
   if (configResult.exitCode !== 0) {
     return finishRecord(record, { status: 'FAILED', reason: 'docker compose config rejected the isolated DAST profile; raw configuration output was withheld.', startedAt, runs: [digestRun, { name: 'compose config', executed: true, exitCode: configResult.exitCode }] })
@@ -2008,7 +2014,7 @@ async function runDAST({ context, reportsDir, runDir, project, imageTag, sourceR
       ...(!probeValue ? { reason: 'Probe container did not return the expected sanitized structured result; raw output was withheld.' } : {}),
     })
 
-    const zap = await runZAP({ docker: docker.binary, composeArgs, env, reportsDir, rawReportsDir })
+    const zap = await runZAP({ docker: docker.binary, composeArgs, env, reportsDir, rawReportsDir, zapHomeDir })
     zapVersion = zap.version
     runs.push({
       name: 'zap-version-preflight',
