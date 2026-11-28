@@ -412,7 +412,7 @@ function normaliseScopes(value) {
 }
 
 function normaliseAccountLabel(value) {
-  if (typeof value !== 'string' || !value.trim() || value.length > 80 || /[\\x00-\\x1f\\x7f]/.test(value)) throw failure('invalid_account_label', 'Account label must be 1–80 printable characters.', 400)
+  if (typeof value !== 'string' || !value.trim() || value.length > 80 || /[\x00-\x1f\x7f]/.test(value)) throw failure('invalid_account_label', 'Account label must be 1–80 printable characters.', 400)
   return value.trim()
 }
 
