@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, zapVersionProbeOutcome, classifyZapFailure, zapTargetHealthPassed } from './open-source-security.mjs'
+import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, zapVersionProbeOutcome, classifyZapFailure, zapTargetHealthPassed, zapDnsHosts } from './open-source-security.mjs'
 import {
   gateFromScanner,
   TRIVY_PIP_REQUIREMENTS_LOCK_PATTERN,
@@ -131,6 +131,13 @@ test('ZAP version preflight uses inline mode and accepts only bounded exit codes
   assert.equal(zapVersionProbeOutcome({ exitCode: 0, errorCode: null, signal: null }, '2.16.0', expected).complete, false)
 })
 
+
+test('ZAP DNS diagnostics expose only validated hostnames, never log lines or credentials', () => {
+  const result = zapDnsHosts({ exitCode: 3, stderr: 'java.net.UnknownHostException: edge' }, 'UnknownHostException: api.vendor.example?token=secret')
+  assert.deepEqual(result, ['edge', 'api.vendor.example'])
+  assert.deepEqual(zapDnsHosts({ exitCode: 3, stderr: 'UnknownHostException: ../../secret' }), [])
+  assert.deepEqual(zapDnsHosts({ exitCode: 3, stderr: 'UnknownHostException: edge..internal' }), [])
+})
 
 test('ZAP target health probe requires exactly one explicit HTTP 200 marker from a successful process', () => {
   const result = (stdout, overrides = {}) => ({
