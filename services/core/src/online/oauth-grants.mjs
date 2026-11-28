@@ -184,6 +184,7 @@ export class OAuthTokenManager {
     this.now = now
     this.refreshWindowMs = refreshWindowMs
     this.inFlight = new Map()
+    this.generations = new Map()
   }
 
   async accessToken(grantId, ownerAccountId, requiredScopes = [], { forceRefresh = false } = {}) {
