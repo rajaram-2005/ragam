@@ -41,18 +41,21 @@ export class EntraAzureCLIAdapter {
     try { parsed = typeof stdout === 'string' ? JSON.parse(stdout) : null }
     catch { throw failure('entra_azure_cli_invalid_response', 'Azure CLI returned an invalid token response.', 502) }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
-        || typeof parsed.accessToken !== 'string' || !TOKEN.test(parsed.accessToken)
-        || typeof parsed.expires_on !== 'number' && typeof parsed.expires_on !== 'string') {
+        || typeof parsed.accessToken !== 'string' || !TOKEN.test(parsed.accessToken)) {
       throw failure('entra_azure_cli_invalid_response', 'Azure CLI returned an incomplete or malformed token response.', 502)
     }
-    const expirySeconds = typeof parsed.expires_on === 'number'
-      ? parsed.expires_on
-      : (/^[0-9]{10}$/.test(parsed.expires_on) ? Number(parsed.expires_on) : NaN)
-    if (!Number.isSafeInteger(expirySeconds) || expirySeconds * 1000 <= this.now() || expirySeconds * 1000 > this.now() + 36 * 60 * 60_000) {
+    const rawExpiry = parsed.expiresOnTimestamp ?? parsed.expires_on ?? parsed.expiresOn
+    let expiresAt = NaN
+    if (typeof rawExpiry === 'number' && Number.isSafeInteger(rawExpiry)) {
+      expiresAt = rawExpiry > 100_000_000_000 ? rawExpiry : rawExpiry * 1000
+    } else if (typeof rawExpiry === 'string') {
+      expiresAt = /^[0-9]{10}$/.test(rawExpiry) ? Number(rawExpiry) * 1000 : Date.parse(rawExpiry)
+    }
+    if (!Number.isSafeInteger(expiresAt) || expiresAt <= this.now() || expiresAt > this.now() + 36 * 60 * 60_000) {
       throw failure('entra_azure_cli_invalid_response', 'Azure CLI returned an invalid or expired token lifetime.', 502)
     }
     const tenant = typeof parsed.tenant === 'string' && TENANT.test(parsed.tenant) ? parsed.tenant : null
-    return Object.freeze({ accessToken: parsed.accessToken, expiresAt: expirySeconds * 1000, tenant })
+    return Object.freeze({ accessToken: parsed.accessToken, expiresAt, tenant })
   }
 
   async acquire() {
