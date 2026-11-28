@@ -22,6 +22,7 @@ function publicGrant(record) {
     issuer: record.issuer,
     scopes: [...record.scopes],
     expiresAt: record.expiresAt,
+    refreshExpiresAt: record.refreshExpiresAt,
     hasRefreshToken: record.hasRefreshToken,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
@@ -36,11 +37,14 @@ function validateTokens(value) {
   }
   const expiresAt = value.expiresAt === null || value.expiresAt === undefined
     ? null : Number.isSafeInteger(value.expiresAt) && value.expiresAt > 0 ? value.expiresAt : invalid('oauth_invalid_token_set', 'OAuth token expiry is invalid.')
+  const refreshExpiresAt = value.refreshExpiresAt === null || value.refreshExpiresAt === undefined
+    ? null : Number.isSafeInteger(value.refreshExpiresAt) && value.refreshExpiresAt > 0 ? value.refreshExpiresAt : invalid('oauth_invalid_token_set', 'OAuth refresh-token expiry is invalid.')
   return {
     accessToken: value.accessToken,
     tokenType: 'Bearer',
     refreshToken: value.refreshToken ?? null,
     expiresAt,
+    refreshExpiresAt,
   }
 }
 
@@ -66,6 +70,7 @@ export class OAuthGrantStore {
         issuer: typeof record.issuer === 'string' ? record.issuer : null,
         scopes: normalizeOAuthScopes(record.scopes ?? []),
         expiresAt: Number.isSafeInteger(record.expiresAt) && record.expiresAt > 0 ? record.expiresAt : null,
+        refreshExpiresAt: Number.isSafeInteger(record.refreshExpiresAt) && record.refreshExpiresAt > 0 ? record.refreshExpiresAt : null,
         hasRefreshToken: record.hasRefreshToken === true,
         sealedTokens: record.sealedTokens,
         createdAt: typeof record.createdAt === 'string' ? record.createdAt : new Date().toISOString(),
@@ -105,6 +110,7 @@ export class OAuthGrantStore {
     const record = {
       id, providerId, ownerAccountId, accountLabel: accountLabel(label), issuer,
       scopes: normalizeOAuthScopes(scopes), expiresAt: normalizedTokens.expiresAt,
+      refreshExpiresAt: normalizedTokens.refreshExpiresAt,
       hasRefreshToken: Boolean(normalizedTokens.refreshToken),
       sealedTokens: this.vault.seal(JSON.stringify(normalizedTokens)),
       createdAt: now, updatedAt: now,
