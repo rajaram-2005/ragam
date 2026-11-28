@@ -236,15 +236,15 @@ def main(argv: list[str]) -> int:
         findings, clean = audit(targets)
     except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, OSError) as error:
         kind = "rate limited or refused" if isinstance(error, urllib.error.HTTPError) else "unreachable"
-        print(f"FATAL: the advisory database could not be consulted ({kind}): {error}", file=sys.stderr)
+        print(f"FATAL: a dependency security metadata source could not be consulted ({kind}): {error}", file=sys.stderr)
         print(
-            "This is exit 2, not exit 0. A dependency check that cannot reach the "
-            "database has verified nothing and must not report success.",
+            "This is exit 2, not exit 0. A dependency check that cannot reach GitHub Advisories "
+            "or PyPI release metadata has verified nothing and must not report success.",
             file=sys.stderr,
         )
         return 2
 
-    print(f"checked {len(targets)} package(s) against the GitHub Advisory Database\n")
+    print(f"checked {len(targets)} package(s) against GitHub Advisories and PyPI release metadata\n")
     for line in clean:
         print(f"  clean      {line}")
 
