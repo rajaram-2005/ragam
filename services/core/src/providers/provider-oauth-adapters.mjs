@@ -4,13 +4,14 @@
  * operator supplies the provider's registered client and trusted endpoints. It does
  * not qualify the provider's vendor-specific APIs, ADC, app installations, or live access.
  */
-const profile = (id, protocols, { special = [], scopeResponseSeparator = ' ', revocation = 'operator_configured', discovery = 'operator_configured', notes = '' } = {}) => Object.freeze({
+const profile = (id, protocols, { special = [], scopeResponseSeparator = ' ', revocation = 'operator_configured', discovery = 'operator_configured', probeKind = 'oidc_userinfo', notes = '' } = {}) => Object.freeze({
   id,
   protocols: Object.freeze(protocols),
   genericAuthorizationCode: true,
   pkce: 'S256',
   scopeResponseSeparator,
   discovery,
+  probeKind,
   revocation,
   special: Object.freeze(special),
   qualification: 'fixture_only',
@@ -34,6 +35,7 @@ export const PROVIDER_OAUTH_PROFILES = Object.freeze([
     special: ['github_app_jwt', 'installation_tokens', 'refresh_token_rotation'],
     scopeResponseSeparator: ',',
     discovery: 'not_applicable',
+    probeKind: 'github_user',
     revocation: 'github_app_or_oauth_api',
     notes: 'OAuth App authorization is generic. GitHub App signing and installation tokens require a distinct adapter.',
   }),
@@ -70,12 +72,14 @@ export const PROVIDER_OAUTH_PROFILES = Object.freeze([
   }),
   profile('discord', ['oauth2'], {
     discovery: 'not_applicable',
+    probeKind: 'discord_user',
     revocation: 'discord_api',
     notes: 'OAuth2 user authorization; Discord resource access and token revocation require Discord-specific API adapters.',
   }),
   profile('slack', ['oauth2', 'oidc'], {
     scopeResponseSeparator: ',',
     discovery: 'slack_oidc_or_operator',
+    probeKind: 'slack_auth',
     revocation: 'slack_auth_revoke',
     notes: 'Workspace installation OAuth and Sign in with Slack OIDC are distinct products and token types.',
   }),
@@ -92,6 +96,7 @@ export function providerOAuthCatalog(configured = []) {
   return PROVIDER_OAUTH_PROFILES.map((entry) => ({
     id: entry.id,
     protocols: [...entry.protocols],
+    probeKind: entry.probeKind,
     genericAuthorizationCode: entry.genericAuthorizationCode,
     pkce: entry.pkce,
     configured: active.has(entry.id),
