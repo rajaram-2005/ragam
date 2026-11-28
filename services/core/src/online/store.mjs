@@ -475,8 +475,9 @@ function normaliseOAuth(value) {
 }
 function normaliseAccount(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const id = typeof value.id === 'string' ? value.id.trim() : ''
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id)) throw failure('invalid_provider_account', 'Account ids must be stable, lower-risk identifiers.', 400)
+  const rawId = typeof value.id === 'string' ? value.id.trim() : ''
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(rawId)) throw failure('invalid_provider_account', 'Account ids must be stable, lower-risk identifiers.', 400)
+  const id = rawId.toLowerCase()
   const label = typeof value.label === 'string' ? value.label.trim().slice(0, 100) : ''
   return { id, ...(label ? { label } : {}) }
 }
