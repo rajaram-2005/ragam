@@ -49,11 +49,13 @@ export class GitHubAppAdapter {
     this.now = now
     this.cache = new Map()
     this.inFlight = new Map()
+    this.closed = false
     // Parse the key at setup time; the raw private key remains in the process config only.
     githubAppJwt({ appId: this.appId, privateKey: this.privateKey, now })
   }
 
   async getInstallationToken(installationId, { ownerAccountId, repositories = null, repositoryIds = null, permissions = null } = {}) {
+    if (this.closed) reject('github_app_closed', 'GitHub App adapter is closed.', 503)
     if (typeof ownerAccountId !== 'string' || !ownerAccountId || !this.installationIds.has(installationId)) {
       reject('github_app_installation_not_allowed', 'GitHub App installation is not allowlisted for this installation.', 403)
     }
@@ -74,6 +76,7 @@ export class GitHubAppAdapter {
     if (cached && cached.expiresAt > this.now() + 60_000) return { ...cached, cacheHit: true }
     if (this.inFlight.has(cacheKey)) return this.inFlight.get(cacheKey)
     const task = this.#issue(installationId, { repositories, repositoryIds, permissions }).then((result) => {
+      if (this.closed) reject('github_app_closed', 'GitHub App adapter closed during token acquisition.', 503)
       this.cache.set(cacheKey, result)
       return { ...result, cacheHit: false }
     }).finally(() => this.inFlight.delete(cacheKey))
@@ -82,12 +85,18 @@ export class GitHubAppAdapter {
   }
 
   async #issue(installationId, filters) {
+    if (this.closed) reject('github_app_closed', 'GitHub App adapter is closed.', 503)
     const jwt = githubAppJwt({ appId: this.appId, privateKey: this.privateKey, now: this.now })
     const path = `/app/installations/${installationId}/access_tokens`
-    const body = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== null))
+    const body = {
+      ...(filters.repositories ? { repositories: filters.repositories } : {}),
+      ...(filters.repositoryIds ? { repository_ids: filters.repositoryIds } : {}),
+      ...(filters.permissions ? { permissions: filters.permissions } : {}),
+    }
     const result = await this.gateway.request({
       id: 'ollama', kind: 'ollama', label: 'GitHub App', baseUrl: GITHUB_API_ORIGIN, apiKey: null,
     }, path, {
+      method: 'POST',
       body,
       headers: {
         authorization: `Bearer ${jwt}`,
@@ -128,5 +137,5 @@ export class GitHubAppAdapter {
     return { installationId, authenticated: true, repositoryCount: result.total_count, expiresAt: grant.expiresAt, checkedAt: new Date(this.now()).toISOString() }
   }
 
-  close() { this.cache.clear(); this.inFlight.clear(); this.privateKey = '' }
+  close() { this.closed = true; this.cache.clear(); this.inFlight.clear(); this.privateKey = '' }
 }
