@@ -978,12 +978,12 @@ function authzGate({ requested, mode, record, hashVerification }) {
   if (!requested.includes('dast')) return initialGate(GATE_IDS.authz, name, false, mode)
   const probeRun = record.execution.runs.find((item) => item.name === 'authz-boundary-probes')
   if (!probeRun) {
-    const unavailable = record.execution.status === 'BLOCKED'
+    const unavailable = ['BLOCKED', 'FAILED', 'NOT_RUN'].includes(record.execution.status)
     return controlGate({
       id: GATE_IDS.authz,
       name,
       status: unavailable ? 'BLOCKED' : 'NOT TESTED',
-      reason: unavailable ? 'The isolated DAST prerequisites were unavailable; authentication/authorization probes did not execute.' : 'The target did not become ready for the authentication/authorization probes; no valid probe run occurred.',
+      reason: unavailable ? 'DAST prerequisites or isolated-stack startup did not complete; authentication/authorization probes did not execute.' : 'The DAST run completed without an authentication/authorization probe record; no valid probe result is available.',
       reviewState: 'NOT TESTED',
     })
   }
