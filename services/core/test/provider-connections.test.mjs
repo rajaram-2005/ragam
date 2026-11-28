@@ -317,6 +317,7 @@ test('Bedrock verifies IAM Identity Center credentials through SigV4 without per
     seen.push({ path, authorization: options.headers?.authorization ?? options.headers?.Authorization ?? null })
     if (path === '/foundation-models') return { modelSummaries: [{ modelId: 'anthropic.claude-fixture', outputModalities: ['TEXT'], inferenceTypesSupported: ['ON_DEMAND'], modelLifecycle: { status: 'ACTIVE' } }] }
     if (path === '/inference-profiles') return { inferenceProfileSummaries: [] }
+    if (path === '/model/anthropic.claude-fixture/converse') return { output: { message: { content: [{ text: 'OK' }] } }, usage: { inputTokens: 1, outputTokens: 1 } }
     throw new Error('unexpected Bedrock request')
   }
   const result = await f.app.refreshModels('bedrock')
@@ -324,6 +325,11 @@ test('Bedrock verifies IAM Identity Center credentials through SigV4 without per
   assert.ok(seen.some((entry) => entry.authorization?.startsWith('AWS4-HMAC-SHA256')))
   assert.ok(acquisitions >= 2)
   assert.equal(JSON.stringify(result).includes(secrets.secretAccessKey), false)
+  const inferred = await f.app.verifyProviderInference('bedrock', { model: 'anthropic.claude-fixture', authorizeBillableRequest: true, providerRevision: f.app.store.revision })
+  const inferenceStatus = inferred.connections.find((entry) => entry.id === 'bedrock').connectionCheck
+  assert.equal(inferenceStatus.authentication, 'accepted')
+  assert.equal(inferenceStatus.inference, 'verified')
+  assert.equal(inferenceStatus.state, 'inference_verified')
 })
 
 
