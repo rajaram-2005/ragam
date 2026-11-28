@@ -28,7 +28,7 @@ const config = (patch = {}) => ({
   ...patch,
 })
 
-function fixture(t, { providerId = 'github', provider = config(), response = { access_token: 'provider-access', token_type: 'Bearer', expires_in: 3600, scope: 'read:user' } } = {}) {
+function fixture(t, { providerId = 'github', provider = config(), response = { access_token: 'provider-access', token_type: 'Bearer', expires_in: 3600, scope: 'read:user' }, revocationResponse = { ok: true, revoked: true } } = {}) {
   const dir = temp(t), vault = new OnlineStore(dir), grants = new OAuthGrantStore({ dir, vault })
   const requests = []
   const app = {
@@ -39,7 +39,7 @@ function fixture(t, { providerId = 'github', provider = config(), response = { a
       async request(_config, path, options) {
         requests.push({ path, options })
         if (path === '/user') return { id: 123, login: 'fixture-user' }
-        if (path === '/api/auth.revoke') return response
+        if (path === '/api/auth.revoke') return revocationResponse
         if (path !== '/oauth/token' && path !== '/oauth/revoke') throw new Error('unexpected OAuth endpoint')
         return response
       },
@@ -273,7 +273,7 @@ test('Slack grant remains stored if auth.revoke does not confirm revocation', as
       revocationMode: 'slack_auth_revoke',
       scopes: ['chat:write'],
     }),
-    response: { ok: false, revoked: false },
+    revocationResponse: { ok: false, revoked: false },
   })
   const started = await f.oauth.begin('slack', session)
   const state = new URL(started.authorizationUrl).searchParams.get('state')
