@@ -1345,6 +1345,12 @@ export class OnlineApp {
           if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
           return sendJson(res, 200, { accounts: this.genericProviderOAuth.list(oauthAccounts[1], session.accountId) })
         }
+        const oauthProbe = /^\\/api\\/provider-auth\\/([a-z][a-z0-9-]{0,63})\\/accounts\\/([0-9a-f-]{36})\\/probe$/.exec(path)
+        if (req.method === 'POST' && oauthProbe) {
+          requireOwner()
+          if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
+          return sendJson(res, 200, await this.genericProviderOAuth.probe(oauthProbe[1], oauthProbe[2], session.accountId))
+        }
         const oauthRefresh = /^\/api\/provider-auth\/([a-z][a-z0-9-]{0,63})\/accounts\/([0-9a-f-]{36})\/refresh$/.exec(path)
         if (req.method === 'POST' && oauthRefresh) {
           requireOwner()
