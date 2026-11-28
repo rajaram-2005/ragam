@@ -346,7 +346,7 @@ export class AccountStore {
   authenticateFederated({ email, providerId, subject }) {
     const address = normalizeEmail(email)
     if (providerId !== 'microsoft-entra' || typeof subject !== 'string'
-        || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(subject)) {
+        || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(subject)) {
       throw failure('invalid_federated_identity', 'The federated identity is not valid for this installation.', 401)
     }
     const row = this.db.prepare('SELECT * FROM accounts WHERE email = ?').get(address)
