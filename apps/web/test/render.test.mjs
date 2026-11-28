@@ -354,6 +354,10 @@ test('provider settings are read-only for a member account', () => {
   assert.doesNotMatch(owner, /Only the owner account/)
   assert.match(owner, /Save connection/)
   assert.match(owner, /not a live check or a guarantee of quality/)
+  assert.match(owner, /Provider identity accounts/)
+  assert.match(owner, /GitHub App installation ID/)
+  assert.match(owner, /Test installation/)
+  assert.doesNotMatch(member, /Provider identity accounts|GitHub App installation ID/)
 
   const catalogue = render('ProviderCatalogue', React.createElement(components.ProviderCatalogue, {
     catalog: {
