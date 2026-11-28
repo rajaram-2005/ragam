@@ -34,6 +34,10 @@ test('authentication manifests cover exactly the authoritative catalogue and pre
   assert.equal(entries.find((entry) => entry.providerId === 'diffusers').classification, 'adapter_pending')
   assert.equal(entries.find((entry) => entry.providerId === 'firefly').classification, 'client_credentials_supported')
   assert.equal(entries.find((entry) => entry.providerId === 'vertex').classification, 'service_account_required')
+  assert.equal(entries.find((entry) => entry.providerId === 'vertex').cloudIdentityMode.mode, 'google_adc')
+  assert.equal(entries.find((entry) => entry.providerId === 'vertex').cloudIdentityMode.operatorFlag, 'AETHERIS_GOOGLE_ADC_ENABLED')
+  assert.equal(entries.find((entry) => entry.providerId === 'azure-openai').cloudIdentityMode.mode, 'entra_azure_cli')
+  assert.equal(entries.find((entry) => entry.providerId === 'azure-openai').cloudIdentityMode.operatorFlag, 'AETHERIS_ENTRA_INFERENCE_ENABLED')
   assert.equal(entries.find((entry) => entry.providerId === 'bedrock').classification, 'manual_configuration')
   assert.equal(entries.find((entry) => entry.providerId === 'openrouter').oauth.pkce, 'S256')
 })
@@ -284,9 +288,24 @@ test('Core exposes every provider with stages, pending entries cannot connect, a
   const catalog = await f.request('GET', '/api/providers/catalog')
   assert.deepEqual(catalog.data.providers.map((entry) => entry.id), PROVIDERS.map((entry) => entry.id))
   assert.ok(catalog.data.providers.every((entry) => ['adapter_pending', 'not_configured'].includes(entry.health.state)))
+  assert.equal(catalog.data.providers.find((entry) => entry.id === 'vertex').authentication.cloudIdentityMode.enabled, false)
+  assert.equal(catalog.data.providers.find((entry) => entry.id === 'azure-openai').authentication.cloudIdentityMode.enabled, false)
   assert.equal(f.calls.length, 0)
   assert.equal((await f.request('PUT', '/api/providers/diffusers', { baseUrl: f.peerUrl, apiKey: 'fixture' })).data.error, 'adapter_pending')
   assert.equal((await f.request('POST', '/api/provider-auth/openrouter/start', {})).data.error, 'oauth_not_configured')
+})
+
+
+test('Core catalogue exposes operator-enabled cloud identity modes without vendor requests', async (t) => {
+  const f = await apiFixture(t, { googleADCEnabled: true, entraInferenceEnabled: true })
+  const response = await f.request('GET', '/api/providers/catalog')
+  const vertex = response.data.providers.find((entry) => entry.id === 'vertex')
+  const azure = response.data.providers.find((entry) => entry.id === 'azure-openai')
+  assert.equal(vertex.authentication.cloudIdentityMode.mode, 'google_adc')
+  assert.equal(vertex.authentication.cloudIdentityMode.enabled, true)
+  assert.equal(azure.authentication.cloudIdentityMode.mode, 'entra_azure_cli')
+  assert.equal(azure.authentication.cloudIdentityMode.enabled, true)
+  assert.equal(f.calls.length, 0)
 })
 
 test('static model enumeration does not authenticate, contact an endpoint or generate media', async (t) => {
