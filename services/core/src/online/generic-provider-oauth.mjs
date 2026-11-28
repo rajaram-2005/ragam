@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import {
-  createOAuthRevocationRequest,
+  createProviderRevocationRequest,
   createOAuthTokenRequest,
   createOAuthTransaction,
   discoverOIDC,
@@ -268,13 +268,15 @@ export class GenericProviderOAuth {
     const tokens = this.grants.tokens(grantId, ownerAccountId)
     let vendorRevocation = 'unsupported'
     if (client.revocationEndpoint) {
-      const token = tokens.refreshToken ?? tokens.accessToken
-      const request = createOAuthRevocationRequest(client, token, tokens.refreshToken ? 'refresh_token' : 'access_token')
+      const accessTokenRequired = client.revocationMode === 'github_oauth_app_grant'
+      const token = accessTokenRequired ? tokens.accessToken : (tokens.refreshToken ?? tokens.accessToken)
+      const request = createProviderRevocationRequest(client, token, accessTokenRequired ? 'access_token' : (tokens.refreshToken ? 'refresh_token' : 'access_token'))
+      if (!request) reject('oauth_revocation_not_supported', 'This provider has no configured revocation request.', 409)
       await this.#request(client, { ...request, allowEmpty: true })
       vendorRevocation = 'confirmed'
     }
     this.grants.remove(grantId, ownerAccountId)
-    this.app.ledger.record({ category: 'provider', action: 'oauth_revoke', outcome: 'success', subject: ownerAccountId, detail: { providerId, grantId, vendorRevocation } })
+    this.app.ledger.record({ category: 'provider', action: 'oauth_revoke', outcome: 'success', subject: ownerAccountId, detail: { providerId, grantId, vendorRevocation, revocationMode: client.revocationMode ?? 'unsupported' } })
     return { removed: true, vendorRevocation }
   }
 
