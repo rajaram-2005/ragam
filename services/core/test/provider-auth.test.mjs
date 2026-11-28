@@ -83,7 +83,7 @@ test('OAuth authorization starts with state, nonce and S256 PKCE, binds session 
   assert.equal(auth.searchParams.get('code_challenge_method'), 'S256')
   assert.ok(auth.searchParams.get('state'))
   assert.ok(auth.searchParams.get('nonce'))
-  const transaction = registry.consume({ state: started.state, sessionId: 'session-token-with-enough-entropy' })
+  const transaction = registry.consume({ state: started.state, browserBinding: started.browserBinding })
   assert.equal(transaction.accountId, 'personal')
   assert.equal(transaction.audience, 'https://api.openai.com')
   assert.equal(transaction.scopes.includes('openid'), true)
@@ -102,11 +102,11 @@ test('OAuth authorization starts with state, nonce and S256 PKCE, binds session 
     scopes: ['models.read'], audience: 'https://api.openai.com',
   })
   assert.throws(
-    () => registry.consume({ state: other.state, sessionId: 'different-session-token-with-entropy' }),
+    () => registry.consume({ state: other.state, browserBinding: 'different-browser-binding-value-that-is-long-enough' }),
     (error) => error.code === 'oauth_session_mismatch',
   )
   assert.throws(
-    () => registry.consume({ state: other.state, sessionId: 'session-token-with-enough-entropy' }),
+    () => registry.consume({ state: other.state, browserBinding: other.browserBinding }),
     (error) => error.code === 'oauth_state_expired',
   )
   const expires = new OAuthTransactionRegistry({ now: () => now, ttlMs: 10 })
@@ -117,7 +117,7 @@ test('OAuth authorization starts with state, nonce and S256 PKCE, binds session 
   })
   now += 11
   assert.throws(
-    () => expires.consume({ state: expiring.state, sessionId: 'session-token-with-enough-entropy' }),
+    () => expires.consume({ state: expiring.state, browserBinding: expiring.browserBinding }),
     (error) => error.code === 'oauth_state_expired',
   )
 })
