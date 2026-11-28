@@ -34,8 +34,8 @@ test('Trivy container coverage includes the exact digest-pinned production Caddy
   assert.equal(edge, lock.edgeProxy.image)
   assert.match(edge, /^caddy:2\.11\.9-alpine@sha256:[a-f0-9]{64}$/)
   assert.match(scanner, /name: 'edge',[\s\S]*?stem: 'trivy-container-edge',[\s\S]*?pull: true/)
-  assert.match(scanner, /container-image-edge-pull/)
-  assert.match(scanner, /container-image-edge-vulnerabilities-and-secrets/)
+  assert.match(scanner, /name: \`container-image-\$\{item\.name\}-pull\`/)
+  assert.match(scanner, /label: \`container-image-\$\{item\.name\}-vulnerabilities-and-secrets\`/)
 })
 
 test('Trivy lockfile pattern targets the exact Fabric requirements.lock name', () => {
