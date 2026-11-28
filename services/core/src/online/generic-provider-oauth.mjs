@@ -64,12 +64,15 @@ export class GenericProviderOAuth {
       if (!profile) throw new Error(`Unsupported OAuth provider ID '${providerId}'.`)
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`OAuth client configuration for '${providerId}' is invalid.`)
       if (!profile.genericAuthorizationCode) throw new Error(`Provider '${providerId}' requires its dedicated identity/assertion adapter, not the generic OAuth authorization-code engine.`)
-      if (profile.protocols.length === 1 && profile.protocols[0] === 'oidc' && raw.oidc !== true) throw new Error(`Provider '${providerId}' requires an OIDC client configuration.`)
+      if ((profile.protocols.length === 1 && profile.protocols[0] === 'oidc' || providerId === 'microsoft-entra') && raw.oidc !== true) throw new Error(`Provider '${providerId}' requires an OIDC client configuration.`)
       if (profile.protocols.length === 1 && profile.protocols[0] === 'oauth2' && raw.oidc === true) throw new Error(`Provider '${providerId}' does not use OIDC in this adapter.`)
       const expectedRevocationMode = providerRevocationModes[providerId]
       if (raw.revocationEndpoint && (!expectedRevocationMode || raw.revocationMode !== expectedRevocationMode
           || (expectedRevocationMode === 'rfc7009' ? raw.revocationProtocol !== 'rfc7009' : raw.revocationProtocol != null))) {
         throw new Error(`Provider '${providerId}' does not have a qualified provider-specific revocation contract.`)
+      }
+      if (providerId === 'microsoft-entra' && !/^\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/v2\.0\/?$/i.test(new URL(raw.issuer).pathname)) {
+        throw new Error('Microsoft Entra requires a tenant-specific v2.0 issuer; common, organizations and consumers authorities are not accepted.')
       }
       if (raw.revocationMode && raw.revocationMode !== expectedRevocationMode) {
         throw new Error(`Provider '${providerId}' revocation mode does not match its qualified adapter contract.`)
@@ -82,6 +85,8 @@ export class GenericProviderOAuth {
         providerId,
         redirectUri,
         scopeResponseSeparator: raw.scopeResponseSeparator ?? profile.scopeResponseSeparator,
+        authorizationParams: { ...profile.authorizationParams, ...(raw.authorizationParams ?? {}) },
+        probeUrl: raw.probeUrl ?? (profile.probeUrl && raw.allowedOrigins?.includes(new URL(profile.probeUrl).origin) ? profile.probeUrl : undefined),
         probeMethod: raw.probeMethod ?? profile.probeMethod,
         probeScopes: raw.probeScopes ?? profile.probeScopes,
       })
