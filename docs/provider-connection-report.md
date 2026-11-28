@@ -1,25 +1,49 @@
 # Provider Connection Center — implementation report
 
-**Status: implemented increment with deterministic fixture coverage; the complete master directive is NOT DONE.**
+**Current integration branch status: implementation committed to a feature branch; full CI and release qualification pending. Do not treat this branch update as a production release.**
 
-- Branch: `arena/fdbc3a7c-ragam`
-- Base/HEAD commit: `fc6bb764a3e4e064f7172d0604adbba1d0fc1a6c`; implementation is an uncommitted working-tree patch.
-- Catalogue entries: 46; adapter-backed entries: 45; pending: 1. Counts derive from the registry.
-- Browser authorization: one provider-specific OpenRouter PKCE key flow implemented/fixture-tested; **zero live OAuth verifications**. This is not a generic standard OAuth/OIDC implementation.
-- Existing server-to-server OAuth: Adobe Firefly client credentials and Google Vertex service-account JWT exchange retained/hardened, not a browser sign-in.
-- API-key-only primary classifications: 36; service-account: 1; manually configured AWS structured credentials: 1; client credentials: 1. OpenRouter additionally supports manual key entry. Five local endpoints use their existing optional/no-key contracts.
-- **Real vendor APIs tested: 0. Live-authentication verified: 0. Live-inference verified: 0.** No vendor credentials were supplied or charges authorized.
+- Repository: `rajaram-2005/ragam`
+- Branch: `feature/provider-connection-center-integration` (based on current `main` at branch creation)
+- Current provider catalogue: 46; adapter-backed: 45; Diffusers pending: 1. These counts derive from the existing registry.
+- Existing wire adapters and primary authentication classifications are preserved. Vertex has an additional operator-enabled Google ADC mode; Azure OpenAI has an additional operator-enabled Entra Azure CLI mode.
+- Center integration now includes generic OAuth/OIDC identity grants, Google ADC / Entra CLI source controls, GitHub App status/probe/revocation, multi-account account selection and lifecycle, and account-specific verification. Identity grants remain separate from inference credentials.
+- OpenRouter PKCE is a provider-specific flow that produces an API key, not an OIDC identity token. Generic OAuth callbacks now return a separate identity-grant fragment.
+- AES-256-GCM encrypted credential storage, multi-provider support, per-provider adapters, and the model-independent Klyvaron Lite/Pro/Max processing profiles remain unchanged.
+- **Vendor live-authentication verified: 0. Vendor live-inference verified: 0.** No provider API keys, OAuth client secrets, cloud CLI identities, paid test authorization or vendor credentials were supplied.
+- **PR CI, full scanner gates, container build/start/backup/restore and production staging have not yet been verified for this branch.** See the current branch evidence section below; older suite totals later in this document are historical baseline evidence, not results for this branch.
+
+## Current integration branch delta (2026-11-29)
+
+Implemented on this branch:
+1. Integrated the pre-existing generic OAuth/OIDC identity grant panel into Provider Connection Center, including account listing, identity probes, refresh, supported revocation and explicit Entra all-session revocation.
+2. Distinguished generic OAuth identity callback success from OpenRouter PKCE API-key success so the Center no longer describes either result as the other.
+3. Exposed Google ADC and Entra Azure CLI capability flags, source-check controls, and matching Vertex / Azure OpenAI credential-mode forms. Token material remains server-side; source checks alone are labelled `credential_source_only`.
+4. Exposed same-provider multi-account selection, create, per-account test, modality activation and per-account deletion using the existing opaque account IDs and encrypted vault. Existing sibling credentials are not replaced by creating an additional account.
+5. Made provider catalogue status include an alternate saved account when no base/default provider record exists.
+6. Passed operator-owned OAuth, GitHub App, Cloudflare Access, trusted web-origin and cloud identity configuration through the existing Core Compose service.
+7. Added regression fixtures for cloud identity manifest metadata, default/opt-in cloud identity exposure, distinct OAuth callback fragments, owner-only identity panel rendering, Vertex ADC UI rendering and same-provider account rendering.
+
+Existing provider adapters and the authoritative catalogue were not replaced. Diffusers remains pending. Klyvaron continues to report model-independent Lite/Pro/Max processing profiles, with no tier-specific weights or training dependency.
+
+### Evidence status for this branch
+
+| Evidence category | Status |
+|---|---|
+| Source changes | Committed to feature branch |
+| Current branch head | Verify from GitHub branch/PR metadata before release |
+| Full Core and Web suite on this branch | Pending GitHub Actions |
+| Full security / dependency / scanner gates on this branch | Pending GitHub Actions; no gate inferred from source edits |
+| Provider catalogue parity (46 / 45 / 1) | Existing registry fixture; must remain green in CI |
+| AES-256-GCM persistence, isolation, restart and backup fixtures | Existing suite; branch CI pending |
+| Live OAuth / OIDC provider authorization | Not run; no operator client credentials supplied |
+| Live API-key authentication / real account model discovery | Not run; no vendor credentials supplied |
+| Live billable inference | Not run; no explicit charge authorization supplied |
+| Docker Compose build / boot / health / backup restore | Not run for this branch; requires Docker-capable host and secrets |
+| Production staging / rollback / external DAST | Not run / not evidenced |
+
+Historical base-branch test evidence elsewhere in this report is not re-attributed to this feature branch. Update this table only from current branch CI artifacts and operator-run live qualification records.
 
 ## Implementation
-
-- Searchable responsive Center from the normal Provider Settings entry, with advanced/custom settings retained.
-- Central auth manifest derived from existing descriptors/wires; all evidence preserved, Diffusers refused.
-- Encrypted multi-provider credentials, validated structured inputs, replacement/deletion, private permissions and backup/restart fixture coverage.
-- Explicit credential/endpoint/discovery/inference stages, normalized errors, bounded checks, rate/owner/CSRF controls, independent modality preferences.
-- Qualified OpenRouter state+S256 flow with independent callback binding, revalidated owner session, expiry/replay/revision guards and fixed redirect.
-- OpenRouter independent key check, safe usage/expiry snapshot; Adobe independent non-inference token exchange.
-- Adobe/Vertex cache credential isolation, expiry, concurrency deduplication and invalidation.
-- Local endpoint timeout configuration without changing existing SSRF/trusted-origin policies.
 
 ## Provider-by-provider primary authentication classification
 
