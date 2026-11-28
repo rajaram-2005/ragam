@@ -254,7 +254,7 @@ export function readInstallationDoc(name) {
 
 
 export class OnlineApp {
-  constructor({ dataDir, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null, providerAuthFetch = globalThis.fetch, providerAuthResolveHost = undefined }) {
+  constructor({ dataDir, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null, providerAuthFetch = globalThis.fetch, providerAuthResolveHost = undefined, providerAuthRunCommand = undefined }) {
     // Checked before anything is created on disk: a configuration this service refuses
     // should refuse without leaving a half-written data directory behind.
     const sameSite = String(cookieSameSite ?? 'strict').trim().toLowerCase()
@@ -289,6 +289,8 @@ export class OnlineApp {
     if (typeof providerAuthFetch !== 'function') throw new TypeError('providerAuthFetch must be a fetch-compatible function')
     this.providerAuthFetch = providerAuthFetch
     this.providerAuthResolveHost = providerAuthResolveHost
+    this.providerAuthRunCommand = providerAuthRunCommand
+    if (providerAuthRunCommand !== undefined && typeof providerAuthRunCommand !== 'function') throw new TypeError('providerAuthRunCommand must be a function when provided')
     this.oauthTransactions = new OAuthTransactionRegistry()
     this.oauthRefresh = new OAuthRefreshCoordinator()
     // The video wire polls a long-running operation. Tests shorten the interval; production uses
@@ -918,14 +920,14 @@ export class OnlineApp {
     let credential, auth
     if (provider.cliAuth === 'google_adc') {
       const scopes = body.scopes ?? ['https://www.googleapis.com/auth/cloud-platform']
-      const result = await acquireGoogleAdc({ scopes })
+      const result = await acquireGoogleAdc({ scopes, runCommand: this.providerAuthRunCommand })
       credential = result.accessToken
       auth = { type: 'google_adc', expiresAt: result.expiresAt, scopes: result.scopes }
     } else if (provider.cliAuth === 'aws_sso') {
       const profile = typeof body.profile === 'string' ? body.profile : 'default'
       const region = typeof body.region === 'string' ? body.region : ''
       if (!/^[a-z]{2}(-[a-z]+)+-\d$/.test(region)) throw failure('aws_region_invalid', 'Provide the Bedrock AWS region, for example us-east-1.', 400)
-      const result = await acquireAwsSsoCredentials({ profile })
+      const result = await acquireAwsSsoCredentials({ profile, runCommand: this.providerAuthRunCommand })
       credential = normaliseCredential(wireFor(runtimeFor(providerId).wire).wire, JSON.stringify({
         accessKeyId: result.accessKeyId, secretAccessKey: result.secretAccessKey,
         ...(result.sessionToken ? { sessionToken: result.sessionToken } : {}), region,
@@ -934,7 +936,7 @@ export class OnlineApp {
     } else if (provider.cliAuth === 'entra_cli') {
       const scope = typeof body.scope === 'string' ? body.scope : 'https://cognitiveservices.azure.com/.default'
       const tenantId = typeof body.tenantId === 'string' && body.tenantId ? body.tenantId : null
-      const result = await acquireEntraCliToken({ scope, tenantId })
+      const result = await acquireEntraCliToken({ scope, tenantId, runCommand: this.providerAuthRunCommand })
       credential = result.accessToken
       auth = { type: 'entra_cli', expiresAt: result.expiresAt, scope: result.scope, tenantId: result.tenantId }
     } else {
@@ -958,11 +960,11 @@ export class OnlineApp {
       if (auth.expiresAt <= Date.now() + 60_000) {
         let credential, expiresAt
         if (type === 'google_adc') {
-          const refreshed = await acquireGoogleAdc({ scopes: auth.scopes })
+          const refreshed = await acquireGoogleAdc({ scopes: auth.scopes, runCommand: this.providerAuthRunCommand })
           credential = refreshed.accessToken
           expiresAt = refreshed.expiresAt
         } else if (type === 'aws_sso_cli') {
-          const refreshed = await acquireAwsSsoCredentials({ profile: auth.profile })
+          const refreshed = await acquireAwsSsoCredentials({ profile: auth.profile, runCommand: this.providerAuthRunCommand })
           credential = JSON.stringify({
             accessKeyId: refreshed.accessKeyId, secretAccessKey: refreshed.secretAccessKey,
             ...(refreshed.sessionToken ? { sessionToken: refreshed.sessionToken } : {}),
@@ -971,7 +973,7 @@ export class OnlineApp {
           credential = normaliseCredential(wireFor(runtimeFor(record.providerId).wire).wire, credential)
           expiresAt = refreshed.expiresAt
         } else {
-          const refreshed = await acquireEntraCliToken({ scope: auth.scope, tenantId: auth.tenantId })
+          const refreshed = await acquireEntraCliToken({ scope: auth.scope, tenantId: auth.tenantId, runCommand: this.providerAuthRunCommand })
           credential = refreshed.accessToken
           expiresAt = refreshed.expiresAt
         }
