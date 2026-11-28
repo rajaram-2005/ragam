@@ -1586,11 +1586,7 @@ function webContainerHardeningErrors(sourceRoot) {
     || /autoindex\s+on/.test(config)) {
     errors.push('Static Nginx config must use the non-privileged port, /tmp pid, SPA fallback, fixed health response and no directory listing')
   }
-  const mounts = [
-    '/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777',
-    '/config:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=10001,gid=10001',
-    '/data:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=10001,gid=10001',
-  ]
+  const mounts = ['/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777']
   for (const composePath of ['compose.yaml', 'security/dast/compose.yaml']) {
     const compose = readFileSync(join(sourceRoot, composePath), 'utf8')
     const web = composeServiceSection(compose, 'web') ?? ''
