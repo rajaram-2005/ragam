@@ -37,7 +37,7 @@ export const PROVIDER_OAUTH_PROFILES = Object.freeze([
     probeScopes: ['User.Read'],
     probeUrl: 'https://graph.microsoft.com/v1.0/me',
     authorizationParams: { prompt: 'select_account' },
-    special: ['tenant_aware_sso', 'workload_identity', 'managed_identity'],
+    special: ['tenant_aware_sso', 'workload_identity', 'managed_identity', 'azure_cli_credential_chain'],
     discovery: 'tenant_specific_oidc',
     revocation: 'entra_session_or_graph',
     notes: 'Tenant-specific issuer and authority are required. Browser SSO is generic; managed/workload identity and Graph session revocation are separate adapters.',
