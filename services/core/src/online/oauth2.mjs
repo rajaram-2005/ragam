@@ -433,14 +433,14 @@ export async function discoverOIDC({ issuer, allowedOrigins, request } = {}) {
   return Object.freeze({ metadata, jwks, fetchedAt: Date.now() })
 }
 
-export function validateOIDCIDToken(token, { issuer, clientId, nonce, jwks, now = Date.now() } = {}) {
+export function validateOIDCIDToken(token, { issuer, clientId, nonce, jwks, algorithms = [...SIGNING_ALGORITHMS], now = Date.now() } = {}) {
   if (typeof token !== 'string' || token.length > 32768) invalid('oidc_invalid_id_token', 'OIDC ID token is missing or oversized.', 502)
   const segments = token.split('.')
   if (segments.length !== 3) invalid('oidc_invalid_id_token', 'OIDC ID token is malformed.', 502)
   const header = decodePart(segments[0]), claims = decodePart(segments[1])
   if (!header || typeof header !== 'object' || !claims || typeof claims !== 'object' || Array.isArray(claims)) invalid('oidc_invalid_id_token', 'OIDC ID token is malformed.', 502)
   const alg = header.alg
-  if (!SIGNING_ALGORITHMS.has(alg) || header.crit || header.b64 === false || header.jku || header.x5u || header.jwk || header.x5c) invalid('oidc_unsupported_algorithm', 'OIDC ID token uses an unsupported or externally referenced signing key.', 502)
+  if (!SIGNING_ALGORITHMS.has(alg) || !Array.isArray(algorithms) || !algorithms.includes(alg) || header.crit || header.b64 === false || header.jku || header.x5u || header.jwk || header.x5c) invalid('oidc_unsupported_algorithm', 'OIDC ID token uses an unsupported or externally referenced signing key.', 502)
   jwks = validateOIDCJwks(jwks)
   const candidates = jwks.keys.filter((key) => (!header.kid || key.kid === header.kid) && (!key.use || key.use === 'sig') && (!key.alg || key.alg === alg))
   if (candidates.length !== 1) invalid('oidc_signing_key_not_found', 'OIDC signing key could not be uniquely resolved.', 502)
