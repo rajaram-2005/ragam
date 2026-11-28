@@ -199,7 +199,7 @@ export class OnlineStore {
     if (Object.hasOwn(safePatch, 'providerUsage')) safePatch.providerUsage = normaliseProviderUsage(safePatch.providerUsage)
     if (Object.hasOwn(safePatch, 'timeoutMs')) safePatch.timeoutMs = validTimeout(safePatch.timeoutMs)
     if (Object.hasOwn(safePatch, 'credentialExpiresAt')) safePatch.credentialExpiresAt = validExpiry(safePatch.credentialExpiresAt)
-    this.data.connections[id] = { ...existing, ...safePatch, id, accountId: existing.accountId ?? randomUUID() }
+    this.data.connections[id] = { ...existing, ...safePatch, id, accountId: existing.accountId ?? randomUUID(), accountLabel: safePatch.accountLabel ?? existing.accountLabel ?? 'Default account', scopes: safePatch.scopes ?? existing.scopes ?? [] }
     if (activate) this.data.active = id
     this.data.revision += 1
     this.#persist()
@@ -219,9 +219,10 @@ export class OnlineStore {
     const suffix = accountId.replaceAll('-', '').slice(0, 12)
     const id = `${providerId}--acct-${suffix}`
     const safePatch = { ...patch, accountLabel: normaliseAccountLabel(patch.accountLabel ?? 'Account'), scopes: normaliseScopes(patch.scopes) }
+    if (Object.hasOwn(safePatch, 'accountId')) throw failure('invalid_account_id', 'Account IDs are server-generated opaque identifiers.', 400)
     const existing = this.data.connections[id]
     if (existing) throw failure('provider_account_exists', 'Generated account identifier collision. Retry the operation.', 409)
-    const record = { ...emptyRecord(id), ...safePatch, id, accountId }
+    const record = { ...emptyRecord(id), ...safePatch, id, accountId, key: safePatch.key ?? null, scopes: safePatch.scopes }
     this.#writeProviderAccount(record, { activate })
     return { ...this.public(), createdConnectionId: id }
   }
