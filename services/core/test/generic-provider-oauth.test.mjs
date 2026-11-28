@@ -414,8 +414,8 @@ test('Microsoft Entra broad session revocation requires confirmation and User.Re
   assert.equal(graph.options.headers['content-type'], 'application/json')
 })
 
-test('Microsoft Entra all-session revocation requires configured Graph scope and vendor confirmation', (t) => {
-  const f = fixture(t, {
+test('Microsoft Entra all-session revocation requires configured Graph scope', (t) => {
+  assert.throws(() => fixture(t, {
     providerId: 'microsoft-entra',
     provider: config({
       scopes: ['User.Read'],
@@ -425,8 +425,7 @@ test('Microsoft Entra all-session revocation requires configured Graph scope and
       revocationMode: 'entra_revoke_sessions',
       revocationScopes: ['User.RevokeSessions.All'],
     }),
-  })
-  assert.equal(f.oauth.configured('microsoft-entra'), false)
+  }), { code: 'oauth_invalid_scopes' })
 })
 
 test('OAuth client configuration parser accepts only a JSON object and never exposes malformed values', () => {
