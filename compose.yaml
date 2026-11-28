@@ -83,7 +83,7 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     healthcheck:
-      test: [CMD-SHELL, "wget -q --spider http://127.0.0.1:2019/config/ || exit 1"]
+      test: [CMD, nc, -z, -w, '2', 127.0.0.1, '2019']
       interval: 30s
       timeout: 5s
       start_period: 10s
