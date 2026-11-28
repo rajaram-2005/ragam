@@ -228,7 +228,7 @@ async function apiFixture(t) {
   cookie = owner.headers.get('set-cookie').split(';')[0]
   const ownerCookie = cookie
   t.after(async () => { release?.(); await close(server); await close(peer); app.close() })
-  return { app, dir, calls, logs, peerUrl, ownerCookie, request, mode: (next) => { mode = next }, cookie: (next) => { cookie = next }, release: () => release?.(), save: (id = 'openai') => request('PUT', `/api/providers/${id}`, { baseUrl: `${peerUrl}/v1`, apiKey: SYNTHETIC_KEY }) }
+  return { app, dir, calls, logs, peerUrl, url, ownerCookie, request, mode: (next) => { mode = next }, cookie: (next) => { cookie = next }, release: () => release?.(), save: (id = 'openai') => request('PUT', `/api/providers/${id}`, { baseUrl: `${peerUrl}/v1`, apiKey: SYNTHETIC_KEY }) }
 }
 
 
@@ -650,5 +650,46 @@ test('Cloudflare Access all-user revocation route is owner-gated and forwards ex
     options: { confirmAllSessions: true, devices: true },
   }])
   assert.equal(result.data.coreSessionsRevoked, 2)
+})
+
+
+test('Microsoft Entra SSO start and callback routes work before local session authentication', async (t) => {
+  const f = await apiFixture(t)
+  const calls = []
+  f.app.genericProviderOAuth = {
+    close() {},
+    async beginSignIn(providerId) {
+      calls.push({ action: 'start', providerId })
+      return {
+        authorizationUrl: 'https://login.microsoftonline.com/tenant/oauth2/v2.0/authorize?state=fixture-state',
+        cookie: 'ragam_entra_sso=fixture-binding; Path=/api/auth/microsoft-entra/callback; HttpOnly; SameSite=Lax; Secure',
+      }
+    },
+    async completeSignIn(providerId, req, url) {
+      calls.push({ action: 'callback', providerId, cookie: req.headers.cookie, path: url.pathname })
+      return {
+        location: 'https://ragam.example.test/#signed-in',
+        cookies: [
+          'aetheris_session=fixture-session; HttpOnly; SameSite=Lax; Path=/api; Secure',
+          'ragam_entra_sso=; Path=/api/auth/microsoft-entra/callback; HttpOnly; SameSite=Lax; Max-Age=0; Secure',
+        ],
+        account: { id: 'entra-account', email: 'owner@example.test', role: 'owner' },
+      }
+    },
+  }
+  f.cookie('')
+  const start = await fetch(f.url + '/api/auth/microsoft-entra/start', { redirect: 'manual' })
+  assert.equal(start.status, 302)
+  assert.equal(start.headers.get('location'), 'https://login.microsoftonline.com/tenant/oauth2/v2.0/authorize?state=fixture-state')
+  const bindingCookie = start.headers.get('set-cookie').split(';')[0]
+  const callback = await fetch(f.url + '/api/auth/microsoft-entra/callback?state=fixture-state&code=fixture-code', {
+    redirect: 'manual',
+    headers: { cookie: bindingCookie },
+  })
+  assert.equal(callback.status, 303)
+  assert.equal(callback.headers.get('location'), 'https://ragam.example.test/#signed-in')
+  assert.ok(callback.headers.get('set-cookie').includes('aetheris_session=fixture-session'))
+  assert.deepEqual(calls.map((entry) => entry.action), ['start', 'callback'])
+  assert.equal(calls[1].cookie, bindingCookie)
 })
 
