@@ -13,6 +13,7 @@ import { ProviderAuthorization, pkceChallenge } from '../src/online/provider-aut
 import { connectionHealth, normaliseConnectionCheck } from '../src/online/provider-verification.mjs'
 import * as firefly from '../src/providers/wires/firefly-images.mjs'
 import * as bedrock from '../src/providers/wires/bedrock.mjs'
+import { AWSIdentityCenterAdapter } from '../src/providers/aws-iam-identity-center.mjs'
 
 const listen = (server) => new Promise((done) => server.listen(0, '127.0.0.1', () => done(`http://127.0.0.1:${server.address().port}`)))
 const close = (server) => new Promise((done) => { server.closeAllConnections(); server.close(done) })
@@ -235,6 +236,85 @@ async function apiFixture(t, options = {}) {
   return { app, dir, calls, logs, peerUrl, url, ownerCookie, request, mode: (next) => { mode = next }, cookie: (next) => { cookie = next }, release: () => release?.(), save: (id = 'openai') => request('PUT', `/api/providers/${id}`, { baseUrl: `${peerUrl}/v1`, apiKey: SYNTHETIC_KEY }) }
 }
 
+
+
+test('AWS Identity Center bridge accepts SSO profiles only, strips environment credentials and redacts short-lived keys', async () => {
+  const calls = []
+  const now = Date.now()
+  const adapter = new AWSIdentityCenterAdapter({
+    binary: '/usr/bin/aws',
+    now: () => now,
+    run: async (binary, args, options) => {
+      calls.push({ binary, args, env: options.env, shell: options.shell })
+      if (args[0] === 'configure' && args[1] === 'get' && args[2] === 'sso_session') return { stdout: 'ragam-sso\n' }
+      if (args[0] === 'configure' && args[1] === 'export-credentials') return { stdout: JSON.stringify({
+        Version: 1, AccessKeyId: 'ASIA' + 'A'.repeat(16), SecretAccessKey: 'b'.repeat(40),
+        SessionToken: 'c'.repeat(160), Expiration: new Date(now + 3600_000).toISOString(),
+      }) }
+      throw new Error('unexpected command')
+    },
+  })
+  const credentials = await adapter.getCredentials('ragam-dev')
+  assert.equal(credentials.accessKeyId, 'ASIA' + 'A'.repeat(16))
+  assert.equal(credentials.region, undefined)
+  assert.equal(calls.length, 2)
+  assert.deepEqual(calls[1].args, ['configure', 'export-credentials', '--profile', 'ragam-dev', '--format', 'process'])
+  assert.equal(calls[1].shell, false)
+  for (const name of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'AWS_PROFILE', 'AWS_WEB_IDENTITY_TOKEN_FILE']) {
+    assert.equal(Object.hasOwn(calls[1].env, name), false, name)
+  }
+  const probe = await adapter.acquire('ragam-dev')
+  assert.equal(probe.authenticated, true)
+  assert.equal(probe.tokenReturned, false)
+  assert.equal(JSON.stringify(probe).includes(credentials.secretAccessKey), false)
+  assert.equal(JSON.stringify(probe).includes(credentials.sessionToken), false)
+  await assert.rejects(adapter.getCredentials('../bad-profile'), { code: 'aws_profile_invalid' })
+})
+
+test('AWS IAM Identity Center rejects non-SSO profiles, long-lived keys and expired sessions', async () => {
+  const base = {
+    Version: 1, AccessKeyId: 'ASIA' + 'A'.repeat(16), SecretAccessKey: 'b'.repeat(40),
+    SessionToken: 'c'.repeat(160), Expiration: new Date(Date.now() + 3600_000).toISOString(),
+  }
+  const nonSso = new AWSIdentityCenterAdapter({ run: async () => ({ stdout: '' }) })
+  await assert.rejects(nonSso.getCredentials('default'), { code: 'aws_sso_profile_required' })
+  const longLived = new AWSIdentityCenterAdapter({ run: async (_bin, args) => args[1] === 'get' ? { stdout: 'session-name' } : { stdout: JSON.stringify({ ...base, SessionToken: undefined, Expiration: undefined }) } })
+  await assert.rejects(longLived.getCredentials('default'), { code: 'aws_sso_temporary_credentials_required' })
+  const expired = new AWSIdentityCenterAdapter({ now: () => Date.now(), run: async (_bin, args) => args[1] === 'get' ? { stdout: 'session-name' } : { stdout: JSON.stringify({ ...base, Expiration: new Date(Date.now() - 1000).toISOString() }) } })
+  await assert.rejects(expired.getCredentials('default'), { code: 'aws_sso_credential_expired' })
+})
+
+test('Bedrock verifies IAM Identity Center credentials through SigV4 without persisting them', async (t) => {
+  const f = await apiFixture(t, { awsIdentityCenterEnabled: true })
+  const secrets = { accessKeyId: 'ASIA' + 'A'.repeat(16), secretAccessKey: 'b'.repeat(40), sessionToken: 'c'.repeat(160), expiration: new Date(Date.now() + 3600_000).toISOString(), region: 'us-east-1' }
+  let acquisitions = 0
+  f.app.awsIdentityCenter = { async getCredentials(profile) { assert.equal(profile, 'ragam-prod'); acquisitions++; return { ...secrets } } }
+  const saved = await f.request('PUT', '/api/providers/bedrock', {
+    baseUrl: 'https://bedrock-runtime.us-east-1.amazonaws.com',
+    authMode: 'aws_iam_identity_center',
+    options: { profileName: 'ragam-prod', region: 'us-east-1' },
+  })
+  assert.equal(saved.status, 200)
+  const publicState = await f.request('GET', '/api/providers')
+  const record = publicState.data.connections.find((entry) => entry.id === 'bedrock')
+  assert.equal(record.authMode, 'aws_iam_identity_center')
+  assert.equal(record.keyConfigured, false)
+  assert.equal(JSON.stringify(record).includes(secrets.secretAccessKey), false)
+  const config = f.app.providerConfig('bedrock')
+  assert.equal(config.apiKey, null)
+  const seen = []
+  f.app.gateway.request = async (_config, path, options = {}) => {
+    seen.push({ path, authorization: options.headers?.authorization ?? options.headers?.Authorization ?? null })
+    if (path === '/foundation-models') return { modelSummaries: [{ modelId: 'anthropic.claude-fixture', outputModalities: ['TEXT'], inferenceTypesSupported: ['ON_DEMAND'], modelLifecycle: { status: 'ACTIVE' } }] }
+    if (path === '/inference-profiles') return { inferenceProfileSummaries: [] }
+    throw new Error('unexpected Bedrock request')
+  }
+  const result = await f.app.refreshModels('bedrock')
+  assert.ok(result.connections.find((entry) => entry.id === 'bedrock').models.includes('anthropic.claude-fixture'))
+  assert.ok(seen.some((entry) => entry.authorization?.startsWith('AWS4-HMAC-SHA256')))
+  assert.ok(acquisitions >= 2)
+  assert.equal(JSON.stringify(result).includes(secrets.secretAccessKey), false)
+})
 
 test('Google ADC and Entra Azure CLI probe routes are owner-authenticated and token-redacted', async (t) => {
   const f = await apiFixture(t)
