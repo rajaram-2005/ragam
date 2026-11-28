@@ -314,18 +314,20 @@ export class GenericProviderOAuth {
     // This Graph operation invalidates refresh tokens and browser sessions for this
     // user across applications; remove the local grant as well.
     this.grants.remove(grantId, ownerAccountId)
+    const coreSessionsRevoked = typeof this.app.revokeSessions === 'function' ? await this.app.revokeSessions(ownerAccountId) : 0
     this.app.ledger.record({
       category: 'provider',
       action: 'oauth_revoke_all_sessions',
       outcome: 'success',
       subject: ownerAccountId,
-      detail: { providerId, grantId, revocationMode: 'entra_revoke_sessions', scope: 'tenant_user_all_applications' },
+      detail: { providerId, grantId, revocationMode: 'entra_revoke_sessions', scope: 'tenant_user_all_applications', coreSessionsRevoked },
     })
     return {
       removed: true,
       vendorRevocation: 'confirmed_all_user_sessions',
       scope: 'all Microsoft Entra application refresh tokens and browser sessions for this user',
       propagation: 'Microsoft documents that revocation may take several minutes to propagate.',
+      coreSessionsRevoked,
     }
   }
 
