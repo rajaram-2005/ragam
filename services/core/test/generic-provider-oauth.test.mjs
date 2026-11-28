@@ -41,6 +41,7 @@ function fixture(t, { providerId = 'github', provider = config(), response = { a
         if (path === '/user') return { id: 123, login: 'fixture-user' }
         if (path === '/api/auth.revoke') return revocationResponse
         if (path === '/v1.0/me/revokeSignInSessions') return revocationResponse
+        if (path === '/v1.0/me/revokeSignInSessions') return revocationResponse
         if (path !== '/oauth/token' && path !== '/oauth/revoke') throw new Error('unexpected OAuth endpoint')
         return response
       },
