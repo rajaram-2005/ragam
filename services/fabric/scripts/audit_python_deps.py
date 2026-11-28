@@ -75,7 +75,13 @@ def fetch_pypi_release(package: str, version: str) -> dict:
 def check_pypi_yanked(package: str, version: str) -> list[dict]:
     """Reject a release when PyPI marks any distribution file for that version yanked."""
     metadata = fetch_pypi_release(package, version)
-    files = metadata["files"]
+    if not isinstance(metadata, dict):
+        raise ValueError(f"unexpected PyPI release metadata for {package} {version}")
+    files = metadata.get("files")
+    if not isinstance(files, list) or not files:
+        raise ValueError(f"PyPI has no release files for {package} {version}")
+    if any(not isinstance(item, dict) or not isinstance(item.get("filename"), str) for item in files):
+        raise ValueError(f"PyPI returned malformed release files for {package} {version}")
     yanked = [
         {
             "filename": item.get("filename"),
