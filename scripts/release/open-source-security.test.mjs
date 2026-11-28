@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary } from './open-source-security.mjs'
+import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, zapVersionProbeOutcome } from './open-source-security.mjs'
 import {
   gateFromScanner,
   TRIVY_PIP_REQUIREMENTS_LOCK_PATTERN,
@@ -115,11 +115,22 @@ test('the OSS workflow keeps scanner failures visible but non-blocking only on P
   assert.doesNotMatch(runnerTestsJob, /continue-on-error:/, 'security runner regression tests remain blocking')
 })
 
-test('ZAP version preflight uses inline command mode and requires the exact locked version', () => {
+test('ZAP version preflight uses inline mode and accepts only bounded exit codes with an exact version match', () => {
   const source = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
-  assert.match(source, /'zap\.sh', '-cmd', '-version'/)
-  assert.match(source, /versionResult\.exitCode !== 0 \|\| version !== LOCK\.zap\.version/)
+  assert.match(source, /'zap\\.sh', '-cmd', '-version'/)
+  const expected = '2.17.0'
+  assert.deepEqual(zapVersionProbeOutcome({ exitCode: 0, errorCode: null, signal: null }, expected, expected), {
+    complete: true, acceptedNonzeroExit: false,
+  })
+  assert.deepEqual(zapVersionProbeOutcome({ exitCode: 1, errorCode: null, signal: null }, expected, expected), {
+    complete: true, acceptedNonzeroExit: true,
+  })
+  assert.equal(zapVersionProbeOutcome({ exitCode: 2, errorCode: null, signal: null }, expected, expected).complete, false)
+  assert.equal(zapVersionProbeOutcome({ exitCode: 1, errorCode: 'ETIMEDOUT', signal: null }, expected, expected).complete, false)
+  assert.equal(zapVersionProbeOutcome({ exitCode: 1, errorCode: null, signal: 'SIGTERM' }, expected, expected).complete, false)
+  assert.equal(zapVersionProbeOutcome({ exitCode: 0, errorCode: null, signal: null }, '2.16.0', expected).complete, false)
 })
+
 
 test('ZAP registry inspection parser requires the locked OCI index, exact image, and platform manifest', () => {
   const image = 'ghcr.io/zaproxy/zaproxy:2.17.0'
