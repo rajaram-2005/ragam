@@ -7,6 +7,7 @@ import { OnlineStore } from '../src/online/store.mjs'
 import { OAuthGrantStore } from '../src/online/oauth-grants.mjs'
 import { GenericProviderOAuth } from '../src/online/generic-provider-oauth.mjs'
 import { parseOAuthProviderClients } from '../src/server.mjs'
+import { PROVIDER_OAUTH_PROFILES, providerOAuthCatalog, providerOAuthProfile } from '../src/providers/provider-oauth-adapters.mjs'
 
 const temp = (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'ragam-generic-oauth-'))
@@ -114,6 +115,43 @@ test('generic OAuth revocation reports unsupported vendor revocation without cla
   assert.deepEqual(result, { removed: true, vendorRevocation: 'unsupported' })
   assert.deepEqual(f.oauth.list('github', session.accountId), [])
 })
+
+test('provider OAuth catalog advertises all requested providers without claiming live qualification', () => {
+  assert.deepEqual(PROVIDER_OAUTH_PROFILES.map((entry) => entry.id), [
+    'google', 'microsoft-entra', 'github', 'gitlab', 'okta', 'auth0',
+    'keycloak', 'authentik', 'cloudflare-access', 'discord', 'slack',
+  ])
+  const catalog = providerOAuthCatalog(['google', 'github'])
+  assert.equal(catalog.length, 11)
+  assert.equal(catalog.find((entry) => entry.id === 'google').configured, true)
+  assert.equal(catalog.find((entry) => entry.id === 'discord').configured, false)
+  assert.equal(catalog.find((entry) => entry.id === 'github').qualification, 'fixture_only')
+  assert.ok(providerOAuthProfile('microsoft-entra').special.includes('tenant_aware_sso'))
+  assert.ok(providerOAuthProfile('google').special.includes('application_default_credentials'))
+  assert.ok(providerOAuthProfile('github').special.includes('github_app_jwt'))
+  assert.equal(providerOAuthProfile('unknown'), null)
+})
+
+test('generic OAuth applies provider profile scope formatting and refuses protocol mismatches', async (t) => {
+  const f = fixture(t, {
+    providerId: 'github',
+    provider: config({ scopes: ['read:user', 'user:email'] }),
+    response: { access_token: 'github-access', token_type: 'Bearer', expires_in: 3600, scope: 'read:user,user:email' },
+  })
+  const started = await f.oauth.begin('github', session)
+  const authUrl = new URL(started.authorizationUrl)
+  assert.equal(authUrl.searchParams.get('scope'), 'read:user user:email')
+  const state = authUrl.searchParams.get('state')
+  const callback = new URL(`https://ragam.example.test/api/provider-auth/github/callback?state=${state}&code=fixture-code`)
+  const req = { headers: { host: 'ragam.example.test', cookie: started.cookie.split(';')[0] } }
+  const completed = await f.oauth.complete('github', req, callback)
+  assert.deepEqual(completed.grant.scopes, ['read:user', 'user:email'])
+  assert.throws(() => new GenericProviderOAuth({ ...f.oauth.app }, {
+    grants: f.grants, providers: { discord: config({ oidc: true, issuer: 'https://id.example.test', jwksUri: 'https://id.example.test/jwks' }) },
+    publicOrigin: 'https://ragam.example.test',
+  }), /does not use OIDC/)
+})
+
 test('OAuth client configuration parser accepts only a JSON object and never exposes malformed values', () => {
   assert.deepEqual(parseOAuthProviderClients(''), {})
   assert.deepEqual(parseOAuthProviderClients('{"github":{"clientId":"configured-in-env"}}'), { github: { clientId: 'configured-in-env' } })
