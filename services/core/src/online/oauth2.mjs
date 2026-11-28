@@ -94,9 +94,9 @@ export function validateOAuthClientConfig(config) {
   const revocationProtocol = config.revocationProtocol ?? null
   if (revocationProtocol !== null && revocationProtocol !== 'rfc7009') invalid('oauth_invalid_configuration', 'Revocation protocol must be explicitly qualified as rfc7009.')
   const revocationMode = config.revocationMode ?? (revocationProtocol === 'rfc7009' ? 'rfc7009' : null)
-  const revocationModes = new Set(['rfc7009', 'google_token', 'github_oauth_app_grant', 'gitlab_oauth', 'auth0_oauth_revoke', 'discord_oauth_revoke', 'slack_auth_revoke'])
+  const revocationModes = new Set(['rfc7009', 'google_token', 'github_oauth_app_grant', 'gitlab_oauth', 'auth0_oauth_revoke', 'discord_oauth_revoke', 'slack_auth_revoke', 'entra_revoke_sessions'])
   if (revocationMode !== null && !revocationModes.has(revocationMode)) invalid('oauth_invalid_configuration', 'Provider revocation mode is unsupported.')
-  const requiredProviderForRevocation = { google_token: 'google', github_oauth_app_grant: 'github', gitlab_oauth: 'gitlab', auth0_oauth_revoke: 'auth0', discord_oauth_revoke: 'discord', slack_auth_revoke: 'slack' }
+  const requiredProviderForRevocation = { google_token: 'google', github_oauth_app_grant: 'github', gitlab_oauth: 'gitlab', auth0_oauth_revoke: 'auth0', discord_oauth_revoke: 'discord', slack_auth_revoke: 'slack', entra_revoke_sessions: 'microsoft-entra' }
   if (requiredProviderForRevocation[revocationMode] && config.providerId !== requiredProviderForRevocation[revocationMode]) {
     invalid('oauth_invalid_configuration', 'Provider-specific revocation mode does not match the configured provider.')
   }
@@ -115,6 +115,11 @@ export function validateOAuthClientConfig(config) {
   if (revocationMode === 'rfc7009' && revocationProtocol !== 'rfc7009') invalid('oauth_invalid_configuration', 'RFC 7009 revocation must be explicitly qualified as such.')
   if (['github_oauth_app_grant', 'gitlab_oauth', 'discord_oauth_revoke'].includes(revocationMode) && (!config.clientSecret || config.clientAuthMethod === 'none')) {
     invalid('oauth_invalid_configuration', 'This provider revocation contract requires a confidential OAuth client.')
+  }
+  const revocationScopes = normalizeOAuthScopes(config.revocationScopes ?? (revocationMode === 'entra_revoke_sessions' ? ['User.RevokeSessions.All'] : []))
+  if (revocationScopes.some((scope) => !scopes.includes(scope))) invalid('oauth_invalid_scopes', 'Revocation scopes must be included in the configured OAuth scopes.')
+  if (revocationMode === 'entra_revoke_sessions' && !revocationScopes.includes('User.RevokeSessions.All')) {
+    invalid('oauth_invalid_scopes', 'Microsoft Entra session revocation requires User.RevokeSessions.All.')
   }
   const scopes = normalizeOAuthScopes(config.scopes ?? [])
   if (oidc && !scopes.includes('openid')) invalid('oauth_invalid_scopes', 'OIDC clients must request the openid scope.')
@@ -152,6 +157,7 @@ export function validateOAuthClientConfig(config) {
     revocationEndpoint: revocationEndpoint?.href ?? null,
     revocationProtocol,
     revocationMode,
+    revocationScopes: Object.freeze(revocationScopes),
     oidc,
     scopes: Object.freeze(scopes),
     scopeResponseSeparator,
@@ -272,6 +278,14 @@ export function createProviderRevocationRequest(config, token, tokenTypeHint = '
       contentType: 'application/json',
       body,
       allowEmpty: true,
+    })
+  }
+  if (client.revocationMode === 'entra_revoke_sessions') {
+    return Object.freeze({
+      url: client.revocationEndpoint,
+      method: 'POST',
+      headers: {},
+      allowEmpty: false,
     })
   }
   if (client.revocationMode === 'slack_auth_revoke') {
