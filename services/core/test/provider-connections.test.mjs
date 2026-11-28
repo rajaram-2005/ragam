@@ -554,3 +554,53 @@ test('GitHub App status and installation probe are owner-only and never return i
   assert.equal(JSON.stringify(probe.data).includes('github-installation-token'), false)
 })
 
+
+test('Cloudflare Access login route sets the Core session cookie without returning its token in JSON', async (t) => {
+  const f = await apiFixture(t)
+  const account = await f.app.accounts.owner()
+  f.app.cloudflareAccessAuth = {
+    close() {},
+    async login(req) {
+      assert.equal(req.headers['cf-access-jwt-assertion'], 'signed-cloudflare-assertion-fixture')
+      return { token: 'core-session-cookie-token', account }
+    },
+  }
+  const result = await f.request('POST', '/api/auth/cloudflare-access', {}, {
+    'cf-access-jwt-assertion': 'signed-cloudflare-assertion-fixture',
+  })
+  assert.equal(result.status, 200)
+  assert.equal(result.data.authenticated, true)
+  assert.equal(result.data.provider, 'cloudflare-access')
+  assert.equal(result.data.account.id, account.id)
+  assert.equal(JSON.stringify(result.data).includes('core-session-cookie-token'), false)
+  assert.match(result.headers.get('set-cookie'), /HttpOnly/)
+  assert.match(result.headers.get('set-cookie'), /core-session-cookie-token/)
+})
+
+test('Cloudflare Access all-user revocation route is owner-gated and forwards explicit options', async (t) => {
+  const f = await apiFixture(t)
+  const calls = []
+  f.app.cloudflareAccessAuth = {
+    close() {},
+    async revokeAllUserSessions(email, options) {
+      calls.push({ email, options })
+      return { removed: true, vendorRevocation: 'confirmed_all_access_applications', coreSessionsRevoked: 2 }
+    },
+  }
+  f.cookie('')
+  const denied = await f.request('POST', '/api/provider-auth/cloudflare-access/revoke-user', {
+    email: 'member@example.test', confirmAllSessions: true, devices: true,
+  })
+  assert.equal(denied.status, 401)
+  f.cookie(f.ownerCookie)
+  const result = await f.request('POST', '/api/provider-auth/cloudflare-access/revoke-user', {
+    email: 'member@example.test', confirmAllSessions: true, devices: true,
+  })
+  assert.equal(result.status, 200)
+  assert.deepEqual(calls, [{
+    email: 'member@example.test',
+    options: { confirmAllSessions: true, devices: true },
+  }])
+  assert.equal(result.data.coreSessionsRevoked, 2)
+})
+
