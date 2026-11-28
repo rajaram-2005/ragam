@@ -763,7 +763,7 @@ test('Azure OpenAI Entra OIDC links an account, probes identity and removes loca
         scope: 'openid profile email https://cognitiveservices.azure.com/.default',
       }) }
     }
-    if (target.endsWith('/userinfo') && options.method === 'GET') return { ok: true, status: 200, json: async () => ({ sub: 'provider-subject-azure-openai' }) }
+    if (target.endsWith('/openai/v1/models') && options.method === 'GET') return { ok: true, status: 200, json: async () => ({ data: [{ id: 'deployment-one' }] }) }
     throw new Error('Unexpected auth fixture request: ' + target)
   }
   const f = await fixture(t, {
