@@ -7,7 +7,7 @@ RUN npm ci
 COPY apps/web/ ./
 RUN npm run build
 
-FROM caddy:2-alpine
+FROM caddy:2.11.9-alpine
 RUN addgroup -S -g 10001 caddy-web \
     && adduser -S -D -H -u 10001 -G caddy-web caddy-web
 COPY deploy/Web.Caddyfile /etc/caddy/Caddyfile
