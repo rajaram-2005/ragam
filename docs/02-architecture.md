@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 45,254 source lines, 29,389 test lines
+### `services/core` — 45,309 source lines, 29,433 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -81,14 +81,14 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/accounts.mjs` | 468 | Local Core accounts, scrypt password hashes, lockouts, throttling, owner bootstrap and host-delivered reset codes |
 | `hosted/byok.mjs` | 386 | Stateless Vercel BYOK API: Supabase Auth sessions, per-user AES-GCM provider secrets, strict origin/endpoint checks, explicit request/Search consent, and provider isolation |
 | `online/oauth-grants.mjs` | 229 | Encrypted, owner-scoped OAuth grant storage, access/refresh-token rotation, expiry tracking, metadata redaction and single-flight scope-enforced refresh |
-| `online/generic-provider-oauth.mjs` | 249 | Owner-bound generic OAuth 2.0/OIDC callbacks, token exchange, per-provider account listing, refresh and vendor revocation where explicitly supported |
+| `online/generic-provider-oauth.mjs` | 285 | Owner-bound generic OAuth 2.0/OIDC callbacks, token exchange, per-provider account listing, refresh, isolated authentication probes and vendor revocation where explicitly supported |
 | `online/provider-authorization.mjs` | 94 | Server-held OpenRouter PKCE key authorization: exact callback, one-use expiring state, browser binding, live owner-session revalidation and revision guards |
-| `online/oauth2.mjs` | 363 | Shared OAuth 2.0 code/PKCE request construction, form-encoded token lifecycle requests, pinned OIDC discovery validation and cryptographic ID-token verification primitives |
+| `online/oauth2.mjs` | 368 | Shared OAuth 2.0 code/PKCE request construction, form-encoded token lifecycle requests, pinned OIDC discovery validation and cryptographic ID-token verification primitives |
 | `online/provider-verification.mjs` | 47 | Finite credential/endpoint/discovery/inference stage reports, normalized failures and sanitized usage snapshots |
-| `providers/provider-oauth-adapters.mjs` | 103 | Explicit OAuth/OIDC protocol and special-acquisition capability matrix for the eleven requested identity providers; fixture-only qualification claims |
+| `providers/provider-oauth-adapters.mjs` | 112 | Explicit OAuth/OIDC protocol and special-acquisition capability matrix for the eleven requested identity providers; fixture-only qualification claims |
 | `providers/auth-manifest.mjs` | 88 | Authentication extension derived from catalogue/wire metadata, classified setup instructions and the specifically qualified browser contract |
 | `providers/endpoint-instructions.mjs` | 45 | Central API endpoint presentation hints migrated from advanced Provider Settings; not a provider catalogue |
-| `online/app.mjs` | 1,545 | Online application with authenticated deterministic Klyvaron processing profiles, account-scoped memory and knowledge, optional BYOK providers, and exact-model gateway routing; legacy tier-specific model, qualification, media-weight and training routes are retired |
+| `online/app.mjs` | 1,551 | Online application with authenticated deterministic Klyvaron processing profiles, account-scoped memory and knowledge, optional BYOK providers, and exact-model gateway routing; legacy tier-specific model, qualification, media-weight and training routes are retired |
 | `online/native-klyvaron.mjs` | 506 | Legacy Pro/Max artifact verifier retained for isolated compatibility tests; artifact scanning and loading are disabled in the active app |
 | `online/context-routes.mjs` | 357 | Authenticated deterministic processor routes, account-scoped retrieval/session context, request-cancellation handling, reviewed read-only tool routes, and owner-managed remote server routes |
 | `online/gateway.mjs` | 259 | Bounded transport for every saved connection: destination validation, deadline, size bounds, SSE, no redirects. Wire adapters supply the request shape; the resolver admits a catalogue id only when its wire is implemented and its status is not pending |
