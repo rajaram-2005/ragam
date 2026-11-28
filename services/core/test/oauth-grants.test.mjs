@@ -52,10 +52,8 @@ test('OAuth grant refresh replaces the encrypted token pair without broadening s
   assert.equal(updated.expiresAt, rotated.expiresAt)
   assert.deepEqual(updated.scopes, ['chat:write'])
   assert.deepEqual(grants.tokens(created.id, owner), rotated)
-  const replaced = grants.replaceTokens(created.id, owner, { accessToken: 'final-access', tokenType: 'Bearer', expiresAt: null }, ['chat:read'])
-  assert.equal(replaced.hasRefreshToken, false)
-  assert.deepEqual(replaced.scopes, ['chat:read'])
-  assert.deepEqual(grants.tokens(created.id, owner), { accessToken: 'final-access', tokenType: 'Bearer', refreshToken: null, expiresAt: null, refreshExpiresAt: null })
+  assert.throws(() => grants.replaceTokens(created.id, owner, { accessToken: 'final-access', tokenType: 'Bearer', expiresAt: null }, ['chat:read']), { code: 'oauth_scope_escalation' })
+  assert.deepEqual(grants.tokens(created.id, owner), rotated)
 })
 
 test('OAuth grants reject unsafe identifiers, issuers, labels and token bundles', (t) => {
@@ -197,5 +195,15 @@ test('OAuth token manager rejects expired grants without a refresh token', async
   const created = grants.save({ providerId: 'discord', ownerAccountId: owner, scopes: ['identify'], tokens: { accessToken: 'old-access', tokenType: 'Bearer', expiresAt: 1_700_000_000_000 } })
   const manager = new OAuthTokenManager({ grants, providers: {}, request: async (_providerConfig, _request) => { throw new Error('must not call') }, now: () => 1_800_000_000_000 })
   await assert.rejects(manager.accessToken(created.id, owner), { code: 'oauth_token_expired' })
+})
+test('OAuth grant store bounds per-provider and per-installation grant counts', (t) => {
+  const dir = temp(t), vault = new OnlineStore(dir), grants = new OAuthGrantStore({ dir, vault })
+  for (let index = 0; index < 20; index++) {
+    grants.save({ providerId: 'google', ownerAccountId: owner, accountLabel: `Google ${index + 1}`, tokens })
+  }
+  assert.equal(grants.list('google', owner).length, 20)
+  assert.throws(() => grants.save({ providerId: 'google', ownerAccountId: owner, tokens }), { code: 'oauth_grant_capacity' })
+  grants.save({ providerId: 'github', ownerAccountId: 'another-owner', tokens })
+  assert.equal(grants.list('github', 'another-owner').length, 1)
 })
 
