@@ -146,7 +146,7 @@ export const PROVIDER_ROUTES = Object.freeze({
  * only calls routes the router serves — can see the family in the source.
  */
 export const PROVIDER_CONNECTION_PREFIX = '/api/providers/'
-const PROVIDER_CONNECTION = new RegExp(`^${PROVIDER_CONNECTION_PREFIX}([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)(/test|/hardware)?import { createServer } from 'node:http'
+const PROVIDER_CONNECTION = new RegExp(`^${PROVIDER_CONNECTION_PREFIX}([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)(/test|/hardware)?$`)
 import { isIP } from 'node:net'
 import { chmodSync, mkdirSync, existsSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -1453,7 +1453,7 @@ export class OnlineApp {
           res.setHeader('set-cookie', result.cookie)
           return sendJson(res, 200, { authorizationUrl: result.authorizationUrl })
         }
-        const healthMatch = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*)\/health$/.exec(path)
+        const healthMatch = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)\/health$/.exec(path)
         if (req.method === 'GET' && healthMatch) {
           const connectionId = healthMatch[1]
           this.requireSavedConnection(connectionId)
@@ -1462,13 +1462,13 @@ export class OnlineApp {
           if (!provider) throw failure('provider_not_found', 'No such catalogue provider.', 404)
           return sendJson(res, 200, { id: connectionId, health: connectionHealth(provider, record), connection: this.store.public().connections.find((entry) => entry.id === connectionId) })
         }
-        const inferenceMatch = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*)\/verify-inference$/.exec(path)
+        const inferenceMatch = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)\/verify-inference$/.exec(path)
         if (req.method === 'POST' && inferenceMatch) {
           requireOwner()
           const body = await readBody(req, { principal: session.accountId, maxBytes: 32768 })
           return sendJson(res, 200, await this.verifyProviderInference(inferenceMatch[1], body, { signal: controller.signal, session }))
         }
-        const accountCollection = /^\\/api\\/providers\\/([a-z0-9]+(?:-[a-z0-9]+)*)\\/accounts$/.exec(path)
+        const accountCollection = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*)\/accounts$/.exec(path)
         if (accountCollection && req.method === 'GET') {
           requireOwner()
           runtimeFor(accountCollection[1])
