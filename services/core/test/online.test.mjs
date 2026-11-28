@@ -546,6 +546,73 @@ test('multiple accounts for one provider remain isolated and independently activ
   }
 })
 
+test('OAuth credentials are encrypted, scope-bound, refreshable and removable per provider account', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ragam-oauth-store-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const store = new OnlineStore(dir)
+  const grant = {
+    accountId: 'personal',
+    identityIssuer: 'https://accounts.google.com',
+    subject: 'verified-subject-1',
+    audience: 'https://api.openai.com',
+    scopes: ['models.read', 'chat.write'],
+  }
+  store.saveOAuthConnection('openai-personal', {
+    providerId: 'openai',
+    account: { id: 'personal', label: 'Personal' },
+    baseUrl: 'https://api.openai.com/v1',
+    auth: {
+      issuer: 'https://accounts.google.com',
+      tokenEndpoint: 'https://oauth2.googleapis.com/token',
+      jwksUri: 'https://www.googleapis.com/oauth2/v3/certs',
+      revocationEndpoint: 'https://oauth2.googleapis.com/revoke',
+      clientId: 'client-id',
+      expiresAt: Date.now() + 60_000,
+      scopes: ['models.read', 'chat.write'],
+      grant,
+    },
+    accessToken: 'synthetic-oauth-access-token',
+    refreshToken: 'synthetic-oauth-refresh-token',
+    clientSecret: 'synthetic-oauth-client-secret',
+  })
+
+  const privateCredentials = store.oauthCredentials('openai-personal')
+  assert.equal(privateCredentials.accessToken, 'synthetic-oauth-access-token')
+  assert.equal(privateCredentials.refreshToken, 'synthetic-oauth-refresh-token')
+  assert.equal(privateCredentials.clientSecret, 'synthetic-oauth-client-secret')
+  assert.equal(store.config('openai-personal').apiKey, 'synthetic-oauth-access-token')
+  assert.equal(store.canShareOAuthCredential('openai-personal', { ...grant, scopes: ['models.read'] }), true)
+  assert.equal(store.canShareOAuthCredential('openai-personal', { ...grant, scopes: ['admin.write'] }), false)
+  assert.equal(store.canShareOAuthCredential('openai-personal', { ...grant, subject: 'different-subject', scopes: ['models.read'] }), false)
+  assert.equal(store.canShareOAuthCredential('openai-personal', { ...grant, audience: 'https://other-api.example.test', scopes: ['models.read'] }), false)
+
+  const publicData = JSON.stringify(store.public())
+  for (const secret of ['synthetic-oauth-access-token', 'synthetic-oauth-refresh-token', 'synthetic-oauth-client-secret']) {
+    assert.equal(publicData.includes(secret), false)
+  }
+  const diskData = readFileSync(join(dir, 'provider.json'), 'utf8')
+  for (const secret of ['synthetic-oauth-access-token', 'synthetic-oauth-refresh-token', 'synthetic-oauth-client-secret']) {
+    assert.equal(diskData.includes(secret), false, 'OAuth bearer and refresh material are encrypted at rest')
+  }
+
+  store.updateOAuthTokens('openai-personal', {
+    accessToken: 'synthetic-rotated-access-token',
+    refreshToken: 'synthetic-rotated-refresh-token',
+    expiresAt: Date.now() + 120_000,
+    scopes: ['models.read'],
+  })
+  assert.equal(store.oauthCredentials('openai-personal').accessToken, 'synthetic-rotated-access-token')
+  assert.equal(store.oauthCredentials('openai-personal').refreshToken, 'synthetic-rotated-refresh-token')
+  assert.equal(store.canShareOAuthCredential('openai-personal', { ...grant, scopes: ['chat.write'] }), false)
+
+  const reopened = new OnlineStore(dir)
+  assert.equal(reopened.schema, STORE_SCHEMA)
+  assert.equal(reopened.oauthCredentials('openai-personal').refreshToken, 'synthetic-rotated-refresh-token')
+  assert.equal(reopened.removeOAuthCredential('openai-personal'), true)
+  assert.throws(() => reopened.oauthCredentials('openai-personal'), (error) => error.code === 'oauth_not_configured')
+  assert.equal(reopened.removeOAuthCredential('openai-personal'), false)
+})
+
 test('ComfyUI is an optional keyless catalogue connection while unknown ids still refuse', async (t) => {
   const f = await fixture(t)
   assert.equal((await f.request('GET', '/api/providers/comfyui/hardware')).status, 401, 'hardware inspection requires sign-in')
