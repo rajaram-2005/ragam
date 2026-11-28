@@ -198,8 +198,9 @@ export class OAuthTokenManager {
   }
 
   async #refresh(grant, current) {
+    if (!Object.hasOwn(this.providers, grant.providerId)) invalid('oauth_provider_not_configured', 'OAuth client configuration is unavailable for this provider.', 409)
     const config = this.providers[grant.providerId]
-    if (!config) invalid('oauth_provider_not_configured', 'OAuth client configuration is unavailable for this provider.', 409)
+    if (!config || config.providerId !== grant.providerId) invalid('oauth_provider_not_configured', 'OAuth client configuration does not match this grant.', 409)
     const request = createOAuthRefreshRequest(config, current.refreshToken)
     const response = validateOAuthTokenResponse(await this.request(request))
     const scopes = response.scopes ?? grant.scopes
