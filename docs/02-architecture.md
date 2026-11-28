@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 45,253 source lines, 29,387 test lines
+### `services/core` — 45,254 source lines, 29,389 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -83,7 +83,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/oauth-grants.mjs` | 229 | Encrypted, owner-scoped OAuth grant storage, access/refresh-token rotation, expiry tracking, metadata redaction and single-flight scope-enforced refresh |
 | `online/generic-provider-oauth.mjs` | 249 | Owner-bound generic OAuth 2.0/OIDC callbacks, token exchange, per-provider account listing, refresh and vendor revocation where explicitly supported |
 | `online/provider-authorization.mjs` | 94 | Server-held OpenRouter PKCE key authorization: exact callback, one-use expiring state, browser binding, live owner-session revalidation and revision guards |
-| `online/oauth2.mjs` | 362 | Shared OAuth 2.0 code/PKCE request construction, form-encoded token lifecycle requests, pinned OIDC discovery validation and cryptographic ID-token verification primitives |
+| `online/oauth2.mjs` | 363 | Shared OAuth 2.0 code/PKCE request construction, form-encoded token lifecycle requests, pinned OIDC discovery validation and cryptographic ID-token verification primitives |
 | `online/provider-verification.mjs` | 47 | Finite credential/endpoint/discovery/inference stage reports, normalized failures and sanitized usage snapshots |
 | `providers/provider-oauth-adapters.mjs` | 103 | Explicit OAuth/OIDC protocol and special-acquisition capability matrix for the eleven requested identity providers; fixture-only qualification claims |
 | `providers/auth-manifest.mjs` | 88 | Authentication extension derived from catalogue/wire metadata, classified setup instructions and the specifically qualified browser contract |
