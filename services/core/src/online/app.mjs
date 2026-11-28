@@ -833,17 +833,17 @@ export class OnlineApp {
     const transaction = this.oauthTransactions.begin({
       providerId, accountId, accountLabel: typeof body.label === 'string' ? body.label : null,
       connectionId, baseUrl: settings.baseUrl,
-      sessionId: this.oauthSessionId(session), metadata,
+      sessionId: this.oauthSessionId(session), actorId: session.accountId, metadata,
       clientId: settings.clientId, clientSecret: settings.clientSecret,
       redirectUri: settings.redirectUri, scopes: requestedScopes, audience: settings.audience,
     })
-    return Object.freeze({ providerId, connectionId, authorizationUrl: transaction.authorizationUrl, expiresAt: transaction.expiresAt })
+    return Object.freeze({ providerId, connectionId, authorizationUrl: transaction.authorizationUrl, browserBinding: transaction.browserBinding, expiresAt: transaction.expiresAt })
   }
 
-  async completeProviderOAuth(query, session) {
+  async completeProviderOAuth(query, browserBinding) {
     const transaction = this.oauthTransactions.consume({
       state: query.get('state'),
-      sessionId: this.oauthSessionId(session),
+      browserBinding,
     })
     if (query.get('error')) {
       throw failure('oauth_authorization_denied', 'The identity provider did not authorize this connection.', 403)
@@ -903,7 +903,7 @@ export class OnlineApp {
     })
     this.ledger.record({
       category: 'provider_auth', action: 'oauth_connect', outcome: 'success',
-      subject: session.accountId,
+      subject: transaction.actorId ?? 'provider_oauth_callback',
       detail: { provider: transaction.providerId, connectionId: transaction.connectionId, issuer: identity.issuer, scopes: grantedScopes },
     })
     return Object.freeze({ connected: true, providerId: transaction.providerId, connectionId: transaction.connectionId, account: { id: transaction.accountId, label } })
@@ -1455,6 +1455,24 @@ export class OnlineApp {
           await this.revokeSessions(account.id)
           return sendJson(res, 200, { reset: true, message: 'Your password is changed. Sign in with the new one.' })
         }
+        // The callback is a top-level cross-site GET, so the normal Strict session cookie may be
+        // withheld by the browser. A short-lived HttpOnly/Lax binding is set only by the authenticated
+        // owner-only start route and is consumed together with OAuth state exactly once.
+        if (req.method === 'GET' && path === '/api/provider-auth/callback') {
+          const binding = /(?:^|;\\s*)aetheris_oauth_binding=([A-Za-z0-9_-]+)/.exec(req.headers.cookie ?? '')?.[1]
+          res.setHeader('cache-control', 'no-store')
+          res.setHeader('referrer-policy', 'no-referrer')
+          res.setHeader('set-cookie', 'aetheris_oauth_binding=; Path=/api/provider-auth/callback; HttpOnly; Secure; SameSite=Lax; Max-Age=0')
+          if (!binding) throw failure('oauth_browser_binding_missing', 'OAuth callback cookie is missing. Start the connection flow again.', 401)
+          const result = await this.completeProviderOAuth(url.searchParams, binding)
+          const origin = new URL(process.env.AETHERIS_PUBLIC_URL)
+          origin.searchParams.set('providerAuth', 'connected')
+          origin.searchParams.set('provider', result.providerId)
+          origin.searchParams.set('account', result.account.id)
+          res.statusCode = 303
+          res.setHeader('location', origin.toString())
+          return res.end()
+        }
         const session = await this.sessionFor(req)
         if (!session) throw failure('unauthenticated', 'Sign in to this Aetheris installation.', 401)
         if (req.method === 'POST' && path === '/api/auth/logout') { await this.revokeSession(session.token); res.setHeader('set-cookie', this.cookie('', 0)); return sendJson(res, 200, { authenticated: false }) }
@@ -1463,11 +1481,6 @@ export class OnlineApp {
           const account = await this.accounts.changePassword({ accountId: session.accountId, currentPassword: body.currentPassword, newPassword: body.newPassword })
           await this.revokeSessions(account.id, session.token)
           return sendJson(res, 200, { changed: true, account })
-        }
-        if (req.method === 'GET' && path === '/api/provider-auth/callback') {
-          res.setHeader('cache-control', 'no-store')
-          const result = await this.completeProviderOAuth(url.searchParams, session)
-          return sendJson(res, 200, result)
         }
         if (req.method === 'GET' && path === '/api/config') return sendJson(res, 200, { policy: 'online_only', offlineEnforced: false, auth: this.localSingleUser ? { mode: 'local', account: { role: session.role } } : { mode: 'accounts', account: { email: session.email, role: session.role } } })
         if (req.method === 'GET' && path === '/api/ready') return sendJson(res, 200, this.readiness())
@@ -1517,7 +1530,9 @@ export class OnlineApp {
         if (req.method === 'POST' && oauthStart) {
           requireOwner()
           const result = await this.startProviderOAuth(oauthStart[1], await readBody(req, { principal: session.accountId }), session)
-          return sendJson(res, 201, result)
+          res.setHeader('set-cookie', `aetheris_oauth_binding=${result.browserBinding}; Path=/api/provider-auth/callback; HttpOnly; Secure; SameSite=Lax; Max-Age=600`)
+          const { browserBinding, ...publicResult } = result
+          return sendJson(res, 201, publicResult)
         }
         const oauthProbe = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*)\/auth\/test$/.exec(path)
         if (req.method === 'POST' && oauthProbe) {
