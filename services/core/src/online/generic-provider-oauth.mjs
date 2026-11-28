@@ -413,6 +413,7 @@ export class GenericProviderOAuth {
     if (result?.value !== true) reject('oauth_vendor_revocation_failed', 'Microsoft Graph did not confirm all-session revocation.', 502)
     // This Graph operation invalidates refresh tokens and browser sessions for this
     // user across applications; remove the local grant as well.
+    this.tokenManager.invalidate(grantId)
     this.grants.remove(grantId, ownerAccountId)
     const coreSessionsRevoked = typeof this.app.revokeSessions === 'function' ? await this.app.revokeSessions(ownerAccountId) : 0
     this.app.ledger.record({
@@ -451,6 +452,7 @@ export class GenericProviderOAuth {
         vendorRevocation = 'confirmed'
       }
     }
+    this.tokenManager.invalidate(grantId)
     this.grants.remove(grantId, ownerAccountId)
     this.app.ledger.record({ category: 'provider', action: 'oauth_revoke', outcome: 'success', subject: ownerAccountId, detail: { providerId, grantId, vendorRevocation, revocationMode: client.revocationMode ?? 'unsupported' } })
     return { removed: true, vendorRevocation }
