@@ -746,6 +746,16 @@ test('Azure OpenAI Entra OIDC links an account, probes identity and removes loca
     if (target.endsWith('/discovery/v2.0/keys')) return { ok: true, status: 200, json: async () => ({ keys: [jwk] }) }
     if (target.endsWith('/token') && options.method === 'POST') {
       const form = new URLSearchParams(options.body)
+      if (form.get('grant_type') === 'refresh_token') {
+        assert.equal(form.get('refresh_token'), 'synthetic-azure-openai-refresh-token')
+        assert.equal(form.get('client_secret'), 'synthetic-oauth-client-secret')
+        return { ok: true, status: 200, json: async () => ({
+          access_token: 'synthetic-azure-openai-rotated-access-token',
+          refresh_token: 'synthetic-azure-openai-rotated-refresh-token',
+          token_type: 'Bearer', expires_in: 3600,
+          scope: 'openid profile email https://cognitiveservices.azure.com/.default',
+        }) }
+      }
       assert.ok(form.get('code_verifier'))
       assert.equal(form.get('client_secret'), 'synthetic-oauth-client-secret')
       const authorizationUrl = new URL(started.data.authorizationUrl)
@@ -805,6 +815,14 @@ test('Azure OpenAI Entra OIDC links an account, probes identity and removes loca
   assert.equal(probe.data.inferenceExecuted, false)
   assert.equal(probe.data.qualified, true)
   assert.ok(probe.data.results.some((item) => item.probe === 'resource' && item.authenticated))
+
+  const savedAccount = f.app.store.connections.find((entry) => entry.id === 'azure-openai-personal')
+  f.app.store.saveConnection('azure-openai-personal', { oauth: { ...savedAccount.oauth, expiresAt: Date.now() - 1000 } })
+  const refreshedConfig = await f.app.providerConfig('azure-openai-personal')
+  assert.equal(refreshedConfig.apiKey, 'synthetic-azure-openai-rotated-access-token')
+  const rotatedAuth = f.app.store.oauthCredentials('azure-openai-personal')
+  assert.equal(rotatedAuth.refreshToken, 'synthetic-azure-openai-rotated-refresh-token')
+  assert.ok(rotatedAuth.expiresAt > Date.now())
 
   const callsBeforeQualification = f.calls.length
   const readOnlyQualification = await f.request('POST', '/api/providers/azure-openai-personal/qualify', {})
