@@ -151,6 +151,10 @@ test('.env.example documents active deployment variables without exposing accoun
   // are documented only in docs/20, not in the end-user environment template.
   const documented = new Set([...doc.env().matchAll(/^#?\s*([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]))
   const real = varsReadByCode()
+  // Optional deployment overlays can consume host-only paths that are not read by
+  // the Core process itself. Treat their Compose interpolation as active deployment config.
+  const providerAuthCompose = readFileSync(resolve(REPO, 'compose.provider-auth.yaml'), 'utf8')
+  const optionalComposeVariables = new Set([...providerAuthCompose.matchAll(/\$\{([A-Z][A-Z0-9_]*)/g)].map((match) => match[1]))
   // These AWS CLI environment flags are fixed inside the spawned credential bridge,
   // not operator-supplied deployment variables and do not belong in .env.example.
   const internalChildProcessOptions = new Set([
@@ -170,7 +174,7 @@ test('.env.example documents active deployment variables without exposing accoun
     'RAGAM_SAST_DAST_REPORT', 'RAGAM_SAST_DAST_REPORT_SHA256',
     'RAGAM_SAST_DAST_COMMIT', 'RAGAM_SAST_DAST_CONFIRM',
   ])
-  const deployment = new Set([...real, ...releaseQualificationInputs].filter((name) => !directAccountMode.has(name) && !internalChildProcessOptions.has(name)))
+  const deployment = new Set([...real, ...releaseQualificationInputs, ...optionalComposeVariables].filter((name) => !directAccountMode.has(name) && !internalChildProcessOptions.has(name)))
 
   const invented = [...documented].filter((name) => !deployment.has(name))
   assert.deepEqual(invented, [], `.env.example documents variables not used by the active deployment: ${invented.join(', ')}`)
@@ -180,6 +184,7 @@ test('.env.example documents active deployment variables without exposing accoun
   const compose = readFileSync(resolve(REPO, 'compose.yaml'), 'utf8')
   assert.match(compose, /AETHERIS_LOCAL_SINGLE_USER:\s*'true'/, 'Compose must force the account-free mode')
   assert.match(compose, /127\.0\.0\.1:80:80/, 'the no-login app must default to loopback-only')
+  assert.ok(providerAuthCompose.includes('${AETHERIS_AWS_CONFIG_DIR:-./.aws}:/var/lib/ragam-aws-home/.aws:rw'), 'AWS SSO cache must remain in the opt-in provider-auth overlay')
   const lanCompose = readFileSync(resolve(REPO, 'compose.lan.yaml'), 'utf8')
   assert.doesNotMatch(lanCompose, /^\s+ports\s*:/m, 'tracked LAN Compose overlay must never publish a host port')
   assert.match(lanCompose, /AETHERIS_TRUSTED_WEB_ORIGINS:.*https:\/\//, 'Core must trust only the HTTPS LAN origin')
