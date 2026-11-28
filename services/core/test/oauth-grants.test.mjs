@@ -207,3 +207,27 @@ test('OAuth grant store bounds per-provider and per-installation grant counts', 
   assert.equal(grants.list('github', 'another-owner').length, 1)
 })
 
+
+test('OAuth grant revocation invalidates an in-flight refresh before token rotation can persist', async (t) => {
+  const dir = temp(t), vault = new OnlineStore(dir), grants = new OAuthGrantStore({ dir, vault })
+  const created = grants.save({ providerId: 'slack', ownerAccountId: owner, scopes: ['chat:write'], tokens: { ...tokens, expiresAt: 1_700_000_000_000 } })
+  let resolveResponse
+  const response = new Promise((resolve) => { resolveResponse = resolve })
+  const provider = {
+    providerId: 'slack', clientId: 'slack-client', clientSecret: null, clientAuthMethod: 'none',
+    authorizationEndpoint: 'https://id.example.test/authorize',
+    tokenEndpoint: 'https://id.example.test/token',
+    redirectUri: 'https://ragam.example.test/callback',
+    allowedOrigins: ['https://id.example.test'], oidc: false, scopes: ['chat:write'],
+  }
+  const manager = new OAuthTokenManager({
+    grants, providers: { slack: provider }, now: () => 1_800_000_000_000,
+    request: async () => response,
+  })
+  const pending = manager.accessToken(created.id, owner, ['chat:write'])
+  manager.invalidate(created.id)
+  resolveResponse({ access_token: 'late-access', refresh_token: 'late-refresh', token_type: 'Bearer', expires_in: 3600, scope: 'chat:write' })
+  await assert.rejects(pending, { code: 'oauth_grant_revoked' })
+  assert.deepEqual(grants.tokens(created.id, owner), tokens)
+})
+
