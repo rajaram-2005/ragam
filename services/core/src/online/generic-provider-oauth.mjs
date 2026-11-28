@@ -61,6 +61,8 @@ export class GenericProviderOAuth {
         providerId,
         redirectUri,
         scopeResponseSeparator: raw.scopeResponseSeparator ?? profile.scopeResponseSeparator,
+        probeMethod: raw.probeMethod ?? profile.probeMethod,
+        probeScopes: raw.probeScopes ?? profile.probeScopes,
       })
     }
     this.tokenManager = new OAuthTokenManager({
@@ -229,12 +231,13 @@ export class GenericProviderOAuth {
   async probe(providerId, grantId, ownerAccountId) {
     const client = this.client(providerId)
     const profile = providerOAuthProfile(providerId)
+    if (client.revocationEndpoint && profile.revocation !== 'rfc7009') reject('oauth_revocation_adapter_required', 'This provider requires its vendor-specific revocation adapter; generic RFC 7009 revocation is not qualified.', 409)
     if (!client.probeUrl) reject('oauth_probe_not_configured', 'Configure an operator-approved identity probe URL for this provider.', 409)
     if (profile.probeKind === 'cloudflare_access_jwt') reject('oauth_probe_adapter_required', 'Cloudflare Access JWT validation uses its dedicated adapter, not a bearer user-info probe.', 409)
     const token = await this.accessToken(providerId, grantId, ownerAccountId, client.probeScopes)
     const result = await this.#request(client, {
       url: client.probeUrl,
-      method: 'GET',
+      method: client.probeMethod,
       headers: { authorization: `Bearer ${token}` },
     })
     if (!result || typeof result !== 'object' || Array.isArray(result)) reject('oauth_probe_invalid_response', 'Provider identity probe returned an invalid response.', 502)
