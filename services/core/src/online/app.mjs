@@ -1459,7 +1459,7 @@ export class OnlineApp {
         // withheld by the browser. A short-lived HttpOnly/Lax binding is set only by the authenticated
         // owner-only start route and is consumed together with OAuth state exactly once.
         if (req.method === 'GET' && path === '/api/provider-auth/callback') {
-          const binding = /(?:^|;\\s*)aetheris_oauth_binding=([A-Za-z0-9_-]+)/.exec(req.headers.cookie ?? '')?.[1]
+          const binding = /(?:^|;\s*)aetheris_oauth_binding=([A-Za-z0-9_-]+)/.exec(req.headers.cookie ?? '')?.[1]
           res.setHeader('cache-control', 'no-store')
           res.setHeader('referrer-policy', 'no-referrer')
           res.setHeader('set-cookie', 'aetheris_oauth_binding=; Path=/api/provider-auth/callback; HttpOnly; Secure; SameSite=Lax; Max-Age=0')
