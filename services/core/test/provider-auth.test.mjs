@@ -65,6 +65,60 @@ test('OIDC discovery enforces issuer and endpoint allow-lists, HTTPS and public 
   )
 })
 
+test('OIDC discovery requires explicit S256 PKCE support', async () => {
+  const weakMetadata = { ...metadata }
+  delete weakMetadata.code_challenge_methods_supported
+  await assert.rejects(
+    () => discoverOidcMetadata(weakMetadata.issuer, {
+      fetchImpl: async () => response(weakMetadata),
+      resolveHost: async () => [{ address: '20.190.155.130', family: 4 }],
+      trustedIssuerHosts: ['issuer.example.test'],
+      trustedEndpointHosts: ['issuer.example.test'],
+    }),
+    (error) => error.code === 'oauth_pkce_unsupported',
+  )
+})
+
+test('public clients must be advertised and confidential Basic credentials use form encoding', async () => {
+  let publicRequest
+  await assert.rejects(
+    () => exchangeAuthorizationCode({
+      tokenEndpoint: metadata.token_endpoint, code: 'one-time-code',
+      codeVerifier: 'a-secure-pkce-verifier-value',
+      redirectUri: 'https://aetheris.example.test/oauth/callback',
+      clientId: 'public-client',
+      fetchImpl: async () => { throw new Error('request must not be sent') },
+    }),
+    (error) => error.code === 'oauth_client_auth_unsupported',
+  )
+  await exchangeAuthorizationCode({
+    tokenEndpoint: metadata.token_endpoint, code: 'one-time-code',
+    codeVerifier: 'a-secure-pkce-verifier-value',
+    redirectUri: 'https://aetheris.example.test/oauth/callback',
+    clientId: 'public-client', tokenAuthMethods: ['none'],
+    fetchImpl: async (_url, options) => {
+      publicRequest = options
+      return response({ access_token: 'synthetic-public-access-token', expires_in: 3600 })
+    },
+  })
+  assert.equal(new URLSearchParams(publicRequest.body).get('client_id'), 'public-client')
+  assert.equal(publicRequest.headers.authorization, undefined)
+
+  let basicHeader
+  await exchangeAuthorizationCode({
+    tokenEndpoint: metadata.token_endpoint, code: 'one-time-code',
+    codeVerifier: 'a-secure-pkce-verifier-value',
+    redirectUri: 'https://aetheris.example.test/oauth/callback',
+    clientId: 'client id', clientSecret: "secret+'value",
+    fetchImpl: async (_url, options) => {
+      basicHeader = options.headers.authorization
+      return response({ access_token: 'synthetic-basic-access-token', expires_in: 3600 })
+    },
+  })
+  const decoded = Buffer.from(basicHeader.slice('Basic '.length), 'base64').toString('utf8')
+  assert.equal(decoded, 'client_id=client+id&client_secret=secret%2B%27value')
+})
+
 test('OAuth authorization starts with state, nonce and S256 PKCE, binds browser and is single use', () => {
   let now = 1_800_000_000_000
   const registry = new OAuthTransactionRegistry({ now: () => now })
@@ -106,6 +160,11 @@ test('OAuth authorization starts with state, nonce and S256 PKCE, binds browser 
   assert.throws(
     () => registry.consume({ state: other.state, browserBinding: 'different-browser-binding-value-that-is-long-enough' }),
     (error) => error.code === 'oauth_session_mismatch',
+  )
+  assert.equal(
+    registry.consume({ state: other.state, browserBinding: other.browserBinding }).accountId,
+    'work',
+    'a wrong-browser callback must not burn the real user transaction',
   )
   assert.throws(
     () => registry.consume({ state: other.state, browserBinding: other.browserBinding }),
@@ -213,7 +272,7 @@ test('refresh token is rotated and cannot expand a previously granted scope set'
     (error) => error.code === 'oauth_scope_escalation',
   )
   const unchanged = await refreshOAuthTokens({
-    tokenEndpoint: metadata.token_endpoint, refreshToken: 'synthetic-stable-refresh-token', clientId: 'client-id',
+    tokenEndpoint: metadata.token_endpoint, refreshToken: 'synthetic-stable-refresh-token', clientId: 'client-id', tokenAuthMethods: ['none'],
     fetchImpl: async () => response({ access_token: 'synthetic-access-token', expires_in: 3600 }),
   })
   assert.equal(unchanged.refreshToken, 'synthetic-stable-refresh-token', 'providers which omit rotation do not erase a valid refresh token')
@@ -224,7 +283,7 @@ test('concurrent refreshes for one account are single-flight and persist rotated
   let requests = 0
   let persisted = 0
   const args = {
-    tokenEndpoint: metadata.token_endpoint, refreshToken: 'synthetic-refresh-token', clientId: 'client-id',
+    tokenEndpoint: metadata.token_endpoint, refreshToken: 'synthetic-refresh-token', clientId: 'client-id', tokenAuthMethods: ['none'],
     fetchImpl: async () => {
       requests += 1
       await new Promise((resolve) => setTimeout(resolve, 5))
