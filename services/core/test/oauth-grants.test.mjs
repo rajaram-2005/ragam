@@ -47,7 +47,7 @@ test('OAuth grants are encrypted, account-owned, isolated, and survive restart',
 test('OAuth grant refresh replaces the encrypted token pair without broadening scopes', (t) => {
   const dir = temp(t), vault = new OnlineStore(dir), grants = new OAuthGrantStore({ dir, vault })
   const created = grants.save({ providerId: 'slack', ownerAccountId: owner, scopes: ['chat:write'], tokens })
-  const rotated = { accessToken: 'rotated-access-token', tokenType: 'Bearer', refreshToken: 'rotated-refresh-token', expiresAt: 1_800_000_003_600 }
+  const rotated = { accessToken: 'rotated-access-token', tokenType: 'Bearer', refreshToken: 'rotated-refresh-token', expiresAt: 1_800_000_003_600, refreshExpiresAt: null }
   const updated = grants.replaceTokens(created.id, owner, rotated)
   assert.equal(updated.expiresAt, rotated.expiresAt)
   assert.deepEqual(updated.scopes, ['chat:write'])
@@ -124,6 +124,32 @@ test('OAuth token manager enforces required scopes and refuses scope escalation 
   await assert.rejects(manager.accessToken(created.id, owner, ['guilds']), { code: 'oauth_scope_insufficient' })
   await assert.rejects(manager.accessToken(created.id, owner, ['identify']), { code: 'oauth_scope_escalation' })
   assert.deepEqual(grants.tokens(created.id, owner), { ...tokens, expiresAt: 1_700_000_000_000, refreshExpiresAt: null })
+})
+
+
+test('OAuth token manager refuses expired refresh credentials without network calls', async (t) => {
+  const dir = temp(t), vault = new OnlineStore(dir), grants = new OAuthGrantStore({ dir, vault })
+  const created = grants.save({
+    providerId: 'discord',
+    ownerAccountId: owner,
+    scopes: ['identify'],
+    tokens: {
+      accessToken: 'old-access',
+      tokenType: 'Bearer',
+      refreshToken: 'expired-refresh',
+      expiresAt: 1_700_000_000_000,
+      refreshExpiresAt: 1_700_000_001_000,
+    },
+  })
+  let calls = 0
+  const manager = new OAuthTokenManager({
+    grants,
+    providers: { discord: { providerId: 'discord' } },
+    request: async () => { calls += 1; throw new Error('must not call an expired refresh token') },
+    now: () => 1_800_000_000_000,
+  })
+  await assert.rejects(manager.accessToken(created.id, owner), { code: 'oauth_refresh_token_expired' })
+  assert.equal(calls, 0)
 })
 
 test('OAuth token manager rejects expired grants without a refresh token', async (t) => {
