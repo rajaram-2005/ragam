@@ -216,7 +216,7 @@ export class GenericProviderOAuth {
   async refresh(providerId, grantId, ownerAccountId) {
     const grant = this.list(providerId, ownerAccountId).find((item) => item.id === grantId)
     if (!grant) reject('oauth_grant_not_found', 'No such OAuth grant for this account.', 404)
-    await this.tokenManager.accessToken(grantId, ownerAccountId, [])
+    await this.tokenManager.refreshNow(grantId, ownerAccountId, [])
     return this.list(providerId, ownerAccountId).find((item) => item.id === grantId)
   }
 
