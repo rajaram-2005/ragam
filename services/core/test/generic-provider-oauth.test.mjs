@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { OnlineStore } from '../src/online/store.mjs'
 import { OAuthGrantStore } from '../src/online/oauth-grants.mjs'
 import { GenericProviderOAuth } from '../src/online/generic-provider-oauth.mjs'
+import { validateOAuthClientConfig } from '../src/online/oauth2.mjs'
 import { parseOAuthProviderClients } from '../src/server.mjs'
 import { PROVIDER_OAUTH_PROFILES, providerOAuthCatalog, providerOAuthProfile } from '../src/providers/provider-oauth-adapters.mjs'
 
@@ -50,6 +51,25 @@ function fixture(t, { providerId = 'github', provider = config(), response = { a
   })
   return { oauth, grants, requests }
 }
+
+
+test('loopback HTTP callbacks are allowed only for local development redirects', () => {
+  const { validateOAuthClientConfig } = requireOAuthConfig()
+  assert.equal(validateOAuthClientConfig({
+    providerId: 'github', clientId: 'client',
+    authorizationEndpoint: 'https://id.example.test/authorize',
+    tokenEndpoint: 'https://id.example.test/token',
+    redirectUri: 'http://127.0.0.1:8790/callback',
+    allowedOrigins: ['https://id.example.test'], scopes: [],
+  }).redirectUri, 'http://127.0.0.1:8790/callback')
+  assert.throws(() => validateOAuthClientConfig({
+    providerId: 'github', clientId: 'client',
+    authorizationEndpoint: 'https://id.example.test/authorize',
+    tokenEndpoint: 'https://id.example.test/token',
+    redirectUri: 'http://ragam.example.test/callback',
+    allowedOrigins: ['https://id.example.test'], scopes: [],
+  }), { code: 'oauth_invalid_configuration' })
+})
 
 test('generic OAuth authorization binds state to browser and owner, then stores only encrypted grant tokens', async (t) => {
   const f = fixture(t)
@@ -202,4 +222,3 @@ test('OAuth client configuration parser accepts only a JSON object and never exp
   assert.throws(() => parseOAuthProviderClients('not-json'), /AETHERIS_OAUTH_PROVIDERS must be a valid JSON object/)
   assert.throws(() => parseOAuthProviderClients('[]'), /AETHERIS_OAUTH_PROVIDERS must be a JSON object/)
 })
-
