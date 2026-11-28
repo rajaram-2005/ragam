@@ -1045,7 +1045,7 @@ export class OnlineApp {
       throw failure('key_required', 'Enter a key for this provider. Existing keys are never carried to a different endpoint.')
     }
     const stored = key ? this.store.seal(key) : (sameDestination ? existing.key : null)
-    this.store.saveConnection(kind, { providerId, account, baseUrl, options, key: stored, models: [], modelDetails: [], selectedModel: '', verified: {}, checkedAt: null })
+    this.store.saveConnection(kind, { providerId, account, baseUrl, options, key: stored, oauth: key !== undefined ? null : (existing?.oauth ?? null), models: [], modelDetails: [], selectedModel: '', verified: {}, checkedAt: null })
     this.ledger.record({ category: 'provider', action: 'configure', outcome: 'success', subject: session?.accountId ?? 'owner', detail: { kind: providerId, connectionId: kind, account: account?.label ?? null, role: session?.role ?? null, keyStored: Boolean(stored) } })
     return this.store.public()
   }
