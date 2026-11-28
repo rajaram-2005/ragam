@@ -27,7 +27,9 @@ export const chatInputKinds = Object.freeze(['image'])
 export const chatTools = true
 export const chatNativeSearch = true
 
-const headers = (config) => ({ 'api-key': config.apiKey })
+const headers = (config) => config.authType === 'entra_cli' || config.authType === 'oauth2_oidc'
+  ? { authorization: `Bearer ${config.apiKey}` }
+  : { 'api-key': config.apiKey }
 const MAX_MODELS = 500
 
 export async function models(transport, config) {
