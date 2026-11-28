@@ -35,6 +35,7 @@ function fixture(t, { providerId = 'github', provider = config(), response = { a
     store: vault,
     ledger: { record(event) { requests.push({ ledger: event }) } },
     async sessionFor() { return session },
+    async revokeSessions(ownerAccountId) { requests.push({ localSessionRevocation: ownerAccountId }); return 3 },
     gateway: {
       async request(_config, path, options) {
         requests.push({ path, options })
@@ -409,7 +410,9 @@ test('Microsoft Entra broad session revocation requires confirmation and User.Re
   const result = await f.oauth.revokeEntraAllSessions('microsoft-entra', grant.id, session.accountId, { confirmAllSessions: true })
   assert.equal(result.vendorRevocation, 'confirmed_all_user_sessions')
   assert.equal(result.removed, true)
+  assert.equal(result.coreSessionsRevoked, 3)
   assert.deepEqual(f.oauth.list('microsoft-entra', session.accountId), [])
+  assert.ok(f.requests.some((entry) => entry.localSessionRevocation === session.accountId))
   const graph = f.requests.find((entry) => entry.path === '/v1.0/me/revokeSignInSessions')
   assert.equal(graph.options.method, 'POST')
   assert.equal(graph.options.headers.authorization, 'Bearer entra-access')
