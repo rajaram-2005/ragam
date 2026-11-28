@@ -341,7 +341,7 @@ export class OnlineStore {
         keyRequired: runtime?.keyRequired ?? true,
         authMode: record.authMode ?? 'credential',
         keyConfigured: Boolean(record.key),
-        configured: Boolean(runtime) && Boolean(record.baseUrl) && (Boolean(record.key) || !runtime.keyRequired || runtime.id === 'vertex' && record.authMode === 'google_adc' || runtime.id === 'azure-openai' && record.authMode === 'entra_azure_cli'),
+        configured: Boolean(runtime) && Boolean(record.baseUrl) && (Boolean(record.key) || !runtime.keyRequired || runtime.id === 'vertex' && record.authMode === 'google_adc' || runtime.id === 'azure-openai' && record.authMode === 'entra_azure_cli' || runtime.id === 'bedrock' && record.authMode === 'aws_iam_identity_center'),
         models: record.models,
         modelDetails: record.modelDetails,
         options: record.options,
