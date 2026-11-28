@@ -83,6 +83,13 @@ export function validateOAuthClientConfig(config) {
   let issuer = null, jwksUri = null, revocationEndpoint = null
   const revocationProtocol = config.revocationProtocol ?? null
   if (revocationProtocol !== null && revocationProtocol !== 'rfc7009') invalid('oauth_invalid_configuration', 'Revocation protocol must be explicitly qualified as rfc7009.')
+  const revocationMode = config.revocationMode ?? (revocationProtocol === 'rfc7009' ? 'rfc7009' : null)
+  const revocationModes = new Set(['rfc7009', 'google_token', 'github_oauth_app_grant', 'gitlab_oauth'])
+  if (revocationMode !== null && !revocationModes.has(revocationMode)) invalid('oauth_invalid_configuration', 'Provider revocation mode is unsupported.')
+  const requiredProviderForRevocation = { google_token: 'google', github_oauth_app_grant: 'github', gitlab_oauth: 'gitlab' }
+  if (requiredProviderForRevocation[revocationMode] && config.providerId !== requiredProviderForRevocation[revocationMode]) {
+    invalid('oauth_invalid_configuration', 'Provider-specific revocation mode does not match the configured provider.')
+  }
   if (oidc) {
     try { issuer = new URL(config.issuer) } catch { invalid('oauth_invalid_configuration', 'OIDC issuer must be an HTTPS issuer URL.') }
     if (issuer.protocol !== 'https:' || issuer.username || issuer.password || issuer.search || issuer.hash || !allowedOrigins.includes(issuer.origin)) {
@@ -93,8 +100,12 @@ export function validateOAuthClientConfig(config) {
     invalid('oauth_invalid_configuration', 'Issuer and JWKS settings are only valid for OIDC clients.')
   }
   if (config.revocationEndpoint) revocationEndpoint = httpsUrl(config.revocationEndpoint, 'Revocation endpoint', allowedOrigins)
-  if (revocationEndpoint && revocationProtocol !== 'rfc7009') invalid('oauth_invalid_configuration', 'A generic revocation endpoint requires an explicitly qualified RFC 7009 contract.')
-  if (!revocationEndpoint && revocationProtocol) invalid('oauth_invalid_configuration', 'RFC 7009 revocation requires an endpoint.')
+  if (revocationEndpoint && !revocationMode) invalid('oauth_invalid_configuration', 'A revocation endpoint requires an explicitly qualified provider revocation mode.')
+  if (!revocationEndpoint && revocationMode) invalid('oauth_invalid_configuration', 'A provider revocation mode requires an endpoint.')
+  if (revocationMode === 'rfc7009' && revocationProtocol !== 'rfc7009') invalid('oauth_invalid_configuration', 'RFC 7009 revocation must be explicitly qualified as such.')
+  if (['github_oauth_app_grant', 'gitlab_oauth'].includes(revocationMode) && (!config.clientSecret || config.clientAuthMethod === 'none')) {
+    invalid('oauth_invalid_configuration', 'This provider revocation contract requires a confidential OAuth client.')
+  }
   const scopes = normalizeOAuthScopes(config.scopes ?? [])
   if (oidc && !scopes.includes('openid')) invalid('oauth_invalid_scopes', 'OIDC clients must request the openid scope.')
   const scopeResponseSeparator = config.scopeResponseSeparator ?? ' '
@@ -127,6 +138,7 @@ export function validateOAuthClientConfig(config) {
     jwksUri: jwksUri?.href ?? null,
     revocationEndpoint: revocationEndpoint?.href ?? null,
     revocationProtocol,
+    revocationMode,
     oidc,
     scopes: Object.freeze(scopes),
     scopeResponseSeparator,
@@ -213,6 +225,53 @@ export function createOAuthRevocationRequest(config, token, tokenTypeHint = 'ref
     headers.authorization = `Basic ${Buffer.from(`${formEncode(client.clientId)}:${formEncode(client.clientSecret)}`).toString('base64')}`
   }
   return Object.freeze({ url: client.revocationEndpoint, method: 'POST', headers, contentType: 'application/x-www-form-urlencoded', body: body.toString() })
+}
+
+export function createProviderRevocationRequest(config, token, tokenTypeHint = 'refresh_token') {
+  const client = validateOAuthClientConfig(config)
+  if (!client.revocationEndpoint || !client.revocationMode) return null
+  if (typeof token !== 'string' || !token || token.length > 8192) invalid('oauth_invalid_token', 'Revocation token is invalid.')
+  if (!['access_token', 'refresh_token'].includes(tokenTypeHint)) invalid('oauth_invalid_token', 'Revocation token hint is invalid.')
+  if (client.revocationMode === 'rfc7009') return createOAuthRevocationRequest(client, token, tokenTypeHint)
+  if (client.revocationMode === 'google_token') {
+    const body = new URLSearchParams({ token })
+    return Object.freeze({
+      url: client.revocationEndpoint,
+      method: 'POST',
+      headers: {},
+      contentType: 'application/x-www-form-urlencoded',
+      body: body.toString(),
+      allowEmpty: true,
+    })
+  }
+  if (client.revocationMode === 'github_oauth_app_grant') {
+    const body = JSON.stringify({ access_token: token })
+    const auth = Buffer.from(`${client.clientId}:${client.clientSecret}`).toString('base64')
+    return Object.freeze({
+      url: client.revocationEndpoint,
+      method: 'DELETE',
+      headers: {
+        authorization: `Basic ${auth}`,
+        accept: 'application/vnd.github+json',
+        'x-github-api-version': '2026-03-10',
+      },
+      contentType: 'application/json',
+      body,
+      allowEmpty: true,
+    })
+  }
+  if (client.revocationMode === 'gitlab_oauth') {
+    const body = new URLSearchParams({ client_id: client.clientId, client_secret: client.clientSecret, token })
+    return Object.freeze({
+      url: client.revocationEndpoint,
+      method: 'POST',
+      headers: {},
+      contentType: 'application/x-www-form-urlencoded',
+      body: body.toString(),
+      allowEmpty: true,
+    })
+  }
+  invalid('oauth_revocation_not_supported', 'Provider revocation mode is not implemented.')
 }
 
 export function validateOAuthTokenResponse(value, { scopeResponseSeparator = ' ' } = {}) {
