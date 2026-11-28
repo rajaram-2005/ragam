@@ -403,6 +403,13 @@ export class GenericProviderOAuth {
       reject('oauth_revocation_not_configured', 'Configure the Microsoft Graph revokeSignInSessions endpoint and User.RevokeSessions.All permission first.', 409)
     }
     const accessToken = await this.accessToken(providerId, grantId, ownerAccountId, client.revocationScopes)
+    const userInfo = await this.#request(client, {
+      url: 'https://graph.microsoft.com/v1.0/me?$select=id,userType',
+      method: 'GET',
+      headers: { authorization: `Bearer ${accessToken}` },
+    })
+    if (userInfo?.userType === 'Guest') reject('oauth_external_user_revocation_unsupported', 'Microsoft Graph does not revoke sign-in sessions for external/B2B users.', 409)
+    if (userInfo?.userType !== 'Member') reject('oauth_user_type_unverified', 'Microsoft Graph did not confirm that this is a home-tenant member account.', 502)
     const request = createProviderRevocationRequest(client, accessToken, 'access_token')
     if (!request) reject('oauth_revocation_not_supported', 'Microsoft Entra all-session revocation is not configured.', 409)
     const result = await this.#request(client, {
@@ -421,12 +428,12 @@ export class GenericProviderOAuth {
       action: 'oauth_revoke_all_sessions',
       outcome: 'success',
       subject: ownerAccountId,
-      detail: { providerId, grantId, revocationMode: 'entra_revoke_sessions', scope: 'tenant_user_all_applications', coreSessionsRevoked },
+      detail: { providerId, grantId, revocationMode: 'entra_revoke_sessions', scope: 'tenant_member_all_applications', coreSessionsRevoked },
     })
     return {
       removed: true,
       vendorRevocation: 'confirmed_all_user_sessions',
-      scope: 'all Microsoft Entra application refresh tokens and browser sessions for this user',
+      scope: 'all Microsoft Entra application refresh tokens and browser sessions for this home-tenant member',
       propagation: 'Microsoft documents that revocation may take several minutes to propagate.',
       coreSessionsRevoked,
     }
