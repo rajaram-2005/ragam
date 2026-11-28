@@ -1736,6 +1736,21 @@ function validateNativeZAPHtml(path) {
   } catch { return false }
 }
 
+export function classifyZapFailure(result) {
+  const detail = `${result?.stderr ?? ''}\\n${result?.stdout ?? ''}`.toLowerCase()
+  if (/permission denied|read-only file system|operation not permitted/.test(detail)) return 'filesystem_permission'
+  if (/unknown option|unrecognized arguments|usage:/.test(detail)) return 'command_line_rejected'
+  if (/connection refused|connection reset|unable to connect|could not connect|unknown host|name or service not known|temporary failure in name resolution/.test(detail)) return 'target_connectivity'
+  if (/no space left|out of memory|cannot allocate memory|killed process/.test(detail)) return 'resource_exhaustion'
+  if (/modulenotfounderror|importerror|traceback/.test(detail)) return 'python_runtime'
+  if (/could not create the java virtual machine|java\.lang\.|error occurred during initialization of vm|unsupportedclassversionerror/.test(detail)) return 'java_runtime'
+  if (/no such file or directory|command not found|not found/.test(detail)) return 'scanner_command_unavailable'
+  if (result?.errorCode === 'ENOENT') return 'scanner_command_unavailable'
+  if (result?.errorCode === 'ETIMEDOUT') return 'scanner_timeout'
+  if (result?.signal) return 'scanner_terminated'
+  return 'unclassified_nonzero_exit'
+}
+
 export function zapVersionProbeOutcome(result, observedVersion, expectedVersion) {
   const processStarted = result?.errorCode == null && result?.signal == null
   const supportedExit = result?.exitCode === 0 || result?.exitCode === 1
@@ -1798,7 +1813,7 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, tim
       const nativeHtmlValid = nativeReportsExist && validateNativeZAPHtml(rawHtml)
       if (!nativeReportsExist || !nativeHtmlValid) {
         complete = false
-        runs.push({ name: spec.name, executed: true, startedAt, exitCode: result.exitCode, signal: result.signal, timeout: result.errorCode === 'ETIMEDOUT', nativeJsonProduced: existsSync(rawJson), nativeHtmlProduced: existsSync(rawHtml), nativeHtmlValidated: nativeHtmlValid, reason: 'ZAP did not produce both a valid native JSON and HTML report; raw scanner output was withheld.' })
+        runs.push({ name: spec.name, executed: true, startedAt, exitCode: result.exitCode, signal: result.signal, timeout: result.errorCode === 'ETIMEDOUT', failureClass: classifyZapFailure(result), nativeJsonProduced: existsSync(rawJson), nativeHtmlProduced: existsSync(rawHtml), nativeHtmlValidated: nativeHtmlValid, reason: 'ZAP did not produce both a valid native JSON and HTML report; raw scanner output was withheld.' })
         continue
       }
       let normalized
