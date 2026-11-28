@@ -17,13 +17,11 @@ import { wireFor } from '../providers/wires/index.mjs'
 // connections are not multiple concurrent recipients — a request goes to the active one, and the
 // UI says which.
 //
-// Schema 3 is `{ schema, revision, active, connections: { [id]: record } }`. Legacy
-// Klyvaron tier-to-model mappings and native-model selections are discarded during migration; a
-// capability profile never selects an external or first-party model. A schema-1 file was a single
-// record `{ kind, baseUrl, key, models, selectedModel, verified, revision }`; supported connection
-// ids migrate to schema 3. The removed `litellm` id is discarded, including its sealed credential.
+// Schema 4 keeps the connection id separate from the provider catalogue id. This permits
+// multiple independently encrypted accounts for one provider while preserving schema-1..3 ids.
+// Legacy Klyvaron tier-to-model mappings and native-model selections remain discarded.
 
-export const STORE_SCHEMA = 3
+export const STORE_SCHEMA = 4
 
 /** Ids a connection may carry: a catalogue provider, or a named custom OpenAI-compatible endpoint. */
 export const CONNECTION_ID = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*)$/
@@ -45,7 +43,7 @@ export function migrateState(raw) {
   if (Number.isInteger(raw.schema) && raw.schema > STORE_SCHEMA) {
     throw failure('store_schema_unsupported', `The provider store uses schema ${raw.schema}; this build understands ${STORE_SCHEMA}.`, 500)
   }
-  if ((raw.schema === 2 || raw.schema === STORE_SCHEMA) && raw.connections && typeof raw.connections === 'object') {
+  if ([2, 3, STORE_SCHEMA].includes(raw.schema) && raw.connections && typeof raw.connections === 'object') {
     // Only ids the store itself could have written are loaded. That also keeps a key named
     // `__proto__` in the file from reaching an assignment, where it would set a prototype.
     const connections = {}
@@ -68,8 +66,11 @@ export function migrateState(raw) {
 }
 
 function normaliseRecord(id, record = {}) {
+  const providerId = typeof record.providerId === 'string' && CONNECTION_ID.test(record.providerId) ? record.providerId : id
   return {
     id,
+    providerId,
+    account: normaliseAccount(record.account),
     baseUrl: typeof record.baseUrl === 'string' ? record.baseUrl : '',
     key: record.key ?? null,
     models: Array.isArray(record.models) ? record.models.filter((model) => typeof model === 'string') : [],
@@ -156,25 +157,33 @@ export class OnlineStore {
    */
   config(id = this.data.active) {
     if (!id) throw failure('provider_not_configured', 'Add your gateway connection in Provider Settings.', 503)
-    const runtime = runtimeFor(id)
     const record = this.#record(id)
-    if (!record) throw failure('provider_not_configured', `No saved connection for ${runtime.label}. Add it in Provider Settings.`, 503)
+    if (!record) throw failure('provider_not_configured', 'No saved connection for this provider account. Add it in Provider Settings.', 503)
+    const providerId = record.providerId ?? id
+    const runtime = runtimeFor(providerId)
     if (!record.baseUrl || (runtime.keyRequired && !record.key)) {
       throw failure('provider_not_configured', `Add your ${runtime.label} connection in Provider Settings.`, 503)
     }
-    return { id, kind: id, label: runtime.label, wire: runtime.wire, baseUrl: record.baseUrl, options: { ...record.options }, apiKey: record.key ? this.#open(record.key) : null }
+    return { id: providerId, providerId, connectionId: id, account: record.account, kind: providerId, label: runtime.label, wire: runtime.wire, baseUrl: record.baseUrl, options: { ...record.options }, apiKey: record.key ? this.#open(record.key) : null }
   }
 
-  /** Save (create or update) one connection and make it active. */
+  /** Provider catalogue id behind a saved connection/account id. */
+  providerId(id = this.data.active) { return this.#record(id)?.providerId ?? null }
+
+  /** Save (create or update) one provider account and make it active. */
   saveConnection(id, patch) {
     if (!CONNECTION_ID.test(id)) throw failure('invalid_runtime', 'Connection ids are lower-case words separated by single hyphens.', 400)
-    // Refuses an id the catalogue knows to be unimplemented, before anything is stored.
-    runtimeFor(id)
     const existing = this.data.connections[id] ?? emptyRecord(id)
+    const providerId = patch.providerId ?? existing.providerId ?? id
+    // Refuses an id the catalogue knows to be unimplemented, before anything is stored.
+    runtimeFor(providerId)
+    if (existing.providerId && existing.providerId !== providerId) throw failure('provider_account_immutable', 'A saved account cannot be reassigned to another provider.', 409)
     const safePatch = { ...patch }
     if (Object.hasOwn(safePatch, 'modelDetails')) safePatch.modelDetails = normaliseModelDetails(safePatch.modelDetails)
     if (Object.hasOwn(safePatch, 'options')) safePatch.options = normaliseOptions(safePatch.options)
-    this.data.connections[id] = { ...existing, ...safePatch, id }
+    if (Object.hasOwn(safePatch, 'account')) safePatch.account = normaliseAccount(safePatch.account)
+    safePatch.providerId = providerId
+    this.data.connections[id] = { ...existing, ...safePatch, id, providerId }
     this.data.active = id
     this.data.revision += 1
     this.#persist()
@@ -188,8 +197,9 @@ export class OnlineStore {
   }
 
   activate(id) {
-    if (!this.#record(id)) throw failure('provider_not_found', 'No such saved connection.', 404)
-    runtimeFor(id)
+    const record = this.#record(id)
+    if (!record) throw failure('provider_not_found', 'No such saved connection.', 404)
+    runtimeFor(record.providerId ?? id)
     this.data.active = id
     this.data.revision += 1
     this.#persist()
@@ -214,7 +224,7 @@ export class OnlineStore {
     // by `config()` with the catalogue's own code.
     const describe = (id) => {
       try {
-        const runtime = runtimeFor(id)
+        const runtime = runtimeFor(record.providerId ?? record.id)
         // The wire's own controls, so the UI does not keep a second copy of which provider
         // accepts a size, an aspect ratio or a resolution. An empty list means the adapter
         // deliberately offers no such control (model-specific geometry), not that the value
@@ -240,7 +250,9 @@ export class OnlineStore {
       const { runtime, unsupported, media } = describe(record.id)
       return {
         id: record.id,
-        label: runtime?.label ?? record.id,
+        providerId: record.providerId ?? record.id,
+        account: record.account ?? null,
+        label: runtime ? `${runtime.label}${record.account?.label ? ` · ${record.account.label}` : ''}` : record.id,
         wire: runtime?.wire ?? null,
         credential: runtime?.credential ?? null,
         baseUrl: record.baseUrl,
@@ -303,6 +315,13 @@ export class OnlineStore {
   }
 }
 
+function normaliseAccount(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const id = typeof value.id === 'string' ? value.id.trim() : ''
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id)) throw failure('invalid_provider_account', 'Account ids must be stable, lower-risk identifiers.', 400)
+  const label = typeof value.label === 'string' ? value.label.trim().slice(0, 100) : ''
+  return { id, ...(label ? { label } : {}) }
+}
 function normaliseOptions(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   const accountId = value.accountId
