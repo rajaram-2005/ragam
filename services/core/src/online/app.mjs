@@ -991,7 +991,7 @@ export class OnlineApp {
         if (typeof result?.text !== 'string' || !result.text.trim()) throw failure('invalid_completion', 'The provider returned no verification text.', 502)
         if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed during inference verification. Result discarded.', 409)
         const now = new Date().toISOString()
-        const next = this.updateConnectionReport(kind, { verified: { ...record.verified, [body.model]: now }, connectionCheck: { ...previous, state: 'inference_verified', authentication: config.apiKey || ['google_adc', 'entra_azure_cli'].includes(config.authMode) ? 'accepted' : 'not_required', endpoint: 'reachable', inference: 'verified', lastAttemptAt: attempted, lastSuccessAt: now, errorCategory: null } })
+        const next = this.updateConnectionReport(kind, { verified: { ...record.verified, [body.model]: now }, connectionCheck: { ...previous, state: 'inference_verified', authentication: config.apiKey || ['google_adc', 'entra_azure_cli', 'aws_iam_identity_center'].includes(config.authMode) ? 'accepted' : 'not_required', endpoint: 'reachable', inference: 'verified', lastAttemptAt: attempted, lastSuccessAt: now, errorCategory: null } })
         this.ledger.record({ category: 'provider', action: 'verify_inference', outcome: 'success', subject: session?.accountId, detail: { kind } })
         return next
       } catch (error) {
