@@ -40,6 +40,8 @@ test('authentication manifests cover exactly the authoritative catalogue and pre
   assert.equal(entries.find((entry) => entry.providerId === 'azure-openai').cloudIdentityMode.mode, 'entra_azure_cli')
   assert.equal(entries.find((entry) => entry.providerId === 'azure-openai').cloudIdentityMode.operatorFlag, 'AETHERIS_ENTRA_INFERENCE_ENABLED')
   assert.equal(entries.find((entry) => entry.providerId === 'bedrock').classification, 'manual_configuration')
+  assert.equal(entries.find((entry) => entry.providerId === 'bedrock').cloudIdentityMode.mode, 'aws_iam_identity_center')
+  assert.equal(entries.find((entry) => entry.providerId === 'bedrock').cloudIdentityMode.operatorFlag, 'AETHERIS_AWS_IAM_IDENTITY_CENTER_ENABLED')
   assert.equal(entries.find((entry) => entry.providerId === 'openrouter').oauth.pkce, 'S256')
 })
 
@@ -314,6 +316,23 @@ test('Bedrock verifies IAM Identity Center credentials through SigV4 without per
   assert.ok(seen.some((entry) => entry.authorization?.startsWith('AWS4-HMAC-SHA256')))
   assert.ok(acquisitions >= 2)
   assert.equal(JSON.stringify(result).includes(secrets.secretAccessKey), false)
+})
+
+
+test('AWS IAM Identity Center profile probe is owner-authenticated and returns no credential material', async (t) => {
+  const f = await apiFixture(t)
+  f.app.awsIdentityCenterEnabled = true
+  f.app.awsIdentityCenter = {
+    async acquire(profileName) {
+      assert.equal(profileName, 'ragam-prod')
+      return { providerId: 'bedrock', authenticated: true, source: 'aws_iam_identity_center_cli_profile', profileName, expiresAt: new Date(Date.now() + 3600_000).toISOString(), tokenReturned: false, qualification: 'credential_source_only' }
+    },
+  }
+  const result = await f.request('POST', '/api/provider-auth/aws/identity-center', { profileName: 'ragam-prod' })
+  assert.equal(result.status, 200)
+  assert.equal(result.data.tokenReturned, false)
+  assert.equal(JSON.stringify(result.data).includes('SecretAccessKey'), false)
+  assert.equal((await f.request('POST', '/api/provider-auth/aws/identity-center', { profileName: '../invalid' })).status, 400)
 })
 
 test('Google ADC and Entra Azure CLI probe routes are owner-authenticated and token-redacted', async (t) => {
