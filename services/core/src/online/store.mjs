@@ -191,6 +191,7 @@ export class OnlineStore {
       userinfoEndpoint: typeof auth.userinfoEndpoint === 'string' ? auth.userinfoEndpoint : null,
       revocationEndpoint: typeof auth.revocationEndpoint === 'string' ? auth.revocationEndpoint : null,
       clientId: String(auth.clientId),
+      tokenAuthMethods: Array.isArray(auth.tokenAuthMethods) ? [...new Set(auth.tokenAuthMethods.filter((method) => ['none', 'client_secret_post', 'client_secret_basic'].includes(method)))] : [],
       clientSecret: clientSecret ? this.seal(clientSecret) : null,
       refreshToken: refreshToken ? this.seal(refreshToken) : null,
       expiresAt, scopes, audience: grant.audience, grant,
@@ -421,7 +422,9 @@ function normaliseOAuth(value) {
     type: 'oauth2', issuer: value.issuer, tokenEndpoint: value.tokenEndpoint, jwksUri: value.jwksUri,
     userinfoEndpoint: typeof value.userinfoEndpoint === 'string' ? value.userinfoEndpoint : null,
     revocationEndpoint: typeof value.revocationEndpoint === 'string' ? value.revocationEndpoint : null,
-    clientId: value.clientId, clientSecret: value.clientSecret ?? null, refreshToken: value.refreshToken ?? null,
+    clientId: value.clientId,
+    tokenAuthMethods: Array.isArray(value.tokenAuthMethods) ? value.tokenAuthMethods.filter((method) => ['none', 'client_secret_post', 'client_secret_basic'].includes(method)) : [],
+    clientSecret: value.clientSecret ?? null, refreshToken: value.refreshToken ?? null,
     expiresAt, scopes, audience: grant.audience, grant,
     grantFingerprint: typeof value.grantFingerprint === 'string' ? value.grantFingerprint : null,
   }
