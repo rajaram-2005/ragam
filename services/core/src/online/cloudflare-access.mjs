@@ -46,9 +46,9 @@ export class CloudflareAccessAuth {
   get enabled() { return Boolean(this.issuer && this.audience) }
   get revocationEnabled() { return Boolean(this.accountId && this.apiToken) }
 
-  async #loadJwks() {
+  async #loadJwks({ force = false } = {}) {
     if (!this.enabled) reject('cloudflare_access_not_configured', 'Cloudflare Access SSO is not configured.', 409)
-    if (this.jwks && this.now() - this.jwksFetchedAt < 5 * 60_000) return this.jwks
+    if (!force && this.jwks && this.now() - this.jwksFetchedAt < 5 * 60_000) return this.jwks
     if (this.jwksPending) return this.jwksPending
     const task = (async () => {
       const document = await this.app.gateway.request({
@@ -72,13 +72,14 @@ export class CloudflareAccessAuth {
     if (typeof assertion !== 'string' || !assertion || assertion.length > 32768) {
       reject('cloudflare_access_assertion_missing', 'Cloudflare Access did not provide a valid application assertion.', 401)
     }
-    const jwks = await this.#loadJwks()
-    return validateCloudflareAccessJWT(assertion, {
-      issuer: this.issuer,
-      audience: this.audience,
-      jwks,
-      now: this.now(),
-    })
+    let jwks = await this.#loadJwks()
+    const options = { issuer: this.issuer, audience: this.audience, now: this.now() }
+    try { return validateCloudflareAccessJWT(assertion, { ...options, jwks }) }
+    catch (error) {
+      if (error?.code !== 'cloudflare_access_signing_key_not_found') throw error
+      jwks = await this.#loadJwks({ force: true })
+      return validateCloudflareAccessJWT(assertion, { ...options, jwks })
+    }
   }
 
   async login(req) {
@@ -121,7 +122,8 @@ export class CloudflareAccessAuth {
       maxRequestBytes: 16_384,
       maxResponseBytes: 65_536,
     })
-    if (result?.success !== true) reject('cloudflare_access_revocation_failed', 'Cloudflare did not confirm Access session revocation.', 502)
+    if (result?.success !== true || result?.result !== true) reject('cloudflare_access_revocation_failed', 'Cloudflare did not confirm Access session revocation.', 502)
+    const coreSessionsRevoked = typeof this.app.revokeSessions === 'function' ? await this.app.revokeSessions(account.id) : 0
     this.app.ledger.record({
       category: 'provider',
       action: 'cloudflare_access_revoke_all_sessions',
@@ -134,8 +136,9 @@ export class CloudflareAccessAuth {
       vendorRevocation: 'confirmed_all_access_applications',
       scope: 'all Cloudflare Access applications for this user',
       devicesRevoked: devices,
+      coreSessionsRevoked,
     }
   }
 
-  close() { this.jwks = null; this.jwksFetchedAt = 0; this.jwksPending = null }
+  close() { this.jwks = null; this.jwksFetchedAt = 0; this.jwksPending = null; this.apiToken = '' }
 }
