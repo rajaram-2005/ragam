@@ -1458,17 +1458,31 @@ export class OnlineApp {
           requireOwner()
           const connectionId = oauthProbe[1]
           this.requireSavedConnection(connectionId)
+          const saved = this.store.connections.find((entry) => entry.id === connectionId)
           const config = await this.providerConfig(connectionId)
-          const auth = this.store.oauthCredentials(connectionId)
-          const settings = this.providerOAuthSettings(config.providerId)
-          const report = await probeOAuthConnection({
-            metadata: { userinfo_endpoint: auth.userinfoEndpoint },
-            accessToken: auth.accessToken,
-            resourceProbeUrl: settings.resourceProbeUrl,
-            allowedResourceHosts: settings.resourceHosts,
-            fetchImpl: this.providerAuthFetch,
-          })
-          this.ledger.record({ category: 'provider_auth', action: 'auth_probe', outcome: report.qualified ? 'success' : 'inconclusive', subject: session.accountId, detail: { provider: config.providerId, connectionId, probes: report.results.map((item) => ({ probe: item.probe, status: item.status, authenticated: item.authenticated, skipped: item.skipped ?? null })) } })
+          let report
+          if (saved?.oauth?.type === 'oauth2_oidc') {
+            const auth = this.store.oauthCredentials(connectionId)
+            const settings = this.providerOAuthSettings(config.providerId)
+            report = await probeOAuthConnection({
+              metadata: { userinfo_endpoint: auth.userinfoEndpoint },
+              accessToken: auth.accessToken,
+              resourceProbeUrl: settings.resourceProbeUrl,
+              allowedResourceHosts: settings.resourceHosts,
+              fetchImpl: this.providerAuthFetch,
+            })
+          } else {
+            // A model-catalogue GET tests an independent authenticated resource without generating
+            // content, incurring inference cost or assuming that an identity endpoint exists.
+            const state = await this.refreshModels(connectionId)
+            const connection = state.connections.find((entry) => entry.id === connectionId)
+            report = {
+              results: [{ probe: 'model_catalogue', status: 200, authenticated: true, modelsListed: connection?.models?.length ?? 0 }],
+              qualified: true,
+              inferenceExecuted: false,
+            }
+          }
+          this.ledger.record({ category: 'provider_auth', action: 'auth_probe', outcome: report.qualified ? 'success' : 'inconclusive', subject: session.accountId, detail: { provider: config.providerId, connectionId, probes: report.results.map((item) => ({ probe: item.probe, status: item.status, authenticated: item.authenticated, skipped: item.skipped ?? null, modelsListed: item.modelsListed ?? null })) } })
           return sendJson(res, 200, { provider: config.providerId, connectionId, ...report })
         }
         // One route per connection, so the connection a request means is in the URL and never
@@ -1495,7 +1509,7 @@ export class OnlineApp {
           requireOwner(); this.requireSavedConnection(connectionId)
           let revocation = { supported: false, revoked: false, reason: 'not_an_oauth_connection' }
           const saved = this.store.connections.find((entry) => entry.id === connectionId)
-          if (saved?.oauth) {
+          if (saved?.oauth?.type === 'oauth2_oidc') {
             try {
               const auth = this.store.oauthCredentials(connectionId)
               revocation = await revokeOAuthToken({
