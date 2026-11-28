@@ -81,8 +81,8 @@ export class GenericProviderOAuth {
 
   async #request(client, request) {
     const url = new URL(request.url)
-    const allowedOrigins = client?.allowedOrigins ?? Object.values(this.providers).flatMap((entry) => entry.allowedOrigins)
-    if (!allowedOrigins.includes(url.origin)) reject('oauth_endpoint_not_allowed', 'OAuth endpoint is outside the configured HTTPS origin allowlist.', 403)
+    const allowedOrigins = client?.allowedOrigins
+    if (!Array.isArray(allowedOrigins) || !allowedOrigins.includes(url.origin)) reject('oauth_endpoint_not_allowed', 'OAuth endpoint is outside the configured HTTPS origin allowlist.', 403)
     return this.app.gateway.request({
       id: 'ollama', kind: 'ollama', label: 'OAuth identity provider', baseUrl: url.origin, apiKey: null,
     }, endpointPath(url.href), {
@@ -153,6 +153,7 @@ export class GenericProviderOAuth {
     }
     this.pending.delete(state)
     if (entry.expiresAt <= this.now()) reject('oauth_expired', 'OAuth authorization expired. Start again.', 400)
+    if (url.searchParams.has('error_description') && !url.searchParams.has('error')) reject('invalid_oauth_callback', 'Invalid OAuth callback.', 400)
     if (url.searchParams.has('error')) reject('oauth_authorization_denied', 'The provider did not authorize this connection.', 400)
     const code = url.searchParams.get('code')
     if (typeof code !== 'string' || !/^[A-Za-z0-9._~-]{1,2048}$/.test(code)) reject('invalid_oauth_code', 'OAuth authorization code is invalid.', 400)
