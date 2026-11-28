@@ -2527,11 +2527,18 @@ function unavailableRecord(key, error) {
   const record = createScannerRecord({ name: key })
   const code = typeof error?.code === 'string' && /^[A-Z0-9_]{1,40}$/.test(error.code) ? ` (${error.code})` : ''
   const errorClass = typeof error?.name === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(error.name) ? ` [${error.name}]` : ''
+  // A single first-party source location helps an operator find the failing code path.
+  // Raw messages and the rest of the stack can contain endpoint data or environment
+  // details, so they are never copied into the report.
+  const stackLocation = String(error?.stack ?? '').split('\\n')
+    .map((line) => line.match(/(?:^|\\()((?:scripts|services|apps)\\/[A-Za-z0-9_./-]+\\.mjs):([0-9]+):([0-9]+)\\)?$/))
+    .find(Boolean)
+  const location = stackLocation ? ` at ${stackLocation[1]}:${stackLocation[2]}:${stackLocation[3]}` : ''
   return finishRecord(record, {
     status: 'FAILED',
     startedAt,
     exitCode: 1,
-    reason: `The ${key} runner encountered an internal failure${code}${errorClass}; raw exception details were withheld.`,
+    reason: `The ${key} runner encountered an internal failure${code}${errorClass}${location}; raw exception details were withheld.`,
   })
 }
 
