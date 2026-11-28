@@ -235,6 +235,65 @@ test('generic revocation requires the exact provider-qualified revocation mode',
 
 
 
+
+test('Google OAuth defaults request offline access and use a configured userinfo probe', (t) => {
+  const f = fixture(t, {
+    providerId: 'google',
+    provider: config({
+      oidc: true,
+      issuer: 'https://accounts.google.com',
+      authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
+      tokenEndpoint: 'https://oauth2.googleapis.com/token',
+      jwksUri: 'https://www.googleapis.com/oauth2/v3/certs',
+      allowedOrigins: [
+        'https://accounts.google.com',
+        'https://oauth2.googleapis.com',
+        'https://www.googleapis.com',
+        'https://openidconnect.googleapis.com',
+      ],
+      scopes: ['openid', 'email'],
+    }),
+  })
+  const client = f.oauth.client('google')
+  assert.equal(client.authorizationParams.access_type, 'offline')
+  assert.equal(client.authorizationParams.include_granted_scopes, 'true')
+  assert.equal(client.probeUrl, 'https://openidconnect.googleapis.com/v1/userinfo')
+  assert.deepEqual(client.probeScopes, ['openid'])
+})
+
+test('Microsoft Entra requires tenant-specific OIDC and defaults to account selection and Graph identity probing', (t) => {
+  const tenant = '123e4567-e89b-42d3-a456-426614174000'
+  const authority = `https://login.microsoftonline.com/${tenant}`
+  const f = fixture(t, {
+    providerId: 'microsoft-entra',
+    provider: config({
+      oidc: true,
+      issuer: `${authority}/v2.0`,
+      authorizationEndpoint: `${authority}/oauth2/v2.0/authorize`,
+      tokenEndpoint: `${authority}/oauth2/v2.0/token`,
+      jwksUri: `${authority}/discovery/v2.0/keys`,
+      allowedOrigins: ['https://login.microsoftonline.com', 'https://graph.microsoft.com'],
+      scopes: ['openid', 'profile', 'User.Read'],
+    }),
+  })
+  const client = f.oauth.client('microsoft-entra')
+  assert.equal(client.authorizationParams.prompt, 'select_account')
+  assert.equal(client.probeUrl, 'https://graph.microsoft.com/v1.0/me')
+  assert.deepEqual(client.probeScopes, ['User.Read'])
+  assert.throws(() => fixture(t, {
+    providerId: 'microsoft-entra',
+    provider: config({
+      oidc: true,
+      issuer: 'https://login.microsoftonline.com/common/v2.0',
+      authorizationEndpoint: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+      tokenEndpoint: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+      jwksUri: 'https://login.microsoftonline.com/common/discovery/v2.0/keys',
+      allowedOrigins: ['https://login.microsoftonline.com'],
+      scopes: ['openid', 'User.Read'],
+    }),
+  }), /tenant-specific v2.0 issuer/)
+})
+
 test('provider-specific revocation contracts are accepted only for their matching provider', (t) => {
   const f = fixture(t)
   const github = new GenericProviderOAuth(f.oauth.app, {
