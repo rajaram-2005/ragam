@@ -46,7 +46,7 @@ export function authenticationManifest(provider) {
     : local ? 'Start this runtime separately. Enter its Core-reachable URL. The operator must trust its exact origin; connecting does not install a runtime or model.'
       : provider.id === 'vertex' ? 'Use a least-privileged Google service account JSON key, or enable the separate Core-host Google ADC credential source for this Vertex AI connection. ADC uses the installed gcloud identity; it is not a browser OAuth grant.'
         : provider.id === 'azure-openai' ? 'Use the resource API key, or enable the separate Core-host Azure CLI credential chain for this Azure OpenAI connection. Set the actual resource endpoint and tenant ID. CLI credential acquisition and inference remain distinct from Microsoft Graph identity grants.'
-        : provider.credential === 'aws_credentials' ? 'Use short-lived accessKeyId, secretAccessKey, sessionToken and region values from an IAM role or an IAM Identity Center session (never root keys). Paste the temporary credential JSON and renew it before expiry. The stock Core image does not automate IAM Identity Center browser login.'
+        : provider.credential === 'aws_credentials' ? 'Use short-lived IAM credentials as a structured JSON document, or enable the separate Core-host AWS IAM Identity Center CLI profile for this Bedrock connection. The CLI profile must first be configured with aws configure sso and authenticated with aws sso login. The stock Core image does not include the AWS CLI.'
           : provider.credential === 'client_credentials' ? 'Create an Adobe Developer Console project with Firefly Services and OAuth Server-to-Server. Enter clientId and clientSecret JSON. Core exchanges and caches the access token; a consumer Adobe login is not an API credential.'
             : 'Open the official developer documentation, create an API credential with the required API permissions, then return here and paste it. Consumer subscriptions do not imply API access. Never enter your website password, browser cookies or session tokens.'
   return Object.freeze({
@@ -57,7 +57,8 @@ export function authenticationManifest(provider) {
     docsUrl: provider.docsUrl, apiBaseUrl, endpoint, instructions,
     configurationFields: provider.id === 'fireworks' ? ['accountId'] : [],
     cloudIdentityMode: provider.id === 'vertex' ? Object.freeze({ mode: 'google_adc', label: 'Google ADC / workload identity via Core host', operatorFlag: 'AETHERIS_GOOGLE_ADC_ENABLED', audience: 'Vertex AI' })
-      : provider.id === 'azure-openai' ? Object.freeze({ mode: 'entra_azure_cli', label: 'Microsoft Entra Azure CLI credential chain', operatorFlag: 'AETHERIS_ENTRA_INFERENCE_ENABLED', audience: 'Azure Cognitive Services' }) : null,
+      : provider.id === 'azure-openai' ? Object.freeze({ mode: 'entra_azure_cli', label: 'Microsoft Entra Azure CLI credential chain', operatorFlag: 'AETHERIS_ENTRA_INFERENCE_ENABLED', audience: 'Azure Cognitive Services' })
+        : provider.id === 'bedrock' ? Object.freeze({ mode: 'aws_iam_identity_center', label: 'AWS IAM Identity Center CLI profile', operatorFlag: 'AETHERIS_AWS_IAM_IDENTITY_CENTER_ENABLED', audience: 'Amazon Bedrock' }) : null,
     wire: provider.wire, integrationStatus: provider.status,
     liveVerification: provider.liveVerification ?? 'not_verified',
     modelSource, authenticationProbe: provider.id === 'openrouter' ? 'key_info' : provider.id === 'firefly' ? 'client_credentials_exchange' : 'not_separately_qualified',
