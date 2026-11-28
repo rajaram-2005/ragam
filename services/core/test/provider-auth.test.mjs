@@ -4,6 +4,7 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import {
   OAuthTransactionRegistry,
   OAuthRefreshCoordinator,
+  ManagedCredentialRefreshCoordinator,
   discoverOidcMetadata,
   verifyOidcIdToken,
   exchangeAuthorizationCode,
@@ -328,37 +329,75 @@ test('vendor revocation reports unsupported endpoints and performs explicit RFC 
   assert.equal(posted.get('token_type_hint'), 'refresh_token')
 })
 
-test('independent authentication probes only issue GET and never execute inference', async () => {
+test('independent authentication probes test multiple allow-listed resources using GET only', async () => {
   const calls = []
   const report = await probeOAuthConnection({
-    metadata: { userinfo_endpoint: metadata.userinfo_endpoint },
+    userinfoProbeUrl: metadata.userinfo_endpoint,
+    allowedUserinfoHosts: ['openidconnect.googleapis.com'],
+    resourceProbeUrls: ['https://api.openai.com/v1/models', 'https://status.api.openai.com/v1/health'],
+    allowedResourceHosts: ['api.openai.com', 'status.api.openai.com'],
     accessToken: 'synthetic-probe-access-token',
-    resourceProbeUrl: 'https://api.openai.com/v1/models',
-    allowedResourceHosts: ['api.openai.com'],
-    fetchImpl: async (url, options) => { calls.push({ url, method: options.method }); return response({ data: [] }) },
+    fetchImpl: async (url, options) => {
+      calls.push({ url, method: options.method })
+      return response({ data: [] })
+    },
   })
   assert.equal(report.qualified, true)
   assert.equal(report.inferenceExecuted, false)
-  assert.equal(calls.length, 2)
+  assert.equal(calls.length, 3)
   assert.ok(calls.every((call) => call.method === 'GET'))
+  assert.deepEqual(report.results.map((item) => item.probe), ['userinfo', 'resource', 'resource_2'])
+
   const partial = await probeOAuthConnection({
-    metadata: { userinfo_endpoint: metadata.userinfo_endpoint },
+    userinfoProbeUrl: metadata.userinfo_endpoint,
+    allowedUserinfoHosts: ['openidconnect.googleapis.com'],
+    resourceProbeUrls: ['https://api.openai.com/v1/models', 'https://status.api.openai.com/v1/health'],
+    allowedResourceHosts: ['api.openai.com', 'status.api.openai.com'],
     accessToken: 'synthetic-probe-access-token',
-    resourceProbeUrl: 'https://api.openai.com/v1/models',
-    allowedResourceHosts: ['api.openai.com'],
-    fetchImpl: async (url) => url.includes('userinfo') ? response({}, 503) : response({ data: [] }),
+    fetchImpl: async (url) => url.includes('userinfo') ? response({}, 503) : url.includes('status.') ? response({}, 401) : response({ data: [] }),
   })
-  assert.equal(partial.results.length, 2)
-  assert.equal(partial.qualified, true, 'a failed userinfo probe does not suppress an independent resource probe')
+  assert.equal(partial.results.length, 3)
+  assert.equal(partial.results[0].authenticated, false)
+  assert.equal(partial.results[1].authenticated, true)
+  assert.equal(partial.results[2].authenticated, false)
+  assert.equal(partial.qualified, true, 'one failed probe does not suppress independent successes')
+
   await assert.rejects(
     () => probeOAuthConnection({
-      metadata: {}, accessToken: 'synthetic-probe-access-token',
-      resourceProbeUrl: 'https://evil.example.test/models', allowedResourceHosts: ['api.openai.com'],
-      fetchImpl: async () => response({}),
+      accessToken: 'synthetic-probe-access-token',
+      resourceProbeUrls: ['https://evil.example.test/models'],
+      allowedResourceHosts: ['api.openai.com'],
+      fetchImpl: async () => { throw new Error('must not send a token to an unlisted host') },
     }),
     (error) => error.code === 'oauth_probe_host_rejected',
   )
+  await assert.rejects(
+    () => probeOAuthConnection({
+      accessToken: 'synthetic-probe-access-token',
+      resourceProbeUrls: ['https://api.openai.com/models', 'http://api.openai.com/private'],
+      allowedResourceHosts: ['api.openai.com'],
+      fetchImpl: async () => { throw new Error('the whole plan must be validated before any request') },
+    }),
+    (error) => error.code === 'invalid_oauth_metadata',
+  )
 })
+
+test('managed CLI credential renewal is single-flight per saved connection', async () => {
+  const coordinator = new ManagedCredentialRefreshCoordinator()
+  let renewals = 0
+  const operation = async () => {
+    renewals += 1
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    return { credentialUpdated: true }
+  }
+  const [a, b] = await Promise.all([
+    coordinator.refresh('vertex-engineering', operation),
+    coordinator.refresh('vertex-engineering', operation),
+  ])
+  assert.equal(renewals, 1)
+  assert.deepEqual(a, b)
+})
+
 
 test('Google ADC, AWS SSO and Entra acquisition use explicit CLI arguments and do not persist credentials', async () => {
   const calls = []
