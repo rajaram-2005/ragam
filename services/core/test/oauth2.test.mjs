@@ -306,14 +306,17 @@ test('OIDC discovery pins issuer and every discovered endpoint to approved HTTPS
     authorization_endpoint: 'https://id.example.test/oauth/authorize',
     token_endpoint: 'https://id.example.test/oauth/token',
     jwks_uri: 'https://keys.example.test/jwks',
+    userinfo_endpoint: 'https://id.example.test/oauth/userinfo',
     response_types_supported: ['code'],
     id_token_signing_alg_values_supported: ['RS256', 'HS256', 'none'],
   }
   const metadata = validateOIDCDiscovery(document, { issuer: 'https://id.example.test', allowedOrigins: origins })
   assert.equal(metadata.issuer, 'https://id.example.test')
   assert.deepEqual(metadata.idTokenSigningAlgorithms, ['RS256'])
+  assert.equal(metadata.userinfoEndpoint, 'https://id.example.test/oauth/userinfo')
   assert.throws(() => validateOIDCDiscovery({ ...document, issuer: 'https://attacker.example' }, { issuer: 'https://id.example.test', allowedOrigins: origins }), { code: 'oidc_issuer_mismatch' })
   assert.throws(() => validateOIDCDiscovery({ ...document, jwks_uri: 'https://attacker.example/jwks' }, { issuer: 'https://id.example.test', allowedOrigins: origins }), { code: 'oauth_endpoint_not_allowed' })
+  assert.throws(() => validateOIDCDiscovery({ ...document, userinfo_endpoint: 'https://attacker.example/userinfo' }, { issuer: 'https://id.example.test', allowedOrigins: origins }), { code: 'oauth_endpoint_not_allowed' })
   assert.throws(() => validateOIDCDiscovery({ ...document, response_types_supported: ['token'] }, { issuer: 'https://id.example.test', allowedOrigins: origins }), { code: 'oidc_unsupported_response_type' })
 })
 
