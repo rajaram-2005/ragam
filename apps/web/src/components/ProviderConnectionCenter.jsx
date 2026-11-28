@@ -41,7 +41,7 @@ export default function ProviderConnectionCenter({ account, onClose, onChanged, 
   const [accountId, setAccountId] = useState(''), [model, setModel] = useState(''), [consent, setConsent] = useState(false)
   const [selectedAccountId, setSelectedAccountId] = useState(initialRecord?.id ?? null), [addingAccount, setAddingAccount] = useState(false)
   const [accountLabel, setAccountLabel] = useState('Additional account'), [scopes, setScopes] = useState('')
-  const [authMode, setAuthMode] = useState(initialRecord?.authMode ?? 'credential'), [projectId, setProjectId] = useState(initialRecord?.options?.projectId ?? ''), [location, setLocation] = useState(initialRecord?.options?.location ?? 'us-central1'), [tenantId, setTenantId] = useState(initialRecord?.options?.tenantId ?? '')
+  const [authMode, setAuthMode] = useState(initialRecord?.authMode ?? 'credential'), [projectId, setProjectId] = useState(initialRecord?.options?.projectId ?? ''), [location, setLocation] = useState(initialRecord?.options?.location ?? 'us-central1'), [tenantId, setTenantId] = useState(initialRecord?.options?.tenantId ?? ''), [awsProfileName, setAwsProfileName] = useState(initialRecord?.options?.profileName ?? 'default'), [awsRegion, setAwsRegion] = useState(initialRecord?.options?.region ?? 'us-east-1')
   const providers = catalog?.providers ?? []
   const selected = providers.find((entry) => entry.id === selectedId)
   const accountConnections = selected ? (saved?.connections ?? []).filter((entry) => entry.id === selected.id || entry.id.startsWith(`${selected.id}--acct-`)) : []
@@ -75,7 +75,7 @@ export default function ProviderConnectionCenter({ account, onClose, onChanged, 
     const record = matches.find((entry) => entry.id === provider.id) ?? matches[0] ?? provider.connection ?? null
     setSelectedId(provider.id); setSelectedAccountId(record?.id ?? provider.id); setUrl(record?.baseUrl ?? provider.authentication?.apiBaseUrl ?? '')
     setTimeoutMs(record?.timeoutMs ?? 30000); setAccountId(record?.options?.accountId ?? '')
-    setAuthMode(record?.authMode ?? 'credential'); setProjectId(record?.options?.projectId ?? ''); setLocation(record?.options?.location ?? 'us-central1'); setTenantId(record?.options?.tenantId ?? '')
+    setAuthMode(record?.authMode ?? 'credential'); setProjectId(record?.options?.projectId ?? ''); setLocation(record?.options?.location ?? 'us-central1'); setTenantId(record?.options?.tenantId ?? ''); setAwsProfileName(record?.options?.profileName ?? 'default'); setAwsRegion(record?.options?.region ?? 'us-east-1')
     setModel(record?.selectedModel ?? ''); setConsent(false); setAddingAccount(false); setAccountLabel('Additional account'); setScopes(''); setError(null); setNotice(''); credentialForm.current?.reset()
     // Details precede the cards so mobile/keyboard users do not need to traverse the
     // complete catalogue after each selection.
@@ -92,7 +92,7 @@ export default function ProviderConnectionCenter({ account, onClose, onChanged, 
     if (!record) return
     setSelectedAccountId(id); setUrl(record.baseUrl ?? ''); setTimeoutMs(record.timeoutMs ?? 30000)
     setAccountId(record.options?.accountId ?? ''); setAuthMode(record.authMode ?? 'credential')
-    setProjectId(record.options?.projectId ?? ''); setLocation(record.options?.location ?? 'us-central1'); setTenantId(record.options?.tenantId ?? '')
+    setProjectId(record.options?.projectId ?? ''); setLocation(record.options?.location ?? 'us-central1'); setTenantId(record.options?.tenantId ?? ''); setAwsProfileName(record.options?.profileName ?? 'default'); setAwsRegion(record.options?.region ?? 'us-east-1')
     setModel(record.selectedModel ?? ''); setConsent(false); setAddingAccount(false); credentialForm.current?.reset()
   }
   const filter = (key) => (event) => setFilters((previous) => ({ ...previous, [key]: event.target.value }))
@@ -158,7 +158,8 @@ export default function ProviderConnectionCenter({ account, onClose, onChanged, 
           const value = new FormData(form).get('credential')
           const options = authMode === 'google_adc' ? { projectId, location }
             : authMode === 'entra_azure_cli' ? { tenantId }
-              : auth?.configurationFields?.includes('accountId') ? { accountId } : undefined
+              : authMode === 'aws_iam_identity_center' ? { profileName: awsProfileName, region: awsRegion }
+                : auth?.configurationFields?.includes('accountId') ? { accountId } : undefined
           const body = { baseUrl: url, activate: false, timeoutMs: Number(timeoutMs), authMode,
             ...(authMode === 'credential' && value ? { apiKey: value } : {}), ...(options ? { options } : {}) }
           form.reset() // remove the secret from the DOM immediately, even if save fails
@@ -185,12 +186,16 @@ export default function ProviderConnectionCenter({ account, onClose, onChanged, 
             <Field label="Google Cloud project ID"><input className="input" value={projectId} onChange={(event) => setProjectId(event.target.value)} required maxLength={128} disabled={!owner || busy} /></Field>
             <Field label="Vertex AI location"><input className="input" value={location} onChange={(event) => setLocation(event.target.value)} required maxLength={64} disabled={!owner || busy} placeholder="us-central1 or global" /></Field>
           </> : null}
+          {authMode === 'aws_iam_identity_center' ? <>
+            <Field label="AWS IAM Identity Center profile name" hint="Use the local profile configured with aws configure sso, then authenticate it with aws sso login --profile <name>."><input className="input" value={awsProfileName} onChange={(event) => setAwsProfileName(event.target.value)} required pattern="[A-Za-z0-9][A-Za-z0-9_.-]{0,63}" maxLength={64} disabled={!owner || busy} /></Field>
+            <Field label="Amazon Bedrock AWS region"><input className="input" value={awsRegion} onChange={(event) => setAwsRegion(event.target.value)} required pattern="[a-z0-9][a-z0-9-]{1,30}[a-z0-9]" maxLength={32} disabled={!owner || busy} /></Field>
+          </> : null}
           {authMode === 'entra_azure_cli' ? <Field label="Microsoft Entra tenant ID"><input className="input" value={tenantId} onChange={(event) => setTenantId(event.target.value)} required pattern="[0-9a-fA-F-]{36}" maxLength={36} disabled={!owner || busy} /></Field> : null}
           {authMode === 'credential' && auth?.credentialType !== 'none' ? <Field label={auth?.credentialType === 'api_key' ? 'API key' : `${readableState(auth?.credentialType)} JSON`} hint={connection?.keyConfigured ? 'A credential is encrypted on Core. Leave blank to keep it for the unchanged destination, or enter a replacement.' : 'Encrypted on Core, never returned to this browser. Paste only an official API credential, never passwords or cookies.'}>
             {auth?.credentialType === 'api_key' ? <input className="input" name="credential" type="password" autoComplete="new-password" maxLength={8192} disabled={!owner || busy} /> : <textarea className="textarea" name="credential" autoComplete="off" spellCheck={false} rows={5} maxLength={16384} disabled={!owner || busy} />}
           </Field> : null}
           <div className="row">
-            <Button variant="primary" type="submit" busy={busy} disabled={!owner || !url || (addingAccount && !accountLabel.trim()) || (authMode === 'google_adc' && (!auth?.cloudIdentityMode?.enabled || !projectId.trim() || !location.trim())) || (authMode === 'entra_azure_cli' && (!auth?.cloudIdentityMode?.enabled || !tenantId.trim()))}>{addingAccount ? 'Create isolated account & test' : connection ? 'Save / reconnect & test' : 'Save connection & test'}</Button>
+            <Button variant="primary" type="submit" busy={busy} disabled={!owner || !url || (addingAccount && !accountLabel.trim()) || (authMode === 'google_adc' && (!auth?.cloudIdentityMode?.enabled || !projectId.trim() || !location.trim())) || (authMode === 'entra_azure_cli' && (!auth?.cloudIdentityMode?.enabled || !tenantId.trim())) || (authMode === 'aws_iam_identity_center' && (!auth?.cloudIdentityMode?.enabled || !awsProfileName.trim() || !awsRegion.trim()))}>{addingAccount ? 'Create isolated account & test' : connection ? 'Save / reconnect & test' : 'Save connection & test'}</Button>
             {addingAccount ? <Button type="button" disabled={busy} onClick={() => { setAddingAccount(false); setAccountLabel('Additional account'); setScopes('') }}>Cancel new account</Button> : null}
           </div>
         </form>
