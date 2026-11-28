@@ -130,7 +130,6 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   // which the server, not this component, validates.
   const runtime = runtimeOptions.find((option) => option.id === kind)
     ?? (saved ? connectionOption(saved) : RUNTIME_OPTIONS[0])
-  const providerIds = new Set(connections.map((connection) => connection.providerId ?? connection.id))
   const addOptions = [
     ...(catalog?.providers ?? [])
       // Every catalogue entry this build can actually drive: a native wire or the
