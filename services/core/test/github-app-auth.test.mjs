@@ -56,6 +56,66 @@ test('GitHub App installation tokens are restricted, cached per owner and never 
   await assert.rejects(app.getInstallationToken(987, { ownerAccountId: 'owner-a', repositories: ['../../private'] }), { code: 'github_app_invalid_repository_filter' })
 })
 
+
+test('GitHub App revokes every cached token for the selected installation and owner only', async () => {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const calls = []
+  const gateway = {
+    async request(_config, path, options) {
+      calls.push({ path, options })
+      if (path.endsWith('/access_tokens')) return { token: `github-installation-token-${calls.length}`, expires_at: new Date(now + 3600_000).toISOString(), permissions: { contents: 'read' } }
+      if (path === '/installation/token') return null
+      throw new Error('unexpected GitHub App endpoint')
+    },
+  }
+  const app = new GitHubAppAdapter({
+    gateway,
+    appId: '123456',
+    privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+    installationIds: [987],
+    now: () => now,
+  })
+  await app.getInstallationToken(987, { ownerAccountId: 'owner-a', repositories: ['repo-a'] })
+  await app.getInstallationToken(987, { ownerAccountId: 'owner-a', repositories: ['repo-b'] })
+  await app.getInstallationToken(987, { ownerAccountId: 'owner-b', repositories: ['repo-a'] })
+  await assert.rejects(app.revokeInstallationTokens(987, 'owner-a'), { code: 'confirmation_required' })
+  const result = await app.revokeInstallationTokens(987, 'owner-a', { confirm: true })
+  assert.equal(result.revoked, 2)
+  const revokeCalls = calls.filter((item) => item.path === '/installation/token')
+  assert.equal(revokeCalls.length, 2)
+  assert.ok(revokeCalls.every((item) => item.options.method === 'DELETE'))
+  assert.ok(revokeCalls.every((item) => item.options.headers.authorization.startsWith('Bearer github-installation-token-')))
+  await app.getInstallationToken(987, { ownerAccountId: 'owner-b', repositories: ['repo-a'] })
+  assert.equal(calls.filter((item) => item.path.endsWith('/access_tokens')).length, 3, 'the other owner cache remains isolated')
+})
+
+test('GitHub App retains an unrevoked cached grant if the vendor revocation call fails', async () => {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  let failRevoke = true, tokenCalls = 0
+  const app = new GitHubAppAdapter({
+    gateway: {
+      async request(_config, path) {
+        if (path.endsWith('/access_tokens')) {
+          tokenCalls++
+          return { token: 'github-installation-token', expires_at: new Date(now + 3600_000).toISOString() }
+        }
+        if (path === '/installation/token' && failRevoke) throw Object.assign(new Error('vendor unavailable'), { code: 'provider_unreachable' })
+        if (path === '/installation/token') return null
+        throw new Error('unexpected GitHub App endpoint')
+      },
+    },
+    appId: '123456',
+    privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+    installationIds: [987],
+    now: () => now,
+  })
+  await app.getInstallationToken(987, { ownerAccountId: 'owner-a' })
+  await assert.rejects(app.revokeInstallationTokens(987, 'owner-a', { confirm: true }), { code: 'provider_unreachable' })
+  failRevoke = false
+  const token = await app.getInstallationToken(987, { ownerAccountId: 'owner-a' })
+  assert.equal(token.cacheHit, true)
+  assert.equal(tokenCalls, 1)
+})
 test('GitHub App configuration parser accepts a protected PEM and requires installation allowlisting', () => {
   const pem = '-----BEGIN RSA PRIVATE KEY-----\\nfixture\\n-----END RSA PRIVATE KEY-----'
   const parsed = parseGitHubAppConfig(JSON.stringify({ appId: 123456, privateKey: pem, installationIds: [987, 654, 987] }))
