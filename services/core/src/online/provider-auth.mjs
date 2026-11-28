@@ -19,9 +19,8 @@ function randomSecret(bytes = 32) { return randomBytes(bytes).toString('base64ur
 
 function scopesFor(value) {
   if (!Array.isArray(value) || value.length === 0 || value.length > 128) throw failure('invalid_oauth_scopes', 'Choose one or more OAuth scopes.', 400)
-  const scopes = [...new Set(value)]
-  if (scopes.some((scope) => typeof scope !== 'string' || !SCOPE.test(scope))) throw failure('invalid_oauth_scopes', 'OAuth scopes contain an invalid value.', 400)
-  return scopes.sort()
+  if (value.some((scope) => typeof scope !== 'string' || !SCOPE.test(scope))) throw failure('invalid_oauth_scopes', 'OAuth scopes contain an invalid value.', 400)
+  return [...new Set(value)].sort()
 }
 
 function httpsUrl(value, label) {
@@ -103,8 +102,8 @@ export async function discoverOidcMetadata(issuer, {
     if (!endpointHosts.has(endpoint.hostname.toLowerCase())) throw failure('oauth_endpoint_host_mismatch', 'OIDC ' + field + ' host is not allow-listed by the installation operator.', 400)
     await assertPublicHost(endpoint.hostname, resolveHost)
   }
-  if (Array.isArray(metadata.code_challenge_methods_supported) && !metadata.code_challenge_methods_supported.includes('S256')) {
-    throw failure('oauth_pkce_unsupported', 'The identity provider does not advertise S256 PKCE support.', 400)
+  if (!Array.isArray(metadata.code_challenge_methods_supported) || !metadata.code_challenge_methods_supported.includes('S256')) {
+    throw failure('oauth_pkce_unsupported', 'The identity provider must explicitly advertise S256 PKCE support.', 400)
   }
   return Object.freeze({
     issuer: normalizedIssuer, authorization_endpoint: metadata.authorization_endpoint,
@@ -183,9 +182,14 @@ export class OAuthTransactionRegistry {
     if (typeof state !== 'string' || state.length < 32 || typeof browserBinding !== 'string' || browserBinding.length < 32) throw failure('oauth_state_invalid', 'OAuth state or browser binding is missing or invalid.', 400)
     const key = sha256(state)
     const transaction = this.pending.get(key)
+    if (!transaction || transaction.expiresAt <= this.now()) {
+      this.pending.delete(key)
+      throw failure('oauth_state_expired', 'OAuth transaction expired or was already used. Start again.', 400)
+    }
+    if (transaction.browserBindingHash !== sha256(browserBinding)) {
+      throw failure('oauth_session_mismatch', 'OAuth callback belongs to a different browser session.', 403)
+    }
     this.pending.delete(key)
-    if (!transaction || transaction.expiresAt <= this.now()) throw failure('oauth_state_expired', 'OAuth transaction expired or was already used. Start again.', 400)
-    if (transaction.browserBindingHash !== sha256(browserBinding)) throw failure('oauth_session_mismatch', 'OAuth callback belongs to a different browser session.', 403)
     return Object.freeze(transaction)
   }
 }
@@ -247,11 +251,21 @@ function tokenEndpointBody(value, now = Date.now) {
 }
 
 function addClientAuthentication(form, headers, clientId, clientSecret, methods = []) {
-  const selected = methods.includes('client_secret_post') ? 'client_secret_post'
-    : methods.includes('client_secret_basic') ? 'client_secret_basic'
-      : clientSecret ? 'client_secret_basic' : 'none'
+  const advertised = new Set(Array.isArray(methods) ? methods : [])
+  // OIDC's default for an omitted metadata field is client_secret_basic. Public clients
+  // must explicitly advertise "none"; never silently downgrade a confidential client.
+  const supported = advertised.size ? advertised : (clientSecret ? new Set(['client_secret_basic']) : new Set())
+  const selected = clientSecret
+    ? (supported.has('client_secret_basic') ? 'client_secret_basic'
+      : supported.has('client_secret_post') ? 'client_secret_post' : null)
+    : (supported.has('none') ? 'none' : null)
+  if (!selected) {
+    throw failure('oauth_client_auth_unsupported', 'The identity provider does not advertise a supported token-endpoint authentication method for this client.', 400)
+  }
   if (selected === 'client_secret_basic') {
-    headers.authorization = 'Basic ' + Buffer.from(encodeURIComponent(clientId) + ':' + encodeURIComponent(clientSecret)).toString('base64')
+    // RFC 6749 §2.3.1 requires application/x-www-form-urlencoded encoding before Basic.
+    const credentials = new URLSearchParams({ client_id: clientId, client_secret: clientSecret }).toString()
+    headers.authorization = 'Basic ' + Buffer.from(credentials).toString('base64')
   } else {
     form.set('client_id', clientId)
     if (selected === 'client_secret_post') form.set('client_secret', clientSecret)
