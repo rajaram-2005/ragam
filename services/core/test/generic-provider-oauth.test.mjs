@@ -217,7 +217,7 @@ test('Cloudflare Access is reserved for the dedicated assertion adapter, not gen
 })
 
 
-test('generic revocation can only be configured for providers with an RFC 7009 profile', (t) => {
+test('generic revocation requires the exact provider-qualified revocation mode', (t) => {
   const f = fixture(t)
   assert.throws(() => new GenericProviderOAuth(f.oauth.app, {
     grants: f.grants,
@@ -228,11 +228,35 @@ test('generic revocation can only be configured for providers with an RFC 7009 p
       }),
     },
     publicOrigin: 'https://ragam.example.test',
-  }), /does not have a qualified generic RFC 7009 revocation contract/)
+  }), /revocation mode does not match its qualified adapter contract/)
   assert.equal(providerOAuthProfile('slack').probeMethod, 'POST')
   assert.deepEqual(providerOAuthProfile('discord').probeScopes, ['identify'])
 })
 
+
+
+test('provider-specific revocation contracts are accepted only for their matching provider', (t) => {
+  const f = fixture(t)
+  const github = new GenericProviderOAuth(f.oauth.app, {
+    grants: f.grants,
+    providers: {
+      github: config({
+        clientSecret: 'github-client-secret',
+        clientAuthMethod: 'client_secret_basic',
+        allowedOrigins: ['https://id.example.test', 'https://api.github.com'],
+        revocationEndpoint: 'https://api.github.com/applications/provider-client/grant',
+        revocationMode: 'github_oauth_app_grant',
+      }),
+    },
+    publicOrigin: 'https://ragam.example.test',
+  })
+  assert.equal(github.configured('github'), true)
+  assert.throws(() => new GenericProviderOAuth(f.oauth.app, {
+    grants: f.grants,
+    providers: { github: config({ revocationEndpoint: 'https://id.example.test/revoke', revocationMode: 'slack_auth_revoke' }) },
+    publicOrigin: 'https://ragam.example.test',
+  }), /revocation mode does not match its qualified adapter contract/)
+})
 
 test('Slack token revocation validates vendor confirmation and reports refresh-token limits', async (t) => {
   const f = fixture(t, {
