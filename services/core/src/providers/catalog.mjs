@@ -182,7 +182,7 @@ const videoNative = (id, label, doc, wire, auth) => Object.freeze({
   notes: 'Native video adapter: a long-running operation polled to completion, then a validated MP4. Contract-tested against a local fixture; no live call has been made in this build.',
 })
 
-const native = (id, label, doc, wire, auth, { streaming: streams = true, capabilities = [] } = {}) => Object.freeze({
+const native = (id, label, doc, wire, auth, { streaming: streams = true, capabilities = [], oauthFlow = null, cliAuth = null } = {}) => Object.freeze({
   id, label,
   category: 'vendor',
   wire,
@@ -194,6 +194,8 @@ const native = (id, label, doc, wire, auth, { streaming: streams = true, capabil
   // event framing this transport does not parse, so its adapter is non-streaming and says so.
   capabilities: Object.freeze([...(streams ? [wireStreaming] : []), ...capabilities]),
   egress: Object.freeze({ https: true, operatorConfigured: false }),
+  ...(oauthFlow ? { oauthFlow } : {}),
+  ...(cliAuth ? { cliAuth } : {}),
   notes: 'Native adapter, contract-tested against a local fixture. No live call has been made in this build; the credential you save is sent only to the endpoint you configure.',
 })
 
@@ -220,9 +222,9 @@ export const PROVIDERS = Object.freeze([
   native('anthropic', 'Anthropic Claude', 'https://docs.anthropic.com/en/api/messages', WIRE_FORMATS.ANTHROPIC_MESSAGES, AUTH_KINDS.X_API_KEY),
   native('gemini', 'Google Gemini', 'https://ai.google.dev/api/generate-content', WIRE_FORMATS.GEMINI_GENERATE, AUTH_KINDS.X_API_KEY),
   native('cohere', 'Cohere', 'https://docs.cohere.com/reference/chat', WIRE_FORMATS.COHERE_CHAT, AUTH_KINDS.BEARER),
-  native('azure-openai', 'Azure OpenAI', 'https://learn.microsoft.com/en-us/azure/foundry/openai/api-version-lifecycle', WIRE_FORMATS.AZURE_OPENAI, AUTH_KINDS.X_API_KEY),
-  native('vertex', 'Google Vertex AI', 'https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/locations', WIRE_FORMATS.GCP_VERTEX, AUTH_KINDS.GCP_ADC),
-  native('bedrock', 'Amazon Bedrock', 'https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html', WIRE_FORMATS.AWS_BEDROCK, AUTH_KINDS.AWS_SIGV4, { streaming: false, capabilities: [wireCancellation] }),
+  native('azure-openai', 'Azure OpenAI', 'https://learn.microsoft.com/en-us/azure/foundry/openai/api-version-lifecycle', WIRE_FORMATS.AZURE_OPENAI, AUTH_KINDS.BEARER, { oauthFlow: 'oidc_authorization_code', cliAuth: 'entra_cli' }),
+  native('vertex', 'Google Vertex AI', 'https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/locations', WIRE_FORMATS.GCP_VERTEX, AUTH_KINDS.GCP_ADC, { cliAuth: 'google_adc' }),
+  native('bedrock', 'Amazon Bedrock', 'https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html', WIRE_FORMATS.AWS_BEDROCK, AUTH_KINDS.AWS_SIGV4, { streaming: false, capabilities: [wireCancellation], cliAuth: 'aws_sso' }),
 
   // Individual provider Chat APIs. Each has a provider-specific adapter; the compatibility class
   // identifies the API path, not successful live vendor access. Adapter contract tests use
