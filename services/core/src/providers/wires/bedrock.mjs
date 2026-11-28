@@ -63,11 +63,11 @@ export function controlUrl(baseUrl) {
   return `${url.protocol}//${url.host.replace(/^bedrock-runtime(-fips)?\./, (_, fips) => `bedrock${fips ?? ''}.`)}`
 }
 
-const credentialOf = (config) => readCredential(config.apiKey)
+const credentialOf = async (config) => typeof config.getAwsCredentials === 'function' ? config.getAwsCredentials() : readCredential(config.apiKey)
 
 /** A signed request; the body is the exact string that is signed and sent. */
 async function signed(transport, config, { method, url, body, signal }) {
-  const credentials = credentialOf(config)
+  const credentials = await credentialOf(config)
   if (credentials.expiration && Date.parse(credentials.expiration) <= Date.now()) throw failure('credential_expired', 'Temporary IAM credentials expired. Renew them through your IAM role or Identity Center.', 409)
   // A region declared in the credential must agree with the endpoint it will sign for. Signing
   // with the wrong scope produces a request AWS rejects as an auth failure, which reads like a bad
@@ -89,6 +89,14 @@ async function signed(transport, config, { method, url, body, signal }) {
   return transport({ ...config, baseUrl: new URL(url).origin }, `${new URL(url).pathname}${new URL(url).search}`, {
     headers, body, contentType: body ? 'application/json' : undefined, signal,
   })
+}
+
+/** A read-only control-plane request proves the selected IAM credentials can reach Bedrock. */
+export async function verifyAuthentication(transport, config) {
+  const credentials = await credentialOf(config)
+  const base = controlUrl(config.baseUrl)
+  await signed(transport, config, { method: 'GET', url: `${base}/foundation-models` })
+  return { ...(credentials.expiration ? { expiresAt: credentials.expiration } : {}) }
 }
 
 const MAX_PAGES = 20
