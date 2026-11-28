@@ -395,7 +395,7 @@ export async function acquireGoogleAdc({
   runCommand = (command, args) => execFileAsync(command, args, { timeout: 15_000, maxBuffer: 64 * 1024, windowsHide: true }),
   now = Date.now,
 } = {}) {
-  const requestedScopes = scopes.length ? scopesFor(scopes) : []
+  const requestedScopes = scopes.length ? scopesFor(scopes) : ['https://www.googleapis.com/auth/cloud-platform']
   const args = ['auth', 'application-default', 'print-access-token']
   if (requestedScopes.length) args.push('--scopes=' + requestedScopes.join(','))
   const accessToken = (await runCredentialCommand(binary, args, runCommand)).trim()
