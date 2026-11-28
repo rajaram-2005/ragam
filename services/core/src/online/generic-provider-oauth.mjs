@@ -48,7 +48,7 @@ export class GenericProviderOAuth {
     if (!providers || typeof providers !== 'object' || Array.isArray(providers)) throw new TypeError('OAuth providers must be an object.')
     const providerRevocationModes = Object.freeze({
       google: 'google_token',
-      'microsoft-entra': null,
+      'microsoft-entra': 'entra_revoke_sessions',
       github: 'github_oauth_app_grant',
       gitlab: 'gitlab_oauth',
       okta: 'rfc7009',
@@ -290,10 +290,47 @@ export class GenericProviderOAuth {
     return { providerId, grantId, authenticated: true, probeKind: profile.probeKind, checkedAt: new Date(this.now()).toISOString() }
   }
 
+  async revokeEntraAllSessions(providerId, grantId, ownerAccountId, { confirmAllSessions = false } = {}) {
+    if (providerId !== 'microsoft-entra') reject('oauth_invalid_provider', 'This operation is available only for Microsoft Entra ID.', 400)
+    if (confirmAllSessions !== true) reject('oauth_confirmation_required', 'Explicitly confirm that all Microsoft Entra sign-in sessions for this user will be revoked.', 403)
+    const grant = this.list(providerId, ownerAccountId).find((item) => item.id === grantId)
+    if (!grant) reject('oauth_grant_not_found', 'No such OAuth grant for this account.', 404)
+    const client = this.client(providerId)
+    if (client.revocationMode !== 'entra_revoke_sessions' || !client.revocationEndpoint) {
+      reject('oauth_revocation_not_configured', 'Configure the Microsoft Graph revokeSignInSessions endpoint and User.RevokeSessions.All permission first.', 409)
+    }
+    const accessToken = await this.accessToken(providerId, grantId, ownerAccountId, client.revocationScopes)
+    const request = createProviderRevocationRequest(client, accessToken, 'access_token')
+    if (!request) reject('oauth_revocation_not_supported', 'Microsoft Entra all-session revocation is not configured.', 409)
+    const result = await this.#request(client, {
+      ...request,
+      headers: { ...(request.headers ?? {}), authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+      allowEmpty: false,
+    })
+    if (result?.value !== true) reject('oauth_vendor_revocation_failed', 'Microsoft Graph did not confirm all-session revocation.', 502)
+    // This Graph operation invalidates refresh tokens and browser sessions for this
+    // user across applications; remove the local grant as well.
+    this.grants.remove(grantId, ownerAccountId)
+    this.app.ledger.record({
+      category: 'provider',
+      action: 'oauth_revoke_all_sessions',
+      outcome: 'success',
+      subject: ownerAccountId,
+      detail: { providerId, grantId, revocationMode: 'entra_revoke_sessions', scope: 'tenant_user_all_applications' },
+    })
+    return {
+      removed: true,
+      vendorRevocation: 'confirmed_all_user_sessions',
+      scope: 'all Microsoft Entra application refresh tokens and browser sessions for this user',
+      propagation: 'Microsoft documents that revocation may take several minutes to propagate.',
+    }
+  }
+
   async revoke(providerId, grantId, ownerAccountId) {
     const grant = this.list(providerId, ownerAccountId).find((item) => item.id === grantId)
     if (!grant) reject('oauth_grant_not_found', 'No such OAuth grant for this account.', 404)
     const client = this.client(providerId)
+    if (client.revocationMode === 'entra_revoke_sessions') reject('oauth_confirmation_required', 'Microsoft Entra revocation affects all application refresh tokens and browser sessions for this user. Use the explicit revoke-all-sessions action.', 409)
     const tokens = this.grants.tokens(grantId, ownerAccountId)
     let vendorRevocation = 'unsupported'
     if (client.revocationEndpoint) {
