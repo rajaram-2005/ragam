@@ -439,3 +439,27 @@ test('scope normalization rejects malformed scope values without broadening perm
   const scopes = store.providerAccounts('openai').find((entry) => entry.id === result.createdConnectionId).scopes
   assert.deepEqual(scopes, ['chat:write', 'models:read'])
 })
+
+
+test('provider account API exposes isolated accounts and supports testing and deletion by account ID', async (t) => {
+  const f = await apiFixture(t)
+  await f.save('openai')
+  const created = await f.request('POST', '/api/providers/openai/accounts', {
+    baseUrl: `${f.peerUrl}/v1`, apiKey: 'synthetic-secondary-key',
+    accountLabel: 'Research account', scopes: ['models:read', 'responses:write', 'models:read'],
+  })
+  assert.equal(created.status, 201, JSON.stringify(created.data))
+  const id = created.data.createdConnectionId
+  assert.match(id, /^openai--acct-[a-f0-9]{12}$/)
+  assert.equal(f.app.store.active, 'openai', 'adding an account does not replace the active account')
+  assert.deepEqual((await f.request('GET', '/api/providers/openai/accounts')).data.accounts.map(({ id: accountId, accountLabel, scopes }) => ({ id: accountId, accountLabel, scopes })), [
+    { id: 'openai', accountLabel: 'Default account', scopes: [] },
+    { id, accountLabel: 'Research account', scopes: ['models:read', 'responses:write'] },
+  ])
+  const checked = await f.request('POST', `/api/providers/${id}/test`, {})
+  assert.equal(checked.status, 200, JSON.stringify(checked.data))
+  assert.equal(checked.data.connections.find((entry) => entry.id === id).connectionCheck.discovery, 'provider_endpoint')
+  assert.equal((await f.request('DELETE', `/api/providers/${id}`, {})).status, 200)
+  assert.equal(f.app.store.config('openai').apiKey, SYNTHETIC_KEY)
+  assert.equal(f.app.store.connections.some((entry) => entry.id === id), false)
+})
