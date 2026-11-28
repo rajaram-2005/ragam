@@ -189,7 +189,7 @@ test('production and isolated Core/Web containers preserve non-root and read-onl
   const root = fileURLToPath(new URL('../..', import.meta.url))
   assert.doesNotThrow(() => assertDastConfig(root))
   const productionCompose = readFileSync(join(root, 'compose.yaml'), 'utf8')
-  assert.match(productionCompose, /\\$\\{AETHERIS_AWS_CONFIG_DIR:-\\.\\/\\.aws\\}:\\/home\\/node\\/\\.aws:rw/)
+  assert.ok(productionCompose.includes('${AETHERIS_AWS_CONFIG_DIR:-./.aws}:/home/node/.aws:rw'), 'Core must mount the operator AWS CLI SSO profile separately from encrypted Ragam state')
   assert.match(productionCompose, /read_only: true/)
 
   const fixtureRoot = mkdtempSync(join(tmpdir(), 'ragam-web-hardening-'))
