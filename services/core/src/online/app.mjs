@@ -818,7 +818,7 @@ export class OnlineApp {
     const connectionId = providerId + '-' + accountId.toLowerCase()
     if (connectionId.length > 128) throw failure('invalid_provider_account', 'Provider account id is too long.', 400)
     const requestedScopes = body.scopes === undefined ? settings.scopes : body.scopes
-    if (!Array.isArray(requestedScopes) || !requestedScopes.length || requestedScopes.some((scope) => typeof scope !== 'string' || !settings.scopes.includes(scope))) {
+    if (!settings.scopes.includes('openid') || !Array.isArray(requestedScopes) || !requestedScopes.length || requestedScopes.some((scope) => typeof scope !== 'string' || !settings.scopes.includes(scope))) {
       throw failure('oauth_scope_not_allowed', 'Requested scopes must be chosen from the scopes configured by the installation operator.', 403)
     }
     const metadataOptions = {
