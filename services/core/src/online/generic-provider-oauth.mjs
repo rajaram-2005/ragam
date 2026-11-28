@@ -124,6 +124,14 @@ export class GenericProviderOAuth {
     if (!this.configured(providerId)) reject('oauth_provider_not_configured', 'OAuth is not configured for this provider.', 404)
     return this.providers[providerId]
   }
+
+  #ssoClient(providerId) {
+    const client = this.client(providerId)
+    return validateOAuthClientConfig({
+      ...client,
+      redirectUri: `${this.publicOrigin}/api/auth/microsoft-entra/callback`,
+    })
+  }
   cookie(binding, providerId, maxAge = TTL / 1000) {
     const secure = this.publicOrigin.startsWith('https://') ? '; Secure' : ''
     return `${cookieName(providerId)}=${binding}; Path=${callbackPath(providerId)}; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`
@@ -141,7 +149,7 @@ export class GenericProviderOAuth {
   async beginSignIn(providerId = 'microsoft-entra') {
     if (providerId !== 'microsoft-entra') reject('oauth_sso_provider_unsupported', 'Federated sign-in is not enabled for this provider.', 404)
     if (!this.enabled) reject('oauth_not_configured', 'Configure the Microsoft Entra OIDC client and AETHERIS_PROVIDER_PUBLIC_ORIGIN first.', 409)
-    const client = this.client(providerId)
+    const client = this.#ssoClient(providerId)
     const identityMap = this.signInIdentityMaps[providerId]
     if (!identityMap || !Object.keys(identityMap).length) reject('entra_sso_not_configured', 'Microsoft Entra sign-in requires an operator-maintained object-id to local-account identityMap.', 409)
     this.prune()
@@ -158,7 +166,7 @@ export class GenericProviderOAuth {
 
   async completeSignIn(providerId, req, url) {
     if (providerId !== 'microsoft-entra') reject('oauth_sso_provider_unsupported', 'Federated sign-in is not enabled for this provider.', 404)
-    const client = this.client(providerId)
+    const client = this.#ssoClient(providerId)
     const identityMap = this.signInIdentityMaps[providerId]
     if (!identityMap || !Object.keys(identityMap).length) reject('entra_sso_not_configured', 'Microsoft Entra sign-in is not configured.', 409)
     const callbackPath = '/api/auth/microsoft-entra/callback'
