@@ -126,6 +126,37 @@ test('Cloudflare Access all-app revocation is owner-driven, explicit and confirm
   assert.deepEqual(f.sessionRevocations, [account.id])
 })
 
+
+test('Cloudflare Access refreshes JWKS once when a newly rotated key id is not cached', async () => {
+  const rotatedJwk = { ...jwk, kid: 'cloudflare-rotated-key' }
+  const requests = []
+  const app = {
+    gateway: {
+      async request(_config, path) {
+        requests.push(path)
+        return { keys: [requests.length === 1 ? jwk : rotatedJwk] }
+      },
+    },
+  }
+  const auth = new CloudflareAccessAuth(app, { teamDomain: TEAM, audience: AUD, now: () => NOW })
+  const identity = await auth.verifyRequest({
+    headers: { 'cf-access-jwt-assertion': signAssertion({}, { kid: 'cloudflare-rotated-key' }) },
+  })
+  assert.equal(identity.subject, 'cf-user-subject')
+  assert.deepEqual(requests, ['/cdn-cgi/access/certs', '/cdn-cgi/access/certs'])
+})
+
+test('Cloudflare Access does not treat a false vendor result as a successful revocation', async () => {
+  const f = fixture({
+    accountId: 'a'.repeat(32),
+    apiToken: 'cloudflare-api-token-fixture-0123456789',
+    response: { success: true, result: false },
+  })
+  await assert.rejects(f.auth.revokeAllUserSessions(account.email, { confirmAllSessions: true }), { code: 'cloudflare_access_revocation_failed' })
+  assert.deepEqual(f.sessionRevocations, [])
+  assert.equal(f.ledger.length, 0)
+})
+
 test('Cloudflare Access revocation preserves local status when Cloudflare does not confirm success', async () => {
   const f = fixture({
     accountId: 'a'.repeat(32),
