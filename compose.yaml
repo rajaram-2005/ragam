@@ -33,6 +33,7 @@ services:
       AETHERIS_ONLINE_TIMEOUT_MS: ${AETHERIS_ONLINE_TIMEOUT_MS:-120000}
     volumes:
       - ragam-data:/var/lib/ragam
+      - ${AETHERIS_AWS_CONFIG_DIR:-./.aws}:/home/node/.aws:rw
     expose:
       - "8790"
     read_only: true
