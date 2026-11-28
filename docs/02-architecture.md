@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 44,238 source lines, 28,803 test lines
+### `services/core` — 44,508 source lines, 28,977 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -81,6 +81,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/accounts.mjs` | 468 | Local Core accounts, scrypt password hashes, lockouts, throttling, owner bootstrap and host-delivered reset codes |
 | `hosted/byok.mjs` | 386 | Stateless Vercel BYOK API: Supabase Auth sessions, per-user AES-GCM provider secrets, strict origin/endpoint checks, explicit request/Search consent, and provider isolation |
 | `online/provider-authorization.mjs` | 94 | Server-held OpenRouter PKCE key authorization: exact callback, one-use expiring state, browser binding, live owner-session revalidation and revision guards |
+| `online/oauth2.mjs` | 270 | Shared OAuth 2.0 code/PKCE request construction, form-encoded token lifecycle requests, pinned OIDC discovery validation and cryptographic ID-token verification primitives |
 | `online/provider-verification.mjs` | 47 | Finite credential/endpoint/discovery/inference stage reports, normalized failures and sanitized usage snapshots |
 | `providers/auth-manifest.mjs` | 88 | Authentication extension derived from catalogue/wire metadata, classified setup instructions and the specifically qualified browser contract |
 | `providers/endpoint-instructions.mjs` | 45 | Central API endpoint presentation hints migrated from advanced Provider Settings; not a provider catalogue |
@@ -93,7 +94,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/industry-operations.mjs` | 40 | Supplies opt-in advisory guidance for text Chat and bounded safety-first additions to manufacturing image/video prompts |
 | `online/http.mjs` | 33 | Bounded streamed JSON requests and no-store responses |
 | `online/klyvaron.mjs` | 25 | Read-only Klyvaron tier labels and architecture note; external provider/model selection is deliberately not tier-bound |
-| `online/store.mjs` | 449 | Multi-connection encrypted local store (schema 3): one sealed credential per connection, an active id, a store-wide revision, selected-model persistence, and migration that discards retired Klyvaron model state |
+| `online/store.mjs` | 449 | Multi-connection encrypted local store (schema 4): one sealed credential per connection, an active id, a store-wide revision, selected-model persistence, and migration that discards retired Klyvaron model state |
 | `online/remote-servers.mjs` | 299 | Owner-managed MCP Streamable HTTP and Ragam plugin endpoints, encrypted credentials, schema-checked discovery, per-call consent, bounded transport and persisted enable state |
 | `app.mjs` | 1,835 | Composition root, the HTTP route table, error→status mapping, chat/image/video/skill entry points, readiness |
 | `godcore/lifecycle.mjs` | 738 | The eight-phase lifecycle, budgets, retries, checkpoints, pause/resume/cancel/approve, verification |
