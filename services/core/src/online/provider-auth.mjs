@@ -130,7 +130,7 @@ export class OAuthTransactionRegistry {
     while (this.pending.size >= this.maxPending) this.pending.delete(this.pending.keys().next().value)
   }
 
-  begin({ providerId, accountId, accountLabel = null, sessionId, metadata, clientId, clientSecret = null, redirectUri, scopes, audience }) {
+  begin({ providerId, accountId, accountLabel = null, connectionId = null, baseUrl, sessionId, metadata, clientId, clientSecret = null, redirectUri, scopes, audience }) {
     if (typeof providerId !== 'string' || !PROVIDER_ID.test(providerId)) throw failure('invalid_provider', 'Invalid provider id.', 400)
     if (typeof accountId !== 'string' || !ACCOUNT_ID.test(accountId)) throw failure('invalid_provider_account', 'Invalid provider account id.', 400)
     if (typeof sessionId !== 'string' || sessionId.length < 16 || sessionId.length > 512) throw failure('oauth_session_required', 'A signed-in session is required for OAuth.', 401)
@@ -144,6 +144,12 @@ export class OAuthTransactionRegistry {
     if (typeof audience !== 'string' || audience.length < 1 || audience.length > 512) throw failure('invalid_oauth_audience', 'An explicit resource audience is required.', 400)
     const requestedScopes = scopesFor(scopes)
     if (!requestedScopes.includes('openid')) requestedScopes.push('openid')
+    const targetConnectionId = connectionId ?? providerId
+    if (typeof targetConnectionId !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(targetConnectionId)
+      || (targetConnectionId !== providerId && !targetConnectionId.startsWith(providerId + '-'))) {
+      throw failure('invalid_provider_account', 'Connection id must be the provider id or a provider-prefixed account id.', 400)
+    }
+    const resourceBase = httpsUrl(baseUrl, 'provider API base URL').toString().replace(/\/+$/, '')
     this.#prune()
     const state = randomSecret()
     const nonce = randomSecret()
@@ -161,6 +167,7 @@ export class OAuthTransactionRegistry {
     const expiresAt = this.now() + this.ttlMs
     this.pending.set(sha256(state), {
       providerId, accountId, accountLabel: typeof accountLabel === 'string' ? accountLabel.trim().slice(0, 100) : null,
+      connectionId: targetConnectionId, baseUrl: resourceBase,
       sessionHash: sha256(sessionId), clientId, clientSecret,
       redirectUri: redirect.toString(), issuer: metadata.issuer, tokenEndpoint: metadata.token_endpoint,
       jwksUri: metadata.jwks_uri, revocationEndpoint: metadata.revocation_endpoint ?? null,
