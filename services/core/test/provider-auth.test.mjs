@@ -65,7 +65,7 @@ test('OIDC discovery enforces issuer and endpoint allow-lists, HTTPS and public 
   )
 })
 
-test('OAuth authorization starts with state, nonce and S256 PKCE, binds session and is single use', () => {
+test('OAuth authorization starts with state, nonce and S256 PKCE, binds browser and is single use', () => {
   let now = 1_800_000_000_000
   const registry = new OAuthTransactionRegistry({ now: () => now })
   const started = registry.begin({
@@ -83,6 +83,8 @@ test('OAuth authorization starts with state, nonce and S256 PKCE, binds session 
   assert.equal(auth.searchParams.get('code_challenge_method'), 'S256')
   assert.ok(auth.searchParams.get('state'))
   assert.ok(auth.searchParams.get('nonce'))
+  assert.ok(started.browserBinding)
+  assert.notEqual(started.browserBinding, started.state)
   const transaction = registry.consume({ state: started.state, browserBinding: started.browserBinding })
   assert.equal(transaction.accountId, 'personal')
   assert.equal(transaction.audience, 'https://api.openai.com')
