@@ -1581,7 +1581,7 @@ function webContainerHardeningErrors(sourceRoot) {
   const dockerfile = readFileSync(join(sourceRoot, 'Dockerfile.web'), 'utf8')
   const config = readFileSync(join(sourceRoot, 'deploy/Web.nginx.conf'), 'utf8')
   const errors = []
-  if (!dockerfile.includes('FROM node:22.23.5-trixie-slim AS build')) errors.push('Web build stage must retain the pinned Node 22.23.5 Trixie build runtime')
+  if (!dockerfile.includes('FROM node:22.23.5-alpine3.24 AS build')) errors.push('Web build stage must retain the pinned Node 22.23.5 Alpine 3.24 build runtime')
   if (!dockerfile.includes('FROM nginx:1.31.10-alpine')) errors.push('Web runtime must retain the pinned official Nginx 1.31.10 Alpine image')
   if (!/^[ \t]*USER[ \t]+101:101[ \t]*$/m.test(dockerfile)) errors.push('Web image must run as non-root UID/GID 101:101')
   if (!config.includes('pid /tmp/nginx.pid;') || !config.includes('listen 8080;')
@@ -1609,7 +1609,7 @@ function webContainerHardeningErrors(sourceRoot) {
 function coreContainerHardeningErrors(sourceRoot) {
   const dockerfile = readFileSync(join(sourceRoot, 'Dockerfile.core'), 'utf8')
   const errors = []
-  if (!dockerfile.includes('FROM node:22.23.5-trixie-slim')) errors.push('Core image must retain the pinned Node 22.23.5 Trixie runtime')
+  if (!dockerfile.includes('FROM node:22.23.5-alpine3.24')) errors.push('Core image must retain the pinned Node 22.23.5 Alpine 3.24 runtime')
   if (!dockerfile.includes('rm -f /usr/local/bin/npm /usr/local/bin/npx')
     || !dockerfile.includes('rm -rf /usr/local/lib/node_modules/npm')) {
     errors.push('Core runtime must remove the unused bundled npm dependency tree')
@@ -1904,7 +1904,7 @@ async function runDAST({ context, reportsDir, runDir, project, imageTag, sourceR
     const readyDeadline = Date.now() + 180_000
     let ready = false
     while (Date.now() < readyDeadline) {
-      const health = run(docker.binary, [...composeArgs, 'exec', '--no-TTY', 'web', 'wget', '-q', '--spider', 'http://127.0.0.1:8080/healthz'], { env, timeout: 15_000, maxBuffer: 1024 * 1024 })
+      const health = run(docker.binary, [...composeArgs, 'exec', '--no-TTY', 'web', 'nc', '-z', '-w', '2', '127.0.0.1', '8080'], { env, timeout: 15_000, maxBuffer: 1024 * 1024 })
       if (health.exitCode === 0) { ready = true; break }
       await new Promise((resolveDelay) => setTimeout(resolveDelay, 3000))
     }
@@ -2524,11 +2524,12 @@ function unavailableRecord(key, error) {
   const startedAt = now()
   const record = createScannerRecord({ name: key })
   const code = typeof error?.code === 'string' && /^[A-Z0-9_]{1,40}$/.test(error.code) ? ` (${error.code})` : ''
+  const errorClass = typeof error?.name === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(error.name) ? ` [${error.name}]` : ''
   return finishRecord(record, {
     status: 'FAILED',
     startedAt,
     exitCode: 1,
-    reason: `The ${key} runner encountered an internal failure${code}; raw exception details were withheld.`,
+    reason: `The ${key} runner encountered an internal failure${code}${errorClass}; raw exception details were withheld.`,
   })
 }
 
