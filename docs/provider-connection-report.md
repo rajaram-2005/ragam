@@ -122,14 +122,14 @@ Deterministic vault tests passed for replacement, deletion, restart reconstructi
 
 ## Pending / blocked requirements
 
-1. Generic standard OAuth authorization-code/OIDC validation and refresh-token rotation; Hugging Face delegated inference qualification; provider-specific enrollment/client configurations beyond OpenRouter. No unqualified endpoint or OAuth scope has been invented.
-2. ADC/workload identity, IAM Identity Center browser/role acquisition and Entra identity workflows; current structured/API-key paths remain available.
-3. Multiple identities/accounts for the same catalogue ID and explicit scope/account-aware shared credentials across modalities. No automatic sharing implemented.
+1. Live OAuth/OIDC qualification against each operator-configured vendor client; vendor credentials and tenant-owned redirect registration are not supplied by repository fixtures. Hugging Face delegated inference qualification remains pending.
+2. Automated AWS IAM Identity Center browser/role acquisition and workload-role provisioning; Bedrock continues to use operator-obtained short-lived structured credentials. The stock Compose image does not ship Google Cloud or Azure CLI binaries.
+3. Explicit scope-to-inference-permission mapping across identity grants and provider API accounts remains provider-specific and is not inferred. Per-provider credential accounts are isolated; no automatic cross-account or cross-modality sharing is implemented.
 4. Independent non-inference authentication probes/account-entitlement discovery for most vendors. Curated adapter lists remain explicitly non-authenticating; public model lists are not account entitlement proof.
 5. Vendor-side revocation automation where independently qualified. Current disconnect deletes locally and instructs manual remote revocation.
 6. Fresh official-document review/dedicated developer-console links for every provider. Existing official adapter references are retained; URL validation is structural, not a live reachability audit.
 7. Connection Center promotion of independently validated media inference jobs; media evidence remains in the existing job system.
-8. Browser interaction/accessibility certification, real runtime/vendor acceptance and container deployment/restore execution on a Docker-capable host.
+8. Browser end-to-end interaction/accessibility certification, real runtime/vendor acceptance and container deployment/restore execution on a Docker-capable host.
 9. Full external scanner qualification. No scanner/tool absence is a passing security gate.
 10. Existing Python lock pins PyAV 18.1.0; package installation warned that this release was yanked for an audio-decoding memory-corruption issue and recommends 18.1.1. This pre-existing dependency was not silently changed as part of provider work and needs a separate compatibility/security update.
 
@@ -140,6 +140,7 @@ See [setup and API documentation](provider-connection-center.md), [repository au
 ### Created
 
 - `apps/web/src/components/ProviderConnectionCenter.jsx`
+- `apps/web/src/components/ProviderIdentityConnections.jsx`
 - `apps/web/src/provider-connections.js`
 - `apps/web/test/provider-connections.test.mjs`
 - `docs/provider-connection-audit.md`
@@ -161,6 +162,7 @@ See [setup and API documentation](provider-connection-center.md), [repository au
 - `apps/web/src/App.jsx`
 - `apps/web/src/api.js`
 - `apps/web/src/components/ProviderSettings.jsx`
+- `apps/web/src/components/ProviderConnectionCenter.jsx`
 - `apps/web/src/styles.css`
 - `apps/web/test/render.test.mjs`
 - `apps/web/test/structure.test.mjs`
@@ -171,6 +173,7 @@ See [setup and API documentation](provider-connection-center.md), [repository au
 - `docs/22-self-hosted-deployment.md`
 - `docs/27-provider-framework.md`
 - `services/core/src/online/app.mjs`
+- `services/core/src/online/generic-provider-oauth.mjs`
 - `services/core/src/online/gateway.mjs`
 - `services/core/src/online/store.mjs`
 - `services/core/src/providers/wires/bedrock.mjs`
