@@ -13,7 +13,7 @@ something does not work, it says so and says why.
 
 | Suite | Command | Result |
 |---|---|---|
-| `services/core` | `node --test test/*.test.mjs test/klyvaron-release/*.test.mjs` | **1154 tests** (82 files; previous full suite passed in CI at [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) with Python prerequisites; that CI result does not establish a Klyvaron model release; Baidu Qianfan has deterministic fixture coverage) |
+| `services/core` | `node --test test/*.test.mjs test/klyvaron-release/*.test.mjs` | **1154 tests** (86 files; previous full suite passed in CI at [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) with Python prerequisites; that CI result does not establish a Klyvaron model release; Baidu Qianfan has deterministic fixture coverage) |
 | `services/fabric` | `npm run test:fabric` | **832 tests** (42 files; 832/832 passed on the current Arena branch in an isolated venv with the locked Python dependencies) |
 | `apps/web` | `npm run test:web` | **148 tests** (11 files; see the Provider Connection Center report for the current execution) |
 | `apps/web` build | `npm run build --prefix apps/web` | production bundle built successfully locally |
