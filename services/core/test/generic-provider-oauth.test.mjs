@@ -228,7 +228,7 @@ test('generic revocation requires the exact provider-qualified revocation mode',
       }),
     },
     publicOrigin: 'https://ragam.example.test',
-  }), /revocation mode does not match its qualified adapter contract/)
+  }), /qualified provider-specific revocation contract/)
   assert.equal(providerOAuthProfile('slack').probeMethod, 'POST')
   assert.deepEqual(providerOAuthProfile('discord').probeScopes, ['identify'])
 })
