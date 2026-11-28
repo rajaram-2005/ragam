@@ -108,4 +108,15 @@ The stock Core container image does **not** install `gcloud` or `az`. To use Goo
 
 Compose forwards the operator-owned `AETHERIS_OAUTH_PROVIDERS`, GitHub App, Cloudflare Access, trusted web origins and cloud-identity feature flags to Core. Put values in a protected `.env`/secret injection mechanism; do not commit real client secrets, private keys or tokens. The default localhost-only deployment posture remains unchanged.
 
-Amazon Bedrock continues to accept short-lived IAM role / IAM Identity Center session credentials as structured AWS credential material. This release does not claim to complete AWS IAM Identity Center browser login or role acquisition inside Ragam. The operator obtains short-lived credentials using the AWS-supported flow and supplies them as the existing structured credential. No new AWS OAuth contract or reusable user password flow has been invented.
+Amazon Bedrock keeps its existing structured temporary-IAM-credential mode and now also supports a Core-host AWS IAM Identity Center CLI profile. The owner selects a named `aws_iam_identity_center` profile and region in the Bedrock form; Core checks that the profile has a modern `sso_session` or legacy `sso_start_url`, then uses `aws configure export-credentials --profile <name> --format process` for short-lived credentials. Core invokes a fixed argument vector without a shell, strips inherited AWS environment credentials, rejects static keys and expired sessions, and passes the returned credentials in memory to the existing Bedrock SigV4 adapter. The AWS CLI owns its own SSO refresh cache; when the IAM Identity Center refresh token expires, the operator must sign in again with `aws sso login --profile <name>`. No long-lived user keys, passwords or SSO bearer tokens are saved in Ragam's vault or returned to the browser.
+
+#### AWS IAM Identity Center for Amazon Bedrock
+
+The stock Core container is intentionally minimal and does not include AWS CLI v2. To enable this option:
+
+1. Install AWS CLI v2 in a controlled custom Core image and set `AETHERIS_AWS_CLI_BIN` to its executable path.
+2. Configure the SSO profile in the mounted host `.aws` directory with `aws configure sso`, then authenticate it with `aws sso login --profile <profile>`.
+3. Set `AETHERIS_AWS_IAM_IDENTITY_CENTER_ENABLED=true`, set `AETHERIS_AWS_CONFIG_DIR` to the protected host directory when it is not `./.aws`, and restart the Compose stack. Compose mounts this directory read-write at `/home/node/.aws` so the AWS CLI can refresh its own cache.
+4. In the Bedrock provider form, select **AWS IAM Identity Center CLI profile**, enter the configured profile name and Bedrock region, then save and test.
+
+The SSO directory contains AWS CLI session metadata and cached tokens. Restrict the directory and host-backup access to the deployment operator; the Core adapter never copies the cache into the Ragam encrypted provider vault. The AWS CLI profile is a credential source, not a browser OAuth client. A successful profile probe is not inference proof; Bedrock model discovery uses the existing SigV4 adapter and the separate inference test remains explicitly billable/consent-gated.
