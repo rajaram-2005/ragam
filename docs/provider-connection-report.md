@@ -5,8 +5,8 @@
 - Repository: `rajaram-2005/ragam`
 - Branch: `feature/provider-connection-center-integration` (based on current `main` at branch creation)
 - Current provider catalogue: 46; adapter-backed: 45; Diffusers pending: 1. These counts derive from the existing registry.
-- Existing wire adapters and primary authentication classifications are preserved. Vertex has an additional operator-enabled Google ADC mode; Azure OpenAI has an additional operator-enabled Entra Azure CLI mode.
-- Center integration now includes generic OAuth/OIDC identity grants, Google ADC / Entra CLI source controls, GitHub App status/probe/revocation, multi-account account selection and lifecycle, and account-specific verification. Identity grants remain separate from inference credentials.
+- Existing wire adapters and primary authentication classifications are preserved. Vertex has an operator-enabled Google ADC mode, Azure OpenAI has an Entra Azure CLI mode, and Amazon Bedrock has an AWS IAM Identity Center SSO-profile mode.
+- Center integration now includes generic OAuth/OIDC identity grants, Google ADC / Entra CLI / AWS IAM Identity Center source controls, GitHub App status/probe/revocation, multi-account account selection and lifecycle, and account-specific verification. Identity grants remain separate from inference credentials.
 - OpenRouter PKCE is a provider-specific flow that produces an API key, not an OIDC identity token. Generic OAuth callbacks now return a separate identity-grant fragment.
 - AES-256-GCM encrypted credential storage, multi-provider support, per-provider adapters, and the model-independent Klyvaron Lite/Pro/Max processing profiles remain unchanged.
 - **Vendor live-authentication verified: 0. Vendor live-inference verified: 0.** No provider API keys, OAuth client secrets, cloud CLI identities, paid test authorization or vendor credentials were supplied.
@@ -17,11 +17,11 @@
 Implemented on this branch:
 1. Integrated the pre-existing generic OAuth/OIDC identity grant panel into Provider Connection Center, including account listing, identity probes, refresh, supported revocation and explicit Entra all-session revocation.
 2. Distinguished generic OAuth identity callback success from OpenRouter PKCE API-key success so the Center no longer describes either result as the other.
-3. Exposed Google ADC and Entra Azure CLI capability flags, source-check controls, and matching Vertex / Azure OpenAI credential-mode forms. Token material remains server-side; source checks alone are labelled `credential_source_only`.
+3. Exposed Google ADC, Entra Azure CLI and AWS IAM Identity Center capability flags, source-check controls, and matching Vertex / Azure OpenAI / Bedrock credential-mode forms. AWS uses a named SSO profile and the existing SigV4 Bedrock wire. Temporary keys remain server-side; source checks are labelled `credential_source_only`.
 4. Exposed same-provider multi-account selection, create, per-account test, modality activation and per-account deletion using the existing opaque account IDs and encrypted vault. Existing sibling credentials are not replaced by creating an additional account.
 5. Made provider catalogue status include an alternate saved account when no base/default provider record exists.
 6. Passed operator-owned OAuth, GitHub App, Cloudflare Access, trusted web-origin and cloud identity configuration through the existing Core Compose service.
-7. Added regression fixtures for cloud identity manifest metadata, default/opt-in cloud identity exposure, distinct OAuth callback fragments, owner-only identity panel rendering, Vertex ADC UI rendering and same-provider account rendering.
+7. Added regression fixtures for Google ADC, Entra CLI and AWS IAM Identity Center, short-lived AWS credential validation, SigV4 authentication and Bedrock discovery, distinct OAuth callback fragments, owner-only identity panel rendering and same-provider account rendering.
 
 Existing provider adapters and the authoritative catalogue were not replaced. Diffusers remains pending. Klyvaron continues to report model-independent Lite/Pro/Max processing profiles, with no tier-specific weights or training dependency.
 
