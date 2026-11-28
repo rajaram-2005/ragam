@@ -227,7 +227,8 @@ export function validateOAuthTokenResponse(value, { scopeResponseSeparator = ' '
     }
   }
   if (![' ', ','].includes(scopeResponseSeparator)) invalid('oauth_invalid_configuration', 'OAuth response scope separator must be space or comma.')
-  const scope = typeof value.scope === 'string' ? normalizeOAuthScopes(value.scope.split(scopeResponseSeparator).filter(Boolean)) : null
+  const scope = typeof value.scope === 'string'
+    ? normalizeOAuthScopes(value.scope.split(scopeResponseSeparator).map((part) => part.trim()).filter(Boolean)) : null
   return Object.freeze({
     accessToken: value.access_token,
     tokenType: 'Bearer',
