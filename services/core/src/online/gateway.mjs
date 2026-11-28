@@ -226,7 +226,7 @@ export class OnlineGateway {
       })
       req.on('error', (error) => done(error.code === 'endpoint_blocked' ? error : failure('provider_unreachable', `Cannot reach ${label}. Check the endpoint, TLS, DNS and server network access.`, 502)))
       // This timer remains active through DNS, headers AND the entire body/stream.
-      timer = setTimeout(() => done(failure('provider_timeout', `${label} request exceeded its total deadline.`, 504)), this.timeoutMs)
+      timer = setTimeout(() => done(failure('provider_timeout', `${label} request exceeded its total deadline.`, 504)), Math.min(this.timeoutMs, Number.isSafeInteger(config.timeoutMs) && config.timeoutMs >= 1000 ? config.timeoutMs : this.timeoutMs))
       signal?.addEventListener('abort', abort, { once: true })
       req.end(payload)
     })

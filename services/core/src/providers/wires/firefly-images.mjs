@@ -22,6 +22,7 @@
 // file, a log, an API response or the audit ledger; it exists in memory only and is refreshed
 // 60 seconds before Adobe says it expires.
 
+import { createHash } from 'node:crypto'
 import { failure } from '../../online/failure.mjs'
 import {
   assertPrompt, downloadMedia, firstUrl,
@@ -38,6 +39,16 @@ export const TOKEN_ORIGIN = 'https://ims-na1.adobelogin.com'
 export const SCOPES = 'openid,AdobeID,session,additional_info,read_organizations,firefly_api,ff_apis'
 
 const tokens = new Map()
+const exchanges = new Map()
+let generation = 0
+const tokenKey = (parsed) => createHash('sha256').update(JSON.stringify(parsed)).digest('hex')
+export function forgetCredentials() { generation++; tokens.clear(); exchanges.clear() }
+export async function verifyAuthentication(transport, config) {
+  const parsed = readCredential(config.apiKey)
+  await accessToken(transport, config, parsed)
+  const cached = tokens.get(tokenKey(parsed))
+  return { expiresAt: cached ? new Date(cached.expiresAt).toISOString() : null }
+}
 
 /** Validate and compact the two-part credential. Never returns a sealed value. */
 export function readCredential(value) {
@@ -57,8 +68,18 @@ export async function models() {
 }
 
 async function accessToken(transport, config, parsed) {
-  const cached = tokens.get(parsed.clientId)
+  const key = tokenKey(parsed)
+  const cached = tokens.get(key)
   if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token
+  if (exchanges.has(key)) return exchanges.get(key)
+  if (exchanges.size >= 32) throw failure('provider_auth_busy', 'Too many token exchanges. Retry later.', 429)
+  const version = generation
+  const pending = exchangeToken(transport, config, parsed, key, version)
+  exchanges.set(key, pending)
+  try { return await pending } finally { if (exchanges.get(key) === pending) exchanges.delete(key) }
+}
+
+async function exchangeToken(transport, config, parsed, key, version) {
   // The token exchange is form-encoded and goes to Adobe IMS, which is not the Firefly API
   // origin. It is sent as a keyless `custom` destination so the gateway's own credential
   // logic cannot attach the client secret as a bearer token it would then have to trust.
@@ -76,12 +97,14 @@ async function accessToken(transport, config, parsed) {
     contentType: 'application/x-www-form-urlencoded',
     maxResponseBytes: 64 * 1024,
   })
-  if (typeof response?.access_token !== 'string' || !response.access_token) {
+  if (typeof response?.access_token !== 'string' || !response.access_token || response.access_token.length > 16384 || /[\x00-\x20\x7f]/.test(response.access_token)) {
     throw failure('provider_auth_failed', 'Adobe IMS returned no access token. Check the client id, secret and Firefly API entitlement.', 502)
   }
-  const ttl = Number.isFinite(response.expires_in) ? Math.max(60, response.expires_in) * 1000 : 23 * 3600_000
-  tokens.set(parsed.clientId, { token: response.access_token, expiresAt: Date.now() + ttl })
-  if (tokens.size > 32) for (const [key, entry] of tokens) if (entry.expiresAt <= Date.now()) tokens.delete(key)
+  const ttl = Number.isFinite(Number(response.expires_in)) && Number(response.expires_in) > 0 ? Math.min(86400, Number(response.expires_in)) * 1000 : 23 * 3600_000
+  if (version === generation) {
+    if (tokens.size >= 32) tokens.delete(tokens.keys().next().value)
+    tokens.set(key, { token: response.access_token, expiresAt: Date.now() + ttl })
+  }
   return response.access_token
 }
 

@@ -1,0 +1,66 @@
+{
+  "schema": "aetheris-provider-connection-evidence/1",
+  "recordedAt": "2026-11-28T12:41:14.495Z",
+  "branch": "arena/fdbc3a7c-ragam",
+  "baseCommit": "fc6bb764a3e4e064f7172d0604adbba1d0fc1a6c",
+  "workingTreeUncommitted": true,
+  "completeMasterDirective": false,
+  "core": {
+    "cases": 1116,
+    "passed": 1112,
+    "failed": 0,
+    "skipped": 4,
+    "exitCode": 0,
+    "skipReason": "pre-existing ignored legacy model artifacts absent"
+  },
+  "web": {
+    "cases": 148,
+    "passed": 148,
+    "failed": 0
+  },
+  "fabric": {
+    "cases": 832,
+    "passed": 832,
+    "failed": 0,
+    "exitCode": 0,
+    "durationSeconds": 287.45
+  },
+  "newProviderSuite": {
+    "passed": 30,
+    "includedInCore": true,
+    "realVendorRequests": 0
+  },
+  "securityRunnerTests": {
+    "passed": 21
+  },
+  "productionBuild": "passed",
+  "npmAudit": {
+    "productionVulnerabilities": 0,
+    "allVulnerabilities": 0
+  },
+  "staticSecurityWorkflow": {
+    "passed": 10,
+    "failed": 0,
+    "scope": "tracked files only"
+  },
+  "sourceSyntax": {
+    "files": 192,
+    "failed": 0,
+    "scope": "Core MJS and Web JS, including new files; JSX compiled by production build"
+  },
+  "dockerCompose": {
+    "status": "blocked",
+    "reason": "Docker/Podman absent"
+  },
+  "externalScanners": {
+    "status": "not_qualified",
+    "semgrep": "absent; downloads explicitly disabled",
+    "gitleaks": "absent; downloads explicitly disabled",
+    "trivy": "absent; downloads explicitly disabled",
+    "zap": "blocked by absent Docker/Podman",
+    "sourceIntegrity": "not qualified: dirty uncommitted worktree"
+  },
+  "liveAuthenticationProviders": 0,
+  "liveInferenceProviders": 0,
+  "knownDependencyWarning": "Existing Fabric lock pins yanked PyAV 18.1.0; installation warns of audio-decoding memory corruption and recommends 18.1.1. Lock unchanged in this increment."
+}

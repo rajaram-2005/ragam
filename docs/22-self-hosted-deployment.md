@@ -162,3 +162,21 @@ them before execution. Preserve the prior volume until every restore check passe
 ## Updating and cutover gates
 
 Rebuild the default local stack from reviewed repository source with `docker compose up -d --build`; back up first and keep the previous known-good images/backup until health and local workspace checks pass. For LAN mode, use `scripts/Start-Lan-Ragam.ps1` and `scripts/Stop-Lan-Ragam.ps1`; do not run the tracked overlay directly to publish a port. The local Docker edition does not import hosted accounts or hosted provider settings; the opt-in hosted BYOK deployment remains a separate service and data boundary.
+
+## Provider Connection Center
+
+The self-hosted workspace now opens the searchable [Provider Connection Center](provider-connection-center.md) from Provider Settings. It reuses the same Core service, encrypted vault and `ragam-data` volume. See its guide for exact OpenRouter PKCE callback configuration, API-key/structured setup, local-runtime origin controls and vendor-side revocation. No external hosted database or identity service is required. The existing LAN overlay rewrites Host to localhost and is not qualified for browser authorization; use manual API credentials there rather than weakening Core's local-only guard.
+
+Back up `provider.json` **together with** `master.key` in the online data directory during a stopped-Core backup. Additive verification fields and independent Image/Video preferences live in the same encrypted-credential store. Access tokens for Adobe/Google are in memory only and re-exchanged after restart; OpenRouter PKCE returns an encrypted persistent API key. A restored timestamp is historical evidence, not proof that a restored credential has not expired or been revoked. Perform a user-initiated retest after restoring. Protect backups as secrets and revoke removed credentials remotely when needed.
+
+Operator verification (not executed in environments without Docker):
+
+```sh
+docker compose config --quiet
+docker compose build core web
+docker compose up -d --wait
+node scripts/self-host-smoke.mjs
+# Follow the existing cold-volume backup/restore smoke procedure before release.
+```
+
+The new deterministic vault tests exercise credential replacement/deletion, private file permissions, process reconstruction and copied-directory backup restoration without any real provider key. These do not replace the container health/persistence smoke.

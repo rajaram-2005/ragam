@@ -30,6 +30,8 @@ Aetheris Omni is an AI workspace, not a model. Run the default single-user works
 **Five product areas:** Chat · Image · Video · Plugins · MCP<br>
 **Product version:** 0.2.0 · [Release notes](docs/26-release.md) · [MIT license](LICENSE)
 
+> **Provider connections:** the self-hosted workspace includes a searchable [Provider Connection Center](docs/provider-connection-center.md). See the [implementation/evidence report](docs/provider-connection-report.md) for fixture-tested support, the qualified OpenRouter PKCE key flow and pending cloud/identity work. No live vendor connection is implied by catalogue coverage.
+
 ## How Aetheris Omni is different
 
 Aetheris Omni takes a deliberately user-controlled, provider-connected approach. These are architectural choices—not claims that every hosted AI product works the same way.
@@ -219,7 +221,7 @@ applies — and, for Fabric, **Python ≥ 3.11 + NumPy**. No GPU. No model weigh
 downloaded.
 
 ```bash
-npm test          # 2061 tests: core 1086, web 143, fabric 832
+npm test          # 2096 tests: core 1116, web 148, fabric 832
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -241,7 +243,7 @@ component, a Docker Compose build/health/persistence/restore smoke, documentatio
 checks, and suite-count verification plus tests for the separate legacy release-gate code. An earlier full CI run
 [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed all
 1,916 tests (Core 985, Web 109, Fabric 822), plus release verification and the
-loopback-only Compose persistence/restore smoke. Since then, follow-on onboarding, history, project organization and Chat parity work have expanded the test suites. The current tree has 2,061 tests (Core 1,086, Web 143, Fabric 832). The full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed locally; the acceptance test remains intact. Core test files run serially in CI and an in-flight acceptance run is not cancelled by a newer commit. Legacy weights are used only by that compatibility test, never by app startup or desktop packaging. Web passed 143/143 and the production bundle built. On the current Arena branch, Fabric passed 832/832 with NumPy, JAX, PyAV and Pillow installed from the committed lock in an isolated venv. Documentation/release consistency tests passed 67/67, and the security regression passed 16/16. Signing and qualification-capture tests use synthetic fixtures and do not establish a production signature or qualification. Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](docs/release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The Compose smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished. The tracked [36 — Final engineering report](docs/36-final-engineering-report.md) records the passing `main` CI run [42352898134](https://github.com/rajaram-2005/ragam/actions/runs/42352898134) and Desktop run [42352898123](https://github.com/rajaram-2005/ragam/actions/runs/42352898123) on `36fef57`. The added Chat API paths use deterministic contract fixtures;
+loopback-only Compose persistence/restore smoke. Since then, follow-on onboarding, history, project organization and Chat parity work have expanded the test suites. Before Provider Connection Center, the tree had 2,061 tests (Core 1,086, Web 143, Fabric 832). The full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed locally; the acceptance test remains intact. Core test files run serially in CI and an in-flight acceptance run is not cancelled by a newer commit. Legacy weights are used only by that compatibility test, never by app startup or desktop packaging. Web passed 143/143 and the production bundle built. On the current Arena branch, Fabric passed 832/832 with NumPy, JAX, PyAV and Pillow installed from the committed lock in an isolated venv. Documentation/release consistency tests passed 67/67, and the security regression passed 16/16. Signing and qualification-capture tests use synthetic fixtures and do not establish a production signature or qualification. Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](docs/release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The Compose smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished. The tracked [36 — Final engineering report](docs/36-final-engineering-report.md) records the passing `main` CI run [42352898134](https://github.com/rajaram-2005/ragam/actions/runs/42352898134) and Desktop run [42352898123](https://github.com/rajaram-2005/ragam/actions/runs/42352898123) on `36fef57`. The added Chat API paths use deterministic contract fixtures;
 neither the tests nor CI made live vendor calls. The
 Fabric job tests the retained retriever experiment's gate in **both** directions. This is
 separate from the active model-independent Klyvaron processor and is not evidence that a
@@ -301,9 +303,9 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 43,655 | 28,334 | **zero npm packages** | 1086 |
+| `services/core` | Node 22 ESM | 44,129 | 28,731 | **zero npm packages** | 1116 |
 | `services/fabric` | Python 3.11 | 17,382 | 10,805 | NumPy only | 832 |
-| `apps/web` | React 18 + Vite | 7,631 | 2,616 | pdfjs-dist, react, react-dom | 143 |
+| `apps/web` | React 18 + Vite | 7,821 | 2,690 | pdfjs-dist, react, react-dom | 148 |
 
 The core service has **no npm dependencies at all** — that is why the root
 `package.json` is a script runner rather than an npm workspace: hoisting the web

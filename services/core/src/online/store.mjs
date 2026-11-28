@@ -2,6 +2,7 @@ import { mkdirSync, existsSync, readFileSync, writeFileSync, renameSync, chmodSy
 import { join } from 'node:path'
 import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto'
 import { failure, runtimeFor } from './gateway.mjs'
+import { normaliseConnectionCheck, normaliseProviderUsage } from './provider-verification.mjs'
 import { wireFor } from '../providers/wires/index.mjs'
 
 // Server-owned store of provider connections. Several connections, one active at a time.
@@ -53,8 +54,15 @@ export function migrateState(raw) {
       if (id !== 'litellm' && CONNECTION_ID.test(id)) connections[id] = normaliseRecord(id, record)
     }
     const active = typeof raw.active === 'string' && Object.hasOwn(connections, raw.active)
-      ? raw.active : (Object.keys(connections)[0] ?? null)
-    return { schema: STORE_SCHEMA, revision: Number.isInteger(raw.revision) ? raw.revision : 0, active, connections }
+      ? raw.active : raw.active === null ? null : (Object.keys(connections)[0] ?? null)
+    const activeByModality = {}
+    for (const modality of ['image', 'video']) {
+      const id = raw.activeByModality?.[modality]
+      if (typeof id === 'string' && Object.hasOwn(connections, id)) {
+        try { if (wireFor(runtimeFor(id).wire).modality === modality) activeByModality[modality] = id } catch {}
+      }
+    }
+    return { schema: STORE_SCHEMA, revision: Number.isInteger(raw.revision) ? raw.revision : 0, active, ...(Object.keys(activeByModality).length ? { activeByModality } : {}), connections }
   }
   // Schema 1: one connection, whose id was its `kind`.
   const legacyKind = typeof raw.kind === 'string' && CONNECTION_ID.test(raw.kind) ? raw.kind : null
@@ -78,6 +86,10 @@ function normaliseRecord(id, record = {}) {
     selectedModel: typeof record.selectedModel === 'string' ? record.selectedModel : '',
     verified: record.verified && typeof record.verified === 'object' ? { ...record.verified } : {},
     checkedAt: typeof record.checkedAt === 'string' ? record.checkedAt : null,
+    connectionCheck: normaliseConnectionCheck(record.connectionCheck),
+    providerUsage: normaliseProviderUsage(record.providerUsage),
+    timeoutMs: validTimeout(record.timeoutMs),
+    credentialExpiresAt: validExpiry(record.credentialExpiresAt),
   }
 }
 
@@ -87,6 +99,7 @@ export class OnlineStore {
     this.file = join(dir, 'provider.json')
     const master = join(dir, 'master.key')
     if (!existsSync(master)) writeFileSync(master, randomBytes(32), { mode: 0o600, flag: 'wx' })
+    chmodSync(master, 0o600)
     this.key = readFileSync(master)
     if (this.key.length !== 32) throw Error('Invalid provider encryption key')
     const raw = existsSync(this.file) ? JSON.parse(readFileSync(this.file, 'utf8')) : null
@@ -159,14 +172,15 @@ export class OnlineStore {
     const runtime = runtimeFor(id)
     const record = this.#record(id)
     if (!record) throw failure('provider_not_configured', `No saved connection for ${runtime.label}. Add it in Provider Settings.`, 503)
+    if (record.credentialExpiresAt && Date.parse(record.credentialExpiresAt) <= Date.now()) throw failure('credential_expired', 'This connection credential expired. Replace it with a renewed credential.', 409)
     if (!record.baseUrl || (runtime.keyRequired && !record.key)) {
       throw failure('provider_not_configured', `Add your ${runtime.label} connection in Provider Settings.`, 503)
     }
-    return { id, kind: id, label: runtime.label, wire: runtime.wire, baseUrl: record.baseUrl, options: { ...record.options }, apiKey: record.key ? this.#open(record.key) : null }
+    return { id, kind: id, label: runtime.label, wire: runtime.wire, baseUrl: record.baseUrl, options: { ...record.options }, apiKey: record.key ? this.#open(record.key) : null, timeoutMs: record.timeoutMs ?? 120_000 }
   }
 
   /** Save (create or update) one connection and make it active. */
-  saveConnection(id, patch) {
+  saveConnection(id, patch, { activate = true } = {}) {
     if (!CONNECTION_ID.test(id)) throw failure('invalid_runtime', 'Connection ids are lower-case words separated by single hyphens.', 400)
     // Refuses an id the catalogue knows to be unimplemented, before anything is stored.
     runtimeFor(id)
@@ -174,11 +188,20 @@ export class OnlineStore {
     const safePatch = { ...patch }
     if (Object.hasOwn(safePatch, 'modelDetails')) safePatch.modelDetails = normaliseModelDetails(safePatch.modelDetails)
     if (Object.hasOwn(safePatch, 'options')) safePatch.options = normaliseOptions(safePatch.options)
+    if (Object.hasOwn(safePatch, 'connectionCheck')) safePatch.connectionCheck = normaliseConnectionCheck(safePatch.connectionCheck)
+    if (Object.hasOwn(safePatch, 'providerUsage')) safePatch.providerUsage = normaliseProviderUsage(safePatch.providerUsage)
+    if (Object.hasOwn(safePatch, 'timeoutMs')) safePatch.timeoutMs = validTimeout(safePatch.timeoutMs)
+    if (Object.hasOwn(safePatch, 'credentialExpiresAt')) safePatch.credentialExpiresAt = validExpiry(safePatch.credentialExpiresAt)
     this.data.connections[id] = { ...existing, ...safePatch, id }
-    this.data.active = id
+    if (activate) this.data.active = id
     this.data.revision += 1
     this.#persist()
     return this.public()
+  }
+
+  updateConnection(id, patch) {
+    if (!this.#record(id)) throw failure('provider_not_found', 'No such saved connection.', 404)
+    return this.saveConnection(id, patch, { activate: false })
   }
 
   /** Update the active connection in place. Kept for the call sites written when there was one. */
@@ -187,10 +210,14 @@ export class OnlineStore {
     return this.saveConnection(this.data.active, patch)
   }
 
-  activate(id) {
+  activate(id, { modality = null } = {}) {
     if (!this.#record(id)) throw failure('provider_not_found', 'No such saved connection.', 404)
-    runtimeFor(id)
-    this.data.active = id
+    const runtime = runtimeFor(id)
+    if (modality && !['chat', 'image', 'video'].includes(modality)) throw failure('invalid_modality', 'Choose Chat, Image or Video.', 400)
+    const actual = wireFor(runtime.wire).modality ?? 'chat'
+    if (modality && actual !== modality) throw failure('invalid_modality', 'This connection does not support that modality.', 409)
+    if (modality === 'image' || modality === 'video') this.data.activeByModality = { ...(this.data.activeByModality ?? {}), [modality]: id }
+    else this.data.active = id
     this.data.revision += 1
     this.#persist()
     return this.public()
@@ -200,6 +227,7 @@ export class OnlineStore {
   removeConnection(id) {
     if (!this.#record(id)) throw failure('provider_not_found', 'No such saved connection.', 404)
     delete this.data.connections[id]
+    for (const modality of ['image', 'video']) if (this.data.activeByModality?.[modality] === id) delete this.data.activeByModality[modality]
     if (this.data.active === id) this.data.active = Object.keys(this.data.connections)[0] ?? null
     this.data.revision += 1
     this.#persist()
@@ -252,6 +280,10 @@ export class OnlineStore {
         options: record.options,
         selectedModel: record.selectedModel,
         checkedAt: record.checkedAt,
+        connectionCheck: normaliseConnectionCheck(record.connectionCheck),
+        providerUsage: normaliseProviderUsage(record.providerUsage),
+        timeoutMs: record.timeoutMs ?? 120_000,
+        credentialExpiresAt: record.credentialExpiresAt ?? null,
         verified: record.verified,
         ...(media ?? {}),
         ...(unsupported ? { unsupported } : {}),
@@ -262,9 +294,11 @@ export class OnlineStore {
     // preference rule that can drift. A configured connection is required; an unconfigured
     // OpenAI Images record must not shadow a configured Gemini Images one.
     const usable = records.filter((record) => record.configured)
-    const preferredImage = usable.find((record) => record.wire === 'openai_images' && record.modality === 'image')
+    const preferredImage = usable.find((record) => record.id === this.data.activeByModality?.image && record.modality === 'image')
+      ?? usable.find((record) => record.wire === 'openai_images' && record.modality === 'image')
       ?? usable.find((record) => record.modality === 'image') ?? null
-    const preferredVideo = usable.find((record) => record.wire === 'gemini_veo' && record.modality === 'video')
+    const preferredVideo = usable.find((record) => record.id === this.data.activeByModality?.video && record.modality === 'video')
+      ?? usable.find((record) => record.wire === 'gemini_veo' && record.modality === 'video')
       ?? usable.find((record) => record.modality === 'video') ?? null
     const active = this.data.active
     const record = this.#record(active)
@@ -335,3 +369,6 @@ function normaliseModelDetails(value) {
 function emptyRecord(id = null) {
   return { id, baseUrl: '', key: null, models: [], modelDetails: [], options: {}, selectedModel: '', verified: {}, checkedAt: null }
 }
+
+function validTimeout(value) { return Number.isSafeInteger(value) && value >= 1000 && value <= 120_000 ? value : 120_000 }
+function validExpiry(value) { return typeof value === 'string' && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null }

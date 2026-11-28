@@ -40,7 +40,7 @@ export function readCredential(value) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw failure('invalid_credential', 'Bedrock needs a JSON credential: {"accessKeyId","secretAccessKey"} plus optional "sessionToken" and "region".', 400)
   }
-  const { accessKeyId, secretAccessKey, sessionToken, region } = parsed
+  const { accessKeyId, secretAccessKey, sessionToken, region, expiration } = parsed
   if (typeof accessKeyId !== 'string' || !/^[A-Z0-9]{16,64}$/.test(accessKeyId)) {
     throw failure('invalid_credential', 'accessKeyId must be an IAM access key id (16–64 upper-case letters and digits).', 400)
   }
@@ -53,7 +53,8 @@ export function readCredential(value) {
   if (region !== undefined && (typeof region !== 'string' || !/^[a-z]{2}(-[a-z]+)+-\d$/.test(region))) {
     throw failure('invalid_credential', 'region must look like us-east-1.', 400)
   }
-  return { accessKeyId, secretAccessKey, ...(sessionToken ? { sessionToken } : {}), ...(region ? { region } : {}) }
+  if (expiration !== undefined && (typeof expiration !== 'string' || !/^\d{4}-\d{2}-\d{2}T/.test(expiration) || !Number.isFinite(Date.parse(expiration)))) throw failure('invalid_credential', 'expiration must be an ISO timestamp for temporary IAM credentials.', 400)
+  return { accessKeyId, secretAccessKey, ...(expiration ? { expiration: new Date(expiration).toISOString() } : {}), ...(sessionToken ? { sessionToken } : {}), ...(region ? { region } : {}) }
 }
 
 /** The control-plane host that serves model metadata, derived from the runtime endpoint. */
@@ -67,6 +68,7 @@ const credentialOf = (config) => readCredential(config.apiKey)
 /** A signed request; the body is the exact string that is signed and sent. */
 async function signed(transport, config, { method, url, body, signal }) {
   const credentials = credentialOf(config)
+  if (credentials.expiration && Date.parse(credentials.expiration) <= Date.now()) throw failure('credential_expired', 'Temporary IAM credentials expired. Renew them through your IAM role or Identity Center.', 409)
   // A region declared in the credential must agree with the endpoint it will sign for. Signing
   // with the wrong scope produces a request AWS rejects as an auth failure, which reads like a bad
   // key; refusing here names the actual mistake. A host with no derivable region (a private

@@ -89,9 +89,11 @@ export const api = {
   // so a name this client invents is refused there rather than trusted here.
   saveProvider: (kind, body) => request('PUT', `/api/providers/${encodeURIComponent(kind)}`, body),
   testProvider: (kind) => request('POST', `/api/providers/${encodeURIComponent(kind)}/test`, {}),
+  startProviderAuthorization: () => request('POST', '/api/provider-auth/openrouter/start', {}),
+  verifyProviderInference: (kind, body) => request('POST', `/api/providers/${encodeURIComponent(kind)}/verify-inference`, body),
   providerHardware: (kind) => request('GET', `/api/providers/${encodeURIComponent(kind)}/hardware`),
   removeProvider: (kind) => request('DELETE', `/api/providers/${encodeURIComponent(kind)}`, {}),
-  activateProvider: (id) => request('PUT', '/api/providers/active', { id }),
+  activateProvider: (id, modality) => request('PUT', '/api/providers/active', { id, ...(modality ? { modality } : {}) }),
   // Klyvaron tiers are model-independent resource profiles; external providers are selected separately.
   klyvaron: () => request('GET', '/api/klyvaron'),
   klyvaronProcessor: () => request('GET', '/api/klyvaron/processor'),

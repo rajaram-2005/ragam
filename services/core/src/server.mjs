@@ -38,6 +38,7 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
   const localSingleUser = env.AETHERIS_LOCAL_SINGLE_USER === 'true'
   const config = {
     localSingleUser,
+    providerPublicOrigin: env.AETHERIS_PROVIDER_PUBLIC_ORIGIN?.trim() || null,
     dataDir: env.AETHERIS_ONLINE_DATA_DIR || resolve('.aetheris-data/online'),
     // Provider destinations are a separate allowlist from browser origins.
     trustedOrigins: (env.AETHERIS_TRUSTED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean),
