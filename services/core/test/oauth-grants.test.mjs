@@ -30,7 +30,7 @@ test('OAuth grants are encrypted, account-owned, isolated, and survive restart',
   assert.equal(created.hasRefreshToken, true)
   assert.deepEqual(created.scopes, ['email', 'openid'])
   assert.equal(JSON.stringify(created).includes(tokens.accessToken), false)
-  assert.deepEqual(grants.tokens(created.id, owner), tokens)
+  assert.deepEqual(grants.tokens(created.id, owner), { ...tokens, refreshExpiresAt: null })
   assert.throws(() => grants.tokens(created.id, 'different-account'), { code: 'oauth_grant_not_found' })
   assert.deepEqual(grants.list('google', owner), [created])
   assert.deepEqual(grants.list('google', 'different-account'), [])
@@ -55,7 +55,7 @@ test('OAuth grant refresh replaces the encrypted token pair without broadening s
   const replaced = grants.replaceTokens(created.id, owner, { accessToken: 'final-access', tokenType: 'Bearer', expiresAt: null }, ['chat:read'])
   assert.equal(replaced.hasRefreshToken, false)
   assert.deepEqual(replaced.scopes, ['chat:read'])
-  assert.deepEqual(grants.tokens(created.id, owner), { accessToken: 'final-access', tokenType: 'Bearer', refreshToken: null, expiresAt: null })
+  assert.deepEqual(grants.tokens(created.id, owner), { accessToken: 'final-access', tokenType: 'Bearer', refreshToken: null, expiresAt: null, refreshExpiresAt: null })
 })
 
 test('OAuth grants reject unsafe identifiers, issuers, labels and token bundles', (t) => {
@@ -76,7 +76,7 @@ test('OAuth grant removal is local, owner-scoped and irreversible from the store
 })
 test('OAuth token manager coalesces concurrent refreshes and persists rotated credentials', async (t) => {
   const dir = temp(t), vault = new OnlineStore(dir), grants = new OAuthGrantStore({ dir, vault })
-  const expired = { ...tokens, expiresAt: 1_700_000_000_000 }
+  const expired = { ...tokens, expiresAt: 1_700_000_000_000, refreshExpiresAt: 1_800_000_003_000 }
   const created = grants.save({ providerId: 'slack', ownerAccountId: owner, scopes: ['chat:write'], tokens: expired })
   const provider = {
     providerId: 'slack', clientId: 'slack-client', clientSecret: null, clientAuthMethod: 'none',
@@ -103,7 +103,7 @@ test('OAuth token manager coalesces concurrent refreshes and persists rotated cr
   assert.deepEqual(await Promise.all([first, second]), ['rotated-access', 'rotated-access'])
   assert.equal(exchanges, 1)
   assert.deepEqual(grants.tokens(created.id, owner), {
-    accessToken: 'rotated-access', tokenType: 'Bearer', refreshToken: 'rotated-refresh', expiresAt: 1_800_003_600_000,
+    accessToken: 'rotated-access', tokenType: 'Bearer', refreshToken: 'rotated-refresh', expiresAt: 1_800_003_600_000, refreshExpiresAt: null,
   })
 })
 
@@ -123,7 +123,7 @@ test('OAuth token manager enforces required scopes and refuses scope escalation 
   })
   await assert.rejects(manager.accessToken(created.id, owner, ['guilds']), { code: 'oauth_scope_insufficient' })
   await assert.rejects(manager.accessToken(created.id, owner, ['identify']), { code: 'oauth_scope_escalation' })
-  assert.deepEqual(grants.tokens(created.id, owner), { ...tokens, expiresAt: 1_700_000_000_000 })
+  assert.deepEqual(grants.tokens(created.id, owner), { ...tokens, expiresAt: 1_700_000_000_000, refreshExpiresAt: null })
 })
 
 test('OAuth token manager rejects expired grants without a refresh token', async (t) => {
