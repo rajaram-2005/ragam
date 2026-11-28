@@ -241,6 +241,47 @@ function decodePart(part) {
   catch { invalid('oidc_invalid_id_token', 'OIDC ID token is malformed.', 502) }
 }
 
+export function validateOIDCJwks(value) {
+  if (!value || typeof value !== 'object' || !Array.isArray(value.keys) || !value.keys.length || value.keys.length > MAX_JWKS_KEYS) {
+    invalid('oidc_invalid_jwks', 'OIDC provider returned an invalid signing-key set.', 502)
+  }
+  const kids = new Set()
+  const keys = value.keys.map((key) => {
+    if (!key || typeof key !== 'object' || Array.isArray(key) || (key.use && key.use !== 'sig')
+        || (key.key_ops && (!Array.isArray(key.key_ops) || !key.key_ops.includes('verify') || key.key_ops.some((op) => op !== 'verify')))
+        || ['d', 'p', 'q', 'dp', 'dq', 'qi', 'k', 'oth'].some((name) => Object.hasOwn(key, name))) {
+      invalid('oidc_invalid_jwks', 'OIDC signing keys must be public verification keys only.', 502)
+    }
+    if (key.kid !== undefined) {
+      if (typeof key.kid !== 'string' || !key.kid || key.kid.length > 256 || kids.has(key.kid)) invalid('oidc_invalid_jwks', 'OIDC signing key identifiers are invalid or duplicated.', 502)
+      kids.add(key.kid)
+    }
+    if (key.alg !== undefined && !SIGNING_ALGORITHMS.has(key.alg)) invalid('oidc_unsupported_algorithm', 'OIDC signing key advertises an unsupported algorithm.', 502)
+    const supported = (key.kty === 'RSA' && typeof key.n === 'string' && Buffer.from(key.n, 'base64url').length >= 256 && typeof key.e === 'string')
+      || (key.kty === 'EC' && key.crv === 'P-256' && typeof key.x === 'string' && typeof key.y === 'string' && Buffer.from(key.x, 'base64url').length === 32 && Buffer.from(key.y, 'base64url').length === 32)
+      || (key.kty === 'OKP' && key.crv === 'Ed25519' && typeof key.x === 'string' && Buffer.from(key.x, 'base64url').length === 32)
+    if (!supported) invalid('oidc_invalid_jwks', 'OIDC provider returned an unsupported or weak signing key.', 502)
+    try { createPublicKey({ key, format: 'jwk' }) }
+    catch { invalid('oidc_invalid_jwks', 'OIDC provider returned an invalid public signing key.', 502) }
+    return Object.freeze({ ...key })
+  })
+  return Object.freeze({ keys: Object.freeze(keys) })
+}
+
+export async function discoverOIDC({ issuer, allowedOrigins, request } = {}) {
+  if (typeof request !== 'function') invalid('oidc_discovery_unavailable', 'A guarded HTTPS request function is required.', 500)
+  let parsed
+  try { parsed = new URL(issuer) } catch { invalid('oauth_invalid_configuration', 'Configured OIDC issuer is invalid.') }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash || !allowedOrigins?.includes(parsed.origin)) {
+    invalid('oauth_invalid_configuration', 'Configured OIDC issuer is not an operator-approved HTTPS origin.', 403)
+  }
+  const discoveryUrl = new URL(`${parsed.pathname.replace(/\\/+$/, '')}/.well-known/openid-configuration`, parsed.origin)
+  const document = await request(discoveryUrl)
+  const metadata = validateOIDCDiscovery(document, { issuer, allowedOrigins })
+  const jwks = validateOIDCJwks(await request(new URL(metadata.jwksUri)))
+  return Object.freeze({ metadata, jwks, fetchedAt: Date.now() })
+}
+
 export function validateOIDCIDToken(token, { issuer, clientId, nonce, jwks, now = Date.now() } = {}) {
   if (typeof token !== 'string' || token.length > 32768) invalid('oidc_invalid_id_token', 'OIDC ID token is missing or oversized.', 502)
   const segments = token.split('.')
@@ -249,7 +290,7 @@ export function validateOIDCIDToken(token, { issuer, clientId, nonce, jwks, now 
   if (!header || typeof header !== 'object' || !claims || typeof claims !== 'object' || Array.isArray(claims)) invalid('oidc_invalid_id_token', 'OIDC ID token is malformed.', 502)
   const alg = header.alg
   if (!SIGNING_ALGORITHMS.has(alg) || header.crit || header.b64 === false) invalid('oidc_unsupported_algorithm', 'OIDC ID token uses an unsupported signing algorithm.', 502)
-  if (!jwks || !Array.isArray(jwks.keys) || jwks.keys.length > MAX_JWKS_KEYS) invalid('oidc_invalid_jwks', 'OIDC provider returned an invalid signing-key set.', 502)
+  jwks = validateOIDCJwks(jwks)
   const candidates = jwks.keys.filter((key) => (!header.kid || key.kid === header.kid) && (!key.use || key.use === 'sig') && (!key.alg || key.alg === alg))
   if (candidates.length !== 1) invalid('oidc_signing_key_not_found', 'OIDC signing key could not be uniquely resolved.', 502)
   let key
