@@ -9,8 +9,8 @@ import { OAuthGrantStore } from '../src/online/oauth-grants.mjs'
 import { GenericProviderOAuth } from '../src/online/generic-provider-oauth.mjs'
 
 const NOW = 1_800_000_000_000
-const TENANT = '123e4567-e89b-42d3-a456-426614174000'
-const OBJECT = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+const TENANT = '123e4567-e89b-02d3-0123-456789abcdef'
+const OBJECT = 'aaaaaaaa-bbbb-0ccc-1ddd-eeeeeeeeeeee'
 const CLIENT = 'entra-client-id'
 const ISSUER = `https://login.microsoftonline.com/${TENANT}/v2.0`
 const AUTH = `https://login.microsoftonline.com/${TENANT}/oauth2/v2.0/authorize`
