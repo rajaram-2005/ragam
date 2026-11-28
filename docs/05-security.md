@@ -164,6 +164,26 @@ repository can un-leak a secret, and no key used during development was real.
 
 ---
 
+### 5.1 OAuth, OIDC and external identity boundaries
+
+- Authorization-code flows use PKCE S256, unpredictable one-use state, browser-bound HttpOnly cookies,
+  short-lived transactions and exact callback/host checks.
+- OIDC discovery is pinned to the operator-configured issuer and HTTPS origin allowlist. ID tokens
+  require a trusted JWKS signature and matching issuer, audience, expiry, issue time and nonce.
+  Entra SSO additionally requires a tenant-specific issuer and an explicit `oid`-to-local-account
+  mapping; it never auto-provisions accounts.
+- Access and refresh tokens are encrypted at rest in the local OAuth grant store, scoped to the
+  owning local account, and never included in account-list or probe responses. Refresh is
+  single-flight per grant, rotates token pairs and refuses scope escalation.
+- Google ADC and Azure CLI adapters invoke fixed argument vectors without a shell, enforce timeouts
+  and bounded output, and redact bearer tokens from API responses. GitHub App private keys remain
+  server-side; installation tokens are short-lived, memory-cached and cleared on adapter shutdown.
+- Cloudflare Access assertions are verified with RS256 and the configured audience. JWKS refreshes
+  once on an unknown key ID. Vendor revocation is reported as confirmed only after an affirmative
+  vendor result; Cloudflare and Entra all-session revocation also invalidate local Core sessions.
+- These adapters are tested with deterministic fixtures. CI does not contain real client secrets,
+  Cloudflare API tokens, GitHub App private keys, Google ADC files or Entra credentials, so live
+  vendor qualification is not claimed.
 ## 6. Plugin permissions
 
 Scopes are an **allowlist**; anything undeclared is denied at invocation time.
