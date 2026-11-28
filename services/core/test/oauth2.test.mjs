@@ -234,6 +234,62 @@ test('GitLab OAuth revocation supplies client credentials and token as form fiel
   assert.equal(fields.get('token'), 'gitlab-refresh-token')
 })
 
+
+test('Auth0 refresh-token revocation sends the issuing client credentials', () => {
+  const client = validateOAuthClientConfig(config({
+    providerId: 'auth0',
+    revocationEndpoint: 'https://id.example.test/oauth/revoke',
+    revocationProtocol: null,
+    revocationMode: 'auth0_oauth_revoke',
+  }))
+  const request = createProviderRevocationRequest(client, 'auth0-refresh-token', 'refresh_token')
+  const fields = new URLSearchParams(request.body)
+  assert.equal(request.method, 'POST')
+  assert.equal(fields.get('client_id'), client.clientId)
+  assert.equal(fields.get('client_secret'), client.clientSecret)
+  assert.equal(fields.get('token'), 'auth0-refresh-token')
+})
+
+test('Discord OAuth token revocation uses Basic client authentication', () => {
+  const client = validateOAuthClientConfig(config({
+    providerId: 'discord',
+    oidc: false,
+    issuer: undefined,
+    jwksUri: undefined,
+    authorizationEndpoint: 'https://discord.com/oauth2/authorize',
+    tokenEndpoint: 'https://discord.com/api/oauth2/token',
+    revocationEndpoint: 'https://discord.com/api/oauth2/token/revoke',
+    revocationProtocol: null,
+    revocationMode: 'discord_oauth_revoke',
+    allowedOrigins: ['https://discord.com'],
+    scopes: ['identify'],
+  }))
+  const request = createProviderRevocationRequest(client, 'discord-refresh-token', 'refresh_token')
+  assert.equal(request.method, 'POST')
+  assert.equal(request.headers.authorization, `Basic ${Buffer.from('client-123:secret-456').toString('base64')}`)
+  assert.equal(new URLSearchParams(request.body).get('token'), 'discord-refresh-token')
+})
+
+test('Slack auth.revoke uses bearer access-token auth and checks a JSON revocation response', () => {
+  const client = validateOAuthClientConfig(config({
+    providerId: 'slack',
+    oidc: false,
+    issuer: undefined,
+    jwksUri: undefined,
+    authorizationEndpoint: 'https://slack.com/oauth/v2/authorize',
+    tokenEndpoint: 'https://slack.com/api/oauth.v2.access',
+    revocationEndpoint: 'https://slack.com/api/auth.revoke',
+    revocationProtocol: null,
+    revocationMode: 'slack_auth_revoke',
+    allowedOrigins: ['https://slack.com'],
+    scopes: ['chat:write'],
+  }))
+  const request = createProviderRevocationRequest(client, 'slack-access-token', 'access_token')
+  assert.equal(request.method, 'GET')
+  assert.equal(request.headers.authorization, 'Bearer slack-access-token')
+  assert.equal(request.allowEmpty, false)
+})
+
 test('token responses are normalized and reject invalid token types and lifetimes', () => {
   const tokens = validateOAuthTokenResponse({ access_token: 'access', token_type: 'bearer', expires_in: 3600, refresh_token: 'refresh', scope: 'profile openid' })
   assert.equal(tokens.tokenType, 'Bearer')
