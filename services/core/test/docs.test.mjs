@@ -771,7 +771,7 @@ test('the status doc reports the real test totals', () => {
   // media workflow, the industry packs, the benchmark harness and the release verifier.
   // If a suite file is added or removed, the counts in docs/03-status.md and README.md have
   // to move with it.
-  assert.equal(count('services/core/test', /\.test\.mjs$/), 85)
+  assert.equal(count('services/core/test', /\.test\.mjs$/), 86)
   assert.equal(count('apps/web/test', /\.test\.mjs$/), 11)
   assert.equal(count('services/fabric/tests', /^test_.*\.py$/), 42)
 
