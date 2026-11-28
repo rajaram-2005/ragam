@@ -693,3 +693,39 @@ test('Microsoft Entra SSO start and callback routes work before local session au
   assert.equal(calls[1].cookie, bindingCookie)
 })
 
+test('GitHub App status, probe and token revocation routes are owner-only and return sanitized results', async (t) => {
+  const f = await apiFixture(t)
+  const ownerSession = await f.app.sessionFor({ headers: { cookie: f.ownerCookie } })
+  const calls = []
+  f.app.githubAppAuth = {
+    installationIds: new Set([987]),
+    async probe(installationId, ownerAccountId) {
+      calls.push({ action: 'probe', installationId, ownerAccountId })
+      return { installationId, authenticated: true, repositoryCount: 2, expiresAt: Date.now() + 3600000, checkedAt: new Date().toISOString() }
+    },
+    async revokeInstallationTokens(installationId, ownerAccountId, options) {
+      calls.push({ action: 'revoke', installationId, ownerAccountId, options })
+      return { installationId, revoked: 1, scope: 'cached installation access tokens for this owner and installation', checkedAt: new Date().toISOString() }
+    },
+  }
+  f.cookie(f.ownerCookie)
+  const status = await f.request('GET', '/api/provider-auth/github-app/status')
+  assert.equal(status.status, 200)
+  assert.deepEqual(status.data, { configured: true, allowedInstallations: 1, protocol: 'github_app_jwt_installation_token', tokenReturned: false })
+  const probe = await f.request('POST', '/api/provider-auth/github-app/installations/987/probe', {})
+  assert.equal(probe.status, 200)
+  assert.equal(probe.data.authenticated, true)
+  assert.equal(JSON.stringify(probe.data).includes('installation-token'), false)
+  const revoke = await f.request('POST', '/api/provider-auth/github-app/installations/987/revoke-tokens', { confirmInstallationTokenRevocation: true })
+  assert.equal(revoke.status, 200)
+  assert.deepEqual(calls.map((entry) => entry.action), ['probe', 'revoke'])
+  assert.equal(calls[0].ownerAccountId, ownerSession.accountId)
+  assert.deepEqual(calls[1].options, { confirm: true })
+
+  const member = await f.request('POST', '/api/auth/register', { email: 'github-app-member@example.test', password: 'fixture-member-password-long' })
+  f.cookie(member.headers.get('set-cookie').split(';')[0])
+  assert.equal((await f.request('GET', '/api/provider-auth/github-app/status')).data.error, 'owner_required')
+  assert.equal((await f.request('POST', '/api/provider-auth/github-app/installations/987/probe', {})).data.error, 'owner_required')
+  assert.equal((await f.request('POST', '/api/provider-auth/github-app/installations/987/revoke-tokens', { confirmInstallationTokenRevocation: true })).data.error, 'owner_required')
+  assert.equal((await f.request('POST', '/api/provider-auth/github-app/installations/000/probe', {})).status, 404)
+})
