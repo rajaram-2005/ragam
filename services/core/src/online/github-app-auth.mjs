@@ -119,6 +119,42 @@ export class GitHubAppAdapter {
     }
   }
 
+  async revokeInstallationTokens(installationId, ownerAccountId, { confirm = false } = {}) {
+    if (this.closed) reject('github_app_closed', 'GitHub App adapter is closed.', 503)
+    if (typeof ownerAccountId !== 'string' || !ownerAccountId || !this.installationIds.has(installationId)) {
+      reject('github_app_installation_not_allowed', 'GitHub App installation is not allowlisted for this installation.', 403)
+    }
+    if (confirm !== true) reject('confirmation_required', 'Confirm revocation of all cached GitHub App installation tokens for this owner and installation.', 403)
+    const prefix = `${ownerAccountId}:${installationId}:`
+    const pending = [...this.inFlight.entries()].filter(([key]) => key.startsWith(prefix)).map(([, task]) => task)
+    if (pending.length) await Promise.all(pending)
+    const entries = [...this.cache.entries()].filter(([key]) => key.startsWith(prefix))
+    let revoked = 0
+    for (const [key, grant] of entries) {
+      if (this.closed) reject('github_app_closed', 'GitHub App adapter is closed.', 503)
+      await this.gateway.request({
+        id: 'ollama', kind: 'ollama', label: 'GitHub App token revocation', baseUrl: GITHUB_API_ORIGIN, apiKey: null,
+      }, '/installation/token', {
+        method: 'DELETE',
+        headers: {
+          authorization: `Bearer ${grant.token}`,
+          accept: 'application/vnd.github+json',
+          'x-github-api-version': '2026-03-10',
+        },
+        allowEmpty: true,
+        maxResponseBytes: 65_536,
+      })
+      this.cache.delete(key)
+      revoked += 1
+    }
+    return {
+      installationId,
+      revoked,
+      scope: 'cached installation access tokens for this owner and installation',
+      checkedAt: new Date(this.now()).toISOString(),
+    }
+  }
+
   async probe(installationId, ownerAccountId) {
     const grant = await this.getInstallationToken(installationId, { ownerAccountId })
     const result = await this.gateway.request({
