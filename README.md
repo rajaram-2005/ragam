@@ -221,7 +221,7 @@ applies — and, for Fabric, **Python ≥ 3.11 + NumPy**. No GPU. No model weigh
 downloaded.
 
 ```bash
-npm test          # 2138 tests: core 1158, web 148, fabric 832
+npm test          # 2139 tests: core 1159, web 148, fabric 832
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
