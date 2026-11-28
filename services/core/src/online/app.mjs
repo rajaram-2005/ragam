@@ -1358,6 +1358,18 @@ export class OnlineApp {
           const grant = await this.genericProviderOAuth.refresh(oauthRefresh[1], oauthRefresh[2], session.accountId)
           return sendJson(res, 200, { account: grant })
         }
+        const oauthEntraRevokeAll = /^\\/api\\/provider-auth\\/microsoft-entra\\/accounts\\/([0-9a-f-]{36})\\/revoke-all-sessions$/.exec(path)
+        if (req.method === 'POST' && oauthEntraRevokeAll) {
+          requireOwner()
+          if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
+          const body = await readBody(req, { principal: session.accountId })
+          return sendJson(res, 200, await this.genericProviderOAuth.revokeEntraAllSessions(
+            'microsoft-entra',
+            oauthEntraRevokeAll[1],
+            session.accountId,
+            { confirmAllSessions: body.confirmAllSessions === true },
+          ))
+        }
         const oauthRevoke = /^\/api\/provider-auth\/([a-z][a-z0-9-]{0,63})\/accounts\/([0-9a-f-]{36})$/.exec(path)
         if (req.method === 'DELETE' && oauthRevoke) {
           requireOwner()
