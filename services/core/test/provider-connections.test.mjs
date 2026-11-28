@@ -463,3 +463,32 @@ test('provider account API exposes isolated accounts and supports testing and de
   assert.equal(f.app.store.config('openai').apiKey, SYNTHETIC_KEY)
   assert.equal(f.app.store.connections.some((entry) => entry.id === id), false)
 })
+
+
+test('Google ADC route is owner-gated and never returns the bearer token', async (t) => {
+  const f = await apiFixture(t)
+  const token = 'ya29.' + 'A'.repeat(48)
+  f.app.googleADC = {
+    async acquire() {
+      return {
+        providerId: 'google',
+        authenticated: true,
+        source: 'application_default_credentials',
+        tokenReturned: false,
+        qualification: 'credential_source_only',
+        checkedAt: new Date().toISOString(),
+      }
+    },
+  }
+  f.cookie('')
+  const denied = await f.request('POST', '/api/provider-auth/google/adc', {})
+  assert.equal(denied.status, 401)
+  f.cookie(f.ownerCookie)
+  const result = await f.request('POST', '/api/provider-auth/google/adc', {})
+  assert.equal(result.status, 200, JSON.stringify(result.data))
+  assert.equal(result.data.authenticated, true)
+  assert.equal(result.data.tokenReturned, false)
+  assert.equal(JSON.stringify(result.data).includes(token), false)
+  assert.ok(f.logs.some((entry) => entry.action === 'google_adc_probe' && entry.outcome === 'success'))
+})
+
