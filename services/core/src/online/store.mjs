@@ -1,6 +1,6 @@
 import { mkdirSync, existsSync, readFileSync, writeFileSync, renameSync, chmodSync } from 'node:fs'
 import { join } from 'node:path'
-import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto'
+import { randomBytes, randomUUID, createCipheriv, createDecipheriv } from 'node:crypto'
 import { failure, runtimeFor } from './gateway.mjs'
 import { normaliseConnectionCheck, normaliseProviderUsage } from './provider-verification.mjs'
 import { wireFor } from '../providers/wires/index.mjs'
@@ -24,10 +24,10 @@ import { wireFor } from '../providers/wires/index.mjs'
 // record `{ kind, baseUrl, key, models, selectedModel, verified, revision }`; supported connection
 // ids migrate to schema 3. The removed `litellm` id is discarded, including its sealed credential.
 
-export const STORE_SCHEMA = 3
+export const STORE_SCHEMA = 4
 
 /** Ids a connection may carry: a catalogue provider, or a named custom OpenAI-compatible endpoint. */
-export const CONNECTION_ID = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*)$/
+export const CONNECTION_ID = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*)(?:--acct-[a-f0-9]{12})?$/
 
 /**
  * Migrate whatever was on disk into schema 3. LiteLLM records and legacy tier-to-model mappings
@@ -46,7 +46,7 @@ export function migrateState(raw) {
   if (Number.isInteger(raw.schema) && raw.schema > STORE_SCHEMA) {
     throw failure('store_schema_unsupported', `The provider store uses schema ${raw.schema}; this build understands ${STORE_SCHEMA}.`, 500)
   }
-  if ((raw.schema === 2 || raw.schema === STORE_SCHEMA) && raw.connections && typeof raw.connections === 'object') {
+  if ([2, 3, STORE_SCHEMA].includes(raw.schema) && raw.connections && typeof raw.connections === 'object') {
     // Only ids the store itself could have written are loaded. That also keeps a key named
     // `__proto__` in the file from reaching an assignment, where it would set a prototype.
     const connections = {}
@@ -54,12 +54,12 @@ export function migrateState(raw) {
       if (id !== 'litellm' && CONNECTION_ID.test(id)) connections[id] = normaliseRecord(id, record)
     }
     const active = typeof raw.active === 'string' && Object.hasOwn(connections, raw.active)
-      ? raw.active : raw.active === null ? null : (Object.keys(connections)[0] ?? null)
+      ? raw.active : raw.active === null ? null : (Object.keys(connections).find((id) => !id.includes('--acct-')) ?? Object.keys(connections)[0] ?? null)
     const activeByModality = {}
     for (const modality of ['image', 'video']) {
       const id = raw.activeByModality?.[modality]
       if (typeof id === 'string' && Object.hasOwn(connections, id)) {
-        try { if (wireFor(runtimeFor(id).wire).modality === modality) activeByModality[modality] = id } catch {}
+        try { if (wireFor(runtimeFor(id.split('--acct-')[0]).wire).modality === modality) activeByModality[modality] = id } catch {}
       }
     }
     return { schema: STORE_SCHEMA, revision: Number.isInteger(raw.revision) ? raw.revision : 0, active, ...(Object.keys(activeByModality).length ? { activeByModality } : {}), connections }
@@ -78,7 +78,11 @@ export function migrateState(raw) {
 function normaliseRecord(id, record = {}) {
   return {
     id,
+    accountId: typeof record.accountId === 'string' && /^[0-9a-f-]{36}$/i.test(record.accountId) ? record.accountId : randomUUID(),
+    accountLabel: typeof record.accountLabel === 'string' && record.accountLabel.trim() ? record.accountLabel.slice(0, 80) : 'Default account',
+    scopes: normaliseScopes(record.scopes),
     baseUrl: typeof record.baseUrl === 'string' ? record.baseUrl : '',
+    authMode: ['google_adc', 'entra_azure_cli'].includes(record.authMode) ? record.authMode : 'credential',
     key: record.key ?? null,
     models: Array.isArray(record.models) ? record.models.filter((model) => typeof model === 'string') : [],
     modelDetails: normaliseModelDetails(record.modelDetails),
@@ -169,30 +173,34 @@ export class OnlineStore {
    */
   config(id = this.data.active) {
     if (!id) throw failure('provider_not_configured', 'Add your gateway connection in Provider Settings.', 503)
-    const runtime = runtimeFor(id)
+    const providerId = String(id).split('--acct-')[0]
+    const runtime = runtimeFor(providerId)
     const record = this.#record(id)
     if (!record) throw failure('provider_not_configured', `No saved connection for ${runtime.label}. Add it in Provider Settings.`, 503)
     if (record.credentialExpiresAt && Date.parse(record.credentialExpiresAt) <= Date.now()) throw failure('credential_expired', 'This connection credential expired. Replace it with a renewed credential.', 409)
-    if (!record.baseUrl || (runtime.keyRequired && !record.key)) {
+    if (!record.baseUrl || (runtime.keyRequired && !record.key && !((providerId === 'vertex' && record.authMode === 'google_adc') || (providerId === 'azure-openai' && record.authMode === 'entra_azure_cli')))) {
       throw failure('provider_not_configured', `Add your ${runtime.label} connection in Provider Settings.`, 503)
     }
-    return { id, kind: id, label: runtime.label, wire: runtime.wire, baseUrl: record.baseUrl, options: { ...record.options }, apiKey: record.key ? this.#open(record.key) : null, timeoutMs: record.timeoutMs ?? 120_000 }
+    return { id, kind: providerId, authMode: record.authMode ?? 'credential', accountId: record.accountId, scopes: [...record.scopes], label: runtime.label, wire: runtime.wire, baseUrl: record.baseUrl, options: { ...record.options }, apiKey: record.key ? this.#open(record.key) : null, timeoutMs: record.timeoutMs ?? 120_000 }
   }
 
   /** Save (create or update) one connection and make it active. */
   saveConnection(id, patch, { activate = true } = {}) {
-    if (!CONNECTION_ID.test(id)) throw failure('invalid_runtime', 'Connection ids are lower-case words separated by single hyphens.', 400)
+    if (!CONNECTION_ID.test(id) || id.includes('--acct-')) throw failure('invalid_runtime', 'Use a catalogue provider ID; generated account IDs are managed by the account API.', 400)
     // Refuses an id the catalogue knows to be unimplemented, before anything is stored.
     runtimeFor(id)
     const existing = this.data.connections[id] ?? emptyRecord(id)
     const safePatch = { ...patch }
+    if (Object.hasOwn(safePatch, 'accountLabel')) safePatch.accountLabel = normaliseAccountLabel(safePatch.accountLabel)
+    if (Object.hasOwn(safePatch, 'scopes')) safePatch.scopes = normaliseScopes(safePatch.scopes)
+    if (Object.hasOwn(safePatch, 'accountId')) throw failure('invalid_account_id', 'Account IDs are server-generated opaque identifiers.', 400)
     if (Object.hasOwn(safePatch, 'modelDetails')) safePatch.modelDetails = normaliseModelDetails(safePatch.modelDetails)
     if (Object.hasOwn(safePatch, 'options')) safePatch.options = normaliseOptions(safePatch.options)
     if (Object.hasOwn(safePatch, 'connectionCheck')) safePatch.connectionCheck = normaliseConnectionCheck(safePatch.connectionCheck)
     if (Object.hasOwn(safePatch, 'providerUsage')) safePatch.providerUsage = normaliseProviderUsage(safePatch.providerUsage)
     if (Object.hasOwn(safePatch, 'timeoutMs')) safePatch.timeoutMs = validTimeout(safePatch.timeoutMs)
     if (Object.hasOwn(safePatch, 'credentialExpiresAt')) safePatch.credentialExpiresAt = validExpiry(safePatch.credentialExpiresAt)
-    this.data.connections[id] = { ...existing, ...safePatch, id }
+    this.data.connections[id] = { ...existing, ...safePatch, id, accountId: existing.accountId ?? randomUUID(), accountLabel: safePatch.accountLabel ?? existing.accountLabel ?? 'Default account', scopes: safePatch.scopes ?? existing.scopes ?? [] }
     if (activate) this.data.active = id
     this.data.revision += 1
     this.#persist()
@@ -201,7 +209,61 @@ export class OnlineStore {
 
   updateConnection(id, patch) {
     if (!this.#record(id)) throw failure('provider_not_found', 'No such saved connection.', 404)
-    return this.saveConnection(id, patch, { activate: false })
+    return id.includes('--acct-')
+      ? this.updateProviderAccount(id, patch, { activate: false })
+      : this.saveConnection(id, patch, { activate: false })
+  }
+
+  /** Create a second account for an existing provider without replacing its other credentials. */
+  saveProviderAccount(providerId, patch, { activate = false } = {}) {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(providerId)) throw failure('invalid_runtime', 'Choose a catalogue provider ID.', 400)
+    runtimeFor(providerId)
+    const accountId = randomUUID()
+    const suffix = accountId.replaceAll('-', '').slice(0, 12)
+    const id = `${providerId}--acct-${suffix}`
+    const safePatch = { ...patch, accountLabel: normaliseAccountLabel(patch.accountLabel ?? 'Account'), scopes: normaliseScopes(patch.scopes) }
+    if (Object.hasOwn(safePatch, 'accountId')) throw failure('invalid_account_id', 'Account IDs are server-generated opaque identifiers.', 400)
+    const existing = this.data.connections[id]
+    if (existing) throw failure('provider_account_exists', 'Generated account identifier collision. Retry the operation.', 409)
+    const record = { ...emptyRecord(id), ...safePatch, id, accountId, key: safePatch.key ?? null, scopes: safePatch.scopes }
+    this.#writeProviderAccount(record, { activate })
+    return { ...this.public(), createdConnectionId: id }
+  }
+
+  #writeProviderAccount(record, { activate = false } = {}) {
+    this.data.connections[record.id] = record
+    if (activate) this.data.active = record.id
+    this.data.revision += 1
+    this.#persist()
+  }
+
+  /** Update one existing account without changing any sibling account credentials. */
+  updateProviderAccount(id, patch, { activate = false } = {}) {
+    if (typeof id !== 'string' || !id.includes('--acct-') || !this.#record(id)) {
+      throw failure('provider_not_found', 'No such saved provider account.', 404)
+    }
+    const existing = this.#record(id)
+    const safePatch = { ...patch }
+    if (Object.hasOwn(safePatch, 'accountLabel')) safePatch.accountLabel = normaliseAccountLabel(safePatch.accountLabel)
+    if (Object.hasOwn(safePatch, 'scopes')) safePatch.scopes = normaliseScopes(safePatch.scopes)
+    if (Object.hasOwn(safePatch, 'accountId')) throw failure('invalid_account_id', 'Account IDs are server-generated opaque identifiers.', 400)
+    if (Object.hasOwn(safePatch, 'modelDetails')) safePatch.modelDetails = normaliseModelDetails(safePatch.modelDetails)
+    if (Object.hasOwn(safePatch, 'options')) safePatch.options = normaliseOptions(safePatch.options)
+    if (Object.hasOwn(safePatch, 'connectionCheck')) safePatch.connectionCheck = normaliseConnectionCheck(safePatch.connectionCheck)
+    if (Object.hasOwn(safePatch, 'providerUsage')) safePatch.providerUsage = normaliseProviderUsage(safePatch.providerUsage)
+    if (Object.hasOwn(safePatch, 'timeoutMs')) safePatch.timeoutMs = validTimeout(safePatch.timeoutMs)
+    if (Object.hasOwn(safePatch, 'credentialExpiresAt')) safePatch.credentialExpiresAt = validExpiry(safePatch.credentialExpiresAt)
+    const record = { ...existing, ...safePatch, id, accountId: existing.accountId,
+      accountLabel: safePatch.accountLabel ?? existing.accountLabel,
+      scopes: safePatch.scopes ?? existing.scopes }
+    this.#writeProviderAccount(record, { activate })
+    return this.public()
+  }
+
+  /** List stored accounts for one provider. Scope sets are intentionally not merged. */
+  providerAccounts(providerId) {
+    return this.connections.filter((record) => record.id === providerId || record.id.startsWith(`${providerId}--acct-`))
+      .map(({ id, accountId, accountLabel, scopes }) => ({ id, accountId, accountLabel, scopes: [...scopes] }))
   }
 
   /** Update the active connection in place. Kept for the call sites written when there was one. */
@@ -212,7 +274,7 @@ export class OnlineStore {
 
   activate(id, { modality = null } = {}) {
     if (!this.#record(id)) throw failure('provider_not_found', 'No such saved connection.', 404)
-    const runtime = runtimeFor(id)
+    const runtime = runtimeFor(String(id).split('--acct-')[0])
     if (modality && !['chat', 'image', 'video'].includes(modality)) throw failure('invalid_modality', 'Choose Chat, Image or Video.', 400)
     const actual = wireFor(runtime.wire).modality ?? 'chat'
     if (modality && actual !== modality) throw failure('invalid_modality', 'This connection does not support that modality.', 409)
@@ -242,7 +304,7 @@ export class OnlineStore {
     // by `config()` with the catalogue's own code.
     const describe = (id) => {
       try {
-        const runtime = runtimeFor(id)
+        const runtime = runtimeFor(String(id).split('--acct-')[0])
         // The wire's own controls, so the UI does not keep a second copy of which provider
         // accepts a size, an aspect ratio or a resolution. An empty list means the adapter
         // deliberately offers no such control (model-specific geometry), not that the value
@@ -268,13 +330,18 @@ export class OnlineStore {
       const { runtime, unsupported, media } = describe(record.id)
       return {
         id: record.id,
+        providerId: record.id.split('--acct-')[0],
+        accountId: record.accountId,
+        accountLabel: record.accountLabel,
+        scopes: [...record.scopes],
         label: runtime?.label ?? record.id,
         wire: runtime?.wire ?? null,
         credential: runtime?.credential ?? null,
         baseUrl: record.baseUrl,
         keyRequired: runtime?.keyRequired ?? true,
+        authMode: record.authMode ?? 'credential',
         keyConfigured: Boolean(record.key),
-        configured: Boolean(runtime) && Boolean(record.baseUrl) && (Boolean(record.key) || !runtime.keyRequired),
+        configured: Boolean(runtime) && Boolean(record.baseUrl) && (Boolean(record.key) || !runtime.keyRequired || runtime.id === 'vertex' && record.authMode === 'google_adc' || runtime.id === 'azure-openai' && record.authMode === 'entra_azure_cli'),
         models: record.models,
         modelDetails: record.modelDetails,
         options: record.options,
@@ -314,6 +381,7 @@ export class OnlineStore {
       credential: runtime?.credential ?? null,
       baseUrl: record?.baseUrl ?? '',
       keyRequired: runtime?.keyRequired ?? true,
+      authMode: record?.authMode ?? 'credential',
       keyConfigured: Boolean(record?.key),
       configured: Boolean(view?.configured),
       models: record?.models ?? [],
@@ -339,6 +407,10 @@ export class OnlineStore {
 
 function normaliseOptions(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  if (Object.hasOwn(value, 'projectId') || Object.hasOwn(value, 'location')) {
+    return { ...(typeof value.projectId === 'string' ? { projectId: value.projectId } : {}), ...(typeof value.location === 'string' ? { location: value.location } : {}) }
+  }
+  if (typeof value.tenantId === 'string' && /^[0-9a-f-]{36}$/i.test(value.tenantId)) return { tenantId: value.tenantId }
   const accountId = value.accountId
   return typeof accountId === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(accountId) ? { accountId } : {}
 }
@@ -366,8 +438,18 @@ function normaliseModelDetails(value) {
     }
   })
 }
+function normaliseScopes(value) {
+  if (!Array.isArray(value)) return []
+  return [...new Set(value.filter((scope) => typeof scope === 'string' && /^[a-z][a-z0-9:._/-]{0,127}$/.test(scope)))].slice(0, 64).sort()
+}
+
+function normaliseAccountLabel(value) {
+  if (typeof value !== 'string' || !value.trim() || value.length > 80 || /[\x00-\x1f\x7f]/.test(value)) throw failure('invalid_account_label', 'Account label must be 1–80 printable characters.', 400)
+  return value.trim()
+}
+
 function emptyRecord(id = null) {
-  return { id, baseUrl: '', key: null, models: [], modelDetails: [], options: {}, selectedModel: '', verified: {}, checkedAt: null }
+  return { id, accountId: randomUUID(), accountLabel: 'Default account', scopes: [], baseUrl: '', key: null, models: [], modelDetails: [], options: {}, selectedModel: '', verified: {}, checkedAt: null }
 }
 
 function validTimeout(value) { return Number.isSafeInteger(value) && value >= 1000 && value <= 120_000 ? value : 120_000 }

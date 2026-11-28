@@ -298,8 +298,10 @@ PATH="$PWD/.venv/bin:$PATH" node --test services/core/test/*.test.mjs services/c
 The pinned archive includes the model manifests and checksum list. The full CI run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed all 985 Core tests with the pinned Pro/Max artifacts and Python prerequisites. The Baidu Qianfan contract fixtures make no vendor calls. Without the packages and Python libraries, the artifact/worker acceptance tests fail closed rather than substituting fixtures or downgrading model claims. The Core service still declares zero npm dependencies.
 
 ```bash
-PATH="$PWD/.venv/bin:$PATH" npm test  # all three suites (2096 tests)
-npm run test:core                  # 1116
+all three suites (2199 tests)
+
+PATH="$PWD/.venv/bin:$PATH" npm test  # Core 1219, Web 148, Fabric 832
+npm run test:core                  # 1219
 npm run test:web                   # 148
 npm run test:fabric                # 832 — needs numpy + pytest on the interpreter
 ```
@@ -359,7 +361,7 @@ when something else changes would not notice.
 
 | Job | What it proves |
 |---|---|
-| **Core service** | Current suite: 1116 tests; verifies `services/core` still declares **zero** dependencies and confirms no `services/core/node_modules` exists. Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) is a historical CI result and does not establish a Klyvaron model release; Baidu Qianfan is covered by local contract fixtures. |
+| **Core service** | Current suite: 1219 tests; verifies `services/core` still declares **zero** dependencies and confirms no `services/core/node_modules` exists. Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) is a historical CI result and does not establish a Klyvaron model release; Baidu Qianfan is covered by local contract fixtures. |
 | **Fabric** | 832 tests pass; `torch` is **not** importable; the release gate is exercised end to end in both directions; and `scripts/audit_python_deps.py` checks numpy and the test tooling against the GitHub Advisory Database, failing on a covered version **and** on being unable to reach the database |
 | **Web app** | `npm ci`, 148 tests, **two `npm audit` gates** (production clean at every severity; full tree failing on high/critical), production build, then a scan of the built artifact for an absolute loopback backend URL and for credential-shaped strings |
 | **Docker Compose** | Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed: builds both images, starts Core/web/Caddy on loopback, checks local-workspace health and the provider catalogue with account creation disabled, then cold-backs up and restores the named volume and verifies workspace identity plus a SQLite history marker. Synthetic CI only: no live provider inference or persistent-deployment guarantee. |
@@ -568,6 +570,50 @@ explicit user prompt. Diffusers remains unselectable until a concrete service AP
 
 ---
 
+### Identity providers, SSO and machine credentials
+
+The optional server-side identity layer is separate from model-provider API keys. Set
+`AETHERIS_PROVIDER_PUBLIC_ORIGIN` to the exact public HTTPS origin (for example,
+`https://ragam.example.test`) and provide client configuration in the protected
+`AETHERIS_OAUTH_PROVIDERS` JSON environment variable. Each provider entry must use HTTPS
+endpoints and an explicit `allowedOrigins` list. Keep client secrets in the deployment secret
+store; never put them in a `VITE_*` variable or browser request.
+
+- **OAuth/OIDC account connections:** use the owner-only `POST /api/provider-auth/{provider}/start`
+  flow. Ragam uses authorization code + PKCE S256, one-use state, a browser-bound HttpOnly cookie,
+  issuer-pinned discovery and signature/issuer/audience/expiry/nonce checks. Accounts are listed at
+  `GET /api/provider-auth/{provider}/accounts`; refresh and revoke are separate operations.
+- **Microsoft Entra SSO:** configure a tenant-specific v2.0 issuer and an `identityMap` mapping each
+  Entra object ID (`oid`) to an already-provisioned local account email. No just-in-time account
+  creation occurs. Register both `https://<origin>/api/provider-auth/microsoft-entra/callback`
+  (account connection) and `https://<origin>/api/auth/microsoft-entra/callback` (sign-in) in the
+  Entra app. Users sign in through `GET /api/auth/microsoft-entra/start`. The optional
+  `User.Read` plus `User.RevokeSessions.All` delegated permissions enable explicitly confirmed
+  Entra-wide session revocation for home-tenant members; B2B guest revocation is rejected because
+  Microsoft Graph does not support it. This also invalidates local Core sessions for that account.
+- **Google ADC / workload identity:** configure ADC with the Google Cloud CLI on the Core host,
+  then call `POST /api/provider-auth/google/adc`. The CLI owns credential refresh. Ragam returns
+  only credential-source status, never the access token; ADC scopes are controlled by the ADC
+  credential source.
+- **Azure CLI / Entra credential chain:** configure an Azure CLI user, service principal, workload
+  identity or managed identity on the Core host. `POST /api/provider-auth/microsoft-entra/azure-cli`
+  obtains a Microsoft Graph token and returns source/tenant/expiry metadata only. Override the
+  executable with `AETHERIS_AZURE_CLI_BIN` if required.
+- **GitHub App:** `AETHERIS_GITHUB_APP` is a server-only JSON object containing `appId`, PEM
+  `privateKey` (newline-escaped) and an allowlist of `installationIds`. Ragam creates short-lived
+  installation tokens internally; status and probe routes never return them.
+- **Cloudflare Access:** configure the team domain and exact audience in `AETHERIS_CLOUDFLARE_ACCESS_*`.
+  The login endpoint verifies the signed `Cf-Access-Jwt-Assertion` against Cloudflare JWKS and maps
+  only to a pre-provisioned local account. Optional vendor revocation requires a scoped Cloudflare
+  API token and explicit all-session confirmation.
+
+The generic provider adapter supports Google, Microsoft Entra, GitHub, GitLab, Okta, Auth0,
+Keycloak, Authentik, Discord and Slack. Provider-specific revocation is reported as unsupported
+unless the matching vendor contract is configured and the vendor confirms success. Fixture tests
+do not constitute live vendor qualification; no real provider credential or paid request is used
+by the CI suite.
+
+---
 ## 9. Data locations
 
 | Path | Contents | In git? |

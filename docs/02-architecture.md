@@ -71,29 +71,37 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 44,129 source lines, 28,731 test lines
+### `services/core` — 46,435 source lines, 31,184 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
 | `hardware/detect.mjs` | 61 | OS memory, CPU features, disk and optional bounded GPU probes |
 | `hardware/admission.mjs` | 92 | Measured model/workload eligibility, GPU qualification and tier recommendations |
 | `legacy-server.mjs` | 153 | Retained offline-first entry; not the active product |
-| `online/accounts.mjs` | 468 | Local Core accounts, scrypt password hashes, lockouts, throttling, owner bootstrap and host-delivered reset codes |
+| `online/accounts.mjs` | 492 | Local Core accounts, scrypt password hashes, lockouts, throttling, owner bootstrap and host-delivered reset codes |
 | `hosted/byok.mjs` | 386 | Stateless Vercel BYOK API: Supabase Auth sessions, per-user AES-GCM provider secrets, strict origin/endpoint checks, explicit request/Search consent, and provider isolation |
+| `online/github-app-auth.mjs` | 186 | GitHub App RS256 JWTs, allowlisted installation tokens, least-privilege repository/permission filters and in-memory token caching |
+| `online/oauth-grants.mjs` | 252 | Encrypted, owner-scoped OAuth grant storage, access/refresh-token rotation, expiry tracking, metadata redaction and single-flight scope-enforced refresh |
+| `online/cloudflare-access.mjs` | 144 | Cloudflare Access RS256 SSO assertion validation, cached JWKS refresh, pre-provisioned account login and confirmed all-application session revocation with local Core-session invalidation |
+| `online/generic-provider-oauth.mjs` | 472 | Owner-bound OAuth 2.0/OIDC account connections and tenant-mapped Microsoft Entra SSO with PKCE, token refresh, isolated identity probes and vendor revocation |
 | `online/provider-authorization.mjs` | 94 | Server-held OpenRouter PKCE key authorization: exact callback, one-use expiring state, browser binding, live owner-session revalidation and revision guards |
+| `online/oauth2.mjs` | 551 | Shared OAuth 2.0 code/PKCE request construction, form-encoded token lifecycle requests, pinned OIDC discovery validation and cryptographic ID-token verification primitives |
 | `online/provider-verification.mjs` | 47 | Finite credential/endpoint/discovery/inference stage reports, normalized failures and sanitized usage snapshots |
+| `providers/provider-oauth-adapters.mjs` | 138 | Explicit OAuth/OIDC protocol and special-acquisition capability matrix for the eleven identity providers; fixture-only qualification claims |
+| `providers/google-adc.mjs` | 56 | Shell-free, bounded Google Application Default Credentials and workload-identity CLI bridge; returns no token to the browser |
+| `providers/entra-azure-cli.mjs` | 75 | Shell-free Azure CLI token acquisition for configured Entra user, service-principal, workload-identity and managed-identity sources; token redacted from metadata |
 | `providers/auth-manifest.mjs` | 88 | Authentication extension derived from catalogue/wire metadata, classified setup instructions and the specifically qualified browser contract |
 | `providers/endpoint-instructions.mjs` | 45 | Central API endpoint presentation hints migrated from advanced Provider Settings; not a provider catalogue |
-| `online/app.mjs` | 1,458 | Online application with authenticated deterministic Klyvaron processing profiles, account-scoped memory and knowledge, optional BYOK providers, and exact-model gateway routing; legacy tier-specific model, qualification, media-weight and training routes are retired |
+| `online/app.mjs` | 1,677 | Online application with authenticated deterministic Klyvaron processing profiles, account-scoped memory and knowledge, optional BYOK providers, and exact-model gateway routing; legacy tier-specific model, qualification, media-weight and training routes are retired |
 | `online/native-klyvaron.mjs` | 506 | Legacy Pro/Max artifact verifier retained for isolated compatibility tests; artifact scanning and loading are disabled in the active app |
 | `online/context-routes.mjs` | 357 | Authenticated deterministic processor routes, account-scoped retrieval/session context, request-cancellation handling, reviewed read-only tool routes, and owner-managed remote server routes |
-| `online/gateway.mjs` | 259 | Bounded transport for every saved connection: destination validation, deadline, size bounds, SSE, no redirects. Wire adapters supply the request shape; the resolver admits a catalogue id only when its wire is implemented and its status is not pending |
+| `online/gateway.mjs` | 261 | Bounded transport for every saved connection: destination validation, deadline, size bounds, SSE, no redirects. Wire adapters supply the request shape; the resolver admits a catalogue id only when its wire is implemented and its status is not pending |
 | `online/failure.mjs` | 9 | One coded error shape, in its own module so wire adapters raise it without importing the transport |
 | `online/chat-content.mjs` | 109 | Validates bounded multimodal messages, media signatures, redaction and text-only history placeholders |
 | `providers/industry-operations.mjs` | 40 | Supplies opt-in advisory guidance for text Chat and bounded safety-first additions to manufacturing image/video prompts |
 | `online/http.mjs` | 33 | Bounded streamed JSON requests and no-store responses |
 | `online/klyvaron.mjs` | 25 | Read-only Klyvaron tier labels and architecture note; external provider/model selection is deliberately not tier-bound |
-| `online/store.mjs` | 374 | Multi-connection encrypted local store (schema 3): one sealed credential per connection, an active id, a store-wide revision, selected-model persistence, and migration that discards retired Klyvaron model state |
+| `online/store.mjs` | 456 | Multi-connection encrypted local store (schema 4): one sealed credential per connection, an active id, a store-wide revision, selected-model persistence, and migration that discards retired Klyvaron model state |
 | `online/remote-servers.mjs` | 299 | Owner-managed MCP Streamable HTTP and Ragam plugin endpoints, encrypted credentials, schema-checked discovery, per-call consent, bounded transport and persisted enable state |
 | `app.mjs` | 1,835 | Composition root, the HTTP route table, error→status mapping, chat/image/video/skill entry points, readiness |
 | `godcore/lifecycle.mjs` | 738 | The eight-phase lifecycle, budgets, retries, checkpoints, pause/resume/cancel/approve, verification |
@@ -131,7 +139,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `config.mjs` | 248 | Environment → config, secret loading, `publicConfig` redaction |
 | `policy/egress.mjs` | 253 | The egress guard, runtime policies, data classes, `*` allow-all, global fetch hook |
 | `providers/klyvaron.mjs` | 298 | The first-party provider adapter: `klyvaron-chat-v1` multi-turn rendering, freshness age conditioning, local worker execution, and explicit limitations carried into every response |
-| `server.mjs` | 120 | Entry point, direct-Core owner bootstrap or local single-user policy, startup banner and graceful shutdown |
+| `server.mjs` | 183 | Entry point, direct-Core owner bootstrap or local single-user policy, startup banner and graceful shutdown |
 | `knowledge/text.mjs` | 163 | Tokeniser, stemmer, sentence splitter, chunker |
 | `media/validate.mjs` | 199 | Magic-byte sniffing, video genuineness check |
 | `media/workflow.mjs` | 487 | Image and video generation as a workflow rather than an attempt: routed through the provider fabric so an unservable request is refused by name, authorised through the broker when the provider is external, measured from the artifact's own header (PNG/GIF/JPEG dimensions, MP4 `mvhd` duration) before it is described, and a still image returned for a video request refused as a substitution rather than delivered |
@@ -232,9 +240,9 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/wires/anthropic.mjs` | 153 | Anthropic Messages: `x-api-key`, `anthropic-version`, top-level `system`, content blocks, `message_stop` as the completion signal |
 | `providers/wires/gemini.mjs` | 143 | Gemini generateContent: model in the path, `x-goog-api-key`, `contents`/`systemInstruction`, `alt=sse`, blocked-prompt refusal |
 | `providers/wires/cohere.mjs` | 113 | Cohere Chat v2: Bearer auth, `/v2/chat` with a `system` message, typed SSE ending at `message-end`, and paginated `/v1/models` |
-| `providers/wires/azure.mjs` | 89 | Azure OpenAI v1: `api-key` header, `/openai/v1/chat/completions`, the deployment name in `model`, and OpenAI SSE |
+| `providers/wires/azure.mjs` | 108 | Azure OpenAI v1: `api-key` header, `/openai/v1/chat/completions`, the deployment name in `model`, and OpenAI SSE |
 | `providers/wires/sigv4.mjs` | 107 | AWS Signature Version 4 for Bedrock: canonical request, credential scope and derived signing key, checked against AWS's published worked example |
-| `providers/wires/vertex.mjs` | 209 | Vertex AI: a service-account JWT assertion exchanged for an OAuth token, the regional `generateContent` path, and v1beta1 publisher-model discovery |
+| `providers/wires/vertex.mjs` | 232 | Vertex AI: a service-account JWT assertion exchanged for an OAuth token, the regional `generateContent` path, and v1beta1 publisher-model discovery |
 | `providers/wires/bedrock.mjs` | 160 | Bedrock Converse: SigV4-signed requests, an IAM credential document, model-metadata filtering, and non-streaming by contract |
 | `providers/wires/gemini-images.mjs` | 105 | Gemini image generation over `generateContent`: inline `inlineData` bytes, size-to-aspect-ratio mapping, and the same refusal of a returned URL |
 | `providers/wires/images.mjs` | 82 | OpenAI Images: `{base}/images/generations`, inline base64 decoded and re-encoded before it is accepted, a 4,000-character product prompt cap, four sizes, and a refusal rather than a fetch when a response carries only a URL |

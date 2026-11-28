@@ -1,4 +1,4 @@
-// Google Vertex AI (Gemini models), OAuth 2.0 service-account credentials.
+// Google Vertex AI (Gemini models), service-account OAuth or operator-enabled CLI ADC.
 //
 // Verified against the official references (2026-10-17):
 //   https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/locations — the regional
@@ -70,7 +70,22 @@ export function readCredential(value) {
   }
 }
 
-const credentialOf = (config) => readCredential(config.apiKey)
+export function validateConfig(config) {
+  if (config.authMode !== 'google_adc') {
+    if (Object.keys(config.options ?? {}).length) throw failure('invalid_provider_config', 'Service-account targeting belongs in the credential JSON.', 400)
+    return
+  }
+  const { projectId, location } = config.options ?? {}
+  if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId ?? '') || !/^(?:global|[a-z]+(?:-[a-z]+)+[0-9])$/.test(location ?? '') || location.length > 40
+      || Object.keys(config.options).some((key) => !['projectId', 'location'].includes(key))) throw failure('invalid_provider_config', 'ADC requires a valid projectId and location.', 400)
+  const host = location === 'global' ? 'aiplatform.googleapis.com' : `${location}-aiplatform.googleapis.com`
+  if (config.baseUrl !== `https://${host}`) throw failure('invalid_provider_config', 'ADC tokens may only be sent to the exact Google Vertex endpoint matching the location.', 400)
+}
+const credentialOf = (config) => {
+  if (config.authMode !== 'google_adc') return readCredential(config.apiKey)
+  validateConfig(config)
+  return { project_id: config.options.projectId, location: config.options.location }
+}
 
 /** `${location}-aiplatform.googleapis.com`, or the global host. */
 function locationOf(config, parsed) {
@@ -107,6 +122,13 @@ const CACHE_LIMIT = 16
 const cacheKey = (parsed, uri) => createHash('sha256').update(`${parsed.client_email}\n${uri}\n${parsed.private_key}`).digest('hex')
 
 async function accessToken(transport, config, parsed, signal) {
+  if (config.authMode === 'google_adc') {
+    validateConfig(config)
+    if (typeof config.getAccessToken !== 'function') throw failure('google_adc_disabled', 'ADC credential source is unavailable.', 409)
+    const token = await config.getAccessToken()
+    if (typeof token !== 'string' || !/^[A-Za-z0-9._~+\/-]{20,8192}={0,2}$/.test(token)) throw failure('google_adc_invalid_response', 'ADC returned an invalid access token.', 502)
+    return token
+  }
   const uri = tokenUriOf(config, parsed)
   const key = cacheKey(parsed, uri)
   const cached = tokenCache.get(key)
@@ -153,6 +175,7 @@ export async function models(transport, config) {
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const query = `?pageSize=${PAGE_SIZE}${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`
     const data = await transport(config, `/v1beta1/publishers/google/models${query}`, { headers: { authorization: `Bearer ${token}` } })
+    if (JSON.stringify(data)?.includes(token)) throw failure('invalid_model_list', 'Vertex returned unsafe model metadata.', 502)
     if (!Array.isArray(data?.publisherModels)) {
       throw failure('invalid_model_list', 'Vertex returned no publisher-model list.', 502)
     }

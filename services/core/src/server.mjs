@@ -20,6 +20,43 @@ export function parseTrustedWebOrigins(value = '') {
   }))]
 }
 
+export function parseOAuthProviderClients(value = '') {
+  if (!String(value).trim()) return {}
+  let parsed
+  try { parsed = JSON.parse(String(value)) }
+  catch { throw new Error('AETHERIS_OAUTH_PROVIDERS must be a valid JSON object.') }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('AETHERIS_OAUTH_PROVIDERS must be a JSON object keyed by provider ID.')
+  }
+  return parsed
+}
+
+export function parseGitHubAppConfig(value = '') {
+  if (!String(value).trim()) return null
+  let parsed
+  try { parsed = JSON.parse(String(value)) }
+  catch { throw new Error('AETHERIS_GITHUB_APP must be a valid JSON object.') }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('AETHERIS_GITHUB_APP must be a JSON object.')
+  }
+  if (typeof parsed.appId !== 'string' && typeof parsed.appId !== 'number') {
+    throw new Error('AETHERIS_GITHUB_APP requires an appId.')
+  }
+  if (typeof parsed.privateKey !== 'string' || !parsed.privateKey.trim()) {
+    throw new Error('AETHERIS_GITHUB_APP requires a privateKey.')
+  }
+  if (!Array.isArray(parsed.installationIds) || !parsed.installationIds.length
+      || parsed.installationIds.length > 1000
+      || parsed.installationIds.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+    throw new Error('AETHERIS_GITHUB_APP requires an explicit list of positive installationIds.')
+  }
+  return {
+    appId: String(parsed.appId),
+    privateKey: parsed.privateKey.replace(/\\n/g, '\n'),
+    installationIds: [...new Set(parsed.installationIds)],
+  }
+}
+
 export async function main({ env = process.env, stdout = console.log } = {}) {
   const log = (record) => stdout(JSON.stringify({ timestamp: new Date().toISOString(), ...record }))
   let trustedWebOrigins
@@ -27,6 +64,20 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
     trustedWebOrigins = parseTrustedWebOrigins(env.AETHERIS_TRUSTED_WEB_ORIGINS || '')
   } catch (error) {
     log({ event: 'configuration_invalid', variable: 'AETHERIS_TRUSTED_WEB_ORIGINS', errorCode: 'invalid_trusted_web_origin' })
+    throw error
+  }
+  let providerOAuthClients
+  try {
+    providerOAuthClients = parseOAuthProviderClients(env.AETHERIS_OAUTH_PROVIDERS || '')
+  } catch (error) {
+    log({ event: 'configuration_invalid', variable: 'AETHERIS_OAUTH_PROVIDERS', errorCode: 'invalid_oauth_provider_configuration' })
+    throw error
+  }
+  let githubApp
+  try {
+    githubApp = parseGitHubAppConfig(env.AETHERIS_GITHUB_APP || '')
+  } catch (error) {
+    log({ event: 'configuration_invalid', variable: 'AETHERIS_GITHUB_APP', errorCode: 'invalid_github_app_configuration' })
     throw error
   }
 
@@ -39,6 +90,18 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
   const config = {
     localSingleUser,
     providerPublicOrigin: env.AETHERIS_PROVIDER_PUBLIC_ORIGIN?.trim() || null,
+    providerOAuthClients,
+    githubApp,
+    googleADCEnabled: env.AETHERIS_GOOGLE_ADC_ENABLED === 'true',
+    googleADCOptions: { binary: env.AETHERIS_GCLOUD_BIN?.trim() || 'gcloud' },
+    entraInferenceEnabled: env.AETHERIS_ENTRA_INFERENCE_ENABLED === 'true',
+    entraAzureCLIOptions: { binary: env.AETHERIS_AZURE_CLI_BIN?.trim() || 'az' },
+    cloudflareAccess: {
+      teamDomain: env.AETHERIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN?.trim() || null,
+      audience: env.AETHERIS_CLOUDFLARE_ACCESS_AUD?.trim() || null,
+      accountId: env.AETHERIS_CLOUDFLARE_ACCOUNT_ID?.trim() || null,
+      apiToken: env.AETHERIS_CLOUDFLARE_API_TOKEN || null,
+    },
     dataDir: env.AETHERIS_ONLINE_DATA_DIR || resolve('.aetheris-data/online'),
     // Provider destinations are a separate allowlist from browser origins.
     trustedOrigins: (env.AETHERIS_TRUSTED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean),

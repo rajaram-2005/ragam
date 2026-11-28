@@ -447,6 +447,43 @@ test('a cold copy of the persistent account directory restores the owner and rem
   assert.throws(() => restored.register(MEMBER), (error) => error.code === 'registration_closed')
 })
 
+
+test('Microsoft Entra federated authentication requires a pre-provisioned local account and respects account lockout', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'aetheris-federated-account-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const store = new AccountStore({ dir, ownerEmail: OWNER.email, registrationEnabled: false, maxAccounts: 1 })
+  t.after(() => store.close())
+  const created = store.register(OWNER)
+  const subject = '123e4567-e89b-02d3-0123-456789abcdef'
+  const authenticated = store.authenticateFederated({
+    email: OWNER.email,
+    providerId: 'microsoft-entra',
+    subject,
+  })
+  assert.equal(authenticated.id, created.id)
+  assert.equal(authenticated.email, OWNER.email)
+  assert.equal(authenticated.role, ROLES.OWNER)
+  assert.throws(() => store.authenticateFederated({
+    email: MEMBER.email,
+    providerId: 'microsoft-entra',
+    subject,
+  }), { code: 'invalid_credentials' })
+  assert.throws(() => store.authenticateFederated({
+    email: OWNER.email,
+    providerId: 'github',
+    subject,
+  }), { code: 'invalid_federated_identity' })
+
+  for (let i = 0; i < MAX_FAILED_LOGINS; i++) {
+    assert.throws(() => store.authenticate({ email: OWNER.email, password: 'incorrect-password' }))
+  }
+  assert.throws(() => store.authenticateFederated({
+    email: OWNER.email,
+    providerId: 'microsoft-entra',
+    subject,
+  }), { code: 'account_locked' })
+})
+
 test('member registration requires explicit opt-in and remains bounded by the configured account cap', async (t) => {
   const f = await fixture(t, { ownerEmail: OWNER.email, registrationEnabled: true, maxAccounts: 2 })
   assert.equal((await f.register(OWNER)).status, 201)

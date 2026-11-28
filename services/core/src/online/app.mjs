@@ -27,6 +27,13 @@ import { PROVIDERS, catalogueReport, describeProvider } from '../providers/catal
 import { buildProviderFabricSnapshot } from '../providers/fabric.mjs'
 import { authenticationManifest, validateAuthenticationManifests } from '../providers/auth-manifest.mjs'
 import { ProviderAuthorization } from './provider-authorization.mjs'
+import { OAuthGrantStore } from './oauth-grants.mjs'
+import { GenericProviderOAuth } from './generic-provider-oauth.mjs'
+import { CloudflareAccessAuth } from './cloudflare-access.mjs'
+import { GoogleADCAdapter } from '../providers/google-adc.mjs'
+import { EntraAzureCLIAdapter } from '../providers/entra-azure-cli.mjs'
+import { GitHubAppAdapter } from './github-app-auth.mjs'
+import { providerOAuthCatalog } from '../providers/provider-oauth-adapters.mjs'
 import { connectionHealth, normaliseConnectionCheck, errorCategory } from './provider-verification.mjs'
 import { normaliseCredential, wireFor } from '../providers/wires/index.mjs'
 import { KLYVARON_TIERS, KLYVARON_NOTE } from './klyvaron.mjs'
@@ -146,7 +153,7 @@ export const PROVIDER_ROUTES = Object.freeze({
  * only calls routes the router serves — can see the family in the source.
  */
 export const PROVIDER_CONNECTION_PREFIX = '/api/providers/'
-const PROVIDER_CONNECTION = new RegExp(`^${PROVIDER_CONNECTION_PREFIX}([a-z0-9]+(?:-[a-z0-9]+)*)(/test|/hardware)?$`)
+const PROVIDER_CONNECTION = new RegExp(`^${PROVIDER_CONNECTION_PREFIX}([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)(/test|/hardware)?$`)
 
 /** Answered identically for a known and an unknown address, on purpose. */
 export const RESET_REQUESTED_MESSAGE = 'If an account on this installation uses that email address, a single-use reset code is available through its configured recovery method. It expires in 15 minutes.'
@@ -256,7 +263,7 @@ export function readInstallationDoc(name) {
 
 
 export class OnlineApp {
-  constructor({ dataDir, providerPublicOrigin = null, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null }) {
+  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null }) {
     // Checked before anything is created on disk: a configuration this service refuses
     // should refuse without leaving a half-written data directory behind.
     const sameSite = String(cookieSameSite ?? 'strict').trim().toLowerCase()
@@ -288,6 +295,14 @@ export class OnlineApp {
       throw new TypeError('providerStore must implement the OnlineStore API and durable flush()')
     }
     this.gateway = new OnlineGateway({ trustedOrigins, timeoutMs })
+    this.googleADCEnabled = googleADCEnabled === true
+    this.googleADC = new GoogleADCAdapter(googleADCOptions ?? {})
+    this.entraInferenceEnabled = entraInferenceEnabled === true
+    this.entraAzureCLI = new EntraAzureCLIAdapter(entraAzureCLIOptions ?? {})
+    this.githubAppAuth = githubApp ? new GitHubAppAdapter({ gateway: this.gateway, ...githubApp }) : null
+    this.oauthGrants = typeof this.store.seal === 'function' && typeof this.store.unseal === 'function'
+      ? new OAuthGrantStore({ dir: this.dir, vault: this.store }) : null
+    if (Object.keys(providerOAuthClients ?? {}).length && !this.oauthGrants) throw new TypeError('Configured OAuth providers require the encrypted provider vault.')
     // The video wire polls a long-running operation. Tests shorten the interval; production uses
     // the documented 10-second cadence. This is a timing seam, not a behaviour switch.
     this.mediaPoll = mediaPoll
@@ -295,6 +310,10 @@ export class OnlineApp {
     this.activeRequests = 0
     this.providerChecks = new Set()
     this.providerAuthorization = new ProviderAuthorization(this, { publicOrigin: providerPublicOrigin })
+    this.genericProviderOAuth = this.oauthGrants
+      ? new GenericProviderOAuth(this, { grants: this.oauthGrants, providers: providerOAuthClients, publicOrigin: providerPublicOrigin })
+      : null
+    this.cloudflareAccessAuth = new CloudflareAccessAuth(this, cloudflareAccess ?? {})
     const authVerdict = validateAuthenticationManifests(PROVIDERS)
     if (!authVerdict.valid) throw new Error('Invalid provider authentication manifest.')
     this.ledger = auditLedger ?? new AuditLedger(join(this.dir, 'audit.sqlite'))
@@ -403,6 +422,9 @@ export class OnlineApp {
     void this.nativeKlyvaron.close()
     this.sessions.clear()
     this.providerAuthorization.close()
+    this.genericProviderOAuth?.close()
+    this.githubAppAuth?.close?.()
+    this.cloudflareAccessAuth?.close?.()
     const closeContext = (context) => {
       if (!context) return
       context.memory?.close?.()
@@ -613,7 +635,7 @@ export class OnlineApp {
   imageConnection() {
     const id = this.store.public().preferred.image
     if (!id) throw failure('provider_not_configured', 'Add and test an image connection in Provider Settings (OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, FLUX, fal.ai, Replicate, Adobe Firefly or ComfyUI).', 503)
-    return this.store.config(id)
+    return this.providerConfig(id)
   }
 
   /** Whether an explicitly configured external image connection can generate an image now. */
@@ -678,7 +700,7 @@ export class OnlineApp {
   videoConnection() {
     const id = this.store.public().preferred.video
     if (!id) throw failure('provider_not_configured', 'Add and test a video connection in Provider Settings (Google Veo, Runway, Luma, fal.ai video or Replicate video).', 503)
-    return this.store.config(id)
+    return this.providerConfig(id)
   }
 
   async startImageEdit() {
@@ -771,18 +793,22 @@ export class OnlineApp {
     throw failure('capability_unavailable', 'The shared Klyvaron processor does not transcribe audio. No separate voice model weights are loaded.', 410)
   }
 
-  async configure(body, { session, kind } = {}) {
-    const runtime = runtimeFor(kind)
+  async configure(body, { session, kind, createAccount = false } = {}) {
+    const providerId = String(kind).split('--acct-')[0]
+    const runtime = runtimeFor(providerId)
     if (body.activate !== undefined && typeof body.activate !== 'boolean') throw failure('invalid_provider_config', 'activate must be a boolean.')
     if (body.timeoutMs !== undefined && (!Number.isSafeInteger(body.timeoutMs) || body.timeoutMs < 1000 || body.timeoutMs > 120_000)) throw failure('invalid_timeout', 'Connection timeout must be 1000–120000 milliseconds.')
     if (typeof body.baseUrl !== 'string') throw failure('invalid_endpoint', 'A gateway URL is required.')
     const baseUrl = gatewayUrl(body.baseUrl, this.gateway.trustedOrigins)
-    const existing = this.store.connections.find((connection) => connection.id === kind)
+    const existing = createAccount ? null : this.store.connections.find((connection) => connection.id === kind)
     const requestedOptions = body.options ?? (existing?.baseUrl === baseUrl ? existing.options : {})
     if (!requestedOptions || typeof requestedOptions !== 'object' || Array.isArray(requestedOptions)) throw failure('invalid_provider_config', 'Provider options must be a JSON object.')
-    if (kind !== 'fireworks' && Object.keys(requestedOptions).length) throw failure('invalid_provider_config', 'This provider does not accept additional connection options.')
-    const options = kind === 'fireworks' ? { ...(requestedOptions.accountId ? { accountId: requestedOptions.accountId } : {}) } : {}
-    wireFor(runtime.wire).validateConfig?.({ id: kind, wire: runtime.wire, options })
+    if (!['fireworks', 'vertex', 'azure-openai'].includes(providerId) && Object.keys(requestedOptions).length) throw failure('invalid_provider_config', 'This provider does not accept additional connection options.')
+    const authMode = body.authMode ?? existing?.authMode ?? 'credential'
+    if (!['credential', 'google_adc', 'entra_azure_cli'].includes(authMode) || authMode === 'google_adc' && (providerId !== 'vertex' || !this.googleADCEnabled) || authMode === 'entra_azure_cli' && (providerId !== 'azure-openai' || !this.entraInferenceEnabled)) throw failure('invalid_auth_mode', 'This credential source is not enabled for this provider.', 400)
+    const options = ['vertex', 'azure-openai'].includes(providerId) ? { ...requestedOptions } : providerId === 'fireworks' ? { ...(requestedOptions.accountId ? { accountId: requestedOptions.accountId } : {}) } : {}
+    wireFor(runtime.wire).validateConfig?.({ id: providerId, wire: runtime.wire, baseUrl, authMode, options })
+    if (authMode !== 'credential' && body.apiKey) throw failure('invalid_key', 'Credential-source connections do not accept a stored credential.', 400)
     let key = body.apiKey
     if (key !== undefined) {
       const limit = runtime.credential === 'api_key' ? 8192 : 16384
@@ -796,15 +822,23 @@ export class OnlineApp {
     // A destination is the connection AND the endpoint. Changing either one is a new recipient, so
     // that connection's stored key is not forwarded to it: the caller must supply one or, for a
     // local endpoint that needs none, go without. Other connections' keys are never touched.
-    const sameDestination = Boolean(existing) && baseUrl === existing.baseUrl && JSON.stringify(options) === JSON.stringify(existing.options ?? {})
-    if (!key && runtime.keyRequired && (!sameDestination || !existing?.key)) {
+    const sameDestination = Boolean(existing) && baseUrl === existing.baseUrl && authMode === (existing.authMode ?? 'credential') && JSON.stringify(options) === JSON.stringify(existing.options ?? {})
+    if (authMode === 'credential' && !key && runtime.keyRequired && (!sameDestination || !existing?.key)) {
       throw failure('key_required', 'Enter a key for this provider. Existing keys are never carried to a different endpoint.')
     }
-    const stored = key ? this.store.seal(key) : (sameDestination ? existing.key : null)
+    const stored = authMode !== 'credential' ? null : key ? this.store.seal(key) : (sameDestination ? existing.key : null)
     wireFor(runtime.wire).forgetCredentials?.()
-    this.store.saveConnection(kind, { baseUrl, options, key: stored, providerUsage: null, models: [], modelDetails: [], selectedModel: '', verified: {}, checkedAt: null, connectionCheck: normaliseConnectionCheck(), timeoutMs: body.timeoutMs ?? existing?.timeoutMs ?? 120_000, credentialExpiresAt: runtime.credential === 'aws_credentials' && key ? JSON.parse(key).expiration ?? null : sameDestination && !key ? existing?.credentialExpiresAt ?? null : null }, { activate: body.activate !== false })
-    this.ledger.record({ category: 'provider', action: 'configure', outcome: 'success', subject: session?.accountId ?? 'owner', detail: { kind, role: session?.role ?? null, keyStored: Boolean(stored) } })
-    return this.store.public()
+    const patch = { baseUrl, options, authMode, key: stored, providerUsage: null, models: [], modelDetails: [], selectedModel: '', verified: {}, checkedAt: null, connectionCheck: normaliseConnectionCheck(), timeoutMs: body.timeoutMs ?? existing?.timeoutMs ?? 120_000, credentialExpiresAt: runtime.credential === 'aws_credentials' && key ? JSON.parse(key).expiration ?? null : sameDestination && !key ? existing?.credentialExpiresAt ?? null : null }
+    let result
+    if (createAccount) {
+      result = this.store.saveProviderAccount(providerId, { ...patch, accountLabel: body.accountLabel, scopes: body.scopes }, { activate: body.activate === true })
+    } else if (kind.includes('--acct-')) {
+      result = this.store.updateProviderAccount(kind, patch, { activate: body.activate !== false })
+    } else {
+      result = this.store.saveConnection(kind, patch, { activate: body.activate !== false })
+    }
+    this.ledger.record({ category: 'provider', action: createAccount ? 'account_create' : 'configure', outcome: 'success', subject: session?.accountId ?? 'owner', detail: { kind: providerId, role: session?.role ?? null, keyStored: Boolean(stored), accountId: createAccount ? result.createdConnectionId : kind } })
+    return result
   }
   /** A route for a saved connection must not act on another one. */
   requireSavedConnection(kind) {
@@ -826,22 +860,58 @@ export class OnlineApp {
     this.providerChecks.add(kind)
     try { return await task() } finally { this.providerChecks.delete(kind) }
   }
-  async refreshModels(kind = this.store.kind()) {
-    return this.withProviderCheck(kind, async () => {
+  /** Provider account records are addressed by opaque connection ID; resolve provider identity separately. */
+  resolveConnectionId(id) {
+    if (typeof id !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?$/.test(id)) {
+      throw failure('invalid_runtime', 'Choose a valid provider connection ID.', 400)
+    }
+    const record = this.store.connections.find((connection) => connection.id === id)
+    if (!record) throw failure('provider_not_found', 'No such saved provider connection.', 404)
+    return id
+  }
+  // Credential-source callbacks are server-only and never part of the persisted/public config.
+  providerConfig(id) {
+    const config = this.store.config(id)
+    if (config.authMode === 'google_adc') {
+      if (!this.googleADCEnabled || config.kind !== 'vertex') throw failure('google_adc_disabled', 'Vertex ADC must be explicitly enabled by the operator.', 409)
       const revision = this.store.revision
-      const config = this.store.config(kind)
+      config.getAccessToken = async () => {
+        const token = await this.googleADC.getAccessToken()
+        if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed during ADC acquisition. Retry the request.', 409)
+        return token
+      }
+    }
+    if (config.authMode === 'entra_azure_cli') {
+      if (!this.entraInferenceEnabled || config.kind !== 'azure-openai') throw failure('entra_identity_disabled', 'Entra inference must be explicitly enabled by the operator.', 409)
+      const revision = this.store.revision
+      config.getAccessToken = async () => {
+        const grant = await this.entraAzureCLI.getAccessToken({ resource: 'https://cognitiveservices.azure.com/' })
+        if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed during Entra acquisition. Retry the request.', 409)
+        if (!grant.tenant || grant.tenant.toLowerCase() !== config.options.tenantId?.toLowerCase()) throw failure('entra_tenant_mismatch', 'Azure CLI identity does not belong to the configured tenant.', 403)
+        return grant.accessToken
+      }
+    }
+    return config
+  }
+  async refreshModels(kind = this.store.kind()) {
+    kind = this.resolveConnectionId(kind)
+    return this.withProviderCheck(kind, async () => {
+      let config = this.providerConfig(kind)
       const wire = wireFor(config.wire)
       const source = Array.isArray(wire.MODELS) ? 'adapter_catalogue' : 'provider_endpoint'
       const record = this.store.connections.find((connection) => connection.id === kind)
       const previous = normaliseConnectionCheck(record?.connectionCheck)
       const attempted = new Date().toISOString()
+      this.updateConnectionReport(kind, { connectionCheck: { ...previous, state: 'connection_testing', lastAttemptAt: attempted, errorCategory: null } })
+      const revision = this.store.revision
+      config = this.providerConfig(kind)
       try {
         let authentication = 'not_separately_verified', tokenExpiresAt = null, providerUsage = null, credentialExpiresAt = record?.credentialExpiresAt ?? null
         if (typeof wire.verifyAuthentication === 'function') {
           const token = await wire.verifyAuthentication(this.gateway.request.bind(this.gateway), config)
           tokenExpiresAt = token?.expiresAt ?? null
           authentication = 'accepted'
-        } else if (kind === 'openrouter') {
+        } else if (config.kind === 'openrouter') {
           // The public /models endpoint alone does not establish credential validity.
           const info = await this.gateway.request(config, '/key', { headers: { authorization: `Bearer ${config.apiKey}` } })
           if (!info?.data || typeof info.data !== 'object' || Array.isArray(info.data)) throw failure('invalid_response', 'OpenRouter returned no credential verification result.', 502)
@@ -849,8 +919,9 @@ export class OnlineApp {
           credentialExpiresAt = typeof info.data.expires_at === 'string' && Number.isFinite(Date.parse(info.data.expires_at)) ? new Date(info.data.expires_at).toISOString() : null
           if (credentialExpiresAt && Date.parse(credentialExpiresAt) <= Date.now()) throw failure('credential_expired', 'OpenRouter reports that this credential expired. Reconnect or replace it.', 409)
           authentication = 'accepted'
-        } else if (['ollama', 'llamacpp', 'vllm', 'localai', 'comfyui'].includes(kind) && !config.apiKey) authentication = 'not_required'
+        } else if (['ollama', 'llamacpp', 'vllm', 'localai', 'comfyui'].includes(config.kind) && !config.apiKey) authentication = 'not_required'
         const modelDetails = await this.gateway.modelCatalogue(config)
+        if (['google_adc', 'entra_azure_cli'].includes(config.authMode)) authentication = 'accepted'
         if (!Array.isArray(modelDetails) || modelDetails.length > 500 || modelDetails.some((row) => typeof row?.id !== 'string' || !row.id || row.id.length > 240 || /[\x00-\x1f\x7f]/.test(row.id))) throw failure('invalid_model_list', 'Provider returned an invalid or oversized model list.', 502)
         const serialized = JSON.stringify(modelDetails)
         let secrets = config.apiKey ? [config.apiKey] : []
@@ -874,7 +945,7 @@ export class OnlineApp {
   }
   async verifyProviderInference(kind, body, { signal, session } = {}) {
     if (body.authorizeBillableRequest !== true || body.providerRevision !== this.store.revision) throw failure('consent_required', 'Explicitly approve a possibly billable text verification for this connection revision.', 403)
-    const config = this.store.config(kind)
+    const config = this.providerConfig(kind)
     const wire = wireFor(config.wire)
     if (typeof wire.chat !== 'function') throw failure('manual_inference_required', 'Use the Image or Video area to explicitly authorize a generation. Connection tests never generate paid media.', 409)
     const record = this.store.connections.find((connection) => connection.id === kind)
@@ -888,7 +959,7 @@ export class OnlineApp {
         if (typeof result?.text !== 'string' || !result.text.trim()) throw failure('invalid_completion', 'The provider returned no verification text.', 502)
         if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed during inference verification. Result discarded.', 409)
         const now = new Date().toISOString()
-        const next = this.updateConnectionReport(kind, { verified: { ...record.verified, [body.model]: now }, connectionCheck: { ...previous, state: 'inference_verified', authentication: config.apiKey ? 'accepted' : 'not_required', endpoint: 'reachable', inference: 'verified', lastAttemptAt: attempted, lastSuccessAt: now, errorCategory: null } })
+        const next = this.updateConnectionReport(kind, { verified: { ...record.verified, [body.model]: now }, connectionCheck: { ...previous, state: 'inference_verified', authentication: config.apiKey || ['google_adc', 'entra_azure_cli'].includes(config.authMode) ? 'accepted' : 'not_required', endpoint: 'reachable', inference: 'verified', lastAttemptAt: attempted, lastSuccessAt: now, errorCategory: null } })
         this.ledger.record({ category: 'provider', action: 'verify_inference', outcome: 'success', subject: session?.accountId, detail: { kind } })
         return next
       } catch (error) {
@@ -899,7 +970,7 @@ export class OnlineApp {
   }
   async providerHardware(kind) {
     const revision = this.store.revision
-    const config = this.store.config(kind)
+    const config = this.providerConfig(kind)
     const report = await this.gateway.systemInfo(config)
     if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed while reading hardware. Check it again.', 409)
     return report
@@ -940,7 +1011,7 @@ export class OnlineApp {
 
     if (isNativeTarget) throw failure('model_independent_architecture', 'Tier-specific native weights are retired. Use the shared Klyvaron processing endpoint or explicitly select a saved provider model.', 410)
 
-    const config = this.store.config()
+    const config = this.providerConfig()
     const model = body.model || state.selectedModel
     const modelSource = state.models
     if (!modelSource.includes(model)) throw failure('model_unavailable', 'Choose a listed model. This request will not switch to another model.', 409)
@@ -1188,6 +1259,14 @@ export class OnlineApp {
           const result = await this.providerAuthorization.complete(req, url)
           res.writeHead(303, { location: result.location, 'set-cookie': result.cookie, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); res.end(); return
         }
+        const genericOAuthCallback = /^\/api\/provider-auth\/([a-z][a-z0-9-]{0,63})\/callback$/.exec(path)
+        if (req.method === 'GET' && genericOAuthCallback) {
+          await this.throttleAuth('provider_callback', genericOAuthCallback[1], req.socket.remoteAddress, { perAddress: 60, perSource: 30, perInstallation: 60 })
+          if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
+          res.setHeader('referrer-policy', 'no-referrer')
+          const result = await this.genericProviderOAuth.complete(genericOAuthCallback[1], req, url)
+          res.writeHead(303, { location: result.location, 'set-cookie': result.cookie, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); res.end(); return
+        }
         // Browser mutations require same-origin and a non-simple custom header.
         if (!['GET','HEAD'].includes(req.method)) {
           if (req.headers['x-aetheris-request'] !== '1' || req.headers['sec-fetch-site'] === 'cross-site') throw failure('csrf_rejected', 'Use the same-origin application.', 403)
@@ -1206,6 +1285,26 @@ export class OnlineApp {
         if (req.method === 'GET' && path === '/api/auth') return sendJson(res, 200, await this.authStatus(req))
         if (this.localSingleUser && path.startsWith('/api/auth/')) {
           throw failure('accounts_disabled', 'Sign-in, account creation and email recovery are disabled for this local workspace.', 404)
+        }
+        if (req.method === 'GET' && path === '/api/auth/microsoft-entra/start') {
+          await this.throttleAuth('entra_sso_start', 'microsoft-entra', req.socket.remoteAddress, { perAddress: 30, perSource: 30, perInstallation: 60 })
+          if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Microsoft Entra SSO is not configured for this installation.', 404)
+          const result = await this.genericProviderOAuth.beginSignIn('microsoft-entra')
+          res.writeHead(302, { location: result.authorizationUrl, 'set-cookie': result.cookie, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); res.end(); return
+        }
+        if (req.method === 'GET' && path === '/api/auth/microsoft-entra/callback') {
+          await this.throttleAuth('entra_sso_callback', 'microsoft-entra', req.socket.remoteAddress, { perAddress: 60, perSource: 30, perInstallation: 60 })
+          if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Microsoft Entra SSO is not configured for this installation.', 404)
+          res.setHeader('referrer-policy', 'no-referrer')
+          const result = await this.genericProviderOAuth.completeSignIn('microsoft-entra', req, url)
+          res.writeHead(303, { location: result.location, 'set-cookie': result.cookies, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); res.end(); return
+        }
+        if (req.method === 'POST' && path === '/api/auth/cloudflare-access') {
+          await this.throttleAuth('cloudflare_access_login', 'cf-access', req.socket.remoteAddress)
+          const result = await this.cloudflareAccessAuth.login(req)
+          res.setHeader('set-cookie', this.cookie(result.token))
+          this.ledger.record({ category: 'authentication', action: 'login', outcome: 'success', subject: result.account.id, detail: { provider: 'cloudflare-access' } })
+          return sendJson(res, 200, { authenticated: true, account: result.account, provider: 'cloudflare-access' })
         }
         if (req.method === 'POST' && path === '/api/auth/register') {
           const body = await readBody(req)
@@ -1277,6 +1376,13 @@ export class OnlineApp {
         }
         // The installation owner controls its gateway connection.
         const requireOwner = () => { if (session.role !== ROLES.OWNER) throw failure('owner_required', 'Only the owner account of this installation can change its gateway connection.', 403) }
+        if (req.method === 'GET' && path === '/api/provider-auth/catalog') {
+          requireOwner()
+          return sendJson(res, 200, {
+            providers: this.genericProviderOAuth?.catalog() ?? providerOAuthCatalog([]),
+            enabled: Boolean(this.genericProviderOAuth?.enabled),
+          })
+        }
         // One route per connection, so the connection a request means is in the URL and never
         // guessed from the body. The two built-in local runtimes keep their literal paths; any other catalogue
         // provider or named custom endpoint uses the same shape under its own id.
@@ -1286,17 +1392,130 @@ export class OnlineApp {
           res.setHeader('set-cookie', result.cookie)
           return sendJson(res, 200, { authorizationUrl: result.authorizationUrl })
         }
-        const healthMatch = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*)\/health$/.exec(path)
-        if (req.method === 'GET' && healthMatch) {
-          const provider = this.providerCatalogue().providers.find((entry) => entry.id === healthMatch[1])
-          if (!provider) throw failure('provider_not_found', 'No such catalogue provider.', 404)
-          return sendJson(res, 200, { id: provider.id, health: provider.health, connection: provider.connection })
+        if (req.method === 'POST' && path === '/api/provider-auth/google/adc') {
+          requireOwner()
+          const result = await this.googleADC.acquire()
+          this.ledger.record({ category: 'provider', action: 'google_adc_probe', outcome: 'success', subject: session.accountId, detail: { source: result.source, qualification: result.qualification } })
+          return sendJson(res, 200, result)
         }
-        const inferenceMatch = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*)\/verify-inference$/.exec(path)
+        if (req.method === 'POST' && path === '/api/provider-auth/microsoft-entra/azure-cli') {
+          requireOwner()
+          const result = await this.entraAzureCLI.acquire()
+          this.ledger.record({ category: 'provider', action: 'entra_azure_cli_probe', outcome: 'success', subject: session.accountId, detail: { source: result.source, qualification: result.qualification, tenant: result.tenant } })
+          return sendJson(res, 200, result)
+        }
+        if (req.method === 'GET' && path === '/api/provider-auth/github-app/status') {
+          requireOwner()
+          return sendJson(res, 200, {
+            configured: Boolean(this.githubAppAuth),
+            allowedInstallations: this.githubAppAuth?.installationIds.size ?? 0,
+            protocol: 'github_app_jwt_installation_token',
+            tokenReturned: false,
+          })
+        }
+        const githubAppProbe = new RegExp('^/api/provider-auth/github-app/installations/([1-9][0-9]{0,19})/probe$').exec(path)
+        if (req.method === 'POST' && githubAppProbe) {
+          requireOwner()
+          if (!this.githubAppAuth) throw failure('github_app_not_configured', 'Configure a GitHub App ID, private key and allowlisted installation IDs on the Core server.', 409)
+          const installationId = Number(githubAppProbe[1])
+          if (!Number.isSafeInteger(installationId)) throw failure('github_app_installation_not_allowed', 'GitHub App installation ID is invalid.', 400)
+          const result = await this.githubAppAuth.probe(installationId, session.accountId)
+          this.ledger.record({ category: 'provider', action: 'github_app_probe', outcome: 'success', subject: session.accountId, detail: { installationId, repositoryCount: result.repositoryCount } })
+          return sendJson(res, 200, result)
+        }
+        const githubAppRevoke = new RegExp('^/api/provider-auth/github-app/installations/([1-9][0-9]{0,19})/revoke-tokens$').exec(path)
+        if (req.method === 'POST' && githubAppRevoke) {
+          requireOwner()
+          if (!this.githubAppAuth) throw failure('github_app_not_configured', 'Configure a GitHub App ID, private key and allowlisted installation IDs on the Core server.', 409)
+          const body = await readBody(req, { principal: session.accountId })
+          if (body.confirmInstallationTokenRevocation !== true) throw failure('confirmation_required', 'Confirm revocation of cached GitHub App installation tokens.', 403)
+          const installationId = Number(githubAppRevoke[1])
+          if (!Number.isSafeInteger(installationId)) throw failure('github_app_installation_not_allowed', 'GitHub App installation ID is invalid.', 400)
+          const result = await this.githubAppAuth.revokeInstallationTokens(installationId, session.accountId, {
+            confirm: body.confirmInstallationTokenRevocation === true,
+          })
+          this.ledger.record({ category: 'provider', action: 'github_app_revoke_installation_tokens', outcome: 'success', subject: session.accountId, detail: { installationId, revoked: result.revoked } })
+          return sendJson(res, 200, result)
+        }
+        if (req.method === 'POST' && path === '/api/provider-auth/cloudflare-access/revoke-user') {
+          requireOwner()
+          const body = await readBody(req, { principal: session.accountId })
+          return sendJson(res, 200, await this.cloudflareAccessAuth.revokeAllUserSessions(body.email, {
+            confirmAllSessions: body.confirmAllSessions === true,
+            devices: body.devices === true,
+          }))
+        }
+        const oauthStart = /^\/api\/provider-auth\/([a-z][a-z0-9-]{0,63})\/start$/.exec(path)
+        if (req.method === 'POST' && oauthStart) {
+          requireOwner()
+          if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
+          const result = await this.genericProviderOAuth.begin(oauthStart[1], session)
+          res.setHeader('set-cookie', result.cookie)
+          return sendJson(res, 200, { authorizationUrl: result.authorizationUrl })
+        }
+        const oauthAccounts = /^\/api\/provider-auth\/([a-z][a-z0-9-]{0,63})\/accounts$/.exec(path)
+        if (req.method === 'GET' && oauthAccounts) {
+          requireOwner()
+          if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
+          return sendJson(res, 200, { accounts: this.genericProviderOAuth.list(oauthAccounts[1], session.accountId) })
+        }
+        const oauthProbe = /^\/api\/provider-auth\/([a-z][a-z0-9-]{0,63})\/accounts\/([0-9a-f-]{36})\/probe$/.exec(path)
+        if (req.method === 'POST' && oauthProbe) {
+          requireOwner()
+          if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
+          return sendJson(res, 200, await this.genericProviderOAuth.probe(oauthProbe[1], oauthProbe[2], session.accountId))
+        }
+        const oauthRefresh = /^\/api\/provider-auth\/([a-z][a-z0-9-]{0,63})\/accounts\/([0-9a-f-]{36})\/refresh$/.exec(path)
+        if (req.method === 'POST' && oauthRefresh) {
+          requireOwner()
+          if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
+          const grant = await this.genericProviderOAuth.refresh(oauthRefresh[1], oauthRefresh[2], session.accountId)
+          return sendJson(res, 200, { account: grant })
+        }
+        const oauthEntraRevokeAll = /^\/api\/provider-auth\/microsoft-entra\/accounts\/([0-9a-f-]{36})\/revoke-all-sessions$/.exec(path)
+        if (req.method === 'POST' && oauthEntraRevokeAll) {
+          requireOwner()
+          if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
+          const body = await readBody(req, { principal: session.accountId })
+          return sendJson(res, 200, await this.genericProviderOAuth.revokeEntraAllSessions(
+            'microsoft-entra',
+            oauthEntraRevokeAll[1],
+            session.accountId,
+            { confirmAllSessions: body.confirmAllSessions === true },
+          ))
+        }
+        const oauthRevoke = /^\/api\/provider-auth\/([a-z][a-z0-9-]{0,63})\/accounts\/([0-9a-f-]{36})$/.exec(path)
+        if (req.method === 'DELETE' && oauthRevoke) {
+          requireOwner()
+          if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
+          return sendJson(res, 200, await this.genericProviderOAuth.revoke(oauthRevoke[1], oauthRevoke[2], session.accountId))
+        }
+        const healthMatch = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)\/health$/.exec(path)
+        if (req.method === 'GET' && healthMatch) {
+          const connectionId = healthMatch[1]
+          this.requireSavedConnection(connectionId)
+          const record = this.store.connections.find((entry) => entry.id === connectionId)
+          const provider = this.providerCatalogue().providers.find((entry) => entry.id === connectionId.split('--acct-')[0])
+          if (!provider) throw failure('provider_not_found', 'No such catalogue provider.', 404)
+          return sendJson(res, 200, { id: connectionId, health: connectionHealth(provider, record), connection: this.store.public().connections.find((entry) => entry.id === connectionId) })
+        }
+        const inferenceMatch = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)\/verify-inference$/.exec(path)
         if (req.method === 'POST' && inferenceMatch) {
           requireOwner()
           const body = await readBody(req, { principal: session.accountId, maxBytes: 32768 })
           return sendJson(res, 200, await this.verifyProviderInference(inferenceMatch[1], body, { signal: controller.signal, session }))
+        }
+        const accountCollection = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*)\/accounts$/.exec(path)
+        if (accountCollection && req.method === 'GET') {
+          requireOwner()
+          runtimeFor(accountCollection[1])
+          return sendJson(res, 200, { accounts: this.store.providerAccounts(accountCollection[1]) })
+        }
+        if (accountCollection && req.method === 'POST') {
+          requireOwner()
+          const body = await readBody(req, { principal: session.accountId })
+          const result = await this.configure(body, { session, kind: accountCollection[1], createAccount: true })
+          return sendJson(res, 201, result)
         }
         const connectionMatch = PROVIDER_CONNECTION.exec(path)
         const connectionId = connectionMatch?.[1] === 'catalog' || connectionMatch?.[1] === 'active' ? null : (connectionMatch?.[1] ?? null)
@@ -1318,8 +1537,8 @@ export class OnlineApp {
         if (req.method === 'PUT' && connectionId && !providerTest) { requireOwner(); return sendJson(res, 200, await this.configure(await readBody(req, { principal: session.accountId }), { session, kind: connectionId })) }
         if (req.method === 'DELETE' && connectionId && !providerTest) {
           requireOwner(); this.requireSavedConnection(connectionId)
-          this.providerAuthorization.cancel(connectionId)
-          wireFor(runtimeFor(connectionId).wire).forgetCredentials?.()
+          this.providerAuthorization.cancel(connectionId.split('--acct-')[0])
+          wireFor(runtimeFor(connectionId.split('--acct-')[0]).wire).forgetCredentials?.()
           const next = this.store.removeConnection(connectionId)
           this.ledger.record({ category: 'provider', action: 'remove', outcome: 'success', subject: session.accountId, detail: { kind: connectionId, role: session.role } })
           return sendJson(res, 200, next)
