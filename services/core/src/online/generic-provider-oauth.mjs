@@ -88,7 +88,7 @@ export class GenericProviderOAuth {
         const identityMap = Object.create(null)
         for (const [objectId, email] of entries) {
           if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(objectId)
-              || typeof email !== 'string' || email.length > 320 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim())) {
+              || typeof email !== 'string' || email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
             throw new Error('Microsoft Entra identityMap entries must map object GUIDs to valid pre-provisioned account emails.')
           }
           identityMap[objectId.toLowerCase()] = email.trim().toLowerCase()
@@ -169,7 +169,7 @@ export class GenericProviderOAuth {
     const state = url.searchParams.get('state')
     const entry = this.signInPending.get(state)
     const escapedName = 'ragam_entra_sso'
-    const binding = new RegExp(`(?:^|;\\\\s*)${escapedName}=([A-Za-z0-9_-]+)`).exec(req.headers.cookie ?? '')?.[1]
+    const binding = new RegExp(`(?:^|;\\s*)${escapedName}=([A-Za-z0-9_-]+)`).exec(req.headers.cookie ?? '')?.[1]
     if (!entry || entry.providerId !== providerId || !safeEqual(binding, entry.binding)) reject('invalid_oauth_state', 'Microsoft Entra state is missing or does not belong to this browser. Start again.', 400)
     this.signInPending.delete(state)
     if (entry.expiresAt <= this.now()) reject('oauth_expired', 'Microsoft Entra sign-in expired. Start again.', 400)
