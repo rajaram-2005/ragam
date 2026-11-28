@@ -293,6 +293,8 @@ export class OnlineApp {
     if (providerAuthRunCommand !== undefined && typeof providerAuthRunCommand !== 'function') throw new TypeError('providerAuthRunCommand must be a function when provided')
     this.oauthTransactions = new OAuthTransactionRegistry()
     this.oauthRefresh = new OAuthRefreshCoordinator()
+    this.providerQualificationActive = new Set()
+    this.providerQualificationLastRun = new Map()
     // The video wire polls a long-running operation. Tests shorten the interval; production uses
     // the documented 10-second cadence. This is a timing seam, not a behaviour switch.
     this.mediaPoll = mediaPoll
@@ -814,7 +816,7 @@ export class OnlineApp {
 
   async startProviderOAuth(providerId, body, session) {
     const settings = this.providerOAuthSettings(providerId)
-    const accountId = typeof body.accountId === 'string' ? body.accountId.trim() : ''
+    const accountId = typeof body.accountId === 'string' ? body.accountId.trim().toLowerCase() : ''
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(accountId)) {
       throw failure('invalid_provider_account', 'Provide an account id using letters, numbers, dots, underscores or hyphens.', 400)
     }
@@ -913,7 +915,7 @@ export class OnlineApp {
   async acquireManagedProviderCredential(providerId, body, session) {
     const provider = PROVIDERS.find((entry) => entry.id === providerId)
     if (!provider?.cliAuth) throw failure('managed_auth_not_supported', 'This provider does not declare a supported host CLI authentication method.', 400)
-    const accountId = typeof body.accountId === 'string' ? body.accountId.trim() : 'primary'
+    const accountId = typeof body.accountId === 'string' ? body.accountId.trim().toLowerCase() : 'primary'
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(accountId)) throw failure('invalid_provider_account', 'Provide a valid account id.', 400)
     const connectionId = providerId + '-' + accountId.toLowerCase()
     const baseUrl = gatewayUrl(body.baseUrl, this.gateway.trustedOrigins)
@@ -1038,20 +1040,30 @@ export class OnlineApp {
     }
     const model = typeof body.model === 'string' && body.model ? body.model : models[0]
     if (!models.includes(model)) throw failure('provider_model_not_listed', 'Choose a model returned by the live model catalogue.', 400)
+    if (this.providerQualificationActive.has(connectionId)) throw failure('provider_qualification_in_progress', 'A live qualification is already running for this provider account.', 409)
+    const lastRun = this.providerQualificationLastRun.get(connectionId) ?? 0
+    if (Date.now() - lastRun < 60_000) throw failure('provider_qualification_rate_limited', 'Wait at least one minute before running another chargeable qualification for this provider account.', 429)
+    this.providerQualificationActive.add(connectionId)
+    this.providerQualificationLastRun.set(connectionId, Date.now())
     const config = await this.providerConfig(connectionId)
     const wire = wireFor(config.wire)
     if (typeof wire.chat !== 'function') throw failure('provider_qualification_unsupported', 'This provider wire has no chat inference path to qualify.', 409)
-    const result = await wire.chat(gatewayTransport(this.gateway, false), config, {
-      model,
-      messages: [{ role: 'user', content: 'Reply with OK.' }],
-      maxTokens: 8,
-      temperature: 0,
-      signal,
-      tools: [],
-      nativeSearch: false,
-      onText: null,
-      maxRequestBytes: 16 * 1024,
-    })
+    let result
+    try {
+      result = await wire.chat(gatewayTransport(this.gateway, false), config, {
+        model,
+        messages: [{ role: 'user', content: 'Reply with OK.' }],
+        maxTokens: 8,
+        temperature: 0,
+        signal,
+        tools: [],
+        nativeSearch: false,
+        onText: null,
+        maxRequestBytes: 16 * 1024,
+      })
+    } finally {
+      this.providerQualificationActive.delete(connectionId)
+    }
     if (typeof result?.text !== 'string' || !result.text.trim()) throw failure('provider_qualification_failed', 'The provider returned no text for the small live qualification request.', 502)
     const inference = {
       executed: true,
