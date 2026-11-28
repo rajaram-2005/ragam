@@ -39,6 +39,7 @@ function fixture(t, { providerId = 'github', provider = config(), response = { a
       async request(_config, path, options) {
         requests.push({ path, options })
         if (path === '/user') return { id: 123, login: 'fixture-user' }
+        if (path === '/api/auth.revoke') return response
         if (path !== '/oauth/token' && path !== '/oauth/revoke') throw new Error('unexpected OAuth endpoint')
         return response
       },
@@ -230,6 +231,57 @@ test('generic revocation can only be configured for providers with an RFC 7009 p
   }), /does not have a qualified generic RFC 7009 revocation contract/)
   assert.equal(providerOAuthProfile('slack').probeMethod, 'POST')
   assert.deepEqual(providerOAuthProfile('discord').probeScopes, ['identify'])
+})
+
+
+test('Slack token revocation validates vendor confirmation and reports refresh-token limits', async (t) => {
+  const f = fixture(t, {
+    providerId: 'slack',
+    provider: config({
+      allowedOrigins: ['https://id.example.test', 'https://slack.com'],
+      revocationEndpoint: 'https://slack.com/api/auth.revoke',
+      revocationProtocol: null,
+      revocationMode: 'slack_auth_revoke',
+      scopes: ['chat:write'],
+    }),
+    response: {
+      access_token: 'slack-access-token',
+      refresh_token: 'slack-refresh-token',
+      token_type: 'Bearer',
+      expires_in: 3600,
+      scope: 'chat:write',
+    },
+  })
+  const started = await f.oauth.begin('slack', session)
+  const state = new URL(started.authorizationUrl).searchParams.get('state')
+  const callback = new URL(`https://ragam.example.test/api/provider-auth/slack/callback?state=${state}&code=fixture-code`)
+  const req = { headers: { host: 'ragam.example.test', cookie: started.cookie.split(';')[0] } }
+  const grant = (await f.oauth.complete('slack', req, callback)).grant
+  const revoked = await f.oauth.revoke('slack', grant.id, session.accountId)
+  assert.deepEqual(revoked, { removed: true, vendorRevocation: 'partial_access_token_confirmed_refresh_token_not_confirmed' })
+  assert.deepEqual(f.oauth.list('slack', session.accountId), [])
+  assert.equal(f.requests.some((entry) => entry.path === '/api/auth.revoke' && entry.options.headers.authorization === 'Bearer slack-access-token'), true)
+})
+
+test('Slack grant remains stored if auth.revoke does not confirm revocation', async (t) => {
+  const f = fixture(t, {
+    providerId: 'slack',
+    provider: config({
+      allowedOrigins: ['https://id.example.test', 'https://slack.com'],
+      revocationEndpoint: 'https://slack.com/api/auth.revoke',
+      revocationProtocol: null,
+      revocationMode: 'slack_auth_revoke',
+      scopes: ['chat:write'],
+    }),
+    response: { ok: false, revoked: false },
+  })
+  const started = await f.oauth.begin('slack', session)
+  const state = new URL(started.authorizationUrl).searchParams.get('state')
+  const callback = new URL(`https://ragam.example.test/api/provider-auth/slack/callback?state=${state}&code=fixture-code`)
+  const req = { headers: { host: 'ragam.example.test', cookie: started.cookie.split(';')[0] } }
+  const grant = (await f.oauth.complete('slack', req, callback)).grant
+  await assert.rejects(f.oauth.revoke('slack', grant.id, session.accountId), { code: 'oauth_vendor_revocation_failed' })
+  assert.equal(f.oauth.list('slack', session.accountId).length, 1)
 })
 
 test('OAuth client configuration parser accepts only a JSON object and never exposes malformed values', () => {
