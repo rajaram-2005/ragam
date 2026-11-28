@@ -98,7 +98,7 @@ export function validateOAuthClientConfig(config) {
     authorizationEndpoint: authorizationEndpoint.href,
     tokenEndpoint: tokenEndpoint.href,
     redirectUri: redirectUri.href,
-    issuer: issuer?.href ?? null,
+    issuer: issuer ? config.issuer : null,
     jwksUri: jwksUri?.href ?? null,
     revocationEndpoint: revocationEndpoint?.href ?? null,
     oidc,
@@ -203,8 +203,16 @@ export function validateOAuthTokenResponse(value) {
 
 export function validateOIDCDiscovery(document, { issuer, allowedOrigins }) {
   if (!document || typeof document !== 'object' || Array.isArray(document)) invalid('oidc_invalid_discovery', 'OIDC discovery document is invalid.', 502)
-  const expectedIssuer = new URL(issuer).href.replace(/\/$/, '')
-  const actualIssuer = typeof document.issuer === 'string' ? document.issuer.replace(/\/$/, '') : ''
+  let expectedIssuer
+  try {
+    const parsedIssuer = new URL(issuer)
+    if (parsedIssuer.protocol !== 'https:' || parsedIssuer.username || parsedIssuer.password || parsedIssuer.search || parsedIssuer.hash || !allowedOrigins.includes(parsedIssuer.origin)) invalid('oauth_invalid_configuration', 'Configured OIDC issuer is invalid or not operator-approved.')
+    expectedIssuer = issuer
+  } catch (error) {
+    if (error?.code) throw error
+    invalid('oauth_invalid_configuration', 'Configured OIDC issuer is invalid.')
+  }
+  const actualIssuer = typeof document.issuer === 'string' ? document.issuer : ''
   if (actualIssuer !== expectedIssuer) invalid('oidc_issuer_mismatch', 'OIDC discovery issuer does not match the configured issuer.', 502)
   for (const [field, label] of [['authorization_endpoint', 'authorization endpoint'], ['token_endpoint', 'token endpoint'], ['jwks_uri', 'JWKS URI']]) {
     httpsUrl(document[field], `Discovered ${label}`, allowedOrigins)
@@ -213,7 +221,9 @@ export function validateOIDCDiscovery(document, { issuer, allowedOrigins }) {
     invalid('oidc_unsupported_response_type', 'OIDC provider does not advertise the authorization code flow.', 502)
   }
   const revocationEndpoint = document.revocation_endpoint ? httpsUrl(document.revocation_endpoint, 'Discovered revocation endpoint', allowedOrigins).href : null
-  const idTokenSigningAlgorithms = (document.id_token_signing_alg_values_supported ?? ['RS256']).filter((alg) => SIGNING_ALGORITHMS.has(alg))
+  const offeredAlgorithms = document.id_token_signing_alg_values_supported ?? ['RS256']
+  if (!Array.isArray(offeredAlgorithms)) invalid('oidc_invalid_discovery', 'OIDC signing-algorithm metadata is invalid.', 502)
+  const idTokenSigningAlgorithms = offeredAlgorithms.filter((alg) => SIGNING_ALGORITHMS.has(alg))
   if (!idTokenSigningAlgorithms.length) invalid('oidc_unsupported_algorithm', 'OIDC provider advertises no supported ID-token signing algorithm.', 502)
   return Object.freeze({
     issuer: expectedIssuer,
