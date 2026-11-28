@@ -84,7 +84,7 @@ export class GenericProviderOAuth {
           throw new Error(`OAuth identityMap is supported only as an object on Microsoft Entra configuration.`)
         }
         const entries = Object.entries(raw.identityMap)
-        if (!entries.length || entries.length > 5000) throw new Error('Microsoft Entra identityMap must contain 1–5000 explicit object-id mappings.')
+        if (entries.length > 5000) throw new Error('Microsoft Entra identityMap cannot contain more than 5000 object-id mappings.')
         const identityMap = Object.create(null)
         for (const [objectId, email] of entries) {
           if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(objectId)
