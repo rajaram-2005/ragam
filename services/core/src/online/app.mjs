@@ -1338,6 +1338,11 @@ export class OnlineApp {
           await this.revokeSessions(account.id, session.token)
           return sendJson(res, 200, { changed: true, account })
         }
+        if (req.method === 'GET' && path === '/api/provider-auth/callback') {
+          res.setHeader('cache-control', 'no-store')
+          const result = await this.completeProviderOAuth(url.searchParams, session)
+          return sendJson(res, 200, result)
+        }
         if (req.method === 'GET' && path === '/api/config') return sendJson(res, 200, { policy: 'online_only', offlineEnforced: false, auth: this.localSingleUser ? { mode: 'local', account: { role: session.role } } : { mode: 'accounts', account: { email: session.email, role: session.role } } })
         if (req.method === 'GET' && path === '/api/ready') return sendJson(res, 200, this.readiness())
         if (req.method === 'GET' && path === '/api/providers') return sendJson(res, 200, this.store.public())
@@ -1360,6 +1365,30 @@ export class OnlineApp {
         }
         // The installation owner controls its gateway connection.
         const requireOwner = () => { if (session.role !== ROLES.OWNER) throw failure('owner_required', 'Only the owner account of this installation can change its gateway connection.', 403) }
+        const oauthStart = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*)\/oauth\/start$/.exec(path)
+        if (req.method === 'POST' && oauthStart) {
+          requireOwner()
+          const result = await this.startProviderOAuth(oauthStart[1], await readBody(req, { principal: session.accountId }), session)
+          return sendJson(res, 201, result)
+        }
+        const oauthProbe = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*)\/auth\/test$/.exec(path)
+        if (req.method === 'POST' && oauthProbe) {
+          requireOwner()
+          const connectionId = oauthProbe[1]
+          this.requireSavedConnection(connectionId)
+          const config = await this.providerConfig(connectionId)
+          const auth = this.store.oauthCredentials(connectionId)
+          const settings = this.providerOAuthSettings(config.providerId)
+          const report = await probeOAuthConnection({
+            metadata: { userinfo_endpoint: auth.userinfoEndpoint },
+            accessToken: auth.accessToken,
+            resourceProbeUrl: settings.resourceProbeUrl,
+            allowedResourceHosts: settings.resourceHosts,
+            fetchImpl: this.providerAuthFetch,
+          })
+          this.ledger.record({ category: 'provider_auth', action: 'auth_probe', outcome: report.qualified ? 'success' : 'inconclusive', subject: session.accountId, detail: { provider: config.providerId, connectionId, probes: report.results.map((item) => ({ probe: item.probe, status: item.status, authenticated: item.authenticated, skipped: item.skipped ?? null })) } })
+          return sendJson(res, 200, { provider: config.providerId, connectionId, ...report })
+        }
         // One route per connection, so the connection a request means is in the URL and never
         // guessed from the body. The two built-in local runtimes keep their literal paths; any other catalogue
         // provider or named custom endpoint uses the same shape under its own id.
@@ -1382,9 +1411,26 @@ export class OnlineApp {
         if (req.method === 'PUT' && connectionId && !providerTest) { requireOwner(); return sendJson(res, 200, await this.configure(await readBody(req, { principal: session.accountId }), { session, kind: connectionId })) }
         if (req.method === 'DELETE' && connectionId && !providerTest) {
           requireOwner(); this.requireSavedConnection(connectionId)
+          let revocation = { supported: false, revoked: false, reason: 'not_an_oauth_connection' }
+          const saved = this.store.connections.find((entry) => entry.id === connectionId)
+          if (saved?.oauth) {
+            try {
+              const auth = this.store.oauthCredentials(connectionId)
+              revocation = await revokeOAuthToken({
+                revocationEndpoint: auth.revocationEndpoint,
+                token: auth.refreshToken ?? auth.accessToken,
+                tokenTypeHint: auth.refreshToken ? 'refresh_token' : 'access_token',
+                clientId: auth.clientId, clientSecret: auth.clientSecret,
+                tokenAuthMethods: auth.tokenAuthMethods,
+                fetchImpl: this.providerAuthFetch,
+              })
+            } catch (error) {
+              revocation = { supported: true, revoked: false, errorCode: typeof error?.code === 'string' ? error.code : 'oauth_revoke_failed' }
+            }
+          }
           const next = this.store.removeConnection(connectionId)
-          this.ledger.record({ category: 'provider', action: 'remove', outcome: 'success', subject: session.accountId, detail: { kind: connectionId, role: session.role } })
-          return sendJson(res, 200, next)
+          this.ledger.record({ category: 'provider_auth', action: 'oauth_disconnect', outcome: revocation.revoked ? 'revoked' : 'local_removed', subject: session.accountId, detail: { kind: saved?.providerId ?? connectionId, connectionId, vendorRevoked: revocation.revoked, revocationSupported: revocation.supported } })
+          return sendJson(res, 200, { ...next, revocation })
         }
         if (req.method === 'POST' && ((connectionId && providerTest) || path === '/api/models/probe')) {
           requireOwner()
