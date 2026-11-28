@@ -274,12 +274,17 @@ export class GenericProviderOAuth {
     const tokens = this.grants.tokens(grantId, ownerAccountId)
     let vendorRevocation = 'unsupported'
     if (client.revocationEndpoint) {
-      const accessTokenRequired = client.revocationMode === 'github_oauth_app_grant'
+      const accessTokenRequired = ['github_oauth_app_grant', 'slack_auth_revoke'].includes(client.revocationMode)
       const token = accessTokenRequired ? tokens.accessToken : (tokens.refreshToken ?? tokens.accessToken)
       const request = createProviderRevocationRequest(client, token, accessTokenRequired ? 'access_token' : (tokens.refreshToken ? 'refresh_token' : 'access_token'))
       if (!request) reject('oauth_revocation_not_supported', 'This provider has no configured revocation request.', 409)
-      await this.#request(client, { ...request, allowEmpty: true })
-      vendorRevocation = 'confirmed'
+      const result = await this.#request(client, { ...request, allowEmpty: request.allowEmpty === true })
+      if (client.revocationMode === 'slack_auth_revoke') {
+        if (result?.ok !== true || result?.revoked !== true) reject('oauth_vendor_revocation_failed', 'Slack did not confirm access-token revocation.', 502)
+        vendorRevocation = tokens.refreshToken ? 'partial_access_token_confirmed_refresh_token_not_confirmed' : 'confirmed'
+      } else {
+        vendorRevocation = 'confirmed'
+      }
     }
     this.grants.remove(grantId, ownerAccountId)
     this.app.ledger.record({ category: 'provider', action: 'oauth_revoke', outcome: 'success', subject: ownerAccountId, detail: { providerId, grantId, vendorRevocation, revocationMode: client.revocationMode ?? 'unsupported' } })
