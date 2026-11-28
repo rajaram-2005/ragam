@@ -790,19 +790,19 @@ test('the status doc reports the real test totals', () => {
     && squash(doc.readme()).includes('Documentation/release consistency tests passed 67/67, and the security regression passed 16/16.') && squash(doc.readme()).includes('Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](docs/release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The Compose smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished.')
     && squash(doc.readme()).includes('loopback-only Compose persistence/restore smoke') && squash(doc.status()).includes('Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157]'),
   'README must distinguish the last full CI run from the current full local suite')
-  assert.ok(status.includes('(78 files'), 'the file count must move with the suite')
+  assert.ok(status.includes('(80 files'), 'the file count must move with the suite')
 
   const perComponent = [...doc.status().matchAll(/^### `[^`]+` [^(]*\((\d+) tests?\)/gm)].map((m) => Number(m[1]))
   assert.equal(perComponent.length, 3, `expected three component headings, found ${JSON.stringify(perComponent)}`)
   const fromHeadings = perComponent
-  assert.ok(fromHeadings.includes(1086), `core heading must say 1086, found ${JSON.stringify(fromHeadings)}`)
-  assert.ok(fromHeadings.includes(832), `fabric heading must say 832, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(1103), `core heading must say 1103, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(837), `fabric heading must say 837, found ${JSON.stringify(fromHeadings)}`)
   assert.ok(fromHeadings.includes(143), `web heading must say 143, found ${JSON.stringify(fromHeadings)}`)
   // And the headings must sum to the stated grand total, not merely contain it.
   assert.equal(
     fromHeadings.reduce((a, b) => a + b, 0),
-    2061,
-    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2061`,
+    2083,
+    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2083`,
   )
 })
 

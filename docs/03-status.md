@@ -730,3 +730,6 @@ Ordered by how much it blocks the acceptance criteria.
    downloads that are blocked here. Until it exists, **no superiority claim over
    Mistral, Qwen, Llama, Gemma or DeepSeek is made or implied anywhere in this
    repository.**
+
+
+Historical supplementary verification (not the current provider-auth branch): Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](docs/release/evidence/arena-ci-runs-supplementary-2026-11-16.log).
