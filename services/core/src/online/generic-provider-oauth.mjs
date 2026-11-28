@@ -36,6 +36,8 @@ export class GenericProviderOAuth {
     this.now = now
     this.publicOrigin = publicOrigin
     this.pending = new Map()
+    this.signInPending = new Map()
+    this.signInIdentityMaps = Object.create(null)
     this.providers = Object.create(null)
     if (publicOrigin) {
       let origin
@@ -77,6 +79,22 @@ export class GenericProviderOAuth {
       if (raw.revocationMode && raw.revocationMode !== expectedRevocationMode) {
         throw new Error(`Provider '${providerId}' revocation mode does not match its qualified adapter contract.`)
       }
+      if (raw.identityMap !== undefined) {
+        if (providerId !== 'microsoft-entra' || !raw.identityMap || typeof raw.identityMap !== 'object' || Array.isArray(raw.identityMap)) {
+          throw new Error(`OAuth identityMap is supported only as an object on Microsoft Entra configuration.`)
+        }
+        const entries = Object.entries(raw.identityMap)
+        if (!entries.length || entries.length > 5000) throw new Error('Microsoft Entra identityMap must contain 1–5000 explicit object-id mappings.')
+        const identityMap = Object.create(null)
+        for (const [objectId, email] of entries) {
+          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(objectId)
+              || typeof email !== 'string' || email.length > 320 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim())) {
+            throw new Error('Microsoft Entra identityMap entries must map object GUIDs to valid pre-provisioned account emails.')
+          }
+          identityMap[objectId.toLowerCase()] = email.trim().toLowerCase()
+        }
+        this.signInIdentityMaps[providerId] = Object.freeze(identityMap)
+      }
       const redirectUri = publicOrigin ? `${publicOrigin}${callbackPath(providerId)}` : null
       if (raw.redirectUri && raw.redirectUri !== redirectUri) throw new Error(`OAuth redirect URI for '${providerId}' must match the configured public origin.`)
       if (!redirectUri) throw new Error('AETHERIS_PROVIDER_PUBLIC_ORIGIN is required when OAuth clients are configured.')
@@ -112,6 +130,78 @@ export class GenericProviderOAuth {
   }
   prune() {
     for (const [state, entry] of this.pending) if (entry.expiresAt <= this.now()) this.pending.delete(state)
+    for (const [state, entry] of this.signInPending) if (entry.expiresAt <= this.now()) this.signInPending.delete(state)
+  }
+
+  #signInCookie(binding, maxAge = TTL / 1000) {
+    const secure = this.publicOrigin.startsWith('https://') ? '; Secure' : ''
+    return `ragam_entra_sso=${binding}; Path=/api/auth/microsoft-entra/callback; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`
+  }
+
+  async beginSignIn(providerId = 'microsoft-entra') {
+    if (providerId !== 'microsoft-entra') reject('oauth_sso_provider_unsupported', 'Federated sign-in is not enabled for this provider.', 404)
+    if (!this.enabled) reject('oauth_not_configured', 'Configure the Microsoft Entra OIDC client and AETHERIS_PROVIDER_PUBLIC_ORIGIN first.', 409)
+    const client = this.client(providerId)
+    const identityMap = this.signInIdentityMaps[providerId]
+    if (!identityMap || !Object.keys(identityMap).length) reject('entra_sso_not_configured', 'Microsoft Entra sign-in requires an operator-maintained object-id to local-account identityMap.', 409)
+    this.prune()
+    if (this.signInPending.size >= MAX_PENDING) reject('authorization_capacity', 'Too many pending Microsoft Entra sign-ins. Retry later.', 429)
+    await this.#discover(client)
+    const transaction = createOAuthTransaction(client)
+    const binding = randomBytes(32).toString('base64url')
+    this.signInPending.set(transaction.state, {
+      providerId, verifier: transaction.verifier, nonce: transaction.nonce,
+      binding, expiresAt: this.now() + TTL,
+    })
+    return { authorizationUrl: transaction.authorizationUrl, cookie: this.#signInCookie(binding) }
+  }
+
+  async completeSignIn(providerId, req, url) {
+    if (providerId !== 'microsoft-entra') reject('oauth_sso_provider_unsupported', 'Federated sign-in is not enabled for this provider.', 404)
+    const client = this.client(providerId)
+    const identityMap = this.signInIdentityMaps[providerId]
+    if (!identityMap || !Object.keys(identityMap).length) reject('entra_sso_not_configured', 'Microsoft Entra sign-in is not configured.', 409)
+    const callbackPath = '/api/auth/microsoft-entra/callback'
+    if (url.pathname !== callbackPath || req.headers.host !== new URL(this.publicOrigin).host) reject('invalid_oauth_callback', 'Invalid Microsoft Entra callback.', 400)
+    for (const key of url.searchParams.keys()) {
+      if (!['code', 'state', 'error', 'error_description'].includes(key) || url.searchParams.getAll(key).length !== 1) reject('invalid_oauth_callback', 'Invalid Microsoft Entra callback.', 400)
+    }
+    const state = url.searchParams.get('state')
+    const entry = this.signInPending.get(state)
+    const escapedName = 'ragam_entra_sso'
+    const binding = new RegExp(`(?:^|;\\\\s*)${escapedName}=([A-Za-z0-9_-]+)`).exec(req.headers.cookie ?? '')?.[1]
+    if (!entry || entry.providerId !== providerId || !safeEqual(binding, entry.binding)) reject('invalid_oauth_state', 'Microsoft Entra state is missing or does not belong to this browser. Start again.', 400)
+    this.signInPending.delete(state)
+    if (entry.expiresAt <= this.now()) reject('oauth_expired', 'Microsoft Entra sign-in expired. Start again.', 400)
+    if (url.searchParams.has('error')) reject('oauth_authorization_denied', 'Microsoft Entra did not authorize this sign-in.', 400)
+    const code = url.searchParams.get('code')
+    if (typeof code !== 'string' || !/^[A-Za-z0-9._~-]{1,2048}$/.test(code)) reject('invalid_oauth_code', 'Microsoft Entra authorization code is invalid.', 400)
+    const discovery = await this.#discover(client)
+    const response = validateOAuthTokenResponse(await this.#request(client, createOAuthTokenRequest(client, { code, verifier: entry.verifier })))
+    if (!response.idToken) reject('oidc_id_token_missing', 'Microsoft Entra returned no ID token.', 502)
+    const identity = validateOIDCIDToken(response.idToken, {
+      issuer: discovery.metadata.issuer,
+      clientId: client.clientId,
+      nonce: entry.nonce,
+      jwks: discovery.jwks,
+      algorithms: discovery.metadata.idTokenSigningAlgorithms,
+      now: this.now(),
+    })
+    const tenantId = new URL(client.issuer).pathname.split('/').filter(Boolean)[0]?.toLowerCase()
+    if (!tenantId || identity.tenantId?.toLowerCase() !== tenantId || !identity.objectId) reject('entra_tenant_identity_mismatch', 'Microsoft Entra ID token does not belong to the configured tenant.', 401)
+    const email = identityMap[identity.objectId.toLowerCase()]
+    if (!email) reject('invalid_credentials', 'This Microsoft Entra identity is not mapped to an account on this installation.', 401)
+    if (!this.app.accounts || typeof this.app.accounts.authenticateFederated !== 'function' || typeof this.app.createSession !== 'function' || typeof this.app.cookie !== 'function') {
+      reject('entra_sso_unavailable', 'Microsoft Entra sign-in is not available on this Core instance.', 503)
+    }
+    const account = await this.app.accounts.authenticateFederated({ email, providerId, subject: identity.objectId })
+    const token = await this.app.createSession(account)
+    this.app.ledger.record({ category: 'auth', action: 'entra_sso_login', outcome: 'success', subject: account.id, detail: { providerId, tenantId, subjectMapped: true } })
+    return {
+      location: `${this.publicOrigin}/#signed-in`,
+      cookies: [this.app.cookie(token), this.#signInCookie('', 0)],
+      account: { id: account.id, email: account.email, role: account.role },
+    }
   }
 
   async #request(client, request) {
@@ -359,5 +449,5 @@ export class GenericProviderOAuth {
   cancel(providerId) {
     for (const [state, entry] of this.pending) if (!providerId || entry.providerId === providerId) this.pending.delete(state)
   }
-  close() { this.pending.clear() }
+  close() { this.pending.clear(); this.signInPending.clear(); this.signInIdentityMaps = Object.create(null) }
 }
