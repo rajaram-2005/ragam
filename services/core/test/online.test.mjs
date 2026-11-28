@@ -498,6 +498,54 @@ test('a second provider connection is stored beside the first, with its own key'
   assert.equal(f.app.store.config().apiKey, 'synthetic-gateway-secret')
 })
 
+test('multiple accounts for one provider remain isolated and independently activatable', async (t) => {
+  const f = await fixture(t)
+  await f.login()
+  const personal = await f.request('PUT', '/api/providers/openai-personal', {
+    providerId: 'openai',
+    account: { id: 'personal', label: 'Personal' },
+    baseUrl: `${f.gatewayUrl}/v1`,
+    apiKey: 'synthetic-openai-personal-secret',
+  })
+  assert.equal(personal.status, 200, JSON.stringify(personal.data))
+  const work = await f.request('PUT', '/api/providers/openai-work', {
+    providerId: 'openai',
+    account: { id: 'work', label: 'Work' },
+    baseUrl: `${f.gatewayUrl}/v1`,
+    apiKey: 'synthetic-openai-work-secret',
+  })
+  assert.equal(work.status, 200, JSON.stringify(work.data))
+  assert.equal(work.data.active, 'openai-work')
+  assert.equal(work.data.connections.length, 2)
+  assert.deepEqual(
+    work.data.connections.map((connection) => [connection.id, connection.providerId, connection.account?.id]),
+    [['openai-personal', 'openai', 'personal'], ['openai-work', 'openai', 'work']],
+  )
+  assert.equal(f.app.store.config('openai-personal').id, 'openai')
+  assert.equal(f.app.store.config('openai-personal').apiKey, 'synthetic-openai-personal-secret')
+  assert.equal(f.app.store.config('openai-work').apiKey, 'synthetic-openai-work-secret')
+  assert.equal(f.app.store.config('openai-work').connectionId, 'openai-work')
+
+  const switched = await f.request('PUT', '/api/providers/active', { id: 'openai-personal' })
+  assert.equal(switched.status, 200)
+  assert.equal(switched.data.active, 'openai-personal')
+  assert.equal(f.app.store.config().apiKey, 'synthetic-openai-personal-secret')
+
+  const invalidReassignment = await f.request('PUT', '/api/providers/openai-work', {
+    providerId: 'openrouter',
+    account: { id: 'work', label: 'Work' },
+    baseUrl: `${f.gatewayUrl}/v1`,
+    apiKey: 'synthetic-must-not-save',
+  })
+  assert.equal(invalidReassignment.status, 400)
+  assert.equal(invalidReassignment.data.error, 'invalid_provider_account')
+
+  const publicState = JSON.stringify((await f.request('GET', '/api/providers')).data)
+  for (const secret of ['synthetic-openai-personal-secret', 'synthetic-openai-work-secret']) {
+    assert.ok(!publicState.includes(secret), 'the account list must not expose credential material')
+  }
+})
+
 test('ComfyUI is an optional keyless catalogue connection while unknown ids still refuse', async (t) => {
   const f = await fixture(t)
   assert.equal((await f.request('GET', '/api/providers/comfyui/hardware')).status, 401, 'hardware inspection requires sign-in')
