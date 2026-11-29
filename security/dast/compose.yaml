@@ -23,7 +23,7 @@ services:
       AETHERIS_TELEMETRY_ENABLED: 'false'
     read_only: true
     tmpfs:
-      - /var/lib/ragam:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=1000,gid=1000
+      - /var/lib/ragam:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=65532,gid=65532
       - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
     expose:
       - '8790'
@@ -50,11 +50,13 @@ services:
       core:
         condition: service_healthy
     volumes:
-      - ./nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./openapi.yaml:/usr/share/nginx/html/openapi.yaml:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./openapi.yaml:/srv/openapi.yaml:ro
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+      - /config:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=10001,gid=10001
+      - /data:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=10001,gid=10001
     expose:
       - '8080'
     networks:
@@ -66,7 +68,7 @@ services:
     cap_drop:
       - ALL
     healthcheck:
-      test: [CMD, nc, -z, -w, '2', 127.0.0.1, '8080']
+      test: [CMD, wget, -q, --spider, http://127.0.0.1:8080/healthz]
       interval: 5s
       timeout: 3s
       retries: 30
@@ -109,7 +111,6 @@ services:
     volumes:
       - ./openapi.yaml:/zap/wrk/openapi.yaml:ro
       - ${RAGAM_DAST_REPORT_DIR:?set by the security runner}:/zap/wrk/out:rw
-      - ${RAGAM_DAST_ZAP_HOME_DIR:?set by the security runner}:/tmp/zap-home:rw
     networks:
       - isolated
     security_opt:
