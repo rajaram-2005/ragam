@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { mkdtempSync, readFileSync, rmSync, statSync, chmodSync, cpSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { PROVIDERS } from '../src/providers/catalog.mjs'
 import { wireFor } from '../src/providers/wires/index.mjs'
 import { authenticationManifest, validateAuthenticationManifests, AUTH_CLASSIFICATIONS } from '../src/providers/auth-manifest.mjs'
@@ -316,6 +316,12 @@ test('Bedrock verifies IAM Identity Center credentials through SigV4 without per
   assert.equal(config.apiKey, null)
   const configuredProfile = config.options.profileName
   assert.equal(configuredProfile, 'ragam-prod')
+  const reopened = new OnlineStore(dirname(f.app.store.file))
+  const restored = reopened.config('bedrock')
+  assert.equal(restored.authMode, 'aws_iam_identity_center')
+  assert.equal(restored.options.profileName, 'ragam-prod')
+  assert.equal(restored.options.region, 'us-east-1')
+  assert.equal(restored.apiKey, null)
   // The real CLI bridge receives the configured profile from Core; inject that exact
   // profile into the adapter seam so every authentication probe exercises the same source.
   f.app.awsIdentityCenter = { async getCredentials(profile = configuredProfile) { assert.equal(profile, 'ragam-prod'); acquisitions++; return { ...secrets } } }
