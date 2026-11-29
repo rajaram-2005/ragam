@@ -670,6 +670,9 @@ test('release gates fail closed on missing, dirty, incomplete, unvalidated, acti
   assert.equal(passingEvidence({ findings: [{ severity: 'HIGH' }] }).status, 'FAIL')
   assert.equal(passingEvidence({ findings: [{ severity: 'MEDIUM' }] }).status, 'PASS')
   assert.equal(passingEvidence({ findings: [{ severity: 'LOW' }], blockOnAnyFinding: true }).status, 'FAIL')
+  assert.equal(passingEvidence({ findings: [{ severity: 'CRITICAL', reviewState: 'REVIEWED' }] }).status, 'PASS', 'an exact-fingerprint reviewed false positive is not counted as unreviewed risk')
+  assert.equal(passingEvidence({ findings: [{ severity: 'HIGH', reviewState: 'UNREVIEWED' }] }).status, 'FAIL', 'an unreviewed finding must still block the gate')
+  assert.equal(passingEvidence({ findings: [{ severity: 'LOW', reviewState: 'REVIEWED' }], blockOnAnyFinding: true }).status, 'PASS', 'block-on-any applies to unreviewed findings only')
 })
 
 test('finding summaries and report checksums are deterministic for sanitized evidence', () => {
