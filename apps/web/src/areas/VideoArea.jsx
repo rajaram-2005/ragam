@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Progress, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
 import { buildMentionContext } from '../mention-context.js'
 import { parsePrompt } from '../mentions.js'
 import DocumentsPanel from '../components/DocumentsPanel.jsx'
+const Timeline = lazy(() => import('../components/Timeline.jsx').then((m) => ({ default: m.Timeline })))
+import { createDefaultTimeline } from '../timeline.js'
 
 // The Video area is a job surface, not a placeholder.
 //
@@ -46,6 +48,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const [shots, setShots] = useState([{ prompt: '', durationMs: 3000 }])
   const [storyboardError, setStoryboardError] = useState(null)
   const [docs, setDocs] = useState([])
+  const [editTimeline, setEditTimeline] = useState(createDefaultTimeline)
 
   // Same rule as the Image area: the server names the connection a request will use and the
   // controls that wire documents. An empty list means the adapter has no such input, so the
@@ -241,6 +244,12 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       </div> : <EmptyState title="No shots yet"><span className="small">Add a shot to build a timeline.</span></EmptyState>}
       {storyboardError ? <ErrorNote error={storyboardError} /> : null}
       {connection && models.length ? <Button variant="primary" busy={busy} onClick={renderStoryboard} disabled={busy || !timeline}>Render storyboard</Button> : null}
+    </Panel>
+
+    <Panel title="Timeline" subtitle="Drag the ruler to scrub · drag clips to move them">
+      <Suspense fallback={<div className="viewport3d-loading">Loading timeline…</div>}>
+        <Timeline timeline={editTimeline} onTimelineChange={setEditTimeline} shots={shots} onError={(message) => setStoryboardError(Error(message))} />
+      </Suspense>
     </Panel>
 
     <Panel title="Online video generation" actions={<Button onClick={onSettings}>Provider Settings</Button>}>
