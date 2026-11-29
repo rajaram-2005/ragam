@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AREAS, AREA_IDS } from '../areas.js'
 import AccountCard from './AccountCard.jsx'
 import IndustryOperationsPanel from './IndustryOperationsPanel.jsx'
+import ThemeControls from './ThemeControls.jsx'
 export { AREAS, AREA_IDS }
 export function StatusCard({ readiness, error }) {
   return <div className="fabric-status" data-tone={error ? 'blocked' : 'warn'}>
@@ -172,6 +173,6 @@ export function Shell({ active, onSelect, readiness, readinessError, children, t
         <AccountCard account={account} onSignOut={onSignOut} />
       </div>
     </aside>
-    <main className="main-shell"><header className="topbar"><div className="topbar-title"><h1>{title}</h1><p>{subtitle}</p></div><div className="topbar-spacer" /><span className="chip">ONLINE</span></header><div className="scroll-area"><div className="scroll-area-inner">{children}</div></div></main>
+    <main className="main-shell"><header className="topbar"><div className="topbar-title"><h1>{title}</h1><p>{subtitle}</p></div><div className="topbar-spacer" /><ThemeControls /><span className="chip">ONLINE</span></header><div className="scroll-area"><div className="scroll-area-inner">{children}</div></div></main>
   </div>
 }

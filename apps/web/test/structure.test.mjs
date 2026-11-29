@@ -192,6 +192,14 @@ test('one way in: the token sign-in and every third-party method are gone from t
         'industry mode may store only a non-sensitive UI preference, never credentials')
       assert.match(source, /setItem\(INDUSTRY_MODE_KEY, enabled \? 'on' : 'off'\)/,
         'only the on/off preference may be persisted; task prompts stay in source and Chat draft state')
+    } else if (name.endsWith('/theme.js')) {
+      // Theme mode and accent are non-secret UI preferences, stored under their
+      // own versioned keys like the other allowed preference modules. They must
+      // never hold credentials or any server-owned secret.
+      assert.match(source, /globalThis\.localStorage/)
+      assert.match(source, /ragam\.theme\.(mode|accent)\.v1/)
+      assert.doesNotMatch(source, /\b(?:token|password|credential|api.?key|secret)\b/i,
+        'the theme preference store must never hold authentication or provider secrets')
     } else {
       assert.doesNotMatch(source, /localStorage|sessionStorage|document\.cookie/,
         `${name} stores something in the browser that the server should hold`)
