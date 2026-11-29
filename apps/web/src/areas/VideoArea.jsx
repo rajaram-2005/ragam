@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Progress, Stat, Stats } from '../components/ui.jsx'
+import PromptComposer from '../components/PromptComposer.jsx'
+import { buildMentionContext } from '../mention-context.js'
 
 // The Video area is a job surface, not a placeholder.
 //
@@ -28,6 +30,7 @@ const when = (value) => {
 export default function VideoArea({ provider, readiness, refreshReadiness, onSettings, industryMode = false, localOnlyMode = false }) {
   const [jobs, setJobs] = useState([])
   const [prompt, setPrompt] = useState('')
+  const [promptHistory, setPromptHistory] = useState([])
   const [aspectRatio, setAspectRatio] = useState(ASPECT_RATIOS[0])
   const [resolution, setResolution] = useState(RESOLUTIONS[0])
   const [model, setModel] = useState('')
@@ -70,6 +73,16 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const aspectOptions = connection?.aspectRatios ?? []
   const resolutionOptions = connection?.resolutions ?? []
 
+  // The @ mention context for this workspace: video models + timeline tools.
+  const mentionContext = useMemo(
+    () => buildMentionContext('video', {
+      pluginsEnabled: Boolean(readiness?.capabilities?.plugins),
+      mcpEnabled: Boolean(readiness?.capabilities?.mcp),
+      services: [],
+    }),
+    [readiness],
+  )
+
   useEffect(() => {
     if (models.length && !models.includes(model)) setModel(models[0])
     if (!models.length && model) setModel('')
@@ -104,13 +117,16 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     return () => { alive = false; clearInterval(id) }
   }, [pending])
 
-  const generate = async (event) => {
-    event.preventDefault()
-    if (!connection || !model || !prompt.trim()) return
+  const generate = async (event, promptText) => {
+    if (event?.preventDefault) event.preventDefault()
+    const text = (promptText ?? prompt).trim()
+    if (!connection || !model || !text) return
     if (localOnlyUnsupported) { setError(Error('Local-only mode blocked this remote video provider. Only verified native Klyvaron video runs without a vendor API call; turn Local-only off to use remote APIs that may bill.')); return }
     setBusy(true); setError(null); setNotice('')
+    setPrompt(text)
+    setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
     try {
-      const job = await api.generateVideo({ prompt, aspectRatio, resolution, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) })
+      const job = await api.generateVideo({ prompt: text, aspectRatio, resolution, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) })
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
       setNotice('Generation queued. A provider renders this for minutes; the clip appears here only when its bytes pass validation.')
@@ -222,33 +238,39 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><p>Guidance is appended to video prompts as advisory text. Generated clips are illustrative, not evidence of actual equipment, safe operation or approved procedures.</p></Banner> : null}
 
     {connection && models.length
-      ? <form onSubmit={generate}>
-          <Field label="Video prompt" hint="Sent only to the configured video provider. This product caps prompts at 4,000 characters.">
-            <textarea className="textarea" value={prompt} maxLength={4000} rows={3} required placeholder="Describe the shot, motion and camera…" onChange={(e) => setPrompt(e.target.value)} disabled={busy} />
-          </Field>
-          <div className="row">
-            <Field label="Model" hint={connection.label}>
-              <select className="select" value={model} onChange={(e) => setModel(e.target.value)} disabled={busy}>
-                {models.map((id) => <option key={id} value={id}>{id}</option>)}
-              </select>
-            </Field>
+      ? <div className="stack" style={{ gap: 12 }}>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
             {aspectOptions.length
               ? <Field label="Aspect ratio" hint="What the provider is asked for; the artifact records what arrived.">
-                  <select className="select" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)} disabled={busy}>
+                  <select className="select" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)} disabled={busy} style={{ width: 150 }}>
                     {aspectOptions.map((value) => <option key={value} value={value}>{value}</option>)}
                   </select>
                 </Field>
               : null}
             {resolutionOptions.length
               ? <Field label="Resolution" hint="The resolutions this adapter documents for the selected provider.">
-                  <select className="select" value={resolution} onChange={(e) => setResolution(e.target.value)} disabled={busy}>
+                  <select className="select" value={resolution} onChange={(e) => setResolution(e.target.value)} disabled={busy} style={{ width: 150 }}>
                     {resolutionOptions.map((value) => <option key={value} value={value}>{value}</option>)}
                   </select>
                 </Field>
               : null}
-            <Button type="submit" variant="primary" busy={busy} disabled={busy || localOnlyUnsupported || !prompt.trim() || !model}>Generate video</Button>
           </div>
-        </form>
+          <PromptComposer
+            workspace="video"
+            context={mentionContext}
+            value={prompt}
+            onChange={setPrompt}
+            onGenerate={(text) => generate(null, text)}
+            models={models}
+            model={model}
+            onModelChange={setModel}
+            history={promptHistory}
+            placeholder="Describe the shot, motion and camera… use @ to reference a model, timeline or file"
+            generateLabel="Generate video"
+            busy={busy}
+            onAttachFiles={() => { onSettings?.() }}
+          />
+        </div>
       : null}
 
     {error ? <ErrorNote error={error} /> : null}

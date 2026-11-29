@@ -2109,3 +2109,90 @@ body {
   .cc-toolbar { grid-template-columns: minmax(0, 1fr); }
   .connection-header { flex-wrap: wrap; }
 }
+
+/* ============================================================================
+   PROMPT COMPOSER + @ MENTION MENU
+   A reusable, context-aware composer: multiline, auto-growing, @ autocomplete,
+   file attach, drag-and-drop, mention tokens, model select, generate.
+   ========================================================================== */
+
+.prompt-composer {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  transition: border-color var(--motion-fast), box-shadow var(--motion-fast);
+}
+.prompt-composer.menu-open { border-color: var(--line-emphasis); box-shadow: var(--shadow-md); }
+.prompt-composer:focus-within { border-color: var(--accent-strong); box-shadow: 0 0 0 3px var(--accent-dim); }
+
+.prompt-history { display: flex; flex-wrap: wrap; gap: 6px; }
+.prompt-history-item {
+  padding: 4px 10px; border-radius: var(--radius-full); border: 1px solid var(--line);
+  background: var(--surface); color: var(--text-muted); font-size: var(--font-size-sm);
+  cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  transition: color var(--motion-fast), border-color var(--motion-fast);
+}
+.prompt-history-item:hover { color: var(--text); border-color: var(--line-emphasis); }
+
+.prompt-mentions { display: flex; flex-wrap: wrap; gap: 6px; }
+.prompt-mention-chip {
+  display: inline-flex; align-items: center; padding: 2px 9px; border-radius: var(--radius-full);
+  background: var(--accent-dim); color: var(--accent-strong); font-size: var(--font-size-sm);
+  border: 1px solid color-mix(in srgb, var(--accent-strong) 30%, transparent);
+}
+
+.prompt-textarea {
+  width: 100%; resize: vertical; min-height: 64px; padding: 10px 12px;
+  border-radius: var(--radius-md); border: 1px solid var(--line);
+  background: var(--surface); color: var(--text); font-family: var(--font-sans);
+  font-size: var(--font-size-lg); line-height: 1.5; outline: none;
+  transition: border-color var(--motion-fast);
+}
+.prompt-textarea::placeholder { color: var(--text-faint); }
+.prompt-textarea:focus { border-color: var(--accent-strong); }
+
+.prompt-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.prompt-tools { display: flex; align-items: center; gap: 8px; }
+.prompt-tool {
+  display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line); background: var(--surface); color: var(--text-soft);
+  font-size: var(--font-size-md); cursor: pointer; transition: background var(--motion-fast), color var(--motion-fast), border-color var(--motion-fast);
+}
+.prompt-tool:hover { background: var(--surface-hover); color: var(--text); border-color: var(--line-emphasis); }
+.prompt-tool:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
+.prompt-file-input { display: none; }
+.prompt-model {
+  padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--line);
+  background: var(--surface); color: var(--text); font-size: var(--font-size-md); cursor: pointer;
+}
+.prompt-meta { display: flex; align-items: center; gap: 8px; }
+.prompt-count { font-size: var(--font-size-xs); color: var(--text-faint); font-family: var(--font-mono); }
+.prompt-count.over { color: var(--coral-strong); }
+
+.mention-menu {
+  position: absolute; left: 12px; right: 12px; bottom: calc(100% + 6px); z-index: 50;
+  margin: 0; padding: 6px; list-style: none; max-height: 320px; overflow-y: auto;
+  border-radius: var(--radius-md); background: var(--surface-raised);
+  border: 1px solid var(--line-strong); box-shadow: var(--shadow-lg);
+  display: grid; gap: 2px;
+}
+.mention-group { display: grid; gap: 2px; }
+.mention-group-label {
+  padding: 4px 10px 2px; font-size: var(--font-size-xs); color: var(--text-faint);
+  font-family: var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase;
+}
+.mention-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+  padding: 7px 10px; border-radius: var(--radius-sm); border: 0; background: transparent;
+  color: var(--text-soft); cursor: pointer; text-align: left;
+  transition: background var(--motion-fast), color var(--motion-fast);
+}
+.mention-item:hover, .mention-item.active { background: var(--surface-hover); color: var(--text); }
+.mention-item.active { background: var(--accent-dim); }
+.mention-item:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.mention-item-label { font-weight: 600; }
+.mention-item-desc { font-size: var(--font-size-xs); color: var(--text-faint); }

@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Stat, Stats } from '../components/ui.jsx'
+import PromptComposer from '../components/PromptComposer.jsx'
+import { buildMentionContext } from '../mention-context.js'
 
 // The Image area is a real provider surface, not a placeholder.
 //
@@ -27,6 +29,7 @@ const when = (value) => {
 export default function ImageArea({ provider, readiness, refreshReadiness, onSettings, industryMode = false, localOnlyMode = false }) {
   const [jobs, setJobs] = useState([])
   const [prompt, setPrompt] = useState('')
+  const [promptHistory, setPromptHistory] = useState([])
   const [size, setSize] = useState('auto')
   const [model, setModel] = useState('')
   const [busy, setBusy] = useState(false)
@@ -62,6 +65,16 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   const localOnlyUnsupported = Boolean(localOnlyMode && connection && !['klyvaron-native', 'comfyui'].includes(connection.id))
   const SIZES = connection?.sizes?.length ? connection.sizes : (connection ? [] : DEFAULT_SIZES)
 
+  // The @ mention context for this workspace: image models + relevant tools.
+  const mentionContext = useMemo(
+    () => buildMentionContext('image', {
+      pluginsEnabled: Boolean(readiness?.capabilities?.plugins),
+      mcpEnabled: Boolean(readiness?.capabilities?.mcp),
+      services: [],
+    }),
+    [readiness],
+  )
+
   useEffect(() => {
     if (models.length && !models.includes(model)) setModel(models[0])
     if (!models.length && model) setModel('')
@@ -93,13 +106,16 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     return () => { alive = false; clearInterval(id) }
   }, [pending])
 
-  const generate = async (event) => {
-    event.preventDefault()
-    if (!connection || !model || !prompt.trim()) return
+  const generate = async (event, promptText) => {
+    if (event?.preventDefault) event.preventDefault()
+    const text = (promptText ?? prompt).trim()
+    if (!connection || !model || !text) return
     if (localOnlyUnsupported) { setError(Error('Local-only mode blocked this remote image provider. Choose native Klyvaron or local ComfyUI, or turn Local-only off to use remote APIs that may bill.')); return }
     setBusy(true); setError(null); setNotice('')
+    setPrompt(text)
+    setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
     try {
-      const job = await api.generateImage({ prompt, size: SIZES.length ? size : undefined, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) })
+      const job = await api.generateImage({ prompt: text, size: SIZES.length ? size : undefined, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) })
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
       setNotice('Generation queued. The image appears here when the provider returns bytes this build can validate.')
@@ -137,26 +153,30 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><p>Guidance is appended to image prompts as advisory text. Generated images are illustrative, not evidence of actual equipment, safe operation or approved procedures.</p></Banner> : null}
 
     {connection && models.length
-      ? <form onSubmit={generate}>
-          <Field label="Image prompt" hint="Sent only to the configured image provider. This product caps prompts at 4,000 characters.">
-            <textarea className="textarea" value={prompt} maxLength={4000} rows={3} required placeholder="Describe the image to generate…" onChange={(e) => setPrompt(e.target.value)} disabled={busy} />
-          </Field>
-          <div className="row">
-            <Field label="Model" hint={connection.label}>
-              <select className="select" value={model} onChange={(e) => setModel(e.target.value)} disabled={busy}>
-                {models.map((id) => <option key={id} value={id}>{id}</option>)}
-              </select>
-            </Field>
-            {SIZES.length
-              ? <Field label="Size" hint="Requested dimensions; the stored artifact records what was actually returned.">
-                  <select className="select" value={size} onChange={(e) => setSize(e.target.value)} disabled={busy}>
-                    {SIZES.map((value) => <option key={value} value={value}>{value}</option>)}
-                  </select>
-                </Field>
-              : null}
-            <Button type="submit" variant="primary" busy={busy} disabled={busy || localOnlyUnsupported || !prompt.trim() || !model}>Generate image</Button>
-          </div>
-        </form>
+      ? <div className="stack" style={{ gap: 12 }}>
+          {SIZES.length
+            ? <Field label="Size" hint="Requested dimensions; the stored artifact records what was actually returned.">
+                <select className="select" value={size} onChange={(e) => setSize(e.target.value)} disabled={busy} style={{ width: 200 }}>
+                  {SIZES.map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              </Field>
+            : null}
+          <PromptComposer
+            workspace="image"
+            context={mentionContext}
+            value={prompt}
+            onChange={setPrompt}
+            onGenerate={(text) => generate(null, text)}
+            models={models}
+            model={model}
+            onModelChange={setModel}
+            history={promptHistory}
+            placeholder="Describe the image to generate… use @ to reference a model, tool or file"
+            generateLabel="Generate image"
+            busy={busy}
+            onAttachFiles={() => { onSettings?.() }}
+          />
+        </div>
       : null}
 
     {error ? <ErrorNote error={error} /> : null}
