@@ -13,7 +13,8 @@
 //
 // The output is a structured geometry description (vertices + indices + a
 // bounding box + a digest) that the Phase 3 materials/lighting/rendering stage
-// will rasterize. It is pure data, deterministic, and bounded.
+// will rasterize. Each object's transform is applied so the vertices are in
+// world space. It is pure data, deterministic, and bounded.
 
 import { createHash } from 'node:crypto'
 
@@ -125,9 +126,9 @@ function buildPlane(size) {
 }
 
 /**
- * Build a deterministic terrain heightfield from a seeded PRNG. The height is
- * a sum of band-limited sine terms so it is smooth and reproducible; it is not
- * a random noise image, so the same seed always yields the same terrain.
+ * Build a deterministic terrain heightfield from a seed. The height is a sum of
+ * band-limited sine terms so it is smooth and reproducible; it is not a random
+ * noise image, so the same seed always yields the same terrain.
  */
 function buildTerrain(grid, size, seed, params = {}) {
   const g = clamp(Math.floor(grid) || 32, 4, MAX_TERRAIN_GRID)
@@ -163,6 +164,8 @@ function buildTerrain(grid, size, seed, params = {}) {
 
 /**
  * Construct the geometry for one object of a validated scene specification.
+ * The geometry is built in local space; `buildWorldGeometry` applies the
+ * object's transform to place it in world space.
  *
  * @param {object} object a scene object with a geometry descriptor
  * @param {object} [context] { seed } for terrain
@@ -175,7 +178,7 @@ export function buildGeometry(object, context = {}) {
   const type = object.geometry.type
   const params = object.geometry.params ?? {}
   if (!GEOMETRY_TYPES.includes(type)) {
-    throw new Error(`unknown geometry type '${type}'`)
+    throw new Error('unknown geometry type ' + type)
   }
   let geometry
   switch (type) {
@@ -195,7 +198,7 @@ export function buildGeometry(object, context = {}) {
       geometry = buildTerrain(params.grid, params.size, context.seed ?? 0, params)
       break
     default:
-      throw new Error(`unknown geometry type '${type}'`)
+      throw new Error('unknown geometry type ' + type)
   }
 
   const boundingBox = computeBoundingBox(geometry.vertices)
@@ -228,9 +231,52 @@ export function computeBoundingBox(vertices) {
 }
 
 /**
+ * Apply a scene transform (position, rotation in degrees, scale) to a flat
+ * vertex list, producing world-space vertices. Rotation is applied as a YXZ
+ * Euler sequence so objects can be oriented deterministically.
+ */
+export function applyTransform(vertices, transform) {
+  const position = Array.isArray(transform.position) ? transform.position : [0, 0, 0]
+  const rotation = Array.isArray(transform.rotation) ? transform.rotation : [0, 0, 0]
+  const scale = Array.isArray(transform.scale) ? transform.scale : [1, 1, 1]
+  const [rx, ry, rz] = rotation.map((d) => (d * Math.PI) / 180)
+
+  const crx = Math.cos(rx)
+  const srx = Math.sin(rx)
+  const cry = Math.cos(ry)
+  const sry = Math.sin(ry)
+  const crz = Math.cos(rz)
+  const srz = Math.sin(rz)
+
+  const out = new Array(vertices.length)
+  for (let i = 0; i < vertices.length; i += 3) {
+    let x = vertices[i] * scale[0]
+    let y = vertices[i + 1] * scale[1]
+    let z = vertices[i + 2] * scale[2]
+    // Rz
+    const x1 = x * crz - y * srz
+    const y1 = x * srz + y * crz
+    const z1 = z
+    // Rx
+    const x2 = x1
+    const y2 = y1 * crx - z1 * srx
+    const z2 = y1 * srx + z1 * crx
+    // Ry
+    const x3 = x2 * cry + z2 * sry
+    const y3 = y2
+    const z3 = -x2 * sry + z2 * cry
+    out[i] = x3 + position[0]
+    out[i + 1] = y3 + position[1]
+    out[i + 2] = z3 + position[2]
+  }
+  return out
+}
+
+/**
  * Construct the geometry for every object in a validated scene. Returns a
  * world representation: a list of geometry descriptions in scene-object order,
- * plus a whole-world bounding box and a content digest.
+ * with each object's transform applied so vertices are in world space, plus a
+ * whole-world bounding box and a content digest.
  *
  * @param {object} scene a validated scene document
  * @returns {object} the procedural world representation
@@ -242,11 +288,20 @@ export function buildWorldGeometry(scene) {
   const seed = scene.world?.seed ?? 0
   const geometries = scene.objects
     .filter((object) => object.visible !== false)
-    .map((object) => ({ id: object.id, kind: object.kind, geometry: buildGeometry(object, { seed }) }))
+    .map((object) => {
+      const geometry = buildGeometry(object, { seed })
+      const transform = object.transform
+      const transformed = transform ? applyTransform(geometry.vertices, transform) : geometry.vertices
+      return {
+        id: object.id,
+        kind: object.kind,
+        geometry: { ...geometry, vertices: transformed },
+      }
+    })
 
   const allVertices = geometries.flatMap((g) => g.geometry.vertices)
   const worldBox = computeBoundingBox(allVertices)
-  const worldDigest = digest(geometries.map((g) => `${g.id}:${g.geometry.digest}`))
+  const worldDigest = digest(geometries.map((g) => g.id + ':' + g.geometry.digest))
   return {
     version: 1,
     seed,
