@@ -132,3 +132,29 @@ test('readiness exposes the klyvaron-native image connection with all HSG tiers'
     rmSync(dataDir, { recursive: true, force: true })
   }
 })
+
+test('the image job content route serves the generated PNG to the web studio', async () => {
+  const { createHttpServer } = await import('../src/app.mjs')
+  const { dataDir, app } = await startApp()
+  const server = createHttpServer(app)
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const base = `http://127.0.0.1:${server.address().port}`
+  try {
+    const job = await app.generateImage({ prompt: 'a forest path', model: 'klyvaron-lite-image' })
+    const done = await app.media.waitFor(job.id, { timeoutMs: 20_000 })
+    assert.equal(done.state, 'succeeded')
+
+    // The web studio fetches the artifact via /api/image/jobs/{id}/content.
+    const response = await fetch(`${base}/api/image/jobs/${job.id}/content`)
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-type'), 'image/png')
+    const bytes = Buffer.from(await response.arrayBuffer())
+    assert.equal(bytes[0], 0x89)
+    assert.equal(bytes[1], 0x50)
+    assert.ok(response.headers.get('x-aetheris-sha256'))
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+    app.close()
+    rmSync(dataDir, { recursive: true, force: true })
+  }
+})

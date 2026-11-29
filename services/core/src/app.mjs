@@ -1616,10 +1616,19 @@ async function handle(request, response, app) {
   // --- image --------------------------------------------------------------
   if (method === 'POST' && path === '/api/image/generate') return sendJson(response, 202, await app.generateImage(await readBody(request)), app)
   if (method === 'GET' && path === '/api/image/jobs') return sendJson(response, 200, { jobs: app.media.list({ kind: MEDIA_KINDS.IMAGE, limit: Number(url.searchParams.get('limit') ?? 50) }) }, app)
+  // Artifact content for a specific image job (the web's imageArtifactUrl).
+  if (method === 'GET' && /^\/api\/image\/jobs\/[0-9a-f-]{36}\/content$/.test(path)) {
+    const jobId = path.split('/')[4]
+    return sendArtifact(response, await app.readArtifact(jobId), app)
+  }
 
   // --- video --------------------------------------------------------------
   if (method === 'POST' && path === '/api/video/generate') return sendJson(response, 202, await app.generateVideo(await readBody(request)), app)
   if (method === 'GET' && path === '/api/video/jobs') return sendJson(response, 200, { jobs: app.media.list({ kind: MEDIA_KINDS.VIDEO, limit: Number(url.searchParams.get('limit') ?? 50) }) }, app)
+  if (method === 'GET' && /^\/api\/video\/jobs\/[0-9a-f-]{36}\/content$/.test(path)) {
+    const jobId = path.split('/')[4]
+    return sendArtifact(response, await app.readArtifact(jobId), app)
+  }
 
   // --- media jobs (shared) ------------------------------------------------
   if (method === 'GET' && segments[1] === 'media' && segments[2] === 'jobs') {
@@ -1807,6 +1816,17 @@ function sendJson(response, status, payload, app) {
   const body = JSON.stringify(payload)
   response.writeHead(status, corsHeaders(app, { 'content-type': 'application/json; charset=utf-8', 'content-length': String(Buffer.byteLength(body)) }))
   response.end(body)
+}
+/** Stream a validated artifact (image/video bytes) to the response. */
+function sendArtifact(response, { bytes, artifact }, app) {
+  response.writeHead(200, corsHeaders(app, {
+    'content-type': artifact.mime ?? 'application/octet-stream',
+    'content-length': String(bytes.byteLength),
+    'cache-control': 'private, no-store',
+    'x-aetheris-sha256': artifact.sha256,
+    'x-aetheris-validated': 'true',
+  }))
+  response.end(Buffer.from(bytes))
 }
 
 function readBody(request) {
