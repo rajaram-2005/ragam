@@ -158,7 +158,7 @@ test('.env.example documents active deployment variables without exposing accoun
   // These AWS CLI environment flags are fixed inside the spawned credential bridge,
   // not operator-supplied deployment variables and do not belong in .env.example.
   const internalChildProcessOptions = new Set([
-    'AWS_PAGER', 'AWS_CLI_AUTO_PROMPT', 'AWS_EC2_METADATA_DISABLED', 'AWS_SDK_LOAD_CONFIG', 'AWS_CONFIG_FILE', 'AWS_SHARED_CREDENTIALS_FILE', 'AWS_IGNORE_CONFIGURED_ENDPOINT_URLS',
+    'AWS_PAGER', 'AWS_CLI_AUTO_PROMPT', 'AWS_EC2_METADATA_DISABLED', 'AWS_SDK_LOAD_CONFIG', 'AWS_CONFIG_FILE', 'AWS_SHARED_CREDENTIALS_FILE', 'AWS_IGNORE_CONFIGURED_ENDPOINT_URLS', 'HOME',
   ])
   const directAccountMode = new Set([
     'AETHERIS_LOCAL_SINGLE_USER', 'AETHERIS_MAX_ACCOUNTS', 'AETHERIS_OWNER_EMAIL',
