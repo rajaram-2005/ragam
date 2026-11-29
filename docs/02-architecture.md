@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 47,757 source lines, 32,375 test lines
+### `services/core` — 47,936 source lines, 32,511 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -92,7 +92,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/entra-azure-cli.mjs` | 75 | Shell-free Azure CLI token acquisition for configured Entra user, service-principal, workload-identity and managed-identity sources; token redacted from metadata |
 | `providers/auth-manifest.mjs` | 88 | Authentication extension derived from catalogue/wire metadata, classified setup instructions and the specifically qualified browser contract |
 | `providers/endpoint-instructions.mjs` | 45 | Central API endpoint presentation hints migrated from advanced Provider Settings; not a provider catalogue |
-| `online/app.mjs` | 1,697 | Online application with authenticated deterministic Klyvaron processing profiles, account-scoped memory and knowledge, optional BYOK providers, exact-model gateway routing, account-scoped usage metering, the plugin marketplace and developer API-key authentication; legacy tier-specific model, qualification, media-weight and training routes are retired |
+| `online/app.mjs` | 1,731 | Online application with authenticated deterministic Klyvaron processing profiles, account-scoped memory and knowledge, optional BYOK providers, exact-model gateway routing, account-scoped usage metering, the plugin marketplace, developer API-key authentication and video storyboard rendering; legacy tier-specific model, qualification, media-weight and training routes are retired |
 | `online/native-klyvaron.mjs` | 506 | Legacy Pro/Max artifact verifier retained for isolated compatibility tests; artifact scanning and loading are disabled in the active app |
 | `online/context-routes.mjs` | 406 | Authenticated deterministic processor routes, account-scoped retrieval/session context, request-cancellation handling, reviewed read-only tool routes, owner-managed remote server routes, the plugin marketplace routes, API-key management and the versioned developer API |
 | `online/gateway.mjs` | 261 | Bounded transport for every saved connection: destination validation, deadline, size bounds, SSE, no redirects. Wire adapters supply the request shape; the resolver admits a catalogue id only when its wire is implemented and its status is not pending |
@@ -151,6 +151,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `knowledge/text.mjs` | 163 | Tokeniser, stemmer, sentence splitter, chunker |
 | `media/validate.mjs` | 199 | Magic-byte sniffing, video genuineness check |
 | `media/workflow.mjs` | 487 | Image and video generation as a workflow rather than an attempt: routed through the provider fabric so an unservable request is refused by name, authorised through the broker when the provider is external, measured from the artifact's own header (PNG/GIF/JPEG dimensions, MP4 `mvhd` duration) before it is described, and a still image returned for a video request refused as a substitution rather than delivered |
+| `media/storyboard.mjs` | 145 | Video storyboard and timeline planning (Phase 5): validates an ordered shot list fail-closed, builds the cumulative timeline, composes a bounded, traceable render prompt, and refuses over-budget plans — deterministic and provider-free; the composed plan feeds the same render queue a single-prompt request uses |
 | `klyvaron/footprint.mjs` | 137 | The footprint report a user sees: categorized bytes plus unmanaged files, against the 5 GB budget |
 | `providers/base.mjs` | 136 | Provider contract, timeout and retry helpers |
 | `policy/classify.mjs` | 143 | Secret and sensitivity classification, redaction |
@@ -282,7 +283,7 @@ dual encoder whose **five parameter gradients all match central finite differenc
 and a prototype that trains the two differentiator parts in the same loss as the language objective.
 See its own [`README`](../services/fabric/README.md).
 
-### `apps/web` — 8,320 source lines, 2,699 test lines
+### `apps/web` — 8,392 source lines, 2,699 test lines
 
 Five local-workspace area components, three retained direct-Core account pages, the separate opt-in `HostedByokApp`, a local-first app shell, shared primitives and an API client. The Direct-Core account pages are not used by the standard Docker deployment; the hosted account flow and its security boundary are documented in [30 — Hosted BYOK](30-hosted-byok.md). The Web suite has nine test files. Design tokens and the shell's visual structure come from upstream Aetheris
 (see [`../third-party/NOTICES.md`](../third-party/NOTICES.md) §1.1).

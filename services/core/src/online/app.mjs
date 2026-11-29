@@ -21,6 +21,7 @@ import { SkillService } from '../skills/product.mjs'
 import { StyleStore, instructionFor } from './styles.mjs'
 import { auditWording } from '../adaptive/wording.mjs'
 import { MediaJobQueue } from '../media/jobs.mjs'
+import { createStoryboard, StoryboardError } from '../media/storyboard.mjs'
 import { KnowledgePipeline } from '../knowledge/pipeline.mjs'
 import { classifyText, redactDeep } from '../policy/classify.mjs'
 import { mostSensitiveDataClass } from '../policy/egress.mjs'
@@ -732,6 +733,35 @@ export class OnlineApp {
    * Queue one video generation. Video is a long-running provider operation, so the HTTP response is
    * the job record and nothing else; polling, cancellation and the restart rule live in the queue.
    */
+  /**
+   * Validate a video storyboard and render it as one clip. The plan is
+   * validated and composed deterministically here (fail-closed); the composed
+   * prompt is then handed to the same video generation path a single-prompt
+   * request uses, so a storyboard is never a separate, unvalidated render.
+   */
+  async startStoryboard(body, session, requestSignal = null) {
+    let board
+    try {
+      board = createStoryboard({ shots: body.shots, aspectRatio: body.aspectRatio })
+    } catch (error) {
+      if (error instanceof StoryboardError) {
+        throw failure('invalid_storyboard', error.message, error.status)
+      }
+      throw error
+    }
+    this.ledger.record({
+      category: 'media', action: 'storyboard_render', outcome: 'queued', subject: session.accountId,
+      detail: { shotCount: board.shotCount, totalDurationMs: board.totalDurationMs, aspectRatio: board.aspectRatio },
+    })
+    // The composed prompt carries the per-shot spans; the render is traceable
+    // to the validated plan. Aspect ratio is forwarded only when it was set.
+    return this.startVideo(
+      { ...body, prompt: board.composedPrompt, shots: undefined, aspectRatio: board.aspectRatio ?? body.aspectRatio },
+      session,
+      requestSignal,
+    )
+  }
+
   async startVideo(body, session, requestSignal = null) {
     const localOnly = requestedLocalOnly(body)
     const industryMode = requestedIndustryMode(body)
@@ -1611,6 +1641,10 @@ export class OnlineApp {
         }
         if (req.method === 'POST' && path === '/api/video/generate') {
           const job = await this.startVideo(await readBody(req, { principal: session.accountId }), session, controller.signal)
+          return sendJson(res, 202, job)
+        }
+        if (req.method === 'POST' && path === '/api/video/storyboard') {
+          const job = await this.startStoryboard(await readBody(req, { principal: session.accountId }), session, controller.signal)
           return sendJson(res, 202, job)
         }
         if (req.method === 'POST' && path === '/api/video/understand') {

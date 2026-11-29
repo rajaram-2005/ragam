@@ -137,6 +137,7 @@ export const api = {
   apiKeys: () => request('GET', '/api/api-keys'),
   createApiKey: (body) => request('POST', '/api/api-keys', body),
   revokeApiKey: (id) => request('DELETE', `/api/api-keys/${encodeURIComponent(id)}`, {}),
+  renderStoryboard: (body) => request('POST', '/api/video/storyboard', body),
 
   // --- local orchestration (Phase 3–9) ------------------------------------
   orchestrationPlan: (body, options) => request('POST', '/api/orchestration/plan', body, options),

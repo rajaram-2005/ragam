@@ -35,6 +35,12 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
 
+  // Storyboard (Phase 5): an ordered list of shots that compose into a
+  // timeline before anything is rendered. The plan is validated by the Core
+  // when it is submitted; the preview here is a local convenience only.
+  const [shots, setShots] = useState([{ prompt: '', durationMs: 3000 }])
+  const [storyboardError, setStoryboardError] = useState(null)
+
   // Same rule as the Image area: the server names the connection a request will use and the
   // controls that wire documents. An empty list means the adapter has no such input, so the
   // field is not rendered and no guessed value is sent.
@@ -134,7 +140,71 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const succeeded = jobs.filter((job) => job.state === 'succeeded')
   const failed = jobs.filter((job) => ['failed', 'cancelled', 'timed_out'].includes(job.state))
 
-  return <Panel title="Online video generation" actions={<Button onClick={onSettings}>Provider Settings</Button>}>
+  // Local preview of the timeline: the same deterministic composition the
+  // Core validates on submit. It never renders anything by itself.
+  const timeline = useMemo(() => {
+    const valid = shots.filter((shot) => shot.prompt.trim())
+    if (!valid.length) return null
+    let total = 0
+    return valid.map((shot, index) => {
+      const offsetMs = total
+      total += Number(shot.durationMs) || 0
+      return { index, prompt: shot.prompt.trim(), durationMs: Number(shot.durationMs) || 0, offsetMs, endMs: total }
+    })
+  }, [shots])
+
+  const addShot = () => setShots((current) => [...current, { prompt: '', durationMs: 3000 }])
+  const updateShot = (index, key, value) => setShots((current) => current.map((shot, i) => (i === index ? { ...shot, [key]: value } : shot)))
+  const removeShot = (index) => setShots((current) => current.filter((_, i) => i !== index))
+
+  const renderStoryboard = async () => {
+    setError(null); setNotice(''); setStoryboardError(null)
+    const valid = shots.filter((shot) => shot.prompt.trim())
+    if (!valid.length) { setStoryboardError(Error('Add at least one shot with a prompt before rendering.')); return }
+    if (!connection || !model) { setStoryboardError(Error('A video provider and model are required to render a storyboard.')); return }
+    setBusy(true)
+    try {
+      const board = await api.renderStoryboard({
+        shots: valid.map((shot) => ({ prompt: shot.prompt.trim(), durationMs: Number(shot.durationMs) })),
+        aspectRatio,
+        model,
+        localOnly: localOnlyMode,
+        ...(industryMode ? { industryMode: 'manufacturing' } : {}),
+      })
+      setJobs((current) => [board, ...current.filter((entry) => entry.id !== board.id)])
+      setNotice('Storyboard render queued. The clip appears here only when its bytes pass validation.')
+    } catch (e) { setStoryboardError(e) } finally { setBusy(false) }
+  }
+
+  return <div className="stack">
+    <Panel title="Storyboard" actions={<Button onClick={addShot}>Add shot</Button>}>
+      <p>Compose a clip as an ordered list of shots. The Core validates the plan and builds the timeline when you render; nothing is sent until you do. A storyboard that fails validation is refused, never partially rendered.</p>
+      {shots.map((shot, index) => <div className="row" key={index} style={{ gap: 8, marginBottom: 8, alignItems: 'flex-start' }}>
+        <Field label={`Shot ${index + 1}`}>
+          <input className="input" value={shot.prompt} placeholder="Describe this shot…" onChange={(e) => updateShot(index, 'prompt', e.target.value)} />
+        </Field>
+        <Field label="Duration (ms)" hint="500–60000">
+          <input className="input" type="number" min={500} max={60000} value={shot.durationMs} onChange={(e) => updateShot(index, 'durationMs', Number(e.target.value))} />
+        </Field>
+        <Button variant="danger" onClick={() => removeShot(index)} disabled={shots.length === 1}>Remove</Button>
+      </div>)}
+      {timeline ? <div style={{ marginTop: 8 }}>
+        <Stats>
+          <Stat label="Shots" value={timeline.length} note="in the timeline" />
+          <Stat label="Total" value={`${(timeline[timeline.length - 1].endMs / 1000).toFixed(1)} s`} note="composed duration" />
+        </Stats>
+        <div style={{ marginTop: 8 }}>
+          {timeline.map((shot) => <div key={shot.index} className="row between small" style={{ borderBottom: '1px solid var(--line)', paddingBottom: 4 }}>
+            <span>{shot.prompt}</span>
+            <span className="muted">{(shot.offsetMs / 1000).toFixed(1)}s – {(shot.endMs / 1000).toFixed(1)}s · {shot.durationMs}ms</span>
+          </div>)}
+        </div>
+      </div> : <EmptyState title="No shots yet"><span className="small">Add a shot to build a timeline.</span></EmptyState>}
+      {storyboardError ? <ErrorNote error={storyboardError} /> : null}
+      {connection && models.length ? <Button variant="primary" busy={busy} onClick={renderStoryboard} disabled={busy || !timeline}>Render storyboard</Button> : null}
+    </Panel>
+
+    <Panel title="Online video generation" actions={<Button onClick={onSettings}>Provider Settings</Button>}>
     {!connection
       ? <Banner tone="warn" title="No video provider is configured">
           <p>Add a video-capable connection in Provider Settings (Google Veo, Runway, Luma, fal.ai video or Replicate video) and test it. A chat or image connection is not reused for video: a model name in another list does not prove video generation.</p>
@@ -255,4 +325,5 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       <EmptyState title="No video jobs yet">Generate a clip to create the first job. A job that fails stays visible with its reason and never becomes a video element.</EmptyState>
     )}
   </Panel>
+  </div>
 }
