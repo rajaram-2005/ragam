@@ -1611,13 +1611,10 @@ function webContainerHardeningErrors(sourceRoot) {
 function coreContainerHardeningErrors(sourceRoot) {
   const dockerfile = readFileSync(join(sourceRoot, 'Dockerfile.core'), 'utf8')
   const errors = []
-  if (!dockerfile.includes('FROM node:22.23.5-alpine3.24')) errors.push('Core image must retain the pinned Node 22.23.5 Alpine 3.24 runtime')
-  if (!dockerfile.includes('RUN apk upgrade --no-cache')) errors.push('Core runtime must upgrade the locked Alpine package set during image construction')
-  if (!dockerfile.includes('rm -f /usr/local/bin/npm /usr/local/bin/npx')
-    || !dockerfile.includes('rm -rf /usr/local/lib/node_modules/npm')) {
-    errors.push('Core runtime must remove the unused bundled npm dependency tree')
-  }
-  if (!dockerfile.includes('USER node')) errors.push('Core image must run as the non-root node user')
+  if (!dockerfile.includes('FROM node:22.23.3-trixie-slim AS prepare')) errors.push('Core source preparation must use the pinned Node 22.23.3 Debian 13 build stage')
+  if (!dockerfile.includes('FROM gcr.io/distroless/nodejs22-debian13:nonroot')) errors.push('Core final runtime must use the supported Distroless Node 22 Debian 13 nonroot image')
+  if (!dockerfile.includes('COPY --from=prepare --chown=1000:1000 /var/lib/ragam /var/lib/ragam')) errors.push('Core persistent data files must retain the legacy UID 1000 ownership')
+  if (!dockerfile.includes('USER 1000:1000')) errors.push('Core image must run as non-root UID/GID 1000 to preserve existing self-hosted volumes')
   if (!dockerfile.includes('AETHERIS_ONLINE_DATA_DIR=/var/lib/ragam/online')) errors.push('Core data directory must remain under /var/lib/ragam/online')
   const profiles = [
     {
@@ -1627,7 +1624,7 @@ function coreContainerHardeningErrors(sourceRoot) {
     },
     {
       path: 'security/dast/compose.yaml',
-      dataMount: '/var/lib/ragam:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=65532,gid=65532',
+      dataMount: '/var/lib/ragam:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=1000,gid=1000',
       tmpfs: '/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777',
     },
   ]
