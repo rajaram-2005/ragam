@@ -178,7 +178,7 @@ export class OnlineStore {
     const record = this.#record(id)
     if (!record) throw failure('provider_not_configured', `No saved connection for ${runtime.label}. Add it in Provider Settings.`, 503)
     if (record.credentialExpiresAt && Date.parse(record.credentialExpiresAt) <= Date.now()) throw failure('credential_expired', 'This connection credential expired. Replace it with a renewed credential.', 409)
-    if (!record.baseUrl || (runtime.keyRequired && !record.key && !((providerId === 'vertex' && record.authMode === 'google_adc') || (providerId === 'azure-openai' && record.authMode === 'entra_azure_cli')))) {
+    if (!record.baseUrl || (runtime.keyRequired && !record.key && !((providerId === 'vertex' && record.authMode === 'google_adc') || (providerId === 'azure-openai' && record.authMode === 'entra_azure_cli') || (providerId === 'bedrock' && record.authMode === 'aws_iam_identity_center')))) {
       throw failure('provider_not_configured', `Add your ${runtime.label} connection in Provider Settings.`, 503)
     }
     return { id, kind: providerId, authMode: record.authMode ?? 'credential', accountId: record.accountId, scopes: [...record.scopes], label: runtime.label, wire: runtime.wire, baseUrl: record.baseUrl, options: { ...record.options }, apiKey: record.key ? this.#open(record.key) : null, timeoutMs: record.timeoutMs ?? 120_000 }
