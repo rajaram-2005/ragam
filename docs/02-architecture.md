@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 46,860 source lines, 31,584 test lines
+### `services/core` — 46,981 source lines, 31,725 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -138,6 +138,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `knowledge/bm25.mjs` | 224 | BM25 index (k1=1.5, b=0.75), rebuilt from stored chunks |
 | `plugins/manifest.mjs` | 216 | Manifest validation, scope vocabulary, semver |
 | `plugins/signing.mjs` | 262 | Ed25519 manifest signatures, canonical form, the local trust store |
+| `plugins/sdk.mjs` | 121 | Plugin authoring SDK: `capability`, `definePlugin`, `localToolPlugin` and `installPlugin` build validated manifests and bind local_tool handlers, rejecting forbidden/unknown scopes at authoring time — no remote code is downloaded or executed |
 | `config.mjs` | 248 | Environment → config, secret loading, `publicConfig` redaction |
 | `policy/egress.mjs` | 253 | The egress guard, runtime policies, data classes, `*` allow-all, global fetch hook |
 | `providers/klyvaron.mjs` | 298 | The first-party provider adapter: `klyvaron-chat-v1` multi-turn rendering, freshness age conditioning, local worker execution, and explicit limitations carried into every response |
