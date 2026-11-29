@@ -9,6 +9,7 @@ import {
 } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
+import { isIP } from 'node:net'
 import { delimiter, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -1733,15 +1734,95 @@ function validateNativeZAPHtml(path) {
   } catch { return false }
 }
 
+export function zapTargetHealthPassed(result) {
+  if (result?.exitCode !== 0 || result?.errorCode != null || result?.signal != null) return false
+  const markers = String(result?.stdout ?? '').split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^RAGAM_DAST_HTTP_STATUS=\d{3}$/.test(line))
+  return markers.length === 1 && markers[0] === 'RAGAM_DAST_HTTP_STATUS=200'
+}
+
+export function zapTargetIp(result) {
+  if (!zapTargetHealthPassed(result)) return null
+  const matches = String(result?.stdout ?? '').split(/\r?\n/)
+    .map((line) => line.trim())
+    .map((line) => /^RAGAM_DAST_TARGET_IP=([0-9.]+)$/.exec(line))
+    .filter(Boolean)
+  if (matches.length !== 1) return null
+  return isIP(matches[0][1]) === 4 ? matches[0][1] : null
+}
+
+export function zapDnsHosts(result) {
+  const detail = [result?.stderr ?? '', result?.stdout ?? ''].join('\n').toLowerCase()
+  const patterns = [
+    /unknownhostexception[:\s]+([a-z0-9.-]+)/g,
+    /unknown host[:\s]+([a-z0-9.-]+)/g,
+    /failed to resolve[:\s]+([a-z0-9.-]+)/g,
+    /could not resolve[:\s]+([a-z0-9.-]+)/g,
+    /name or service not known[:\s]+([a-z0-9.-]+)/g,
+    /getaddrinfo enotfound[:\s]+([a-z0-9.-]+)/g,
+  ]
+  const found = new Set()
+  for (const pattern of patterns) {
+    for (const match of detail.matchAll(pattern)) {
+      const host = String(match[1] ?? '').replace(/\.$/, '')
+      if (host.length <= 253 && /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host)
+          && !host.includes('..')) found.add(host)
+      if (found.size >= 5) return [...found]
+    }
+  }
+  return [...found]
+}
+
+export function classifyZapFailure(result) {
+  const detail = [result?.stderr ?? '', result?.stdout ?? ''].join('\n').toLowerCase()
+  if (/permission denied|read-only file system|operation not permitted|access denied/.test(detail)) return 'filesystem_permission'
+  if (/address already in use|failed to bind|cannot bind|unable to bind/.test(detail)) return 'runtime_bind_failure'
+  if (/unknown option|unrecognized arguments|usage:/.test(detail)) return 'command_line_rejected'
+  if (/unknownhostexception|unknown host|name or service not known|temporary failure in name resolution/.test(detail)) return 'dns_resolution'
+  if (/connection refused/.test(detail)) return 'connection_refused'
+  if (/connection reset|unable to connect|could not connect|connect timed out|no route to host|network is unreachable/.test(detail)) return 'network_connectivity'
+  if (/no space left|out of memory|cannot allocate memory|killed process/.test(detail)) return 'resource_exhaustion'
+  if (/modulenotfounderror|importerror|traceback/.test(detail)) return 'python_runtime'
+  if (/no such file or directory|command not found|not found/.test(detail) || result?.errorCode === 'ENOENT') return 'scanner_command_unavailable'
+  if (result?.errorCode === 'ETIMEDOUT') return 'scanner_timeout'
+  if (result?.signal) return 'scanner_terminated'
+  return 'unclassified_nonzero_exit'
+}
+
 async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, timeout = 1_500_000 }) {
   mkdirSync(rawReportsDir, { recursive: true, mode: 0o700 })
   try {
-    const versionResult = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'zap.sh', '-version'], { env, timeout: 120_000, maxBuffer: 2 * 1024 * 1024 })
-    const versionOutput = `${versionResult.stdout}\n${versionResult.stderr}`
+    const versionResult = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'zap.sh', '-cmd', '-version'], { env, timeout: 120_000, maxBuffer: 2 * 1024 * 1024 })
+    const versionOutput = String(versionResult.stdout ?? '') + '\n' + String(versionResult.stderr ?? '')
     const match = versionOutput.match(/\b(2\.\d+\.\d+)\b/)
     const version = match?.[1] ?? null
-    if (versionResult.exitCode !== 0 || version !== LOCK.zap.version) {
-      return { ok: false, version, reason: version ? `ZAP container reports version ${version}, expected ${LOCK.zap.version}; scan refused.` : safeProcessFailure('ZAP version check', versionResult), runs: [] }
+    if (versionResult.exitCode !== 0 || version !== LOCK.zap.version || versionResult.errorCode != null || versionResult.signal != null) {
+      return { ok: false, version, reason: version ? 'ZAP version process failed or reported a different version; scan refused.' : safeProcessFailure('ZAP version check', versionResult), runs: [] }
+    }
+
+    const targetProbeCode = "import urllib.request,socket; r=urllib.request.urlopen('http://edge:8080/healthz', timeout=8); print('RAGAM_DAST_HTTP_STATUS=' + str(r.status), flush=True); print('RAGAM_DAST_TARGET_IP=' + socket.gethostbyname('edge'), flush=True); r.close()"
+    const targetProbe = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'python3', '-c', targetProbeCode], {
+      env, timeout: 20_000, maxBuffer: 2 * 1024 * 1024,
+    })
+    const targetIp = zapTargetIp(targetProbe)
+    const targetProbePassed = targetIp !== null
+    const targetProbeRecord = {
+      name: 'zap-container-target-health',
+      executed: true,
+      exitCode: targetProbe.exitCode,
+      httpStatus: targetProbePassed ? 200 : null,
+      targetIp,
+      failureClass: targetProbePassed ? null : classifyZapFailure(targetProbe),
+      dnsHosts: targetProbePassed ? [] : zapDnsHosts(targetProbe),
+      reason: targetProbePassed ? 'The exact ZAP container can reach the isolated target health endpoint.' : 'The exact ZAP container could not verify the isolated target health endpoint; raw process output was withheld.',
+    }
+    if (!targetProbePassed) {
+      return {
+        ok: false, version, versionProbeExitCode: versionResult.exitCode,
+        reason: 'The exact ZAP container could not reach the isolated target health endpoint; active scans were not started.',
+        runs: [targetProbeRecord], findings: [], reports: [],
+      }
     }
 
     const common = [...composeArgs, 'run', '--rm', '--no-deps', 'zap']
@@ -1749,17 +1830,17 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, tim
       {
         name: 'web-full-active',
         stem: 'zap-web',
-        args: ['zap-full-scan.py', '-I', '-t', 'http://edge:8080', '-m', '5', '-T', '20', '-r', '/zap/wrk/out/zap-web.html', '-J', '/zap/wrk/out/zap-web.json'],
+        args: ['zap-full-scan.py', '-I', '-t', `http://${targetIp}:8080`, '-m', '5', '-T', '20', '-r', '/zap/wrk/out/zap-web.html', '-J', '/zap/wrk/out/zap-web.json'],
         timeout: 1_500_000,
       },
       {
         name: 'api-active',
         stem: 'zap-api',
-        args: ['zap-api-scan.py', '-I', '-t', '/zap/wrk/openapi.yaml', '-f', 'openapi', '-T', '20', '-z', '-config replacer.full_list(0).description=Ragam-local-mutation-marker -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=x-aetheris-request -config replacer.full_list(0).replacement=1', '-r', '/zap/wrk/out/zap-api.html', '-J', '/zap/wrk/out/zap-api.json'],
+        args: ['zap-api-scan.py', '-I', '-t', `http://${targetIp}:8080/openapi.yaml`, '-f', 'openapi', '-O', `${targetIp}:8080`, '-T', '20', '-z', '-config replacer.full_list(0).description=Ragam-local-mutation-marker -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=x-aetheris-request -config replacer.full_list(0).replacement=1', '-r', '/zap/wrk/out/zap-api.html', '-J', '/zap/wrk/out/zap-api.json'],
         timeout: 1_500_000,
       },
     ]
-    const runs = []
+    const runs = [targetProbeRecord]
     const findings = []
     const reports = []
     let complete = true
