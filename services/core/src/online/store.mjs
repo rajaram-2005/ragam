@@ -82,7 +82,7 @@ function normaliseRecord(id, record = {}) {
     accountLabel: typeof record.accountLabel === 'string' && record.accountLabel.trim() ? record.accountLabel.slice(0, 80) : 'Default account',
     scopes: normaliseScopes(record.scopes),
     baseUrl: typeof record.baseUrl === 'string' ? record.baseUrl : '',
-    authMode: ['google_adc', 'entra_azure_cli'].includes(record.authMode) ? record.authMode : 'credential',
+    authMode: ['google_adc', 'entra_azure_cli', 'aws_iam_identity_center'].includes(record.authMode) ? record.authMode : 'credential',
     key: record.key ?? null,
     models: Array.isArray(record.models) ? record.models.filter((model) => typeof model === 'string') : [],
     modelDetails: normaliseModelDetails(record.modelDetails),
@@ -178,6 +178,10 @@ export class OnlineStore {
     const record = this.#record(id)
     if (!record) throw failure('provider_not_configured', `No saved connection for ${runtime.label}. Add it in Provider Settings.`, 503)
     if (record.credentialExpiresAt && Date.parse(record.credentialExpiresAt) <= Date.now()) throw failure('credential_expired', 'This connection credential expired. Replace it with a renewed credential.', 409)
+    if (providerId === 'bedrock' && record.authMode === 'aws_iam_identity_center'
+        && (typeof record.options?.profileName !== 'string' || typeof record.options?.region !== 'string')) {
+      throw failure('invalid_aws_identity_config', 'The saved Bedrock IAM Identity Center profile or region is invalid. Reconfigure this connection.', 409)
+    }
     if (!record.baseUrl || (runtime.keyRequired && !record.key && !((providerId === 'vertex' && record.authMode === 'google_adc') || (providerId === 'azure-openai' && record.authMode === 'entra_azure_cli') || (providerId === 'bedrock' && record.authMode === 'aws_iam_identity_center')))) {
       throw failure('provider_not_configured', `Add your ${runtime.label} connection in Provider Settings.`, 503)
     }
@@ -407,6 +411,10 @@ export class OnlineStore {
 
 function normaliseOptions(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  if (typeof value.profileName === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(value.profileName)
+      && typeof value.region === 'string' && /^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/.test(value.region)) {
+    return { profileName: value.profileName, region: value.region }
+  }
   if (Object.hasOwn(value, 'projectId') || Object.hasOwn(value, 'location')) {
     return { ...(typeof value.projectId === 'string' ? { projectId: value.projectId } : {}), ...(typeof value.location === 'string' ? { location: value.location } : {}) }
   }
