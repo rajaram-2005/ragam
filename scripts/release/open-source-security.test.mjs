@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary } from './open-source-security.mjs'
+import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, zapTargetHealthPassed, zapTargetIp, zapDnsHosts, classifyZapFailure } from './open-source-security.mjs'
 import {
   gateFromScanner,
   TRIVY_PIP_REQUIREMENTS_LOCK_PATTERN,
@@ -113,6 +113,42 @@ test('the OSS workflow keeps scanner failures visible but non-blocking only on P
   assert.ok(uploadStep.includes('retention-days: 30'))
   const runnerTestsJob = workflow.slice(workflow.indexOf('  security-runner-tests:'), qualificationStart)
   assert.doesNotMatch(runnerTestsJob, /continue-on-error:/, 'security runner regression tests remain blocking')
+})
+
+test('ZAP target health probe requires exactly one explicit HTTP 200 marker from a successful process', () => {
+  const result = (stdout, overrides = {}) => ({ exitCode: 0, errorCode: null, signal: null, stdout, ...overrides })
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\n')), true)
+  assert.equal(zapTargetHealthPassed(result('starting probe\nRAGAM_DAST_HTTP_STATUS=200\nprobe complete\n')), true)
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=500\n')), false)
+  assert.equal(zapTargetHealthPassed(result('200\n')), false)
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\nRAGAM_DAST_HTTP_STATUS=200\n')), false)
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\n', { exitCode: 1 })), false)
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\n', { errorCode: 'ETIMEDOUT' })), false)
+})
+
+test('ZAP scan target IP parser accepts exactly one IPv4 line after HTTP 200 and uses real newlines', () => {
+  const result = (stdout, overrides = {}) => ({ exitCode: 0, errorCode: null, signal: null, stdout, ...overrides })
+  assert.equal(zapTargetIp(result('RAGAM_DAST_HTTP_STATUS=200\nRAGAM_DAST_TARGET_IP=172.31.255.3\n')), '172.31.255.3')
+  assert.equal(zapTargetIp(result('RAGAM_DAST_HTTP_STATUS=500\nRAGAM_DAST_TARGET_IP=172.31.255.3\n')), null)
+  assert.equal(zapTargetIp(result('RAGAM_DAST_HTTP_STATUS=200\nRAGAM_DAST_TARGET_IP=999.1.1.1\n')), null)
+  assert.equal(zapTargetIp(result('RAGAM_DAST_HTTP_STATUS=200\nRAGAM_DAST_TARGET_IP=172.31.255.3\nRAGAM_DAST_TARGET_IP=172.31.255.4\n')), null)
+  assert.equal(zapTargetIp(result('RAGAM_DAST_HTTP_STATUS=200\nRAGAM_DAST_TARGET_IP=172.31.255.3\n', { exitCode: 1 })), null)
+})
+
+test('ZAP DNS diagnostics expose only validated hostnames and the failure classifier is allowlisted', () => {
+  assert.deepEqual(zapDnsHosts({ exitCode: 3, stderr: 'java.net.UnknownHostException: edge' }), ['edge'])
+  assert.deepEqual(zapDnsHosts({ exitCode: 3, stderr: 'UnknownHostException: ../../secret' }), [])
+  assert.deepEqual(zapDnsHosts({ exitCode: 3, stderr: 'UnknownHostException: edge..internal' }), [])
+  assert.equal(classifyZapFailure({ exitCode: 1, stderr: 'connection refused' }), 'connection_refused')
+  assert.equal(classifyZapFailure({ exitCode: 1, stderr: 'secret-token=do-not-report' }), 'unclassified_nonzero_exit')
+})
+
+test('ZAP scans use a resolved edge IP and fetch OpenAPI through the isolated Caddy edge', () => {
+  const source = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
+  const compose = readFileSync(fileURLToPath(new URL('../../security/dast/compose.yaml', import.meta.url)), 'utf8')
+  assert.ok(source.includes('zapTargetIp(targetProbe)'))
+  assert.ok(source.includes('targetIp}:8080/openapi.yaml'))
+  assert.match(compose, /\.\/openapi\.yaml:\/srv\/openapi\.yaml:ro/)
 })
 
 test('ZAP registry inspection parser requires the locked OCI index, exact image, and platform manifest', () => {
