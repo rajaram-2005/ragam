@@ -13,6 +13,7 @@ import { contextRoutes } from './context-routes.mjs'
 import { AccountStore, ROLES, DEFAULT_MAX_ACCOUNTS } from './accounts.mjs'
 import { AuditLedger } from '../audit/ledger.mjs'
 import { UsageMeter } from './usage-meter.mjs'
+import { ApiKeyStore } from './api-keys.mjs'
 import { createMarketplace } from '../plugins/marketplace.mjs'
 import { DEFAULT_MARKETPLACE_OFFERS } from '../plugins/catalog.mjs'
 import { MemoryStore } from '../memory/store.mjs'
@@ -266,7 +267,7 @@ export function readInstallationDoc(name) {
 
 
 export class OnlineApp {
-  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null }) {
+  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null, apiKeyStore = null }) {
     // Checked before anything is created on disk: a configuration this service refuses
     // should refuse without leaving a half-written data directory behind.
     const sameSite = String(cookieSameSite ?? 'strict').trim().toLowerCase()
@@ -321,6 +322,8 @@ export class OnlineApp {
     if (!authVerdict.valid) throw new Error('Invalid provider authentication manifest.')
     this.ledger = auditLedger ?? new AuditLedger(join(this.dir, 'audit.sqlite'))
     this.usage = new UsageMeter({ ledger: this.ledger })
+    // Developer platform credentials: API keys authenticate programmatic access.
+    this.apiKeys = apiKeyStore ?? new ApiKeyStore({ ledger: this.ledger })
     if (auditLedger && (typeof auditLedger.record !== 'function' || typeof auditLedger.flush !== 'function')) {
       throw new TypeError('auditLedger must implement record() and durable flush()')
     }
@@ -1141,6 +1144,14 @@ export class OnlineApp {
   /** The live session behind a request, or null: `{ token, accountId, email, role, expires }`. */
   sessionFor(req) {
     if (this.localSingleUser) return { token: 'local', accountId: this.localAccountId, role: ROLES.OWNER, mode: 'local', expires: Number.MAX_SAFE_INTEGER }
+    // A developer API key authenticates a program before any cookie is considered.
+    const bearer = typeof req.headers.authorization === 'string' ? /^Bearer\s+(.+)$/i.exec(req.headers.authorization)?.[1] : null
+    if (bearer) {
+      const keyRecord = this.apiKeys?.verify(bearer.trim()) ?? null
+      if (keyRecord) {
+        return { token: `api:${keyRecord.id}`, accountId: keyRecord.accountId, role: keyRecord.accountId ? ROLES.OWNER : 'developer', mode: 'api_key', scopes: keyRecord.scopes, expires: Number.MAX_SAFE_INTEGER }
+      }
+    }
     if (this.sessionStore) {
       const token = /(?:^|;\s*)aetheris_session=([A-Za-z0-9_-]+)/.exec(req.headers.cookie ?? '')?.[1]
       return token ? this.sessionStore.get(token) : null

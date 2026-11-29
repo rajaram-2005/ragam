@@ -13,6 +13,7 @@ import { STYLES, STYLE_PROHIBITIONS } from './styles.mjs'
 import { wireFor } from '../providers/wires/index.mjs'
 import { failure } from './gateway.mjs'
 import { WorkflowError, executeWorkflow, planWorkflow } from '../orchestration/full.mjs'
+import { createApiVersion, ApiVersionError, API_VERSIONS } from './api-version.mjs'
 export async function contextRoutes(request, response, app, session) {
  if (!session?.accountId) throw failure('unauthenticated', 'Sign in to this Aetheris installation.', 401)
  const accountId = session.accountId
@@ -364,6 +365,40 @@ export async function contextRoutes(request, response, app, session) {
     return sendJson(response, 200, app.remoteServers?.isUserManagedMcp(segments[3])
       ? app.remoteServers.setMcpEnabled(segments[3], Boolean(body.enabled))
       : app.mcp.setEnabled(segments[3], Boolean(body.enabled)), app)
+  }
+  // Developer API keys (Phase 9). Issuing, listing and revoking keys is an owner
+  // act; keys authenticate programmatic access with their own scope set.
+  if (method === 'GET' && path === '/api/api-keys') {
+    requireOwner()
+    return sendJson(response, 200, { keys: app.apiKeys.list() }, app)
+  }
+  if (method === 'POST' && path === '/api/api-keys') {
+    requireOwner()
+    const body = await readJson({ maxBytes: 16 * 1024 })
+    const issued = app.apiKeys.issue({ label: body.label ?? '', scopes: body.scopes ?? null, accountId: accountId })
+    // The secret is shown exactly once; it is never stored or returned again.
+    return sendJson(response, 201, { ...issued, notice: 'Store this key now. It will not be shown again.' }, app)
+  }
+  if (method === 'DELETE' && segments[1] === 'api-keys' && segments.length === 3) {
+    requireOwner()
+    const revoked = app.apiKeys.revoke(segments[2])
+    if (!revoked) throw failure('api_key_not_found', 'No API key has that ID.', 404)
+    return sendJson(response, 200, { revoked: true, id: segments[2] }, app)
+  }
+  // Versioned developer API: `/api/v1/<endpoint>`. A stable version prefix lets
+  // the surface evolve without breaking pinned clients. Scope-gated and audited.
+  if (segments[0] === 'api' && segments[1] && API_VERSIONS.SUPPORTED.includes(segments[1])) {
+    const versionPath = segments.slice(2).join('/')
+    const versioned = createApiVersion({ usage: app.usage, readiness: () => app.readiness(), ledger: app.ledger })
+    try {
+      const result = versioned.dispatch({ method, path: versionPath, session, app })
+      return sendJson(response, 200, result, app)
+    } catch (error) {
+      if (error instanceof ApiVersionError) {
+        return sendJson(response, error.status, { error: error.code, message: error.message }, app)
+      }
+      throw error
+    }
   }
 
 

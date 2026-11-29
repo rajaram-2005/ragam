@@ -130,6 +130,14 @@ export const api = {
   events: () => request('GET', '/api/events'),
   audit: (limit = 50) => request('GET', `/api/audit?limit=${limit}`),
 
+  // --- usage and API keys (developer platform, Phase 9) -------------------\n  // The usage dashboard reads the bounded, audited usage ledger. API keys
+  // authenticate programmatic access; the secret is shown once at issue time.
+  usage: () => request('GET', '/api/usage'),
+  usageEvents: () => request('GET', '/api/usage/events'),
+  apiKeys: () => request('GET', '/api/api-keys'),
+  createApiKey: (body) => request('POST', '/api/api-keys', body),
+  revokeApiKey: (id) => request('DELETE', `/api/api-keys/${encodeURIComponent(id)}`, {}),
+
   // --- local orchestration (Phase 3–9) ------------------------------------
   orchestrationPlan: (body, options) => request('POST', '/api/orchestration/plan', body, options),
   orchestrationExecute: (body, options) => request('POST', '/api/orchestration/execute', body, options),

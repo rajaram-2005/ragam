@@ -39,6 +39,13 @@ export default function PluginsArea({ account }) {
   const [externalConsents, setExternalConsents] = useState({})
   const [marketplace, setMarketplace] = useState({ offers: [], summary: { total: 0, hosted: 0, remote: 0, installed: 0, available: 0 } })
   const [marketplaceQuery, setMarketplaceQuery] = useState('')
+  // Usage dashboard and API keys (developer platform, Phase 9).
+  const [usage, setUsage] = useState(null)
+  const [apiKeys, setApiKeys] = useState([])
+  const [newKey, setNewKey] = useState(null)
+  const [keyLabel, setKeyLabel] = useState('')
+  const [keyScopes, setKeyScopes] = useState(['chat'])
+  const [showKeyForm, setShowKeyForm] = useState(false)
 
   const load = useCallback(async () => {
     try { setPlugins((await api.plugins()).plugins); setError(null) } catch (e) { setError(e) }
@@ -51,6 +58,26 @@ export default function PluginsArea({ account }) {
   }, [marketplaceQuery])
   useEffect(() => { load() }, [load])
   useEffect(() => { loadMarketplace() }, [loadMarketplace])
+
+  const loadUsage = useCallback(async () => {
+    try { setUsage((await api.usage())); setError(null) } catch (e) { setError(e) }
+  }, [])
+  const loadApiKeys = useCallback(async () => {
+    try { setApiKeys((await api.apiKeys()).keys ?? []); setError(null) } catch (e) { setError(e) }
+  }, [])
+  useEffect(() => { loadUsage(); loadApiKeys() }, [loadUsage, loadApiKeys])
+
+  const createKey = () => act('new-key', async () => {
+    const created = await api.createApiKey({ label: keyLabel, scopes: keyScopes })
+    setNewKey(created)
+    setKeyLabel('')
+    setShowKeyForm(false)
+    await loadApiKeys()
+  })
+  const revokeKey = (id) => act(`revoke-${id}`, async () => {
+    await api.revokeApiKey(id)
+    await loadApiKeys()
+  })
 
   const act = async (key, work) => {
     setBusy(key); setError(null)
@@ -77,6 +104,49 @@ export default function PluginsArea({ account }) {
   })
 
   return <div className="stack">
+    <Panel title="Usage dashboard" actions={<Button busy={busy === 'usage'} onClick={() => act('usage', loadUsage)}>Refresh</Button>}>
+      <p>Programmatic and provider usage this installation has recorded, bounded to the newest usage events. This is an estimate for the operator, not a billing record.</p>
+      {usage ? <Stats>
+        <Stat label="Usage events" value={usage.events ?? 0} note="bounded window" />
+        <Stat label="Total units" value={usage.totalUnits ?? 0} note="summed across calls" />
+        <Stat label="Cost estimate" value={`$${Number(usage.totalCostEstimateUsd ?? 0).toFixed(4)}`} note="operator estimate" />
+      </Stats> : <EmptyState title="No usage recorded yet">Usage appears here once a request is metered.</EmptyState>}
+      {usage && usage.byProvider ? <p className="muted small">Providers: {Object.entries(usage.byProvider).map(([k, v]) => `${k} (${v})`).join(', ') || 'none'}</p> : null}
+      {usage && usage.byModality ? <p className="muted small">Modalities: {Object.entries(usage.byModality).map(([k, v]) => `${k} (${v})`).join(', ') || 'none'}</p> : null}
+      {usage?.note ? <p className="muted small">{usage.note}</p> : null}
+    </Panel>
+
+    <Panel title="API keys" actions={<Button onClick={() => { setShowKeyForm((v) => !v); setError(null) }}>{showKeyForm ? 'Cancel' : 'New key'}</Button>}>
+      <p>API keys authenticate programmatic access to the versioned API. Each key is scoped to what it may do, is shown exactly once at creation, and is stored only as a hash. Issue and revoke keys here.</p>
+      {newKey ? <Banner tone="ok" title="API key created — store it now"><p className="small"><Code>{newKey.secret}</Code><br />This secret is shown once and will not be displayed again.</p></Banner> : null}
+      {showKeyForm ? <div className="stack" style={{ marginBottom: 12 }}>
+        <Field label="Label"><input className="input" value={keyLabel} maxLength={200} placeholder="e.g. CI pipeline" onChange={(e) => setKeyLabel(e.target.value)} /></Field>
+        <Field label="Scopes" hint="The versioned API enforces these scopes; a key can never do more than it declares.">
+          <div className="row">
+            {['chat', 'image', 'video', 'usage.read'].map((scope) => <label key={scope} className="small" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input type="checkbox" checked={keyScopes.includes(scope)} onChange={(e) => setKeyScopes((prev) => e.target.checked ? [...prev, scope] : prev.filter((s) => s !== scope))} />
+              {scope}
+            </label>)}
+          </div>
+        </Field>
+        <Button variant="primary" busy={busy === 'new-key'} onClick={createKey}>Create API key</Button>
+      </div> : null}
+      <Stats>
+        <Stat label="Keys issued" value={apiKeys.length} note="including revoked" />
+        <Stat label="Active" value={apiKeys.filter((k) => !k.revokedAt).length} note="live credentials" />
+      </Stats>
+      {apiKeys.length ? <div className="stack">
+        {apiKeys.map((key) => <div className="row between" key={key.id} style={{ borderBottom: '1px solid var(--line)', paddingBottom: 8, marginBottom: 8 }}>
+          <div>
+            <strong>{key.label || 'unlabeled'}</strong>
+            <span className="muted small"> · <Code>{key.prefix}…</Code> · {key.scopes.join(', ')}</span>
+            {key.revokedAt ? <Chip tone="warn">revoked</Chip> : <Chip tone="ok">active</Chip>}
+          </div>
+          {!key.revokedAt ? <Button variant="danger" busy={busy === `revoke-${key.id}`} onClick={() => revokeKey(key.id)}>Revoke</Button> : null}
+        </div>)}
+      </div> : <EmptyState title="No API keys yet">Create a key to give a program access to the versioned API.</EmptyState>}
+    </Panel>
+
     <Panel title="Plugin marketplace" actions={<Button busy={busy === 'marketplace'} onClick={() => act('marketplace', loadMarketplace)}>Refresh</Button>}>
       <p>Browse declared plugins available for this installation. Hosted plugins are installed by registering their reviewed manifest; remote plugins are connected through the reviewed <code>ragam-plugin/1</code> protocol and never executed in Ragam. No plugin code is downloaded or run locally.</p>
       <div style={{ marginBottom: 12 }}>
