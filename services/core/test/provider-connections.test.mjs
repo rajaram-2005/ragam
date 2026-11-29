@@ -314,9 +314,11 @@ test('Bedrock verifies IAM Identity Center credentials through SigV4 without per
   f.app.store.activate('bedrock', { modality: 'chat' })
   const config = f.app.providerConfig('bedrock')
   assert.equal(config.apiKey, null)
+  const configuredProfile = config.options.profileName
+  assert.equal(configuredProfile, 'ragam-prod')
   // The real CLI bridge receives the configured profile from Core; inject that exact
   // profile into the adapter seam so every authentication probe exercises the same source.
-  f.app.awsIdentityCenter = { async getCredentials(profile = config.options.profileName) { assert.equal(profile, 'ragam-prod'); acquisitions++; return { ...secrets } } }
+  f.app.awsIdentityCenter = { async getCredentials(profile = configuredProfile) { assert.equal(profile, 'ragam-prod'); acquisitions++; return { ...secrets } } }
   const seen = []
   f.app.gateway.request = async (_config, path, options = {}) => {
     seen.push({ path, authorization: options.headers?.authorization ?? options.headers?.Authorization ?? null })
