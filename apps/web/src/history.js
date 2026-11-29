@@ -28,15 +28,14 @@ function cloneState(state) {
  *
  * @param {object} [options]
  * @param {number} [options.limit] maximum retained entries (default 100)
+ * @param {any} [options.initial] an initial present state to seed the
+ *   history with, so the first render already has a value to show.
  */
-export function createHistory({ limit = DEFAULT_LIMIT } = {}) {
+export function createHistory({ limit = DEFAULT_LIMIT, initial = null } = {}) {
   return {
     limit,
-    // The state timeline: past entries + current state. `present` is the
-    // current state, `past` is the stack of prior states, `future` is the
-    // stack of states undone and available for redo.
     past: [],
-    present: null,
+    present: initial === null ? null : cloneState(initial),
     future: [],
   }
 }

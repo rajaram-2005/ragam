@@ -3,8 +3,9 @@ import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
 import DocumentsPanel from '../components/DocumentsPanel.jsx'
+const LayersPanel = lazy(() => import('../components/LayersPanel.jsx').then((m) => ({ default: m.LayersPanel })))
 const Viewport3D = lazy(() => import('../components/Viewport3D.jsx'))
-import { boxGeometry } from '../viewport.js'
+import { boxGeometry } from '../geometry.js'
 import { createHistory, commit, undo, redo, canUndo, canRedo, current } from '../history.js'
 import { buildMentionContext } from '../mention-context.js'
 import { parsePrompt } from '../mentions.js'
@@ -47,10 +48,11 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   // The committed scene lives in an undo/redo history (directive §5/§13).
   // During a gizmo drag a live preview scene updates continuously; on
   // pointer-up the preview is committed as one discrete history entry.
-  const [history, setHistory] = useState(() => createHistory())
+  const [history, setHistory] = useState(() => createHistory({ initial: initialScene }))
   const [previewScene, setPreviewScene] = useState(null)
   const scene = previewScene ?? current(history)
   const [gizmoMode, setGizmoMode] = useState('move')
+  const [selectedObjectId, setSelectedObjectId] = useState(null)
   // Commit the live preview into history as one discrete undo step.
   const commitScene = useCallback((next) => {
     const state = next ?? previewScene ?? current(history)
@@ -324,6 +326,16 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     <Suspense fallback={<div className="viewport3d-loading">Loading 3D viewport…</div>}>
         <Viewport3D scene={scene} onSceneChange={setPreviewScene} onCommit={commitScene} mode={gizmoMode} onModeChange={setGizmoMode} />
       </Suspense>
+  </Panel>
+  <Panel title="Scene Hierarchy" subtitle="Layers and objects">
+    <Suspense fallback={<div className="viewport3d-loading">Loading layers…</div>}>
+      <LayersPanel
+        scene={scene}
+        onSceneChange={(next) => { setPreviewScene(next); commitScene(next) }}
+        selectedId={selectedObjectId}
+        onSelect={setSelectedObjectId}
+      />
+    </Suspense>
   </Panel>
   <DocumentsPanel docs={docs} onDocsChange={setDocs} />
 </>

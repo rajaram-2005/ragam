@@ -1023,35 +1023,35 @@ var require_jsx_runtime = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 }));
 //#endregion
 //#region src/components/ui.jsx
-var import_jsx_runtime$2 = require_jsx_runtime();
+var import_jsx_runtime$3 = require_jsx_runtime();
 function Chip({ children, tone, title, dot = true }) {
 	const resolved = tone ?? toneFor(children);
-	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("span", {
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("span", {
 		className: "chip",
 		"data-tone": resolved,
 		title,
-		children: [dot ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("i", { className: "dot" }) : null, children]
+		children: [dot ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("i", { className: "dot" }) : null, children]
 	});
 }
 function Panel({ eyebrow, title, actions, footer, tight, children, className = "" }) {
-	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("section", {
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("section", {
 		className: `panel ${className}`.trim(),
 		children: [
-			(title || actions) && /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("header", {
+			(title || actions) && /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("header", {
 				className: "panel-header",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", { children: [eyebrow ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", {
+				children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", { children: [eyebrow ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", {
 					className: "panel-eyebrow",
 					children: eyebrow
-				}) : null, title ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("h2", { children: title }) : null] }), actions ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", {
+				}) : null, title ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("h2", { children: title }) : null] }), actions ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 					className: "actions",
 					children: actions
 				}) : null]
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", {
+			/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 				className: `panel-body${tight ? " tight" : ""}`,
 				children
 			}),
-			footer ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("footer", {
+			footer ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("footer", {
 				className: "panel-footer",
 				children: footer
 			}) : null
@@ -1064,12 +1064,12 @@ function Button({ children, variant = "default", busy, disabled, className = "",
 		variant !== "default" ? variant : "",
 		className
 	].filter(Boolean).join(" ");
-	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("button", {
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("button", {
 		className: classes,
 		"data-variant": variant,
 		disabled: disabled || busy,
 		...rest,
-		children: [busy ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", {
+		children: [busy ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", {
 			className: "spinner",
 			"aria-hidden": "true"
 		}) : null, children]
@@ -1083,16 +1083,16 @@ function Button({ children, variant = "default", busy, disabled, className = "",
 function Banner({ tone, title, children, items }) {
 	const list = items?.filter(Boolean) ?? [];
 	if (!title && !children && list.length === 0) return null;
-	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", {
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 		className: "banner",
 		"data-tone": tone,
 		role: "status",
-		children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+		children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 			className: "grow",
 			children: [
-				title ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("strong", { children: title }) : null,
+				title ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("strong", { children: title }) : null,
 				children,
-				list.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("ul", { children: list.map((item, index) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("li", { children: item }, index)) })
+				list.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("ul", { children: list.map((item, index) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("li", { children: item }, index)) })
 			]
 		})
 	});
@@ -1102,36 +1102,36 @@ function ErrorNote({ error, title = "Request failed" }) {
 	const code = error.code ?? "error";
 	const limitation = error.limitation ?? null;
 	const detail = error.detail;
-	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(Banner, {
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(Banner, {
 		tone: error.unavailable ? "warn" : "bad",
 		title,
 		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", { children: error.message }),
-			/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+			/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", { children: error.message }),
+			/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 				className: "row",
 				style: { marginTop: 7 },
 				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Chip, {
+					/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Chip, {
 						tone: error.unavailable ? "warn" : "bad",
 						children: code
 					}),
-					error.status ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(Chip, {
+					error.status ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(Chip, {
 						tone: "info",
 						children: ["HTTP ", error.status]
 					}) : null,
-					error.route ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Chip, {
+					error.route ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Chip, {
 						tone: "violet",
 						dot: false,
 						children: error.route
 					}) : null
 				]
 			}),
-			limitation ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("p", {
+			limitation ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", {
 				className: "small soft",
 				style: { margin: "8px 0 0" },
 				children: ["Limitation: ", limitation]
 			}) : null,
-			detail ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("pre", {
+			detail ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("pre", {
 				className: "code",
 				style: { marginTop: 8 },
 				children: typeof detail === "string" ? detail : JSON.stringify(detail, null, 2)
@@ -1140,12 +1140,12 @@ function ErrorNote({ error, title = "Request failed" }) {
 	});
 }
 function EmptyState({ title, children, action }) {
-	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 		className: "empty-state",
 		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("strong", { children: title }),
-			children ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", { children }) : null,
-			action ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", {
+			/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("strong", { children: title }),
+			children ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", { children }) : null,
+			action ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 				className: "row",
 				style: {
 					justifyContent: "center",
@@ -1157,12 +1157,12 @@ function EmptyState({ title, children, action }) {
 	});
 }
 function Field({ label, hint, children }) {
-	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("label", {
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("label", {
 		className: "field",
 		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", { children: label }),
+			/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", { children: label }),
 			children,
-			hint ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", {
+			hint ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", {
 				className: "hint",
 				children: hint
 			}) : null
@@ -1170,18 +1170,18 @@ function Field({ label, hint, children }) {
 	});
 }
 function Stat({ label, value, note, small }) {
-	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 		className: "stat",
 		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", {
+			/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", {
 				className: "stat-label",
 				children: label
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", {
+			/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", {
 				className: `stat-value${small ? " small" : ""}`,
 				children: value ?? "—"
 			}),
-			note ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", {
+			note ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", {
 				className: "stat-note",
 				children: note
 			}) : null
@@ -1189,20 +1189,20 @@ function Stat({ label, value, note, small }) {
 	});
 }
 function Stats({ children }) {
-	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", {
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 		className: "stats",
 		children
 	});
 }
 function Progress({ value }) {
 	const percent = Math.max(0, Math.min(100, Math.round((value ?? 0) * 100)));
-	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", {
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 		className: "progress",
 		role: "progressbar",
 		"aria-valuenow": percent,
 		"aria-valuemin": 0,
 		"aria-valuemax": 100,
-		children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", { style: { width: `${percent}%` } })
+		children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", { style: { width: `${percent}%` } })
 	});
 }
 function CopyButton({ text, label = "Copy", copiedLabel = "Copied", ...rest }) {
@@ -1228,7 +1228,7 @@ function CopyButton({ text, label = "Copy", copiedLabel = "Copied", ...rest }) {
 		clearTimeout(timer.current);
 		timer.current = setTimeout(() => setCopied(false), 1600);
 	}, [text]);
-	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 		onClick: copy,
 		...rest,
 		children: copied ? copiedLabel : label
@@ -1646,31 +1646,31 @@ function PromptComposer({ workspace = "chat", context = {}, value = "", onChange
 	};
 	const mentions = segments.filter((segment) => segment.type === "mention");
 	const overLimit = text.length > maxLength;
-	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 		className: `prompt-composer${open && flat.length ? " menu-open" : ""}`,
 		children: [
-			history.length > 0 && !text ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", {
+			history.length > 0 && !text ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 				className: "prompt-history",
 				role: "listbox",
 				"aria-label": "Recent prompts",
-				children: history.slice(0, 6).map((entry, i) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+				children: history.slice(0, 6).map((entry, i) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("button", {
 					type: "button",
 					className: "prompt-history-item",
 					onClick: () => insertHistory(entry),
 					children: entry
 				}, i))
 			}) : null,
-			mentions.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", {
+			mentions.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 				className: "prompt-mentions",
 				"aria-label": "Active mentions",
-				children: mentions.map((mention, i) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("span", {
+				children: mentions.map((mention, i) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("span", {
 					className: "prompt-mention-chip",
 					"data-category": mention.category,
 					title: mention.description || mention.label,
 					children: ["@", mention.label]
 				}, `${mention.id}-${i}`))
 			}) : null,
-			/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("textarea", {
+			/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("textarea", {
 				ref: textareaRef,
 				className: "prompt-textarea",
 				value: text,
@@ -1684,23 +1684,23 @@ function PromptComposer({ workspace = "chat", context = {}, value = "", onChange
 				onPaste: handlePaste,
 				"aria-label": "Prompt"
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+			/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 				className: "prompt-toolbar",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+				children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 					className: "prompt-tools",
 					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("button", {
+						/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("button", {
 							type: "button",
 							className: "prompt-tool",
 							onClick: () => fileInputRef.current?.click(),
 							title: "Attach files",
 							"aria-label": "Attach files",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", {
+							children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", {
 								"aria-hidden": "true",
 								children: "◴"
 							}), " Attach"]
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("input", {
+						/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("input", {
 							ref: fileInputRef,
 							type: "file",
 							multiple: true,
@@ -1713,21 +1713,21 @@ function PromptComposer({ workspace = "chat", context = {}, value = "", onChange
 							"aria-hidden": "true",
 							tabIndex: -1
 						}),
-						models.length ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("select", {
+						models.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("select", {
 							className: "prompt-model",
 							value: model ?? "",
 							onChange: (event) => onModelChange?.(event.target.value),
 							"aria-label": "Model",
-							children: models.map((id) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("option", {
+							children: models.map((id) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("option", {
 								value: id,
 								children: id
 							}, id))
 						}) : null
 					]
-				}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+				}), /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 					className: "prompt-meta",
 					children: [
-						text.length ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("span", {
+						text.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("span", {
 							className: `prompt-count${overLimit ? " over" : ""}`,
 							children: [
 								text.length,
@@ -1735,7 +1735,7 @@ function PromptComposer({ workspace = "chat", context = {}, value = "", onChange
 								maxLength
 							]
 						}) : null,
-						text ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+						text ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("button", {
 							type: "button",
 							className: "prompt-tool",
 							onClick: () => {
@@ -1744,7 +1744,7 @@ function PromptComposer({ workspace = "chat", context = {}, value = "", onChange
 							},
 							children: "Clear"
 						}) : null,
-						/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+						/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 							type: "submit",
 							variant: "primary",
 							disabled: busy || !text.trim() || overLimit,
@@ -1754,19 +1754,19 @@ function PromptComposer({ workspace = "chat", context = {}, value = "", onChange
 					]
 				})]
 			}),
-			open && flat.length ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("ul", {
+			open && flat.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("ul", {
 				className: "mention-menu",
 				role: "listbox",
 				"aria-label": "Mention suggestions",
-				children: filtered.map((category) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("li", {
+				children: filtered.map((category) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("li", {
 					className: "mention-group",
 					role: "presentation",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", {
+					children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", {
 						className: "mention-group-label",
 						children: category.label
 					}), category.items.map((item) => {
 						const flatIndex = flat.indexOf(item);
-						return /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("button", {
+						return /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("button", {
 							type: "button",
 							role: "option",
 							"aria-selected": index === flatIndex,
@@ -1776,10 +1776,10 @@ function PromptComposer({ workspace = "chat", context = {}, value = "", onChange
 								selectMention(item);
 							},
 							onMouseEnter: () => setIndex(flatIndex),
-							children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("span", {
+							children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("span", {
 								className: "mention-item-label",
 								children: ["@", item.label]
-							}), item.description ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", {
+							}), item.description ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", {
 								className: "mention-item-desc",
 								children: item.description
 							}) : null]
@@ -3051,17 +3051,17 @@ function DocumentsPanel({ docs: initialDocs = [], onDocsChange }) {
 	};
 	const remove = (id) => publish(docs.filter((doc) => doc.id !== id));
 	const referenceable = docs.filter((doc) => doc.text != null && doc.text.trim()).length;
-	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(Panel, {
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(Panel, {
 		title: "Documents",
 		eyebrow: "Universal ingestion",
-		actions: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+		actions: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("button", {
 			className: "btn",
 			type: "button",
 			onClick: () => inputRef.current?.click(),
 			children: "Upload"
 		}),
 		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("input", {
+			/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("input", {
 				ref: inputRef,
 				type: "file",
 				multiple: true,
@@ -3073,7 +3073,7 @@ function DocumentsPanel({ docs: initialDocs = [], onDocsChange }) {
 				"aria-hidden": "true",
 				tabIndex: -1
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+			/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 				className: `documents-drop${dragOver ? " over" : ""}`,
 				onDragOver: (event) => {
 					event.preventDefault();
@@ -3087,54 +3087,54 @@ function DocumentsPanel({ docs: initialDocs = [], onDocsChange }) {
 				onKeyDown: (event) => {
 					if (event.key === "Enter" || event.key === " ") inputRef.current?.click();
 				},
-				children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("strong", { children: "Drop files or click to upload" }), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", {
+				children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("strong", { children: "Drop files or click to upload" }), /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", {
 					className: "small muted",
 					children: engineReady ? "Identified by content, parsed where a parser exists, never overwritten." : "Preparing ingestion…"
 				})]
 			}),
-			docs.length ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(import_jsx_runtime$2.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+			docs.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(import_jsx_runtime$3.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 				className: "row",
 				style: {
 					margin: "10px 0",
 					flexWrap: "wrap"
 				},
 				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(Chip, {
+					/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(Chip, {
 						tone: "info",
 						children: [docs.length, " files"]
 					}),
-					/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(Chip, {
+					/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(Chip, {
 						tone: "ok",
 						children: [referenceable, " referenceable"]
 					}),
-					/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(Chip, {
+					/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(Chip, {
 						tone: "warn",
 						children: [docs.length - referenceable, " metadata / unsupported"]
 					})
 				]
-			}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", {
+			}), /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 				className: "documents-list",
-				children: docs.map((doc) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("article", {
+				children: docs.map((doc) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("article", {
 					className: "document-item",
 					"data-support": doc.support,
 					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+						/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 							className: "row between",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+							children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 								className: "row",
 								style: { gap: 8 },
-								children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("strong", { children: doc.filename }), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Chip, {
+								children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("strong", { children: doc.filename }), /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Chip, {
 									tone: supportTone(doc.support),
 									dot: false,
 									children: doc.label
 								})]
-							}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+							}), /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 								className: "row",
 								style: { gap: 8 },
-								children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("small", {
+								children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("small", {
 									className: "muted",
 									children: formatBytes(doc.size)
-								}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+								}), /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("button", {
 									className: "btn ghost small",
 									type: "button",
 									onClick: () => remove(doc.id),
@@ -3142,14 +3142,14 @@ function DocumentsPanel({ docs: initialDocs = [], onDocsChange }) {
 								})]
 							})]
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+						/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 							className: "row small muted",
 							style: {
 								gap: 8,
 								flexWrap: "wrap",
 								marginTop: 4
 							},
-							children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", { children: doc.mime }), doc.dimensions ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("span", { children: [
+							children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", { children: doc.mime }), doc.dimensions ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("span", { children: [
 								"· ",
 								doc.dimensions.width,
 								"×",
@@ -3157,7 +3157,7 @@ function DocumentsPanel({ docs: initialDocs = [], onDocsChange }) {
 								"px"
 							] }) : null]
 						}),
-						doc.warnings?.map((warning, i) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", {
+						doc.warnings?.map((warning, i) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", {
 							className: "small",
 							style: {
 								color: "var(--coral-strong)",
@@ -3165,11 +3165,11 @@ function DocumentsPanel({ docs: initialDocs = [], onDocsChange }) {
 							},
 							children: warning
 						}, i)),
-						doc.text != null ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("p", {
+						doc.text != null ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", {
 							className: "small document-preview",
 							children: [doc.text.replace(/\s+/g, " ").trim().slice(0, 240) || "(empty)", doc.text.replace(/\s+/g, " ").trim().length > 240 ? "…" : ""]
 						}) : null,
-						doc.support === "full" && doc.text != null && doc.text.trim() ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("p", {
+						doc.support === "full" && doc.text != null && doc.text.trim() ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", {
 							className: "small",
 							style: {
 								color: "var(--accent-strong)",
@@ -3183,13 +3183,561 @@ function DocumentsPanel({ docs: initialDocs = [], onDocsChange }) {
 						}) : null
 					]
 				}, doc.id))
-			})] }) : /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(EmptyState, {
+			})] }) : /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(EmptyState, {
 				title: "No documents yet",
 				children: "Upload a file to ingest it. Supported formats are parsed; others are identified and reported honestly."
 			})
 		]
 	});
 }
+//#endregion
+//#region src/geometry.js
+/**
+* A unit box geometry centred at the origin. Six faces, two triangles each —
+* 36 vertices in a flat WebGL-style buffer ([x0,y0,z0, x1,y1,z1, ...]).
+*/
+function boxGeometry(half = 1) {
+	const h = half;
+	const v = [];
+	const face = (a, b, c, d) => {
+		v.push(...a, ...b, ...c, ...a, ...c, ...d);
+	};
+	face([
+		-h,
+		-h,
+		h
+	], [
+		h,
+		-h,
+		h
+	], [
+		h,
+		h,
+		h
+	], [
+		-h,
+		h,
+		h
+	]);
+	face([
+		-h,
+		-h,
+		-h
+	], [
+		-h,
+		h,
+		-h
+	], [
+		h,
+		h,
+		-h
+	], [
+		h,
+		-h,
+		-h
+	]);
+	face([
+		-h,
+		-h,
+		-h
+	], [
+		-h,
+		-h,
+		h
+	], [
+		-h,
+		h,
+		h
+	], [
+		-h,
+		h,
+		-h
+	]);
+	face([
+		h,
+		-h,
+		-h
+	], [
+		h,
+		h,
+		-h
+	], [
+		h,
+		h,
+		h
+	], [
+		h,
+		-h,
+		h
+	]);
+	face([
+		-h,
+		h,
+		-h
+	], [
+		-h,
+		h,
+		h
+	], [
+		h,
+		h,
+		h
+	], [
+		h,
+		h,
+		-h
+	]);
+	face([
+		-h,
+		-h,
+		-h
+	], [
+		h,
+		-h,
+		-h
+	], [
+		h,
+		-h,
+		h
+	], [
+		-h,
+		-h,
+		h
+	]);
+	return {
+		vertices: v,
+		indices: Array.from({ length: 36 }, (_, i) => i)
+	};
+}
+var init_geometry = __esmMin((() => {}));
+//#endregion
+//#region src/history.js
+init_geometry();
+const DEFAULT_LIMIT = 100;
+/**
+* Defensively clone a state value before it enters the history stacks, so
+* a later external mutation of the caller's object cannot corrupt an entry
+* already stored in the past. Falls back to the original value if it cannot
+* be cloned (a non-cloneable value is better stored than dropped).
+*/
+function cloneState(state) {
+	if (state === null || typeof state !== "object") return state;
+	try {
+		return structuredClone(state);
+	} catch {
+		return state;
+	}
+}
+/**
+* Create a fresh history store.
+*
+* @param {object} [options]
+* @param {number} [options.limit] maximum retained entries (default 100)
+* @param {any} [options.initial] an initial present state to seed the
+*   history with, so the first render already has a value to show.
+*/
+function createHistory({ limit = DEFAULT_LIMIT, initial = null } = {}) {
+	return {
+		limit,
+		past: [],
+		present: initial === null ? null : cloneState(initial),
+		future: []
+	};
+}
+/**
+* Commit a new state, pushing the previous present state onto the past
+* stack and clearing the future (a new edit after undo discards redo).
+*
+* @returns {object} the updated history
+*/
+function commit(history, nextState, label = "edit") {
+	if (history.present === null) return {
+		...history,
+		present: cloneState(nextState)
+	};
+	const past = [...history.past, {
+		state: cloneState(history.present),
+		label
+	}].slice(-history.limit);
+	return {
+		...history,
+		past,
+		present: cloneState(nextState),
+		future: []
+	};
+}
+/**
+* Undo: move the present state to the future stack and restore the most
+* recent past state. Returns the restored state, or null if nothing to undo.
+*/
+function undo(history) {
+	if (!history.past.length) return {
+		history,
+		state: null
+	};
+	const previous = history.past[history.past.length - 1];
+	const past = history.past.slice(0, -1);
+	const future = [{
+		state: cloneState(history.present),
+		label: previous.label
+	}, ...history.future].slice(0, history.limit);
+	return {
+		history: {
+			...history,
+			past,
+			present: previous.state,
+			future
+		},
+		state: previous.state
+	};
+}
+/**
+* Redo: move the present state to the past stack and restore the most
+* recent future state. Returns the restored state, or null if nothing to redo.
+*/
+function redo(history) {
+	if (!history.future.length) return {
+		history,
+		state: null
+	};
+	const next = history.future[0];
+	const future = history.future.slice(1);
+	const past = [...history.past, {
+		state: cloneState(history.present),
+		label: next.label
+	}].slice(-history.limit);
+	return {
+		history: {
+			...history,
+			past,
+			present: next.state,
+			future
+		},
+		state: next.state
+	};
+}
+/** Whether undo is available. */
+function canUndo(history) {
+	return history.past.length > 0;
+}
+/** Whether redo is available. */
+function canRedo(history) {
+	return history.future.length > 0;
+}
+/** The current state. */
+function current(history) {
+	return history.present;
+}
+//#endregion
+//#region src/mention-context.js
+const KLYVARON_TIERS = [
+	"lite",
+	"pro",
+	"max"
+];
+const labelFor = (tier) => `Klyvaron-${tier[0].toUpperCase()}${tier.slice(1)}`;
+const WORKSPACES = [
+	{
+		id: "image",
+		label: "Image",
+		kind: "workspace",
+		description: "Image Studio"
+	},
+	{
+		id: "video",
+		label: "Video",
+		kind: "workspace",
+		description: "Video Studio"
+	},
+	{
+		id: "chat",
+		label: "Chat",
+		kind: "workspace",
+		description: "Conversation"
+	}
+];
+/** The Klyvaron model tiers, with image/video variants per workspace. */
+function modelMentions(workspace) {
+	const imageModels = KLYVARON_TIERS.map((tier) => ({
+		id: `klyvaron-${tier}-image`,
+		label: labelFor(tier),
+		kind: "model",
+		description: `Klyvaron ${tier} image engine`
+	}));
+	const videoModels = KLYVARON_TIERS.map((tier) => ({
+		id: `klyvaron-${tier}-video`,
+		label: labelFor(tier),
+		kind: "model",
+		description: `Klyvaron ${tier} video engine`
+	}));
+	if (workspace === "image") return imageModels;
+	if (workspace === "video") return videoModels;
+	return [...imageModels, ...videoModels];
+}
+/** Tool/capability mentions. Only those that exist are offered. */
+function toolMentions(workspace, { pluginsEnabled, mcpEnabled } = {}) {
+	const tools = [
+		{
+			id: "files",
+			label: "Files",
+			kind: "tool",
+			description: "Uploaded documents & assets"
+		},
+		{
+			id: "assets",
+			label: "Assets",
+			kind: "tool",
+			description: "Saved scene assets"
+		},
+		{
+			id: "render",
+			label: "Render",
+			kind: "tool",
+			description: "Render the current scene"
+		}
+	];
+	if (workspace === "video") tools.push({
+		id: "timeline",
+		label: "Timeline",
+		kind: "tool",
+		description: "Video timeline"
+	});
+	if (pluginsEnabled) tools.push({
+		id: "plugins",
+		label: "Plugins",
+		kind: "tool",
+		description: "Installed plugins"
+	});
+	if (mcpEnabled) tools.push({
+		id: "mcp",
+		label: "MCP",
+		kind: "tool",
+		description: "MCP servers & tools"
+	});
+	return tools;
+}
+/**
+* Build the mention context for a workspace from runtime state.
+*
+* @param {'chat'|'image'|'video'|'documents'} workspace
+* @param {object} [state]
+* @param {boolean} [state.pluginsEnabled]
+* @param {boolean} [state.mcpEnabled]
+* @param {Array}  [state.services] connected services [{id,label,connected}]
+* @param {Array}  [state.files]     available files/documents [{id,label,description}]
+* @returns {object} the context object for buildSuggestionSet
+*/
+function buildMentionContext(workspace, state = {}) {
+	const { pluginsEnabled = false, mcpEnabled = false, services = [], files = [] } = state;
+	const workspaces = WORKSPACES.filter((entry) => workspace === "documents" || entry.id !== workspace).map((entry) => ({ ...entry }));
+	if (workspace === "documents") workspaces.push({
+		id: "documents",
+		label: "Documents",
+		kind: "workspace",
+		description: "Document workspace"
+	});
+	const resources = files.map((file) => ({
+		id: file.id,
+		label: file.label,
+		kind: "resource",
+		description: file.description ?? ""
+	}));
+	const connected = services.filter((service) => service.connected).map((service) => ({
+		id: service.id,
+		label: service.label,
+		kind: "service",
+		description: service.description ?? "Connected integration"
+	}));
+	return {
+		workspaces,
+		models: modelMentions(workspace),
+		tools: toolMentions(workspace, {
+			pluginsEnabled,
+			mcpEnabled
+		}),
+		resources,
+		services: connected
+	};
+}
+//#endregion
+//#region src/scene.js
+/**
+* Remove an object from a scene by id.
+*/
+function removeObject(scene, objectId) {
+	return scene.filter((object) => object.id !== objectId);
+}
+/**
+* Toggle an object's visibility. A hidden object is not rendered or picked.
+*/
+function toggleVisibility(scene, objectId) {
+	return scene.map((object) => object.id === objectId ? {
+		...object,
+		visible: !object.visible
+	} : object);
+}
+/**
+* Toggle an object's lock. A locked object cannot be transformed or deleted.
+*/
+function toggleLock$1(scene, objectId) {
+	return scene.map((object) => object.id === objectId ? {
+		...object,
+		locked: !object.locked
+	} : object);
+}
+/**
+* Duplicate an object with a new id and a small offset, returning the new
+* object. Used by the "Duplicate" secondary action.
+*/
+function duplicateObject(object, offset = [
+	1,
+	0,
+	0
+]) {
+	return {
+		...object,
+		id: nextObjectId(),
+		name: `${object.name} copy`,
+		transform: {
+			position: [
+				object.transform.position[0] + offset[0],
+				object.transform.position[1] + offset[1],
+				object.transform.position[2] + offset[2]
+			],
+			rotation: [...object.transform.rotation],
+			scale: [...object.transform.scale]
+		},
+		visible: true,
+		locked: false
+	};
+}
+/**
+* Delete an object, refusing if it is locked. Returns { scene, error }.
+*/
+function deleteObject(scene, objectId) {
+	const object = scene.find((o) => o.id === objectId);
+	if (object?.locked) return {
+		scene,
+		error: `"${object.name}" is locked and cannot be deleted.`
+	};
+	return {
+		scene: removeObject(scene, objectId),
+		error: null
+	};
+}
+/**
+* Summary statistics for a scene, used by the layers panel header.
+*/
+function sceneStats(scene) {
+	return {
+		total: scene.length,
+		visible: scene.filter((o) => o.visible).length,
+		locked: scene.filter((o) => o.locked).length
+	};
+}
+var uid$1, nextObjectId;
+var init_scene = __esmMin((() => {
+	uid$1 = 0;
+	nextObjectId = () => `object-${++uid$1}`;
+}));
+//#endregion
+//#region src/components/LayersPanel.jsx
+var LayersPanel_exports = /* @__PURE__ */ __exportAll({ LayersPanel: () => LayersPanel$1 });
+function LayersPanel$1({ scene, onSceneChange, selectedId, onSelect }) {
+	const stats = sceneStats(scene);
+	const handleVisibility = (object) => {
+		onSceneChange(toggleVisibility(scene, object.id));
+	};
+	const handleLock = (object) => {
+		onSceneChange(toggleLock$1(scene, object.id));
+	};
+	const handleDuplicate = (object) => {
+		onSceneChange([...scene, duplicateObject(object)]);
+	};
+	const handleDelete = (object) => {
+		const { scene: next, error } = deleteObject(scene, object.id);
+		if (error) return error;
+		if (selectedId === object.id) onSelect?.(null);
+		onSceneChange(next);
+		return null;
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+		className: "layers-panel",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+			className: "layers-header",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", {
+				className: "layers-title",
+				children: "Objects"
+			}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("span", {
+				className: "layers-stats",
+				children: [
+					stats.visible,
+					"/",
+					stats.total,
+					" visible · ",
+					stats.locked,
+					" locked"
+				]
+			})]
+		}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("ul", {
+			className: "layers-list",
+			role: "list",
+			children: [scene.map((object) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("li", {
+				className: `layers-item ${selectedId === object.id ? "is-selected" : ""} ${object.visible ? "" : "is-hidden"}`,
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+						type: "button",
+						className: "layers-eye",
+						"aria-label": object.visible ? `Hide ${object.name}` : `Show ${object.name}`,
+						"aria-pressed": !object.visible,
+						onClick: () => handleVisibility(object),
+						children: object.visible ? "👁" : "—"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+						type: "button",
+						className: "layers-lock",
+						"aria-label": object.locked ? `Unlock ${object.name}` : `Lock ${object.name}`,
+						"aria-pressed": object.locked,
+						onClick: () => handleLock(object),
+						children: object.locked ? "🔒" : "🔓"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+						type: "button",
+						className: "layers-name",
+						onClick: () => onSelect?.(object.id),
+						title: object.name,
+						children: object.name
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+						className: "layers-actions",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+							type: "button",
+							className: "btn small ghost",
+							onClick: () => handleDuplicate(object),
+							title: `Duplicate ${object.name}`,
+							children: "Duplicate"
+						}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+							type: "button",
+							className: "btn small ghost",
+							onClick: () => handleDelete(object),
+							disabled: object.locked,
+							title: object.locked ? "Locked — cannot delete" : `Delete ${object.name}`,
+							children: "Delete"
+						})]
+					})
+				]
+			}, object.id)), scene.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("li", {
+				className: "layers-empty",
+				children: "No objects in the scene."
+			}) : null]
+		})]
+	});
+}
+var import_jsx_runtime$2;
+var init_LayersPanel = __esmMin((() => {
+	init_scene();
+	import_jsx_runtime$2 = require_jsx_runtime();
+}));
 //#endregion
 //#region src/viewport.js
 function sub(a, b) {
@@ -3510,371 +4058,7 @@ function worldAxes(length = 6) {
 		}
 	];
 }
-/**
-* A unit box geometry centred at the origin. Six faces, two triangles each —
-* 36 vertices in a flat WebGL-style buffer ([x0,y0,z0, x1,y1,z1, ...]).
-*/
-function boxGeometry(half = 1) {
-	const h = half;
-	const v = [];
-	const face = (a, b, c, d) => {
-		v.push(...a, ...b, ...c, ...a, ...c, ...d);
-	};
-	face([
-		-h,
-		-h,
-		h
-	], [
-		h,
-		-h,
-		h
-	], [
-		h,
-		h,
-		h
-	], [
-		-h,
-		h,
-		h
-	]);
-	face([
-		-h,
-		-h,
-		-h
-	], [
-		-h,
-		h,
-		-h
-	], [
-		h,
-		h,
-		-h
-	], [
-		h,
-		-h,
-		-h
-	]);
-	face([
-		-h,
-		-h,
-		-h
-	], [
-		-h,
-		-h,
-		h
-	], [
-		-h,
-		h,
-		h
-	], [
-		-h,
-		h,
-		-h
-	]);
-	face([
-		h,
-		-h,
-		-h
-	], [
-		h,
-		h,
-		-h
-	], [
-		h,
-		h,
-		h
-	], [
-		h,
-		-h,
-		h
-	]);
-	face([
-		-h,
-		h,
-		-h
-	], [
-		-h,
-		h,
-		h
-	], [
-		h,
-		h,
-		h
-	], [
-		h,
-		h,
-		-h
-	]);
-	face([
-		-h,
-		-h,
-		-h
-	], [
-		h,
-		-h,
-		-h
-	], [
-		h,
-		-h,
-		h
-	], [
-		-h,
-		-h,
-		h
-	]);
-	return {
-		vertices: v,
-		indices: Array.from({ length: 36 }, (_, i) => i)
-	};
-}
 var init_viewport = __esmMin((() => {}));
-//#endregion
-//#region src/history.js
-init_viewport();
-const DEFAULT_LIMIT = 100;
-/**
-* Defensively clone a state value before it enters the history stacks, so
-* a later external mutation of the caller's object cannot corrupt an entry
-* already stored in the past. Falls back to the original value if it cannot
-* be cloned (a non-cloneable value is better stored than dropped).
-*/
-function cloneState(state) {
-	if (state === null || typeof state !== "object") return state;
-	try {
-		return structuredClone(state);
-	} catch {
-		return state;
-	}
-}
-/**
-* Create a fresh history store.
-*
-* @param {object} [options]
-* @param {number} [options.limit] maximum retained entries (default 100)
-*/
-function createHistory({ limit = DEFAULT_LIMIT } = {}) {
-	return {
-		limit,
-		past: [],
-		present: null,
-		future: []
-	};
-}
-/**
-* Commit a new state, pushing the previous present state onto the past
-* stack and clearing the future (a new edit after undo discards redo).
-*
-* @returns {object} the updated history
-*/
-function commit(history, nextState, label = "edit") {
-	if (history.present === null) return {
-		...history,
-		present: cloneState(nextState)
-	};
-	const past = [...history.past, {
-		state: cloneState(history.present),
-		label
-	}].slice(-history.limit);
-	return {
-		...history,
-		past,
-		present: cloneState(nextState),
-		future: []
-	};
-}
-/**
-* Undo: move the present state to the future stack and restore the most
-* recent past state. Returns the restored state, or null if nothing to undo.
-*/
-function undo(history) {
-	if (!history.past.length) return {
-		history,
-		state: null
-	};
-	const previous = history.past[history.past.length - 1];
-	const past = history.past.slice(0, -1);
-	const future = [{
-		state: cloneState(history.present),
-		label: previous.label
-	}, ...history.future].slice(0, history.limit);
-	return {
-		history: {
-			...history,
-			past,
-			present: previous.state,
-			future
-		},
-		state: previous.state
-	};
-}
-/**
-* Redo: move the present state to the past stack and restore the most
-* recent future state. Returns the restored state, or null if nothing to redo.
-*/
-function redo(history) {
-	if (!history.future.length) return {
-		history,
-		state: null
-	};
-	const next = history.future[0];
-	const future = history.future.slice(1);
-	const past = [...history.past, {
-		state: cloneState(history.present),
-		label: next.label
-	}].slice(-history.limit);
-	return {
-		history: {
-			...history,
-			past,
-			present: next.state,
-			future
-		},
-		state: next.state
-	};
-}
-/** Whether undo is available. */
-function canUndo(history) {
-	return history.past.length > 0;
-}
-/** Whether redo is available. */
-function canRedo(history) {
-	return history.future.length > 0;
-}
-/** The current state. */
-function current(history) {
-	return history.present;
-}
-//#endregion
-//#region src/mention-context.js
-const KLYVARON_TIERS = [
-	"lite",
-	"pro",
-	"max"
-];
-const labelFor = (tier) => `Klyvaron-${tier[0].toUpperCase()}${tier.slice(1)}`;
-const WORKSPACES = [
-	{
-		id: "image",
-		label: "Image",
-		kind: "workspace",
-		description: "Image Studio"
-	},
-	{
-		id: "video",
-		label: "Video",
-		kind: "workspace",
-		description: "Video Studio"
-	},
-	{
-		id: "chat",
-		label: "Chat",
-		kind: "workspace",
-		description: "Conversation"
-	}
-];
-/** The Klyvaron model tiers, with image/video variants per workspace. */
-function modelMentions(workspace) {
-	const imageModels = KLYVARON_TIERS.map((tier) => ({
-		id: `klyvaron-${tier}-image`,
-		label: labelFor(tier),
-		kind: "model",
-		description: `Klyvaron ${tier} image engine`
-	}));
-	const videoModels = KLYVARON_TIERS.map((tier) => ({
-		id: `klyvaron-${tier}-video`,
-		label: labelFor(tier),
-		kind: "model",
-		description: `Klyvaron ${tier} video engine`
-	}));
-	if (workspace === "image") return imageModels;
-	if (workspace === "video") return videoModels;
-	return [...imageModels, ...videoModels];
-}
-/** Tool/capability mentions. Only those that exist are offered. */
-function toolMentions(workspace, { pluginsEnabled, mcpEnabled } = {}) {
-	const tools = [
-		{
-			id: "files",
-			label: "Files",
-			kind: "tool",
-			description: "Uploaded documents & assets"
-		},
-		{
-			id: "assets",
-			label: "Assets",
-			kind: "tool",
-			description: "Saved scene assets"
-		},
-		{
-			id: "render",
-			label: "Render",
-			kind: "tool",
-			description: "Render the current scene"
-		}
-	];
-	if (workspace === "video") tools.push({
-		id: "timeline",
-		label: "Timeline",
-		kind: "tool",
-		description: "Video timeline"
-	});
-	if (pluginsEnabled) tools.push({
-		id: "plugins",
-		label: "Plugins",
-		kind: "tool",
-		description: "Installed plugins"
-	});
-	if (mcpEnabled) tools.push({
-		id: "mcp",
-		label: "MCP",
-		kind: "tool",
-		description: "MCP servers & tools"
-	});
-	return tools;
-}
-/**
-* Build the mention context for a workspace from runtime state.
-*
-* @param {'chat'|'image'|'video'|'documents'} workspace
-* @param {object} [state]
-* @param {boolean} [state.pluginsEnabled]
-* @param {boolean} [state.mcpEnabled]
-* @param {Array}  [state.services] connected services [{id,label,connected}]
-* @param {Array}  [state.files]     available files/documents [{id,label,description}]
-* @returns {object} the context object for buildSuggestionSet
-*/
-function buildMentionContext(workspace, state = {}) {
-	const { pluginsEnabled = false, mcpEnabled = false, services = [], files = [] } = state;
-	const workspaces = WORKSPACES.filter((entry) => workspace === "documents" || entry.id !== workspace).map((entry) => ({ ...entry }));
-	if (workspace === "documents") workspaces.push({
-		id: "documents",
-		label: "Documents",
-		kind: "workspace",
-		description: "Document workspace"
-	});
-	const resources = files.map((file) => ({
-		id: file.id,
-		label: file.label,
-		kind: "resource",
-		description: file.description ?? ""
-	}));
-	const connected = services.filter((service) => service.connected).map((service) => ({
-		id: service.id,
-		label: service.label,
-		kind: "service",
-		description: service.description ?? "Connected integration"
-	}));
-	return {
-		workspaces,
-		models: modelMentions(workspace),
-		tools: toolMentions(workspace, {
-			pluginsEnabled,
-			mcpEnabled
-		}),
-		resources,
-		services: connected
-	};
-}
 //#endregion
 //#region src/components/Viewport3D.jsx
 var Viewport3D_exports = /* @__PURE__ */ __exportAll({ Viewport3D: () => Viewport3D });
@@ -4295,6 +4479,7 @@ function setComponent(vec, index, value) {
 }
 var import_jsx_runtime$1, idCounter, nextId$1, GIZMO_MODES;
 var init_Viewport3D = __esmMin((() => {
+	init_viewport();
 	import_jsx_runtime$1 = require_jsx_runtime();
 	idCounter = 0;
 	nextId$1 = () => `object-${++idCounter}`;
@@ -4439,7 +4624,8 @@ var init_document_generation = __esmMin((() => {
 }));
 //#endregion
 //#region src/areas/ImageArea.jsx
-init_viewport();
+init_geometry();
+const LayersPanel = lazy(() => Promise.resolve().then(() => (init_LayersPanel(), LayersPanel_exports)).then((m) => ({ default: m.LayersPanel })));
 const Viewport3D$1 = lazy(() => Promise.resolve().then(() => (init_Viewport3D(), Viewport3D_exports)));
 const DEFAULT_SIZES = [
 	"1024x1024",
@@ -4469,11 +4655,35 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 	const [prompt, setPrompt] = useState("");
 	const [promptHistory, setPromptHistory] = useState([]);
 	const [docs, setDocs] = useState([]);
-	boxGeometry(1);
-	const [history, setHistory] = useState(() => createHistory());
+	const initialScene = [{
+		id: "scene-cube",
+		name: "Cube",
+		transform: {
+			position: [
+				0,
+				1,
+				0
+			],
+			rotation: [
+				20,
+				30,
+				0
+			],
+			scale: [
+				1,
+				1,
+				1
+			]
+		},
+		geometry: boxGeometry(1),
+		visible: true,
+		locked: false
+	}];
+	const [history, setHistory] = useState(() => createHistory({ initial: initialScene }));
 	const [previewScene, setPreviewScene] = useState(null);
 	const scene = previewScene ?? current(history);
 	const [gizmoMode, setGizmoMode] = useState("move");
+	const [selectedObjectId, setSelectedObjectId] = useState(null);
 	const commitScene = useCallback((next) => {
 		const state = next ?? previewScene ?? current(history);
 		setHistory((h) => commit(h, state, "Edit 3D scene"));
@@ -4618,74 +4828,74 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 	};
 	const succeeded = jobs.filter((job) => job.state === "succeeded");
 	const failed = jobs.filter((job) => job.state === "failed" || job.state === "cancelled" || job.state === "timed_out");
-	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(import_jsx_runtime$2.Fragment, { children: [
-		/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(Panel, {
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(import_jsx_runtime$3.Fragment, { children: [
+		/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(Panel, {
 			title: "Online image generation",
-			actions: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+			actions: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 				onClick: onSettings,
 				children: "Provider Settings"
 			}),
 			children: [
-				!connection ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(Banner, {
+				!connection ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(Banner, {
 					tone: "warn",
 					title: "No image provider is configured",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", { children: "Add an image-capable connection in Provider Settings (OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, FLUX, fal.ai, Replicate, Adobe Firefly or ComfyUI) and test it. A chat connection is not reused as an image provider: a model name in a chat list does not prove image generation." }), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", { children: "No simulated output or local fallback is ever shown here." })]
+					children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", { children: "Add an image-capable connection in Provider Settings (OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, FLUX, fal.ai, Replicate, Adobe Firefly or ComfyUI) and test it. A chat connection is not reused as an image provider: a model name in a chat list does not prove image generation." }), /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", { children: "No simulated output or local fallback is ever shown here." })]
 				}) : null,
-				connection && !models.length ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Banner, {
+				connection && !models.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Banner, {
 					tone: "warn",
 					title: "This image connection has no models yet",
-					children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("p", { children: [
+					children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", { children: [
 						"Use ",
-						/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("strong", { children: "Test connection" }),
+						/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("strong", { children: "Test connection" }),
 						" in Provider Settings to read the image-model list. A generation without a listed model is refused rather than guessed."
 					] })
 				}) : null,
-				localOnlyMode && !connection ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Banner, {
+				localOnlyMode && !connection ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Banner, {
 					tone: "warn",
 					title: "No local image model is available",
-					children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", { children: "Local-only mode blocks remote image providers. Install or configure a verified Klyvaron image model or a self-hosted ComfyUI endpoint; no remote request will be sent." })
+					children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", { children: "Local-only mode blocks remote image providers. Install or configure a verified Klyvaron image model or a self-hosted ComfyUI endpoint; no remote request will be sent." })
 				}) : null,
-				localOnlyUnsupported ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Banner, {
+				localOnlyUnsupported ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Banner, {
 					tone: "warn",
 					title: "Remote image provider blocked",
-					children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("p", { children: [
+					children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", { children: [
 						"Local-only mode prevents this request from reaching ",
 						connection?.label ?? "the selected provider",
 						". Choose local Klyvaron/ComfyUI or explicitly turn Local-only off; remote APIs may bill."
 					] })
 				}) : null,
-				!localOnlyMode && connection && !["klyvaron-native", "comfyui"].includes(connection.id) ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Banner, {
+				!localOnlyMode && connection && !["klyvaron-native", "comfyui"].includes(connection.id) ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Banner, {
 					tone: "warn",
 					title: "Remote image provider may bill",
-					children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("p", { children: [
+					children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", { children: [
 						"Local-only is off. Requests go to ",
 						connection.label,
 						"; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier."
 					] })
 				}) : null,
-				industryMode && connection ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Banner, {
+				industryMode && connection ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Banner, {
 					tone: "warn",
 					title: "Manufacturing prompt guidance is on",
-					children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", { children: "Guidance is appended to image prompts as advisory text. Generated images are illustrative, not evidence of actual equipment, safe operation or approved procedures." })
+					children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", { children: "Guidance is appended to image prompts as advisory text. Generated images are illustrative, not evidence of actual equipment, safe operation or approved procedures." })
 				}) : null,
-				connection && models.length ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+				connection && models.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 					className: "stack",
 					style: { gap: 12 },
-					children: [SIZES.length ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Field, {
+					children: [SIZES.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Field, {
 						label: "Size",
 						hint: "Requested dimensions; the stored artifact records what was actually returned.",
-						children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("select", {
+						children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("select", {
 							className: "select",
 							value: size,
 							onChange: (e) => setSize(e.target.value),
 							disabled: busy,
 							style: { width: 200 },
-							children: SIZES.map((value) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("option", {
+							children: SIZES.map((value) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("option", {
 								value,
 								children: value
 							}, value))
 						})
-					}) : null, /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(PromptComposer, {
+					}) : null, /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(PromptComposer, {
 						workspace: "image",
 						context: mentionContext,
 						value: prompt,
@@ -4703,52 +4913,52 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 						}
 					})]
 				}) : null,
-				error ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(ErrorNote, { error }) : null,
-				notice ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Banner, {
+				error ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(ErrorNote, { error }) : null,
+				notice ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Banner, {
 					tone: "ok",
 					title: "Queued",
-					children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", { children: notice })
+					children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", { children: notice })
 				}) : null,
-				jobs.length ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(Stats, { children: [
-					/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Stat, {
+				jobs.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(Stats, { children: [
+					/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Stat, {
 						label: "Images stored",
 						value: succeeded.length,
 						note: "Validated containers only"
 					}),
-					/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Stat, {
+					/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Stat, {
 						label: "Failed jobs",
 						value: failed.length,
 						note: "No substitute output"
 					}),
-					/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Stat, {
+					/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Stat, {
 						label: "Jobs shown",
 						value: jobs.length,
 						note: "Newest first"
 					})
 				] }) : null,
-				jobs.length ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", {
+				jobs.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 					className: "image-jobs",
-					children: jobs.map((job) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("article", {
+					children: jobs.map((job) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("article", {
 						className: "image-job panel",
 						"data-state": job.state,
 						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+							/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 								className: "row between",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("strong", { children: job.state === "succeeded" ? "Generated image" : `Job ${job.state}` }), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("small", { children: when$1(job.createdAt) })]
+								children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("strong", { children: job.state === "succeeded" ? "Generated image" : `Job ${job.state}` }), /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("small", { children: when$1(job.createdAt) })]
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("p", {
+							/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", {
 								className: "small",
 								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("strong", { children: "Prompt:" }),
+									/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("strong", { children: "Prompt:" }),
 									" ",
 									job.params?.prompt
 								]
 							}),
-							job.params?.industryMode === "manufacturing" ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", {
+							job.params?.industryMode === "manufacturing" ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", {
 								className: "small",
 								children: "Manufacturing prompt guidance applied · illustrative output only."
 							}) : null,
-							/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("p", {
+							/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", {
 								className: "small",
 								children: [
 									job.params?.provider,
@@ -4757,18 +4967,18 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 									job.artifact ? ` · ${job.artifact.format?.toUpperCase()} · ${bytesOf$1(job.artifact.byteLength)} · sha256 ${job.artifact.sha256?.slice(0, 12)}…` : ""
 								]
 							}),
-							job.state === "succeeded" && job.artifact ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("img", {
+							job.state === "succeeded" && job.artifact ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("img", {
 								className: "generated-image",
 								loading: "lazy",
 								src: api.imageArtifactUrl(job.id),
 								alt: job.result?.revisedPrompt ?? job.params?.prompt ?? "Generated image"
 							}) : null,
-							job.state === "failed" || job.state === "cancelled" || job.state === "timed_out" ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Banner, {
+							job.state === "failed" || job.state === "cancelled" || job.state === "timed_out" ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Banner, {
 								tone: "bad",
 								title: "No image was produced",
-								children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", { children: job.error ?? "The job ended without an artifact." })
+								children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", { children: job.error ?? "The job ended without an artifact." })
 							}) : null,
-							!TERMINAL$1.has(job.state) ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("p", {
+							!TERMINAL$1.has(job.state) ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", {
 								className: "small",
 								children: [
 									"Waiting for the provider… ",
@@ -4776,10 +4986,10 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 									". The image is not shown until its bytes pass validation."
 								]
 							}) : null,
-							analysisByJob[job.id] ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("p", {
+							analysisByJob[job.id] ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", {
 								className: "small",
 								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("strong", { children: [
+									/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("strong", { children: [
 										"Vision analysis (",
 										analysisByJob[job.id].modelId,
 										"):"
@@ -4789,14 +4999,14 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 									analysisByJob[job.id].scene ? ` · scene: ${analysisByJob[job.id].scene} (${(Number(analysisByJob[job.id].confidence ?? 0) * 100).toFixed(1)}%) · layout: ${analysisByJob[job.id].layout}` : ""
 								]
 							}) : null,
-							job.state === "succeeded" && job.artifact && readiness?.capabilities?.imageEditing ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+							job.state === "succeeded" && job.artifact && readiness?.capabilities?.imageEditing ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 								className: "row",
 								style: {
 									gap: 8,
 									marginTop: 6
 								},
 								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("input", {
+									/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("input", {
 										className: "input",
 										value: editPromptByJob[job.id] ?? "",
 										placeholder: "Edit prompt (e.g. cobalt ocean waves)…",
@@ -4805,7 +5015,7 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 											[job.id]: e.target.value
 										}))
 									}),
-									/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+									/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 										disabled: busy || !(editPromptByJob[job.id] ?? "").trim(),
 										onClick: async () => {
 											setBusy(true);
@@ -4827,7 +5037,7 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 										},
 										children: "Edit image"
 									}),
-									/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+									/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 										disabled: busy,
 										onClick: async () => {
 											setBusy(true);
@@ -4853,21 +5063,21 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 									})
 								]
 							}) : null,
-							/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+							/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 								className: "row",
 								children: [
-									job.artifact ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("a", {
+									job.artifact ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("a", {
 										className: "button",
 										href: api.imageArtifactUrl(job.id),
 										download: `image-${job.id.slice(0, 8)}.${job.artifact.format === "jpeg" ? "jpg" : job.artifact.format}`,
 										children: "Download"
 									}) : null,
-									job.artifact ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(CopyButton, {
+									job.artifact ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(CopyButton, {
 										text: JSON.stringify(job, null, 2),
 										label: "Copy JSON",
 										className: "ghost small"
 									}) : null,
-									/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+									/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 										variant: "danger",
 										onClick: () => remove(job.id),
 										children: "Delete image and record"
@@ -4876,32 +5086,32 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 							})
 						]
 					}, job.id))
-				}) : /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(EmptyState, {
+				}) : /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(EmptyState, {
 					title: "No image jobs yet",
 					children: "Generate an image to create the first job. A job that fails stays visible with its reason and never becomes a picture."
 				})
 			]
 		}),
-		/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Panel, {
+		/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Panel, {
 			title: "3D Scene",
 			subtitle: "Interactive viewport",
-			actions: /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(import_jsx_runtime$2.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+			actions: /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(import_jsx_runtime$3.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 				onClick: doUndo,
 				disabled: !canUndo(history),
 				title: "Undo last edit",
 				children: "↶ Undo"
-			}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+			}), /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 				onClick: doRedo,
 				disabled: !canRedo(history),
 				title: "Redo last edit",
 				children: "↷ Redo"
 			})] }),
-			children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Suspense, {
-				fallback: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", {
+			children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Suspense, {
+				fallback: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 					className: "viewport3d-loading",
 					children: "Loading 3D viewport…"
 				}),
-				children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Viewport3D$1, {
+				children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Viewport3D$1, {
 					scene,
 					onSceneChange: setPreviewScene,
 					onCommit: commitScene,
@@ -4910,7 +5120,26 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 				})
 			})
 		}),
-		/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(DocumentsPanel, {
+		/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Panel, {
+			title: "Scene Hierarchy",
+			subtitle: "Layers and objects",
+			children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Suspense, {
+				fallback: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
+					className: "viewport3d-loading",
+					children: "Loading layers…"
+				}),
+				children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(LayersPanel, {
+					scene,
+					onSceneChange: (next) => {
+						setPreviewScene(next);
+						commitScene(next);
+					},
+					selectedId: selectedObjectId,
+					onSelect: setSelectedObjectId
+				})
+			})
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(DocumentsPanel, {
 			docs,
 			onDocsChange: setDocs
 		})
@@ -5652,18 +5881,18 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 			setBusy(false);
 		}
 	};
-	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 		className: "stack",
 		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(Panel, {
+			/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(Panel, {
 				title: "Storyboard",
-				actions: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+				actions: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 					onClick: addShot,
 					children: "Add shot"
 				}),
 				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", { children: "Compose a clip as an ordered list of shots. The Core validates the plan and builds the timeline when you render; nothing is sent until you do. A storyboard that fails validation is refused, never partially rendered." }),
-					shots.map((shot, index) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+					/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", { children: "Compose a clip as an ordered list of shots. The Core validates the plan and builds the timeline when you render; nothing is sent until you do. A storyboard that fails validation is refused, never partially rendered." }),
+					shots.map((shot, index) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 						className: "row",
 						style: {
 							gap: 8,
@@ -5671,19 +5900,19 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 							alignItems: "flex-start"
 						},
 						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Field, {
+							/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Field, {
 								label: `Shot ${index + 1}`,
-								children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("input", {
+								children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("input", {
 									className: "input",
 									value: shot.prompt,
 									placeholder: "Describe this shot…",
 									onChange: (e) => updateShot(index, "prompt", e.target.value)
 								})
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Field, {
+							/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Field, {
 								label: "Duration (ms)",
 								hint: "500–60000",
-								children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("input", {
+								children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("input", {
 									className: "input",
 									type: "number",
 									min: 500,
@@ -5692,7 +5921,7 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 									onChange: (e) => updateShot(index, "durationMs", Number(e.target.value))
 								})
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+							/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 								variant: "danger",
 								onClick: () => removeShot(index),
 								disabled: shots.length === 1,
@@ -5700,25 +5929,25 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 							})
 						]
 					}, index)),
-					timeline ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+					timeline ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 						style: { marginTop: 8 },
-						children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(Stats, { children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Stat, {
+						children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(Stats, { children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Stat, {
 							label: "Shots",
 							value: timeline.length,
 							note: "in the timeline"
-						}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Stat, {
+						}), /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Stat, {
 							label: "Total",
 							value: `${(timeline[timeline.length - 1].endMs / 1e3).toFixed(1)} s`,
 							note: "composed duration"
-						})] }), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", {
+						})] }), /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 							style: { marginTop: 8 },
-							children: timeline.map((shot) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+							children: timeline.map((shot) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 								className: "row between small",
 								style: {
 									borderBottom: "1px solid var(--line)",
 									paddingBottom: 4
 								},
-								children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", { children: shot.prompt }), /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("span", {
+								children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", { children: shot.prompt }), /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("span", {
 									className: "muted",
 									children: [
 										(shot.offsetMs / 1e3).toFixed(1),
@@ -5731,15 +5960,15 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 								})]
 							}, shot.index))
 						})]
-					}) : /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(EmptyState, {
+					}) : /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(EmptyState, {
 						title: "No shots yet",
-						children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", {
+						children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", {
 							className: "small",
 							children: "Add a shot to build a timeline."
 						})
 					}),
-					storyboardError ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(ErrorNote, { error: storyboardError }) : null,
-					connection && models.length ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+					storyboardError ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(ErrorNote, { error: storyboardError }) : null,
+					connection && models.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 						variant: "primary",
 						busy,
 						onClick: renderStoryboard,
@@ -5748,15 +5977,15 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 					}) : null
 				]
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Panel, {
+			/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Panel, {
 				title: "Timeline",
 				subtitle: "Drag the ruler to scrub · drag clips to move them",
-				children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Suspense, {
-					fallback: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", {
+				children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Suspense, {
+					fallback: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 						className: "viewport3d-loading",
 						children: "Loading timeline…"
 					}),
-					children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Timeline$1, {
+					children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Timeline$1, {
 						timeline: editTimeline,
 						onTimelineChange: setEditTimeline,
 						shots,
@@ -5764,91 +5993,91 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 					})
 				})
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(Panel, {
+			/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(Panel, {
 				title: "Online video generation",
-				actions: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+				actions: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 					onClick: onSettings,
 					children: "Provider Settings"
 				}),
 				children: [
-					!connection ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(Banner, {
+					!connection ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(Banner, {
 						tone: "warn",
 						title: "No video provider is configured",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", { children: "Add a video-capable connection in Provider Settings (Google Veo, Runway, Luma, fal.ai video or Replicate video) and test it. A chat or image connection is not reused for video: a model name in another list does not prove video generation." }), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", { children: "No simulated output or local fallback is ever shown here." })]
+						children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", { children: "Add a video-capable connection in Provider Settings (Google Veo, Runway, Luma, fal.ai video or Replicate video) and test it. A chat or image connection is not reused for video: a model name in another list does not prove video generation." }), /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", { children: "No simulated output or local fallback is ever shown here." })]
 					}) : null,
-					connection && !models.length ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Banner, {
+					connection && !models.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Banner, {
 						tone: "warn",
 						title: "This video connection has no models yet",
-						children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("p", { children: [
+						children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", { children: [
 							"Use ",
-							/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("strong", { children: "Test connection" }),
+							/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("strong", { children: "Test connection" }),
 							" in Provider Settings to read the video-model list. A generation without a listed model is refused rather than guessed."
 						] })
 					}) : null,
-					localOnlyMode && !connection ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Banner, {
+					localOnlyMode && !connection ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Banner, {
 						tone: "warn",
 						title: "No local video model is available",
-						children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", { children: "Local-only mode blocks remote video providers. Install a verified Klyvaron video model; no remote request will be sent." })
+						children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", { children: "Local-only mode blocks remote video providers. Install a verified Klyvaron video model; no remote request will be sent." })
 					}) : null,
-					localOnlyUnsupported ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Banner, {
+					localOnlyUnsupported ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Banner, {
 						tone: "warn",
 						title: "Remote video provider blocked",
-						children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("p", { children: [
+						children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", { children: [
 							"Local-only mode prevents this request from reaching ",
 							connection?.label ?? "the selected provider",
 							". Choose verified native Klyvaron or explicitly turn Local-only off; remote APIs may bill."
 						] })
 					}) : null,
-					!localOnlyMode && connection && connection.id !== "klyvaron-native" ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Banner, {
+					!localOnlyMode && connection && connection.id !== "klyvaron-native" ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Banner, {
 						tone: "warn",
 						title: "Remote video provider may bill",
-						children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("p", { children: [
+						children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", { children: [
 							"Local-only is off. Requests go to ",
 							connection.label,
 							"; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier."
 						] })
 					}) : null,
-					industryMode && connection ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Banner, {
+					industryMode && connection ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Banner, {
 						tone: "warn",
 						title: "Manufacturing prompt guidance is on",
-						children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", { children: "Guidance is appended to video prompts as advisory text. Generated clips are illustrative, not evidence of actual equipment, safe operation or approved procedures." })
+						children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", { children: "Guidance is appended to video prompts as advisory text. Generated clips are illustrative, not evidence of actual equipment, safe operation or approved procedures." })
 					}) : null,
-					connection && models.length ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+					connection && models.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 						className: "stack",
 						style: { gap: 12 },
-						children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+						children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 							className: "row",
 							style: { flexWrap: "wrap" },
-							children: [aspectOptions.length ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Field, {
+							children: [aspectOptions.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Field, {
 								label: "Aspect ratio",
 								hint: "What the provider is asked for; the artifact records what arrived.",
-								children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("select", {
+								children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("select", {
 									className: "select",
 									value: aspectRatio,
 									onChange: (e) => setAspectRatio(e.target.value),
 									disabled: busy,
 									style: { width: 150 },
-									children: aspectOptions.map((value) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("option", {
+									children: aspectOptions.map((value) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("option", {
 										value,
 										children: value
 									}, value))
 								})
-							}) : null, resolutionOptions.length ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Field, {
+							}) : null, resolutionOptions.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Field, {
 								label: "Resolution",
 								hint: "The resolutions this adapter documents for the selected provider.",
-								children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("select", {
+								children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("select", {
 									className: "select",
 									value: resolution,
 									onChange: (e) => setResolution(e.target.value),
 									disabled: busy,
 									style: { width: 150 },
-									children: resolutionOptions.map((value) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("option", {
+									children: resolutionOptions.map((value) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("option", {
 										value,
 										children: value
 									}, value))
 								})
 							}) : null]
-						}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(PromptComposer, {
+						}), /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(PromptComposer, {
 							workspace: "video",
 							context: mentionContext,
 							value: prompt,
@@ -5866,52 +6095,52 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 							}
 						})]
 					}) : null,
-					error ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(ErrorNote, { error }) : null,
-					notice ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Banner, {
+					error ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(ErrorNote, { error }) : null,
+					notice ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Banner, {
 						tone: "ok",
 						title: "Queued",
-						children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", { children: notice })
+						children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", { children: notice })
 					}) : null,
-					jobs.length ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(Stats, { children: [
-						/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Stat, {
+					jobs.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)(Stats, { children: [
+						/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Stat, {
 							label: "Videos stored",
 							value: succeeded.length,
 							note: "Validated containers only"
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Stat, {
+						/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Stat, {
 							label: "Failed or cancelled",
 							value: failed.length,
 							note: "No substitute output"
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Stat, {
+						/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Stat, {
 							label: "Jobs shown",
 							value: jobs.length,
 							note: "Newest first"
 						})
 					] }) : null,
-					jobs.length ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", {
+					jobs.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 						className: "video-jobs",
-						children: jobs.map((job) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("article", {
+						children: jobs.map((job) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("article", {
 							className: "video-job panel",
 							"data-state": job.state,
 							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+								/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 									className: "row between",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("strong", { children: job.state === "succeeded" ? "Generated video" : `Job ${job.state}` }), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("small", { children: when(job.createdAt) })]
+									children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("strong", { children: job.state === "succeeded" ? "Generated video" : `Job ${job.state}` }), /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("small", { children: when(job.createdAt) })]
 								}),
-								/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("p", {
+								/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", {
 									className: "small",
 									children: [
-										/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("strong", { children: "Prompt:" }),
+										/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("strong", { children: "Prompt:" }),
 										" ",
 										job.params?.prompt
 									]
 								}),
-								job.params?.industryMode === "manufacturing" ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", {
+								job.params?.industryMode === "manufacturing" ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", {
 									className: "small",
 									children: "Manufacturing prompt guidance applied · illustrative clip only."
 								}) : null,
-								/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("p", {
+								/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", {
 									className: "small",
 									children: [
 										job.params?.provider,
@@ -5923,16 +6152,16 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 										job.artifact ? ` · ${job.artifact.format?.toUpperCase()} · ${bytesOf(job.artifact.byteLength)} · sha256 ${job.artifact.sha256?.slice(0, 12)}…` : ""
 									]
 								}),
-								job.state === "succeeded" && job.artifact ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", {
+								job.state === "succeeded" && job.artifact ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 									className: "video-player-wrapper",
-									children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("video", {
+									children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("video", {
 										controls: true,
 										playsInline: true,
 										preload: "metadata",
 										src: api.videoArtifactUrl(job.id),
 										children: [
 											"Your browser cannot play this video. ",
-											/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("a", {
+											/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("a", {
 												href: api.videoArtifactUrl(job.id),
 												children: "Download it"
 											}),
@@ -5940,35 +6169,35 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 										]
 									})
 								}) : null,
-								job.state === "failed" || job.state === "cancelled" || job.state === "timed_out" ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Banner, {
+								job.state === "failed" || job.state === "cancelled" || job.state === "timed_out" ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Banner, {
 									tone: job.state === "cancelled" ? "warn" : "bad",
 									title: "No video was produced",
-									children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", { children: job.error ?? "The job ended without an artifact." })
+									children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", { children: job.error ?? "The job ended without an artifact." })
 								}) : null,
-								!TERMINAL.has(job.state) ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+								!TERMINAL.has(job.state) ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 									className: "job-progress",
 									children: [
-										/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+										/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 											className: "job-progress-header",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("span", {
+											children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("span", {
 												className: "small",
 												children: ["Provider rendering… ", job.stage ?? job.state]
-											}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("span", {
+											}), /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("span", {
 												className: "small",
 												children: [job.progress ?? 0, "%"]
 											})]
 										}),
-										/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Progress, { value: (job.progress ?? 0) / 100 }),
-										/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("p", {
+										/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Progress, { value: (job.progress ?? 0) / 100 }),
+										/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", {
 											className: "small muted",
 											children: "The clip is not shown until its bytes pass validation."
 										})
 									]
 								}) : null,
-								videoAnalysisByJob[job.id] ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("p", {
+								videoAnalysisByJob[job.id] ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", {
 									className: "small",
 									children: [
-										/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("strong", { children: [
+										/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("strong", { children: [
 											"Video temporal analysis (",
 											videoAnalysisByJob[job.id].modelId,
 											"):"
@@ -5978,10 +6207,10 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 										videoAnalysisByJob[job.id].motion ? ` · motion: ${videoAnalysisByJob[job.id].motion} (${(Number(videoAnalysisByJob[job.id].motionConfidence ?? 0) * 100).toFixed(1)}%) · env: ${videoAnalysisByJob[job.id].environment}` : ""
 									]
 								}) : null,
-								/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+								/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
 									className: "row",
 									children: [
-										job.state === "succeeded" && job.artifact && readiness?.capabilities?.videoUnderstanding ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+										job.state === "succeeded" && job.artifact && readiness?.capabilities?.videoUnderstanding ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 											disabled: busy,
 											onClick: async () => {
 												setBusy(true);
@@ -6005,22 +6234,22 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 											},
 											children: "Understand video"
 										}) : null,
-										job.artifact ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("a", {
+										job.artifact ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("a", {
 											className: "button",
 											href: api.videoArtifactUrl(job.id),
 											download: `video-${job.id.slice(0, 8)}.${job.artifact.format === "mp4" ? "mp4" : job.artifact.format}`,
 											children: "Download"
 										}) : null,
-										job.artifact ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(CopyButton, {
+										job.artifact ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(CopyButton, {
 											text: JSON.stringify(job, null, 2),
 											label: "Copy JSON",
 											className: "ghost small"
 										}) : null,
-										!TERMINAL.has(job.state) ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+										!TERMINAL.has(job.state) ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 											onClick: () => cancel(job.id),
 											children: "Cancel"
 										}) : null,
-										/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+										/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 											variant: "danger",
 											onClick: () => remove(job.id),
 											children: "Delete video and record"
@@ -6029,13 +6258,13 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 								})
 							]
 						}, job.id))
-					}) : /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(EmptyState, {
+					}) : /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(EmptyState, {
 						title: "No video jobs yet",
 						children: "Generate a clip to create the first job. A job that fails stays visible with its reason and never becomes a video element."
 					})
 				]
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(DocumentsPanel, {
+			/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(DocumentsPanel, {
 				docs,
 				onDocsChange: setDocs
 			})

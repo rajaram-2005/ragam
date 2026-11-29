@@ -253,21 +253,4 @@ export function worldAxes(length = 6) {
   ]
 }
 
-/**
- * A unit box geometry centred at the origin. Six faces, two triangles each —
- * 36 vertices in a flat WebGL-style buffer ([x0,y0,z0, x1,y1,z1, ...]).
- */
-export function boxGeometry(half = 1) {
-  const h = half
-  const v = []
-  const face = (a, b, c, d) => { v.push(...a, ...b, ...c, ...a, ...c, ...d) }
-  // Front (+Z), Back (-Z), Left (-X), Right (+X), Top (+Y), Bottom (-Y).
-  face([-h, -h, h], [h, -h, h], [h, h, h], [-h, h, h])
-  face([-h, -h, -h], [-h, h, -h], [h, h, -h], [h, -h, -h])
-  face([-h, -h, -h], [-h, -h, h], [-h, h, h], [-h, h, -h])
-  face([h, -h, -h], [h, h, -h], [h, h, h], [h, -h, h])
-  face([-h, h, -h], [-h, h, h], [h, h, h], [h, h, -h])
-  face([-h, -h, -h], [h, -h, -h], [h, -h, h], [-h, -h, h])
-  const indices = Array.from({ length: 36 }, (_, i) => i)
-  return { vertices: v, indices }
-}
+export { boxGeometry } from './geometry.js'
