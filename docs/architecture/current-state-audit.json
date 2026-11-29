@@ -1,0 +1,231 @@
+{
+  "schema": "ragam-current-state-audit/1",
+  "generatedAt": "2026-11-28T00:00:00Z",
+  "repository": "rajaram-2005/ragam",
+  "branch": "arena/bf13f5b0-ragam",
+  "baseCommit": "2f9a1d8da03bb404562ba844d39b1a68e2661101",
+  "version": "0.2.0",
+  "environment": {
+    "node": "v22.22.3",
+    "python": "3.11.2",
+    "gpu": false,
+    "docker": false,
+    "liveVendorCredentials": false,
+    "ossScanners": "absent/gated"
+  },
+  "productSurface": ["chat", "image", "video", "plugins", "mcp"],
+  "implemented": [
+    {
+      "area": "identity-access",
+      "status": "implemented",
+      "detail": "accounts (scrypt), HttpOnly sessions, per-account isolation, owner bootstrap, local-single-user mode",
+      "files": ["services/core/src/online/accounts.mjs", "services/core/src/online/app.mjs"]
+    },
+    {
+      "area": "provider-registry",
+      "status": "implemented",
+      "detail": "46-entry catalogue: 23 ready, 22 gateway_only, 1 pending (diffusers)",
+      "files": ["services/core/src/providers/catalog.mjs"]
+    },
+    {
+      "area": "provider-connection-center",
+      "status": "implemented",
+      "detail": "configure/test/health/discovery/inference-verification/activation/delete; OAuth/OIDC/PKCE; cloud identity; multi-account",
+      "files": ["services/core/src/online/app.mjs", "services/core/src/online/provider-authorization.mjs", "services/core/src/online/provider-verification.mjs", "services/core/src/online/store.mjs"]
+    },
+    {
+      "area": "credential-vault",
+      "status": "implemented",
+      "detail": "AES-256-GCM, random IV, auth tag, 0600 keys, atomic persist, multi-account, no plaintext leak",
+      "files": ["services/core/src/online/store.mjs"]
+    },
+    {
+      "area": "inference-gateway",
+      "status": "implemented",
+      "detail": "explicit routing, no silent fallback, ~45 provider wires",
+      "files": ["services/core/src/router/", "services/core/src/providers/wires/"]
+    },
+    {
+      "area": "plugin-foundation",
+      "status": "implemented",
+      "detail": "strict versioned manifest validation, registry, signing",
+      "files": ["services/core/src/plugins/manifest.mjs", "services/core/src/plugins/registry.mjs", "services/core/src/plugins/signing.mjs"]
+    },
+    {
+      "area": "mcp-foundation",
+      "status": "implemented",
+      "detail": "layer (registry/approval/sanitize), authority (provenance/risk), schema; remote Streamable HTTP client",
+      "files": ["services/core/src/mcp/layer.mjs", "services/core/src/mcp/authority.mjs", "services/core/src/mcp/schema.mjs", "services/core/src/online/remote-servers.mjs"]
+    },
+    {
+      "area": "klyvaron-processor",
+      "status": "implemented",
+      "detail": "model-independent deterministic processor klyvaron-deterministic-v1; Lite/Pro/Max are resource profiles not trained models",
+      "files": ["services/core/src/klyvaron/processor.mjs", "services/core/src/klyvaron/execution.mjs"]
+    },
+    {
+      "area": "model-registry",
+      "status": "implemented",
+      "detail": "release states, transition constraints, evidence gates, deployment-aware availability",
+      "files": ["services/core/src/klyvaron/model-registry.mjs", "services/core/src/klyvaron/model-registry-store.mjs"]
+    },
+    {
+      "area": "qualification-infrastructure",
+      "status": "implemented-structural",
+      "detail": "qualification/evidence/ceremony/capture/release-decision/evidence-trust; structural only, no real runs",
+      "files": ["services/core/src/klyvaron/qualification.mjs", "services/core/src/klyvaron/qualification-ceremony.mjs", "services/core/src/klyvaron/release-decision.mjs"]
+    },
+    {
+      "area": "training-infrastructure",
+      "status": "implemented-structural",
+      "detail": "training-controller/worker/evidence; structural, no real training run",
+      "files": ["services/core/src/klyvaron/training-controller.mjs", "services/core/src/klyvaron/training-worker.mjs"]
+    },
+    {
+      "area": "media-jobs",
+      "status": "implemented",
+      "detail": "jobs, validate, workflow primitives",
+      "files": ["services/core/src/media/jobs.mjs", "services/core/src/media/validate.mjs", "services/core/src/media/workflow.mjs"]
+    },
+    {
+      "area": "audit-observability",
+      "status": "implemented",
+      "detail": "SQLite append-only audit ledger, telemetry",
+      "files": ["services/core/src/audit/", "services/core/src/telemetry/"]
+    },
+    {
+      "area": "release-cicd",
+      "status": "implemented",
+      "detail": "qualification framework, 4 CI workflows, Docker Compose, desktop, hosted BYOK",
+      "files": [".github/workflows/", "compose.yaml", "apps/desktop/", "apps/web/src/HostedByokApp.jsx"]
+    }
+  ],
+  "partiallyImplemented": [
+    {
+      "area": "mcp-client",
+      "exists": "Streamable HTTP transport to remote MCP servers; in-process registry/discovery/approval",
+      "missing": "STDIO transport; server discovery/negotiation beyond HTTP; reconnection/cancellation transport handling"
+    },
+    {
+      "area": "mcp-server",
+      "exists": "in-process MCP server registry used internally",
+      "missing": "external-facing RAGAM MCP server exposing Chat/model/image/video/asset/knowledge/plugin tools"
+    },
+    {
+      "area": "plugin-lifecycle",
+      "exists": "manifest validation, registry, signing, management UI",
+      "missing": "full lifecycle (install/configure/authorize/enable/disable/update/rollback/uninstall/audit); marketplace UI; SDK; developer docs; validation CLI; publishing workflow"
+    },
+    {
+      "area": "klyvaron-model-family",
+      "exists": "9+ identity records (Lite/Pro/Max x text/image/video + voice) in tiers.mjs; registry/qualification/training/signing infra",
+      "missing": "all records are planned: no foundation, license, training, artifacts, evaluation, hardware qualification, model cards, signatures; no real trained models"
+    },
+    {
+      "area": "image-video-apps",
+      "exists": "ImageArea.jsx, VideoArea.jsx areas with provider-backed generation",
+      "missing": "separate Klyvaron Image Studio / Video Studio applications with full feature sets"
+    },
+    {
+      "area": "themes",
+      "exists": "dark theme only",
+      "missing": "light theme"
+    },
+    {
+      "area": "billing-usage",
+      "exists": "provider-reported USD usage snapshot in connection detail",
+      "missing": "usage metering, credits, subscription, compute-cost tracking, model-specific quotas, organization usage, API usage"
+    },
+    {
+      "area": "developer-api-platform",
+      "exists": "authenticated /api surface",
+      "missing": "API-key management, webhooks, SDKs, usage dashboard, versioned public APIs, error reference"
+    }
+  ],
+  "missing": [
+    "Klyvaron Image Studio (separate application)",
+    "Klyvaron Video Studio (separate application)",
+    "Klyvaron Creative Workspace",
+    "RAGAM Automation Studio",
+    "RAGAM MCP server (external-facing)",
+    "MCP STDIO transport client",
+    "Plugin Marketplace UI + Plugin SDK + developer docs + publishing workflow",
+    "Billing / usage metering infrastructure",
+    "Developer API platform (API keys, webhooks, SDKs, usage dashboard)",
+    "Light theme",
+    "Real Klyvaron model training (Track A licensed-foundation + Track B first-party)",
+    "Directive section 22 documentation deliverables not yet created"
+  ],
+  "broken": [],
+  "notBrokenNotes": [
+    "diffusers provider is pending and refused by selectProvider (ADAPTER_PENDING) with no silent fallback — intentional, correct behavior",
+    "legacy Pro/Max real-artifact acceptance tests are skipped in-sandbox because ignored weight fixtures are not installed; tests unchanged, not prerequisites for the built-in processor"
+  ],
+  "security": {
+    "verifiedControls": [
+      "AES-256-GCM credential vault",
+      "CSRF (x-aetheris-request + Sec-Fetch-Site)",
+      "SSRF/DNS guard + trusted origins",
+      "OAuth/PKCE (PKCE S256, OIDC discovery/JWKS, refresh rotation)",
+      "encrypted grant store",
+      "owner-only credential management",
+      "input/file validation",
+      "append-only audit ledger",
+      "plugin forbidden scopes",
+      "MCP untrusted-result sanitization + approval gating",
+      "provider revision guards",
+      "consent gates for billable inference"
+    ],
+    "environmentConstraints": [
+      "no Docker/Podman — Compose runtime validation not executable here",
+      "no GPU — large-scale training not runnable; CPU-compatible baseline",
+      "no live vendor credentials — no live provider qualification; fixtures are not live evidence",
+      "OSS scanners absent/gated — external scanner qualification not completable",
+      "no model weight artifacts in workspace"
+    ],
+    "outstandingGaps": [
+      "light-theme contrast/accessibility review",
+      "plugin sandboxed execution runtime for executable plugins",
+      "MCP server origin/token isolation once server is built",
+      "billing-authorization boundaries once metering exists",
+      "malware scanning for uploads"
+    ]
+  },
+  "reusableInfrastructure": [
+    "providers/wires (~45 adapters) + openai-compatible.mjs",
+    "online/store.mjs credential vault (AES-256-GCM, multi-account)",
+    "mcp/layer + authority + schema (reuse for external MCP server)",
+    "plugins/manifest + registry + signing (reuse for marketplace)",
+    "klyvaron model-registry + qualification/evidence/signing (reuse for 9 records)",
+    "media/jobs + validate + workflow (reuse for Image/Video Studio job engines)",
+    "audit ledger, storage, telemetry, policy, router",
+    "release qualification framework + CI workflows"
+  ],
+  "duplicateComponents": "none found; codebase is deliberately shared-primitive",
+  "testBaseline": {
+    "core": { "command": "node --test test/*.test.mjs test/klyvaron-release/*.test.mjs", "count": 1219, "result": "1215 pass / 0 fail / 4 skip" },
+    "web": { "command": "npm run test:web", "count": 148, "result": "148 pass / 0 fail" },
+    "fabric": { "command": "npm run test:fabric", "count": 832, "result": "832 pass / 0 fail" },
+    "total": 2199
+  },
+  "recommendedMigrationSequence": [
+    "Phase 0: audit + machine-readable baseline (this report)",
+    "Phase 1: platform foundation — extend inference gateway/asset/job services; add usage metering + billing readiness; document interfaces (CPU-only)",
+    "Phase 2: plugin marketplace — complete lifecycle, marketplace UI, SDK, validation CLI, developer docs",
+    "Phase 3: MCP ecosystem — STDIO transport client, external RAGAM MCP server, management UI, SDK/templates",
+    "Phase 4: Image Studio — separate app reusing media/ jobs; connect image wires",
+    "Phase 5: Video Studio — separate production app (storyboard/timeline/render queue); connect video wires",
+    "Phase 6/7: Klyvaron image & video development — Track A + Track B; advance records from planned only with real evidence",
+    "Phase 8: Creative + Automation workspaces",
+    "Phase 9: commercial/developer platform — API keys, webhooks, SDKs, usage dashboard, versioned APIs",
+    "Phase 10: final qualification — regression, security, deployment, artifact, release"
+  ],
+  "standingConstraints": [
+    "preserve existing adapters and tests",
+    "no silent provider/model fallback",
+    "no fixture-as-live claims",
+    "no external-foundation-as-first-party claims",
+    "no weight release without verified licensing/provenance",
+    "no public release without explicit authorization"
+  ]
+}
