@@ -1627,7 +1627,7 @@ function coreContainerHardeningErrors(sourceRoot) {
     },
     {
       path: 'security/dast/compose.yaml',
-      dataMount: '/var/lib/ragam:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=1000,gid=1000',
+      dataMount: '/var/lib/ragam:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=65532,gid=65532',
       tmpfs: '/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777',
     },
   ]
