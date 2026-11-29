@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 48,540 source lines, 32,900 test lines
+### `services/core` — 49,023 source lines, 33,087 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -188,6 +188,8 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/architecture.mjs` | 635 | Archived model-experiment configurations and resource arithmetic; no current model artifact is released. Active Lite/Pro/Max are processor resource/workflow profiles, not trained models. Image/video modality entries are now the model-independent Hybrid Scene Generation engine (HSG), with the legacy diffusion framing retired and documented |
 | `klyvaron/hsg/schema.mjs` | 180 | HSG scene schema (Phase 1): the versioned, serializable world representation shared by the Image and Video engines, with fail-closed validation, normalisation, migration and round-trip serialization |
 | `klyvaron/hsg/core.mjs` | 169 | HSG shared core (Phase 1): the deterministic seedable engine foundation (reproducible PRNG, scene builder, seeded scene generator) and the six model-independent `klyvaron-{lite,pro,max}-{image,video}` engine identities |
+| `klyvaron/hsg/semantic-compiler.mjs` | 226 | HSG semantic compiler (Phase 2): the deterministic, rule-based PROMPT → SCENE SPECIFICATION extractor. Recognises environment/object/lighting/camera vocabulary, is reproducible, and reports absence honestly rather than guessing |
+| `klyvaron/hsg/geometry.mjs` | 257 | HSG procedural geometry (Phase 2): deterministic construction of sphere/box/cylinder/plane/terrain primitives from a scene spec, with bounding boxes, digests and a whole-world world representation |
 | `klyvaron/composition.mjs` | 259 | The training-free path this family refused: the eight composition steps, the licence allowlist, and the rules that keep a composed tier from claiming a trained one or from wearing a tier label |
 | `hardware/accelerators.mjs` | 194 | The accelerator registry (CUDA, ROCm, Metal, Vulkan, OpenVINO GPU/NPU, CPU) and the weight plus KV-cache arithmetic that decides whether a model fits |
 | `skills/registry.mjs` | 425 | Skill states and the append-only version history; promotion requires recorded checks that all passed |
@@ -619,7 +621,7 @@ are algorithmic engine identities, not trained checkpoints.
 |---|---|---|
 | 0 | Repository audit + implementation plan | **Complete** (`d897360`) — audit in `docs/klyvaron/00-phase0-audit.md`; the `architecture.mjs` diffusion-conflict decision is recorded and the legacy diffusion framing retired |
 | 1 | Scene schema + shared HSG core | **Complete** (`hsg/schema.mjs`, `hsg/core.mjs`) — versioned serializable scene representation, deterministic seedable engine core, six model identities |
-| 2 | Semantic compiler + procedural geometry | Pending |
+| 2 | Semantic compiler + procedural geometry | **Complete** (`hsg/semantic-compiler.mjs`, `hsg/geometry.mjs`) — deterministic prompt→scene-spec extractor (honest about absence) and deterministic sphere/box/cylinder/plane/terrain construction |
 | 3 | Materials, lighting, rendering | Pending |
 | 4 | Klyvaron Image Lite/Pro/Max | Pending |
 | 5 | Temporal world + motion engine | Pending |
