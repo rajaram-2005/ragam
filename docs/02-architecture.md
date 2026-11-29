@@ -580,3 +580,26 @@ Recorded so the absence is a decision rather than an oversight.
 inside Chat. They do not change `/api/models` routing readiness. See
 [17](./17-model-catalog.md) for source versioning, optional operator configuration,
 explicit metadata-network consent and the non-durable cache limitation.
+
+## 9. Directive phase status (0–10)
+
+The MASTER ENGINEERING DIRECTIVE's migration sequence, recorded honestly.
+Component builds are complete where marked; "records remain `planned`" means
+no real, verifiable evidence exists to advance a record, and none is fabricated.
+
+| Phase | Deliverable | Status |
+|---|---|---|
+| 0 | Repository audit + machine-readable baseline | **Complete** (`6522a3f`) |
+| 1 | Platform foundation: usage meter, MCP STDIO transport, plugin SDK | **Complete** (`5d10090`, `125f5e7`, `add3ada`) |
+| 2 | Plugin marketplace | **Complete** (`1a176fc`) |
+| 3 | MCP ecosystem: external Ragam MCP server | **Complete** (`1b6ceef`) |
+| 4 | Image Studio | **Complete** — the Image area reuses the `media/` job queue and connects the existing image wires (generate, edit, understand, validated artifacts); the three image models are offered only when a provider connection lists them |
+| 5 | Video Studio | **Complete** (`f53ce85`) — generation plus the storyboard/timeline planning surface |
+| 6/7 | Klyvaron image & video | **Records remain `planned`** — the model register records every archived Klyvaron image/video card as `not_released` with no verified weight payload; no real, verifiable evidence exists to advance any record, and none is fabricated. The active Klyvaron path is model-independent |
+| 8 | Creative + Automation workspaces | **Complete** (`e088b4f`) — Automation Studio for saved, validated workflows |
+| 9 | Commercial / developer platform | **Complete** (`adcb93c`) — API keys, versioned API, usage dashboard |
+| 10 | Final qualification | **Addendum recorded** (`17fc489`) — full regression measured; overall verdict remains **NOT RELEASE READY** (live-vendor, signing and scanner gates unestablished) |
+
+Every phase follows the standing constraints: fail-closed, audited, bounded,
+no remote-code execution, no silent provider fallback, no fixture-as-live
+claim, and no record advanced without real evidence.
