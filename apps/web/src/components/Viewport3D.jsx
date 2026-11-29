@@ -33,7 +33,7 @@ const DEFAULT_SCENE = [
 
 const GIZMO_MODES = ['move', 'rotate', 'scale']
 
-export function Viewport3D({ scene, onSceneChange, mode, onModeChange, showGrid = true, showAxes = true }) {
+export function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange, showGrid = true, showAxes = true }) {
   const canvasRef = useRef(null)
   const sceneRef = useRef(scene)
   const cameraRef = useRef({ yaw: 0.6, pitch: 0.45, distance: 10, target: [0, 1, 0] })
@@ -42,6 +42,7 @@ export function Viewport3D({ scene, onSceneChange, mode, onModeChange, showGrid 
   const [showGridState, setShowGridState] = useState(showGrid)
   const [showAxesState, setShowAxesState] = useState(showAxes)
   const dragRef = useRef(null) // { type, lastX, lastY, gizmo, axis }
+  const dirtyRef = useRef(false) // true when a gizmo drag modified the scene
   const sizeRef = useRef({ width: 640, height: 420 })
 
   useEffect(() => { sceneRef.current = scene }, [scene])
@@ -178,6 +179,7 @@ export function Viewport3D({ scene, onSceneChange, mode, onModeChange, showGrid 
     if (hit >= 0) {
       const object = scene[hit]
       setSelected(object.id)
+      dirtyRef.current = false
       dragRef.current = { type: 'gizmo', lastX: x, lastY: y, object }
     } else {
       setSelected(null)
@@ -209,11 +211,18 @@ export function Viewport3D({ scene, onSceneChange, mode, onModeChange, showGrid 
       )
       sceneRef.current = scene
       onSceneChange?.(scene)
+      dirtyRef.current = true
       render()
     }
   }, [updateCamera, onSceneChange, render])
 
-  const handlePointerUp = useCallback(() => { dragRef.current = null }, [])
+  const handlePointerUp = useCallback(() => {
+    if (dirtyRef.current) {
+      dirtyRef.current = false
+      onCommit?.()
+    }
+    dragRef.current = null
+  }, [onCommit])
 
   const handleWheel = useCallback((event) => {
     event.preventDefault()
@@ -342,6 +351,7 @@ export function Viewport3D({ scene, onSceneChange, mode, onModeChange, showGrid 
   function updateObjectTransform(object, patch) {
     const next = scene.map((o) => (o.id === object.id ? { ...o, transform: { ...o.transform, ...patch } } : o))
     onSceneChange?.(next)
+    onCommit?.(next)
   }
 }
 

@@ -1,10 +1,11 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
 import DocumentsPanel from '../components/DocumentsPanel.jsx'
 const Viewport3D = lazy(() => import('../components/Viewport3D.jsx'))
 import { boxGeometry } from '../viewport.js'
+import { createHistory, commit, undo, redo, canUndo, canRedo, current } from '../history.js'
 import { buildMentionContext } from '../mention-context.js'
 import { parsePrompt } from '../mentions.js'
 
@@ -35,15 +36,35 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   const [prompt, setPrompt] = useState('')
   const [promptHistory, setPromptHistory] = useState([])
   const [docs, setDocs] = useState([])
-  const [scene, setScene] = useState(() => [{
+  const initialScene = [{
     id: 'scene-cube',
     name: 'Cube',
     transform: { position: [0, 1, 0], rotation: [20, 30, 0], scale: [1, 1, 1] },
     geometry: boxGeometry(1),
     visible: true,
     locked: false,
-  }])
+  }]
+  // The committed scene lives in an undo/redo history (directive §5/§13).
+  // During a gizmo drag a live preview scene updates continuously; on
+  // pointer-up the preview is committed as one discrete history entry.
+  const [history, setHistory] = useState(() => createHistory())
+  const [previewScene, setPreviewScene] = useState(null)
+  const scene = previewScene ?? current(history)
   const [gizmoMode, setGizmoMode] = useState('move')
+  // Commit the live preview into history as one discrete undo step.
+  const commitScene = useCallback((next) => {
+    const state = next ?? previewScene ?? current(history)
+    setHistory((h) => commit(h, state, 'Edit 3D scene'))
+    setPreviewScene(null)
+  }, [previewScene, history])
+  const doUndo = useCallback(() => {
+    setHistory((h) => undo(h).history)
+    setPreviewScene(null)
+  }, [])
+  const doRedo = useCallback(() => {
+    setHistory((h) => redo(h).history)
+    setPreviewScene(null)
+  }, [])
   const [size, setSize] = useState('auto')
   const [model, setModel] = useState('')
   const [busy, setBusy] = useState(false)
@@ -296,9 +317,12 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
       <EmptyState title="No image jobs yet">Generate an image to create the first job. A job that fails stays visible with its reason and never becomes a picture.</EmptyState>
     )}
   </Panel>
-  <Panel title="3D Scene" subtitle="Interactive viewport">
+  <Panel title="3D Scene" subtitle="Interactive viewport" actions={<>
+      <Button onClick={doUndo} disabled={!canUndo(history)} title="Undo last edit">↶ Undo</Button>
+      <Button onClick={doRedo} disabled={!canRedo(history)} title="Redo last edit">↷ Redo</Button>
+    </>}>
     <Suspense fallback={<div className="viewport3d-loading">Loading 3D viewport…</div>}>
-        <Viewport3D scene={scene} onSceneChange={setScene} mode={gizmoMode} onModeChange={setGizmoMode} />
+        <Viewport3D scene={scene} onSceneChange={setPreviewScene} onCommit={commitScene} mode={gizmoMode} onModeChange={setGizmoMode} />
       </Suspense>
   </Panel>
   <DocumentsPanel docs={docs} onDocsChange={setDocs} />

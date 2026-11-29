@@ -3629,8 +3629,123 @@ function boxGeometry(half = 1) {
 }
 var init_viewport = __esmMin((() => {}));
 //#endregion
-//#region src/mention-context.js
+//#region src/history.js
 init_viewport();
+const DEFAULT_LIMIT = 100;
+/**
+* Defensively clone a state value before it enters the history stacks, so
+* a later external mutation of the caller's object cannot corrupt an entry
+* already stored in the past. Falls back to the original value if it cannot
+* be cloned (a non-cloneable value is better stored than dropped).
+*/
+function cloneState(state) {
+	if (state === null || typeof state !== "object") return state;
+	try {
+		return structuredClone(state);
+	} catch {
+		return state;
+	}
+}
+/**
+* Create a fresh history store.
+*
+* @param {object} [options]
+* @param {number} [options.limit] maximum retained entries (default 100)
+*/
+function createHistory({ limit = DEFAULT_LIMIT } = {}) {
+	return {
+		limit,
+		past: [],
+		present: null,
+		future: []
+	};
+}
+/**
+* Commit a new state, pushing the previous present state onto the past
+* stack and clearing the future (a new edit after undo discards redo).
+*
+* @returns {object} the updated history
+*/
+function commit(history, nextState, label = "edit") {
+	if (history.present === null) return {
+		...history,
+		present: cloneState(nextState)
+	};
+	const past = [...history.past, {
+		state: cloneState(history.present),
+		label
+	}].slice(-history.limit);
+	return {
+		...history,
+		past,
+		present: cloneState(nextState),
+		future: []
+	};
+}
+/**
+* Undo: move the present state to the future stack and restore the most
+* recent past state. Returns the restored state, or null if nothing to undo.
+*/
+function undo(history) {
+	if (!history.past.length) return {
+		history,
+		state: null
+	};
+	const previous = history.past[history.past.length - 1];
+	const past = history.past.slice(0, -1);
+	const future = [{
+		state: cloneState(history.present),
+		label: previous.label
+	}, ...history.future].slice(0, history.limit);
+	return {
+		history: {
+			...history,
+			past,
+			present: previous.state,
+			future
+		},
+		state: previous.state
+	};
+}
+/**
+* Redo: move the present state to the past stack and restore the most
+* recent future state. Returns the restored state, or null if nothing to redo.
+*/
+function redo(history) {
+	if (!history.future.length) return {
+		history,
+		state: null
+	};
+	const next = history.future[0];
+	const future = history.future.slice(1);
+	const past = [...history.past, {
+		state: cloneState(history.present),
+		label: next.label
+	}].slice(-history.limit);
+	return {
+		history: {
+			...history,
+			past,
+			present: next.state,
+			future
+		},
+		state: next.state
+	};
+}
+/** Whether undo is available. */
+function canUndo(history) {
+	return history.past.length > 0;
+}
+/** Whether redo is available. */
+function canRedo(history) {
+	return history.future.length > 0;
+}
+/** The current state. */
+function current(history) {
+	return history.present;
+}
+//#endregion
+//#region src/mention-context.js
 const KLYVARON_TIERS = [
 	"lite",
 	"pro",
@@ -3763,7 +3878,7 @@ function buildMentionContext(workspace, state = {}) {
 //#endregion
 //#region src/components/Viewport3D.jsx
 var Viewport3D_exports = /* @__PURE__ */ __exportAll({ Viewport3D: () => Viewport3D });
-function Viewport3D({ scene, onSceneChange, mode, onModeChange, showGrid = true, showAxes = true }) {
+function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange, showGrid = true, showAxes = true }) {
 	const canvasRef = useRef(null);
 	const sceneRef = useRef(scene);
 	const cameraRef = useRef({
@@ -3781,6 +3896,7 @@ function Viewport3D({ scene, onSceneChange, mode, onModeChange, showGrid = true,
 	const [showGridState, setShowGridState] = useState(showGrid);
 	const [showAxesState, setShowAxesState] = useState(showAxes);
 	const dragRef = useRef(null);
+	const dirtyRef = useRef(false);
 	const sizeRef = useRef({
 		width: 640,
 		height: 420
@@ -3941,6 +4057,7 @@ function Viewport3D({ scene, onSceneChange, mode, onModeChange, showGrid = true,
 		if (hit >= 0) {
 			const object = scene[hit];
 			setSelected(object.id);
+			dirtyRef.current = false;
 			dragRef.current = {
 				type: "gizmo",
 				lastX: x,
@@ -3987,6 +4104,7 @@ function Viewport3D({ scene, onSceneChange, mode, onModeChange, showGrid = true,
 			} : o);
 			sceneRef.current = scene;
 			onSceneChange?.(scene);
+			dirtyRef.current = true;
 			render();
 		}
 	}, [
@@ -3995,8 +4113,12 @@ function Viewport3D({ scene, onSceneChange, mode, onModeChange, showGrid = true,
 		render
 	]);
 	const handlePointerUp = useCallback(() => {
+		if (dirtyRef.current) {
+			dirtyRef.current = false;
+			onCommit?.();
+		}
 		dragRef.current = null;
-	}, []);
+	}, [onCommit]);
 	const handleWheel = useCallback((event) => {
 		event.preventDefault();
 		const factor = event.deltaY < 0 ? .9 : 1.1;
@@ -4159,6 +4281,7 @@ function Viewport3D({ scene, onSceneChange, mode, onModeChange, showGrid = true,
 			}
 		} : o);
 		onSceneChange?.(next);
+		onCommit?.(next);
 	}
 }
 function setComponent(vec, index, value) {
@@ -4346,31 +4469,24 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 	const [prompt, setPrompt] = useState("");
 	const [promptHistory, setPromptHistory] = useState([]);
 	const [docs, setDocs] = useState([]);
-	const [scene, setScene] = useState(() => [{
-		id: "scene-cube",
-		name: "Cube",
-		transform: {
-			position: [
-				0,
-				1,
-				0
-			],
-			rotation: [
-				20,
-				30,
-				0
-			],
-			scale: [
-				1,
-				1,
-				1
-			]
-		},
-		geometry: boxGeometry(1),
-		visible: true,
-		locked: false
-	}]);
+	boxGeometry(1);
+	const [history, setHistory] = useState(() => createHistory());
+	const [previewScene, setPreviewScene] = useState(null);
+	const scene = previewScene ?? current(history);
 	const [gizmoMode, setGizmoMode] = useState("move");
+	const commitScene = useCallback((next) => {
+		const state = next ?? previewScene ?? current(history);
+		setHistory((h) => commit(h, state, "Edit 3D scene"));
+		setPreviewScene(null);
+	}, [previewScene, history]);
+	const doUndo = useCallback(() => {
+		setHistory((h) => undo(h).history);
+		setPreviewScene(null);
+	}, []);
+	const doRedo = useCallback(() => {
+		setHistory((h) => redo(h).history);
+		setPreviewScene(null);
+	}, []);
 	const [size, setSize] = useState("auto");
 	const [model, setModel] = useState("");
 	const [busy, setBusy] = useState(false);
@@ -4769,6 +4885,17 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 		/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Panel, {
 			title: "3D Scene",
 			subtitle: "Interactive viewport",
+			actions: /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)(import_jsx_runtime$2.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+				onClick: doUndo,
+				disabled: !canUndo(history),
+				title: "Undo last edit",
+				children: "↶ Undo"
+			}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Button, {
+				onClick: doRedo,
+				disabled: !canRedo(history),
+				title: "Redo last edit",
+				children: "↷ Redo"
+			})] }),
 			children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Suspense, {
 				fallback: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("div", {
 					className: "viewport3d-loading",
@@ -4776,7 +4903,8 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 				}),
 				children: /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)(Viewport3D$1, {
 					scene,
-					onSceneChange: setScene,
+					onSceneChange: setPreviewScene,
+					onCommit: commitScene,
 					mode: gizmoMode,
 					onModeChange: setGizmoMode
 				})
