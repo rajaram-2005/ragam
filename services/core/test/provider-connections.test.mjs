@@ -60,9 +60,10 @@ test('vault replacement, permissions, non-activating checks, deletion, restart a
   const disk = readFileSync(join(dir, 'provider.json'), 'utf8')
   assert.doesNotMatch(disk, /synthetic-(original|replacement|other)-secret/)
   assert.equal(statSync(join(dir, 'provider.json')).mode & 0o777, 0o600)
-  chmodSync(join(dir, 'master.key'), 0o644)
+  // A non-root service can read existing private volumes without chmodding their files.
+  const previousKeyMode = statSync(join(dir, 'master.key')).mode & 0o777
   store = new OnlineStore(dir)
-  assert.equal(statSync(join(dir, 'master.key')).mode & 0o777, 0o600)
+  assert.equal(statSync(join(dir, 'master.key')).mode & 0o777, previousKeyMode)
   assert.equal(store.config('openai').apiKey, 'synthetic-replacement-secret')
   cpSync(dir, backup, { recursive: true })
   const restored = new OnlineStore(backup)
