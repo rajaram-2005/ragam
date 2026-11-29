@@ -118,7 +118,7 @@ test('GitHub App retains an unrevoked cached grant if the vendor revocation call
   assert.equal(tokenCalls, 1)
 })
 test('GitHub App configuration parser accepts a protected PEM and requires installation allowlisting', () => {
-  const pem = '-----BEGIN RSA PRIVATE KEY-----\\nfixture\\n-----END RSA PRIVATE KEY-----'
+  const pem = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' }).toString().replace(/\n/g, '\\n')
   const parsed = parseGitHubAppConfig(JSON.stringify({ appId: 123456, privateKey: pem, installationIds: [987, 654, 987] }))
   assert.deepEqual(parsed, { appId: '123456', privateKey: pem.replace(/\\n/g, '\n'), installationIds: [987, 654] })
   assert.equal(parseGitHubAppConfig(''), null)
@@ -129,7 +129,7 @@ test('GitHub App configuration parser accepts a protected PEM and requires insta
 
 
 test('GitHub App environment configuration is strict and converts escaped PEM newlines', () => {
-  const pem = '-----BEGIN PRIVATE KEY-----\\nfixture\\n-----END PRIVATE KEY-----'
+  const pem = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' }).toString().replace(/\n/g, '\\n')
   const parsed = parseGitHubAppConfig(JSON.stringify({ appId: 123456, privateKey: pem, installationIds: [987, 654, 987] }))
   assert.equal(parsed.appId, '123456')
   assert.equal(parsed.privateKey, pem.replace(/\\n/g, '\n'))

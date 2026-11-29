@@ -9,6 +9,7 @@ import {
 } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
+import { isIP } from 'node:net'
 import { delimiter, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -978,12 +979,12 @@ function authzGate({ requested, mode, record, hashVerification }) {
   if (!requested.includes('dast')) return initialGate(GATE_IDS.authz, name, false, mode)
   const probeRun = record.execution.runs.find((item) => item.name === 'authz-boundary-probes')
   if (!probeRun) {
-    const unavailable = record.execution.status === 'BLOCKED'
+    const unavailable = ['BLOCKED', 'FAILED', 'NOT_RUN'].includes(record.execution.status)
     return controlGate({
       id: GATE_IDS.authz,
       name,
       status: unavailable ? 'BLOCKED' : 'NOT TESTED',
-      reason: unavailable ? 'The isolated DAST prerequisites were unavailable; authentication/authorization probes did not execute.' : 'The target did not become ready for the authentication/authorization probes; no valid probe run occurred.',
+      reason: unavailable ? 'DAST prerequisites or isolated-stack startup did not complete; authentication/authorization probes did not execute.' : 'The DAST run completed without an authentication/authorization probe record; no valid probe result is available.',
       reviewState: 'NOT TESTED',
     })
   }
@@ -1117,6 +1118,82 @@ function semgrepSuppressionReason(sourceRoot) {
 }
 
 const SEMGREP_REVIEW_PATH = 'security/reviews/semgrep-findings.json'
+const GITLEAKS_REVIEW_PATH = 'security/reviews/gitleaks-findings.json'
+
+function validGitleaksReview(entry) {
+  const dispositions = new Set(['SYNTHETIC_TEST_FIXTURE', 'DOCUMENTATION_EXAMPLE', 'SOURCE_HASH_METADATA'])
+  const allowedFields = new Set(['id', 'ruleId', 'file', 'startLine', 'endLine', 'commit', 'fingerprint', 'scan', 'disposition', 'reviewedAt', 'reviewer', 'rationale', 'evidence', 'residualRisk', 'ownerApproval'])
+  return entry && typeof entry === 'object' && Object.keys(entry).every((key) => allowedFields.has(key))
+    && /^[a-f0-9]{24}$/.test(String(entry.id ?? ''))
+    && typeof entry.ruleId === 'string' && /^[a-z0-9-]{1,80}$/.test(entry.ruleId)
+    && typeof entry.file === 'string' && entry.file.length > 0 && !entry.file.startsWith('/') && !entry.file.split('/').includes('..')
+    && Number.isInteger(entry.startLine) && entry.startLine > 0
+    && Number.isInteger(entry.endLine) && entry.endLine >= entry.startLine
+    && /^[a-f0-9]{40}$/.test(String(entry.commit ?? ''))
+    && entry.scan === 'git-history'
+    && entry.fingerprint === (String(entry.commit) + ':' + entry.file + ':' + entry.ruleId + ':' + String(entry.startLine))
+    && dispositions.has(entry.disposition)
+    && typeof entry.reviewedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.reviewedAt)
+    && Number.isFinite(Date.parse(entry.reviewedAt + 'T00:00:00.000Z'))
+    && new Date(Date.parse(entry.reviewedAt + 'T00:00:00.000Z')).toISOString().slice(0, 10) === entry.reviewedAt
+    && Date.parse(entry.reviewedAt + 'T00:00:00.000Z') <= Date.now()
+    && typeof entry.reviewer === 'string' && entry.reviewer.length <= 180 && !/[\r\n\0-\x1f]/.test(entry.reviewer)
+    && typeof entry.rationale === 'string' && entry.rationale.length >= 40 && entry.rationale.length <= 1200
+    && Array.isArray(entry.evidence) && entry.evidence.length > 0
+    && entry.evidence.every((item) => typeof item === 'string' && item.length >= 12 && item.length <= 300)
+    && typeof entry.residualRisk === 'string' && entry.residualRisk.length >= 40 && entry.residualRisk.length <= 600
+    && entry.ownerApproval?.required === false && entry.ownerApproval?.status === 'NOT_REQUIRED'
+}
+
+function loadGitleaksReviewCatalog(sourceRoot) {
+  const path = join(sourceRoot, GITLEAKS_REVIEW_PATH)
+  if (!existsSync(path)) return { ok: false, entries: [], sha256: null, reason: 'No exact-fingerprint Git-history review catalog is present.' }
+  try {
+    const bytes = readFileSync(path)
+    const catalog = JSON.parse(bytes.toString('utf8'))
+    if (catalog?.schema !== 'ragam-gitleaks-finding-reviews/1' || !Array.isArray(catalog.findings)) {
+      return { ok: false, entries: [], sha256: sha256(bytes), reason: 'Gitleaks finding review catalog schema is invalid.' }
+    }
+    const entries = catalog.findings
+    const fingerprints = entries.map((entry) => entry?.fingerprint)
+    if (new Set(fingerprints).size !== fingerprints.length || entries.some((entry) => !validGitleaksReview(entry))) {
+      return { ok: false, entries: [], sha256: sha256(bytes), reason: 'Gitleaks review catalog contains duplicate, malformed or unsupported dispositions.' }
+    }
+    return { ok: true, entries, sha256: sha256(bytes), reason: null }
+  } catch {
+    return { ok: false, entries: [], sha256: null, reason: 'Gitleaks review catalog could not be parsed; findings remain unreviewed.' }
+  }
+}
+
+export function applyGitleaksReviews(findings, catalog) {
+  const byFingerprint = new Map((catalog?.entries ?? []).map((entry) => [entry.fingerprint, entry]))
+  return findings.map((finding) => {
+    const entry = byFingerprint.get(finding.fingerprint)
+    const exact = catalog?.ok === true && entry && validGitleaksReview(entry)
+      && entry.id === finding.id && entry.ruleId === finding.ruleId
+      && entry.file === finding.file && entry.startLine === finding.startLine
+      && entry.endLine === finding.endLine && entry.commit === finding.commit
+      && entry.scan === finding.scan
+    if (!exact) return { ...finding, reviewState: 'UNREVIEWED' }
+    return {
+      ...finding,
+      reviewState: 'REVIEWED',
+      review: {
+        id: entry.id,
+        fingerprint: entry.fingerprint,
+        disposition: entry.disposition,
+        reviewedAt: entry.reviewedAt,
+        reviewer: entry.reviewer,
+        reviewerIdentityAuthenticated: false,
+        humanApprovalClaimed: false,
+        rationale: entry.rationale,
+        evidence: entry.evidence,
+        residualRisk: entry.residualRisk,
+        ownerApproval: { required: false, status: 'NOT_REQUIRED' },
+      },
+    }
+  })
+}
 // This catalog has no authenticated owner-identity trust root; it may record only
 // technically reviewed false positives, never self-asserted owner risk acceptance.
 const SEMGREP_REVIEW_DISPOSITIONS = new Set(['FALSE_POSITIVE'])
@@ -1454,6 +1531,8 @@ async function runGitleaks({ context, reportsDir, runDir, sourceRoot }) {
     const reason = complete ? null : (shallow
       ? 'Working-tree scan ran, but Git-history scanning is blocked because the clone is shallow; fetch full history and rerun.'
       : (historyBlockReason || (!historyPrepared ? 'The temporary offline Git-history mirror could not be created; full history is unavailable for this run.' : 'One or both Gitleaks scans failed or lacked a validated report; no all-scope secret gate may pass.')))
+    const reviewCatalog = loadGitleaksReviewCatalog(sourceRoot)
+    const reviewedFindings = applyGitleaksReviews(findings, reviewCatalog)
     return finishRecord(record, {
       version: tool.version,
       status: complete ? 'COMPLETED' : (shallow || historyBlockReason ? 'BLOCKED' : 'FAILED'),
@@ -1461,9 +1540,9 @@ async function runGitleaks({ context, reportsDir, runDir, sourceRoot }) {
       exitCode: runs.filter((item) => item.executed).some((item) => item.exitCode !== 0) ? 1 : 0,
       reason,
       runs,
-      findings,
+      findings: reviewedFindings,
       reports,
-      scope: { ...record.scope, workingTreeFiles: materialized.copiedFiles, skippedSymlinks: materialized.skippedSymlinks, excludedGeneratedFiles: materialized.excludedGeneratedFiles, excludedUserDataFiles: context.excludedUserDataFiles ?? 0, ignoredWorktreeFiles: context.ignoredWorktreeFiles ?? 0, workingTreeBytes: materialized.bytes, historyUserDataPathEntryCount: historyUserData.pathEntryCount, historyUserDataContentsRead: false, historyComplete: historyPrepared },
+      scope: { ...record.scope, reviewCatalog: { path: GITLEAKS_REVIEW_PATH, sha256: reviewCatalog.sha256, valid: reviewCatalog.ok, reviewedCount: reviewedFindings.filter((finding) => finding.reviewState === 'REVIEWED').length, unreviewedCount: reviewedFindings.filter((finding) => finding.reviewState !== 'REVIEWED').length, reason: reviewCatalog.reason }, workingTreeFiles: materialized.copiedFiles, skippedSymlinks: materialized.skippedSymlinks, excludedGeneratedFiles: materialized.excludedGeneratedFiles, excludedUserDataFiles: context.excludedUserDataFiles ?? 0, ignoredWorktreeFiles: context.ignoredWorktreeFiles ?? 0, workingTreeBytes: materialized.bytes, historyUserDataPathEntryCount: historyUserData.pathEntryCount, historyUserDataContentsRead: false, historyComplete: historyPrepared },
     })
   } finally {
     rmSync(tempRoot, { recursive: true, force: true })
@@ -1501,15 +1580,19 @@ function composeServiceSection(compose, service) {
 
 function webContainerHardeningErrors(sourceRoot) {
   const dockerfile = readFileSync(join(sourceRoot, 'Dockerfile.web'), 'utf8')
+  const config = readFileSync(join(sourceRoot, 'deploy/Web.nginx.conf'), 'utf8')
   const errors = []
-  if (!dockerfile.includes('FROM node:22.23.3-trixie-slim AS build')) errors.push('Web build stage must retain the pinned Node 22.23.3 Trixie build runtime')
-  if (!dockerfile.includes('FROM caddy:2-alpine')) errors.push('Web runtime must retain the supported official Caddy 2 Alpine image')
-  if (!/^[ \t]*USER[ \t]+10001:10001[ \t]*$/m.test(dockerfile)) errors.push('Web image must run as non-root UID/GID 10001')
-  const mounts = [
-    '/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777',
-    '/config:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=10001,gid=10001',
-    '/data:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=10001,gid=10001',
-  ]
+  if (!dockerfile.includes('FROM node:22.23.5-alpine3.24 AS build')) errors.push('Web build stage must retain the pinned Node 22.23.5 Alpine 3.24 build runtime')
+  if (!dockerfile.includes('RUN apk upgrade --no-cache')) errors.push('Web runtime must upgrade the locked Alpine package set during image construction')
+  if (!dockerfile.includes('FROM nginx:1.31.10-alpine')) errors.push('Web runtime must retain the pinned official Nginx 1.31.10 Alpine image')
+  if (!/^[ \t]*USER[ \t]+101:101[ \t]*$/m.test(dockerfile)) errors.push('Web image must run as non-root UID/GID 101:101')
+  if (!config.includes('pid /tmp/nginx.pid;') || !config.includes('listen 8080;')
+    || !config.includes('root /usr/share/nginx/html;') || !config.includes('try_files $uri $uri/ /index.html;')
+    || !config.includes('return 200 "ok";') || /listen\s+(?:80|443)(?:\s|;)/.test(config)
+    || /autoindex\s+on/.test(config)) {
+    errors.push('Static Nginx config must use the non-privileged port, /tmp pid, SPA fallback, fixed health response and no directory listing')
+  }
+  const mounts = ['/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777']
   for (const composePath of ['compose.yaml', 'security/dast/compose.yaml']) {
     const compose = readFileSync(join(sourceRoot, composePath), 'utf8')
     const web = composeServiceSection(compose, 'web') ?? ''
@@ -1528,7 +1611,8 @@ function webContainerHardeningErrors(sourceRoot) {
 function coreContainerHardeningErrors(sourceRoot) {
   const dockerfile = readFileSync(join(sourceRoot, 'Dockerfile.core'), 'utf8')
   const errors = []
-  if (!dockerfile.includes('FROM node:22.23.3-trixie-slim')) errors.push('Core image must retain the pinned Node 22.23.3 Trixie runtime')
+  if (!dockerfile.includes('FROM node:22.23.5-alpine3.24')) errors.push('Core image must retain the pinned Node 22.23.5 Alpine 3.24 runtime')
+  if (!dockerfile.includes('RUN apk upgrade --no-cache')) errors.push('Core runtime must upgrade the locked Alpine package set during image construction')
   if (!dockerfile.includes('rm -f /usr/local/bin/npm /usr/local/bin/npx')
     || !dockerfile.includes('rm -rf /usr/local/lib/node_modules/npm')) {
     errors.push('Core runtime must remove the unused bundled npm dependency tree')
@@ -1566,7 +1650,7 @@ function coreContainerHardeningErrors(sourceRoot) {
 export function assertDastConfig(sourceRoot) {
   const compose = readFileSync(join(sourceRoot, 'security/dast/compose.yaml'), 'utf8')
   const zap = composeServiceSection(compose, 'zap') ?? ''
-  const proxy = readFileSync(join(sourceRoot, 'security/dast/Caddyfile'), 'utf8')
+  const proxy = readFileSync(join(sourceRoot, 'security/dast/nginx.conf'), 'utf8')
   const api = readFileSync(join(sourceRoot, 'security/dast/openapi.yaml'), 'utf8')
   const errors = [...webContainerHardeningErrors(sourceRoot), ...coreContainerHardeningErrors(sourceRoot)]
   if (!/^\s+internal:\s+true\s*$/m.test(compose)) errors.push('isolated Docker network must be internal')
@@ -1574,7 +1658,7 @@ export function assertDastConfig(sourceRoot) {
   if (!compose.includes(LOCK.zap.image)) errors.push('ZAP image must match the pinned version and digest in scanner-versions.json')
   if (!/^[ \t]*platform:[ \t]*\$\{RAGAM_DAST_PLATFORM:\?set by the security runner\}[ \t]*$/m.test(zap)) errors.push('ZAP platform must be set only from the scanner lock by the security runner')
   if (!/tmpfs:[\s\S]*?\/var\/lib\/ragam/m.test(compose)) errors.push('test data must use fresh ephemeral tmpfs storage')
-  if (!proxy.includes('header_up Host edge:8080')) errors.push('Core must receive the exact isolated local host used for same-origin checks')
+  if (!proxy.includes('proxy_pass http://core:8790;') || !proxy.includes('proxy_set_header Host edge:8080;') || !proxy.includes('location ^~ /api/')) errors.push('Nginx must proxy only the isolated API path to Core and preserve the expected local Host')
   if (!/aliases:\s*\n\s+- edge/.test(compose)) errors.push('The only DAST target alias must resolve to the isolated Web service')
   if (!api.includes('url: http://edge:8080')) errors.push('OpenAPI server must target only the isolated edge alias')
   for (const url of [...api.matchAll(/https?:\/\/[^\s"']+/g)].map((match) => match[0])) {
@@ -1653,15 +1737,119 @@ function validateNativeZAPHtml(path) {
   } catch { return false }
 }
 
-async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, timeout = 1_500_000 }) {
+export function zapTargetHealthPassed(result) {
+  if (result?.exitCode !== 0 || result?.errorCode != null || result?.signal != null) return false
+  const markers = String(result?.stdout ?? '').split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^RAGAM_DAST_HTTP_STATUS=\d{3}$/.test(line))
+  return markers.length === 1 && markers[0] === 'RAGAM_DAST_HTTP_STATUS=200'
+}
+export function zapTargetIp(result) {
+  if (!zapTargetHealthPassed(result)) return null
+  const matches = String(result?.stdout ?? '').split(/\r?\n/)
+    .map((line) => line.trim())
+    .map((line) => /^RAGAM_DAST_TARGET_IP=([0-9.]+)$/.exec(line))
+    .filter(Boolean)
+  if (matches.length !== 1) return null
+  return isIP(matches[0][1]) === 4 ? matches[0][1] : null
+}
+
+export function zapDnsHosts(result, zapLog = '') {
+  const detail = [result?.stderr ?? '', result?.stdout ?? '', zapLog].join('\n').toLowerCase()
+  const patterns = [
+    /unknownhostexception[:\s]+([a-z0-9.-]+)/g,
+    /unknown host[:\s]+([a-z0-9.-]+)/g,
+    /failed to resolve[:\s]+([a-z0-9.-]+)/g,
+    /could not resolve[:\s]+([a-z0-9.-]+)/g,
+    /name or service not known[:\s]+([a-z0-9.-]+)/g,
+    /getaddrinfo enotfound[:\s]+([a-z0-9.-]+)/g,
+  ]
+  const found = new Set()
+  for (const pattern of patterns) {
+    for (const match of detail.matchAll(pattern)) {
+      const host = String(match[1] ?? '').replace(/\.$/, '')
+      if (host.length <= 253 && /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host)
+          && !host.includes('..')) found.add(host)
+      if (found.size >= 5) return [...found]
+    }
+  }
+  return [...found]
+}
+
+export function classifyZapFailure(result, zapLog = '') {
+  const detail = [result?.stderr ?? '', result?.stdout ?? '', zapLog].join('\n').toLowerCase()
+  if (/permission denied|read-only file system|operation not permitted|access denied/.test(detail)) return 'filesystem_permission'
+  if (/address already in use|failed to bind|cannot bind|unable to bind/.test(detail)) return 'runtime_bind_failure'
+  if (/unknown option|unrecognized arguments|usage:/.test(detail)) return 'command_line_rejected'
+  if (/127\.0\.0\.1:8090|localhost:8090|connection to zap.*refused|zap.*proxy.*connection|unable to connect to zap/.test(detail)) return 'zap_daemon_connectivity'
+  if (/unknownhostexception|unknown host|name or service not known|temporary failure in name resolution/.test(detail)) return 'dns_resolution'
+  if (/connection refused/.test(detail)) return 'connection_refused'
+  if (/connection reset|unable to connect|could not connect|connect timed out|no route to host|network is unreachable/.test(detail)) return 'network_connectivity'
+  if (/no space left|out of memory|cannot allocate memory|killed process/.test(detail)) return 'resource_exhaustion'
+  if (/modulenotfounderror|importerror|traceback/.test(detail)) return 'python_runtime'
+  if (/could not create the java virtual machine|java\.lang\.|error occurred during initialization of vm|unsupportedclassversionerror/.test(detail)) return 'java_runtime'
+  if (/no such file or directory|command not found|not found/.test(detail)) return 'scanner_command_unavailable'
+  if (result?.errorCode === 'ENOENT') return 'scanner_command_unavailable'
+  if (result?.errorCode === 'ETIMEDOUT') return 'scanner_timeout'
+  if (result?.signal) return 'scanner_terminated'
+  return 'unclassified_nonzero_exit'
+}
+
+export function zapVersionProbeOutcome(result, observedVersion, expectedVersion) {
+  const processStarted = result?.errorCode == null && result?.signal == null
+  const supportedExit = result?.exitCode === 0 || result?.exitCode === 1
+  const versionMatches = observedVersion === expectedVersion
+  return {
+    complete: processStarted && supportedExit && versionMatches,
+    acceptedNonzeroExit: processStarted && result?.exitCode === 1 && versionMatches,
+  }
+}
+
+async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zapHomeDir, timeout = 1_500_000 }) {
   mkdirSync(rawReportsDir, { recursive: true, mode: 0o700 })
+  mkdirSync(zapHomeDir, { recursive: true, mode: 0o700 })
   try {
-    const versionResult = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'zap.sh', '-version'], { env, timeout: 120_000, maxBuffer: 2 * 1024 * 1024 })
+    const versionResult = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'zap.sh', '-cmd', '-version'], { env, timeout: 120_000, maxBuffer: 2 * 1024 * 1024 })
     const versionOutput = `${versionResult.stdout}\n${versionResult.stderr}`
     const match = versionOutput.match(/\b(2\.\d+\.\d+)\b/)
     const version = match?.[1] ?? null
-    if (versionResult.exitCode !== 0 || version !== LOCK.zap.version) {
-      return { ok: false, version, reason: version ? `ZAP container reports version ${version}, expected ${LOCK.zap.version}; scan refused.` : safeProcessFailure('ZAP version check', versionResult), runs: [] }
+    const versionProbe = zapVersionProbeOutcome(versionResult, version, LOCK.zap.version)
+    if (!versionProbe.complete) {
+      return {
+        ok: false,
+        version,
+        versionProbeExitCode: versionResult.exitCode,
+        versionProbeErrorCode: versionResult.errorCode,
+        versionProbeSignal: versionResult.signal,
+        reason: version ? `ZAP container reports version ${version}, expected ${LOCK.zap.version}, or its version process failed; scan refused.` : safeProcessFailure('ZAP version check', versionResult),
+        runs: [],
+        findings: [],
+        reports: [],
+      }
+    }
+
+    const targetProbeCode = "import urllib.request,socket; r=urllib.request.urlopen('http://edge:8080/healthz', timeout=8); print('RAGAM_DAST_HTTP_STATUS=' + str(r.status), flush=True); print('RAGAM_DAST_TARGET_IP=' + socket.gethostbyname('edge'), flush=True); r.close()"
+    const targetProbe = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'python3', '-c', targetProbeCode], {
+      env, timeout: 20_000, maxBuffer: 2 * 1024 * 1024,
+    })
+    const targetIp = zapTargetIp(targetProbe)
+    const targetProbePassed = targetIp !== null
+    const targetProbeRecord = {
+      name: 'zap-container-target-health',
+      executed: true,
+      exitCode: targetProbe.exitCode,
+      httpStatus: targetProbePassed ? 200 : null,
+      targetIp,
+      failureClass: targetProbePassed ? null : classifyZapFailure(targetProbe),
+      reason: targetProbePassed ? 'The exact ZAP container can reach the isolated target health endpoint.' : 'The exact ZAP container could not verify the isolated target health endpoint; raw process output was withheld.',
+    }
+    if (!targetProbePassed) {
+      return {
+        ok: false, version, versionProbeExitCode: versionResult.exitCode,
+        versionProbeAcceptedNonzeroExit: versionProbe.acceptedNonzeroExit,
+        reason: 'The exact ZAP container could not reach the isolated target health endpoint; active scans were not started.',
+        runs: [targetProbeRecord], findings: [], reports: [],
+      }
     }
 
     const common = [...composeArgs, 'run', '--rm', '--no-deps', 'zap']
@@ -1669,17 +1857,17 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, tim
       {
         name: 'web-full-active',
         stem: 'zap-web',
-        args: ['zap-full-scan.py', '-I', '-t', 'http://edge:8080', '-m', '5', '-T', '20', '-r', '/zap/wrk/out/zap-web.html', '-J', '/zap/wrk/out/zap-web.json'],
+        args: ['zap-full-scan.py', '-I', '-t', `http://${targetIp}:8080`, '-m', '5', '-T', '20', '-r', '/zap/wrk/out/zap-web.html', '-J', '/zap/wrk/out/zap-web.json'],
         timeout: 1_500_000,
       },
       {
         name: 'api-active',
         stem: 'zap-api',
-        args: ['zap-api-scan.py', '-I', '-t', '/zap/wrk/openapi.yaml', '-f', 'openapi', '-T', '20', '-z', '-config replacer.full_list(0).description=Ragam-local-mutation-marker -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=x-aetheris-request -config replacer.full_list(0).replacement=1', '-r', '/zap/wrk/out/zap-api.html', '-J', '/zap/wrk/out/zap-api.json'],
+        args: ['zap-api-scan.py', '-I', '-t', `http://${targetIp}:8080/openapi.yaml`, '-f', 'openapi', '-O', `${targetIp}:8080`, '-T', '20', '-z', '-config replacer.full_list(0).description=Ragam-local-mutation-marker -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=x-aetheris-request -config replacer.full_list(0).replacement=1', '-r', '/zap/wrk/out/zap-api.html', '-J', '/zap/wrk/out/zap-api.json'],
         timeout: 1_500_000,
       },
     ]
-    const runs = []
+    const runs = [targetProbeRecord]
     const findings = []
     const reports = []
     let complete = true
@@ -1690,11 +1878,14 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, tim
       const jsonPath = join(reportsDir, `${spec.stem}.json`)
       const htmlPath = join(reportsDir, `${spec.stem}.html`)
       const result = run(docker, [...common, ...spec.args], { env, timeout: spec.timeout ?? timeout, maxBuffer: 32 * 1024 * 1024 })
+      const zapLogPath = join(zapHomeDir, '.ZAP', 'zap.log')
+      let zapLog = ''
+      try { if (existsSync(zapLogPath)) zapLog = readFileSync(zapLogPath, 'utf8').slice(-512 * 1024) } catch {}
       const nativeReportsExist = existsSync(rawJson) && existsSync(rawHtml)
       const nativeHtmlValid = nativeReportsExist && validateNativeZAPHtml(rawHtml)
       if (!nativeReportsExist || !nativeHtmlValid) {
         complete = false
-        runs.push({ name: spec.name, executed: true, startedAt, exitCode: result.exitCode, signal: result.signal, timeout: result.errorCode === 'ETIMEDOUT', nativeJsonProduced: existsSync(rawJson), nativeHtmlProduced: existsSync(rawHtml), nativeHtmlValidated: nativeHtmlValid, reason: 'ZAP did not produce both a valid native JSON and HTML report; raw scanner output was withheld.' })
+        runs.push({ name: spec.name, executed: true, startedAt, exitCode: result.exitCode, signal: result.signal, timeout: result.errorCode === 'ETIMEDOUT', failureClass: classifyZapFailure(result, zapLog), dnsHosts: zapDnsHosts(result, zapLog), zapLogAvailable: Boolean(zapLog), nativeJsonProduced: existsSync(rawJson), nativeHtmlProduced: existsSync(rawHtml), nativeHtmlValidated: nativeHtmlValid, reason: 'ZAP did not produce both a valid native JSON and HTML report; raw scanner output was withheld.' })
         continue
       }
       let normalized
@@ -1734,7 +1925,16 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, tim
         reports: [relativeToOutput(jsonPath), relativeToOutput(htmlPath)],
       })
     }
-    return { ok: complete && reports.length === specs.length * 2, version, reason: complete ? null : 'One or more ZAP active scan commands returned a nonzero exit, timed out, or lacked valid native JSON/HTML and sanitized reports; sanitized outputs and findings are retained, and DAST cannot pass.', runs, findings, reports }
+    return {
+      ok: complete && reports.length === specs.length * 2,
+      version,
+      versionProbeExitCode: versionResult.exitCode,
+      versionProbeAcceptedNonzeroExit: versionProbe.acceptedNonzeroExit,
+      reason: complete ? null : 'One or more ZAP active scan commands returned a nonzero exit, timed out, or lacked valid native JSON/HTML and sanitized reports; sanitized outputs and findings are retained, and DAST cannot pass.',
+      runs,
+      findings,
+      reports,
+    }
   } finally {
     // The container writes scanner-native reports into this private directory.
     // It is never part of artifact upload and is removed on success or failure.
@@ -1799,7 +1999,10 @@ async function runDAST({ context, reportsDir, runDir, project, imageTag, sourceR
   const uid = typeof process.getuid === 'function' ? String(process.getuid()) : '1000'
   const gid = typeof process.getgid === 'function' ? String(process.getgid()) : '1000'
   const rawReportsDir = join(runDir, 'private-zap-reports')
-  const env = { ...childEnvironment(), RAGAM_DAST_REPORT_DIR: rawReportsDir, RAGAM_DAST_IMAGE_TAG: imageTag, RAGAM_DAST_PLATFORM: LOCK.platform, RAGAM_DAST_UID: uid, RAGAM_DAST_GID: gid }
+  const zapHomeDir = join(rawReportsDir, 'home')
+  const env = { ...childEnvironment(), RAGAM_DAST_REPORT_DIR: rawReportsDir, RAGAM_DAST_ZAP_HOME_DIR: zapHomeDir, RAGAM_DAST_IMAGE_TAG: imageTag, RAGAM_DAST_PLATFORM: LOCK.platform, RAGAM_DAST_UID: uid, RAGAM_DAST_GID: gid }
+  mkdirSync(rawReportsDir, { recursive: true, mode: 0o700 })
+  mkdirSync(zapHomeDir, { recursive: true, mode: 0o700 })
   const configResult = run(docker.binary, [...composeArgs, 'config', '-q'], { env, timeout: 30_000, maxBuffer: 4 * 1024 * 1024 })
   if (configResult.exitCode !== 0) {
     return finishRecord(record, { status: 'FAILED', reason: 'docker compose config rejected the isolated DAST profile; raw configuration output was withheld.', startedAt, runs: [digestRun, { name: 'compose config', executed: true, exitCode: configResult.exitCode }] })
@@ -1823,7 +2026,7 @@ async function runDAST({ context, reportsDir, runDir, project, imageTag, sourceR
     const readyDeadline = Date.now() + 180_000
     let ready = false
     while (Date.now() < readyDeadline) {
-      const health = run(docker.binary, [...composeArgs, 'exec', '--no-TTY', 'web', 'wget', '-q', '--spider', 'http://127.0.0.1:8080/healthz'], { env, timeout: 15_000, maxBuffer: 1024 * 1024 })
+      const health = run(docker.binary, [...composeArgs, 'exec', '--no-TTY', 'web', 'nc', '-z', '-w', '2', '127.0.0.1', '8080'], { env, timeout: 15_000, maxBuffer: 1024 * 1024 })
       if (health.exitCode === 0) { ready = true; break }
       await new Promise((resolveDelay) => setTimeout(resolveDelay, 3000))
     }
@@ -1880,12 +2083,27 @@ async function runDAST({ context, reportsDir, runDir, project, imageTag, sourceR
       ...(!probeValue ? { reason: 'Probe container did not return the expected sanitized structured result; raw output was withheld.' } : {}),
     })
 
-    const zap = await runZAP({ docker: docker.binary, composeArgs, env, reportsDir, rawReportsDir })
+    const zap = await runZAP({ docker: docker.binary, composeArgs, env, reportsDir, rawReportsDir, zapHomeDir })
     zapVersion = zap.version
-    runs.push(...zap.runs)
-    findings.push(...zap.findings)
-    reports.push(...zap.reports)
-    zapComplete = zap.ok
+    runs.push({
+      name: 'zap-version-preflight',
+      executed: true,
+      exitCode: zap.versionProbeExitCode ?? 1,
+      observedVersion: typeof zap.version === 'string' ? zap.version : null,
+      exactVersionMatched: zap.version === LOCK.zap.version,
+      acceptedNonzeroExit: zap.versionProbeAcceptedNonzeroExit === true,
+    })
+    if (zap.reason) runs.push({
+      name: 'zap-execution-diagnostic',
+      executed: true,
+      exitCode: zap.ok ? 0 : 1,
+      observedVersion: typeof zap.version === 'string' ? zap.version : null,
+      reason: zap.reason,
+    })
+    runs.push(...(Array.isArray(zap.runs) ? zap.runs : []))
+    findings.push(...(Array.isArray(zap.findings) ? zap.findings : []))
+    reports.push(...(Array.isArray(zap.reports) ? zap.reports : []))
+    zapComplete = zap.ok === true
   } finally {
     if (stackStarted) {
       const down = run(docker.binary, [...composeArgs, 'down'], { env, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 })
@@ -1974,7 +2192,8 @@ async function runDependencies({ context, reportsDir, runDir, project, imageTag,
       configuration: 'repository Dockerfiles, Docker Compose, supported YAML/configuration and infrastructure sources',
       containers: [
         `ragam/security-core:${imageTag}`,
-        `ragam/security-web:${imageTag} (Caddy static web + isolated API edge)`,
+        `ragam/security-web:${imageTag} (unprivileged Nginx static web)`,
+        LOCK.edgeProxy.image,
       ],
       packageUpgradePolicy: 'scan only; no dependency changes or automatic upgrades',
       ignorePolicy: 'empty temporary Trivy ignore file; repository suppressions are not applied',
@@ -2002,8 +2221,10 @@ async function runDependencies({ context, reportsDir, runDir, project, imageTag,
   let blockedReason = null
   const rawDir = mkdtempSync(join(tmpdir(), 'ragam-trivy-'))
   const cacheDir = join(runDir, 'trivy-cache')
+  const zapHomeDir = join(runDir, 'trivy-zap-home')
   const emptyIgnore = join(rawDir, 'empty.trivyignore')
   mkdirSync(cacheDir, { recursive: true, mode: 0o700 })
+  mkdirSync(zapHomeDir, { recursive: true, mode: 0o700 })
   writeFileSync(emptyIgnore, '', { mode: 0o600 })
   const skipDirs = ['.git', 'build', 'node_modules', '.venv', 'venv', 'dist', 'coverage', '.next', '.vite', '.pytest_cache', '__pycache__']
   const severity = 'UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL'
@@ -2065,6 +2286,7 @@ async function runDependencies({ context, reportsDir, runDir, project, imageTag,
       const env = {
         ...childEnvironment(),
         RAGAM_DAST_REPORT_DIR: reportsDir,
+        RAGAM_DAST_ZAP_HOME_DIR: zapHomeDir,
         RAGAM_DAST_IMAGE_TAG: imageTag,
         RAGAM_DAST_PLATFORM: LOCK.platform,
         RAGAM_DAST_UID: uid,
@@ -2086,8 +2308,26 @@ async function runDependencies({ context, reportsDir, runDir, project, imageTag,
           const imageSpecs = [
             { name: 'core', image: `ragam/security-core:${imageTag}`, stem: 'trivy-container-core' },
             { name: 'web', image: `ragam/security-web:${imageTag}`, stem: 'trivy-container-web' },
+            { name: 'edge', image: LOCK.edgeProxy.image, stem: 'trivy-container-edge', pull: true },
           ]
+          const rootCompose = readFileSync(join(sourceRoot, 'compose.yaml'), 'utf8')
+          const edgeSection = composeServiceSection(rootCompose, 'caddy') ?? ''
+          const edgeImage = edgeSection.match(/^[ \t]*image:[ \t]*(\S+)[ \t]*$/m)?.[1] ?? null
+          if (!LOCK.edgeProxy.image || edgeImage !== LOCK.edgeProxy.image
+              || !/@sha256:[a-f0-9]{64}$/i.test(LOCK.edgeProxy.image)) {
+            complete = false
+            runs.push({ name: 'container-image-edge-integrity', executed: false, reason: 'The production edge image must match the digest-pinned scanner lock exactly.' })
+          }
           for (const item of imageSpecs) {
+            if (item.pull) {
+              const pullStartedAt = now()
+              const pulled = run(docker.binary, ['pull', '--platform', LOCK.platform, item.image], { env, timeout: 900_000, maxBuffer: 8 * 1024 * 1024 })
+              runs.push({ name: `container-image-${item.name}-pull`, executed: true, startedAt: pullStartedAt, completedAt: now(), exitCode: pulled.exitCode, signal: pulled.signal, immutableDigestPinned: /@sha256:[a-f0-9]{64}$/i.test(item.image) })
+              if (pulled.exitCode !== 0) {
+                complete = false
+                continue
+              }
+            }
             await scan({
               label: `container-image-${item.name}-vulnerabilities-and-secrets`,
               stem: item.stem,
@@ -2119,7 +2359,7 @@ async function runDependencies({ context, reportsDir, runDir, project, imageTag,
       skippedGeneratedDirectories: skipDirs,
       containerPrerequisite: docker.ok ? 'AVAILABLE' : 'UNAVAILABLE',
       containerPrerequisiteReason: docker.ok ? null : docker.reason,
-      docker: runs.find((item) => item.name === 'container-image-build')?.exitCode === 0 ? 'Core and Web/Caddy images built and scanned from local Docker daemon' : 'image coverage unavailable or incomplete; see exact run reason',
+      docker: runs.find((item) => item.name === 'container-image-build')?.exitCode === 0 ? 'Core, Web, and the digest-pinned Caddy edge image built/pulled and scanned from local Docker daemon' : 'image coverage unavailable or incomplete; see exact run reason',
     },
   })
 }
@@ -2443,11 +2683,20 @@ function unavailableRecord(key, error) {
   const startedAt = now()
   const record = createScannerRecord({ name: key })
   const code = typeof error?.code === 'string' && /^[A-Z0-9_]{1,40}$/.test(error.code) ? ` (${error.code})` : ''
+  const errorClass = typeof error?.name === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(error.name) ? ` [${error.name}]` : ''
+  // A single first-party source location helps an operator find the failing code path.
+  // Raw messages and the rest of the stack can contain endpoint data or environment
+  // details, so they are never copied into the report.
+  const stackLocationPattern = new RegExp('((?:scripts|services|apps)/[A-Za-z0-9_./-]+[.]mjs):([0-9]+):([0-9]+)')
+  const stackLocation = String(error?.stack ?? '').split(String.fromCharCode(10))
+    .map((line) => line.match(stackLocationPattern))
+    .find(Boolean)
+  const location = stackLocation ? ` at ${stackLocation[1]}:${stackLocation[2]}:${stackLocation[3]}` : ''
   return finishRecord(record, {
     status: 'FAILED',
     startedAt,
     exitCode: 1,
-    reason: `The ${key} runner encountered an internal failure${code}; raw exception details were withheld.`,
+    reason: `The ${key} runner encountered an internal failure${code}${errorClass}${location}; raw exception details were withheld.`,
   })
 }
 
@@ -2551,7 +2800,9 @@ async function runOpenSourceSecurity(mode) {
       && ['web-full-active', 'api-active'].every((name) => scanners.dast.execution.runs.some((item) => item.name === name && item.executed === true && item.activeScan === true))
     const scannerFindings = key === 'dast'
       ? scanners.dast.findings.filter((finding) => finding.ruleId !== 'ragam.authz.boundary')
-      : scanners[key].findings
+      : key === 'secrets'
+        ? scanners.secrets.findings.filter((finding) => finding.reviewState !== 'REVIEWED')
+        : scanners[key].findings
     gates[key] = updateGate(scanners[key], {
       id: GATE_IDS[key],
       name: sourceDefs[key].name,
@@ -2564,6 +2815,19 @@ async function runOpenSourceSecurity(mode) {
       activeScanPerformed,
       blockOnAnyFinding: key === 'secrets',
     })
+    if (key === 'secrets') {
+      const allFindings = scanners.secrets.findings
+      const reviewedCount = allFindings.filter((finding) => finding.reviewState === 'REVIEWED').length
+      const unreviewedCount = allFindings.length - reviewedCount
+      gates.secrets.findingSummary = summarizeFindings(allFindings)
+      gates.secrets.reviewState = unreviewedCount === 0 ? (reviewedCount ? 'REVIEWED' : 'NO_FINDINGS') : 'UNREVIEWED'
+      gates.secrets.details = { ...(gates.secrets.details ?? {}), reviewedCount, unreviewedCount, reviewCatalog: scanners.secrets.scope.reviewCatalog ?? null }
+      gates.secrets.reason = unreviewedCount === 0
+        ? (reviewedCount
+          ? 'All ' + reviewedCount + ' historical Gitleaks findings matched exact-fingerprint reviews as synthetic test fixtures, documentation examples or source-hash metadata. Reviewer identity is unauthenticated; new working-tree findings or changed fingerprints remain blocking.'
+          : 'Gitleaks completed with no findings in the working tree or Git history.')
+        : unreviewedCount + ' Gitleaks finding(s) lack an exact-fingerprint review and remain blocking.'
+    }
   }
   gates.findingReview = findingReviewGate({ requested, mode, record: scanners.sast, evidencePath })
   gates.authz = authzGate({ requested, mode, record: scanners.dast, hashVerification })

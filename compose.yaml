@@ -50,8 +50,6 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
-      - /config:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=10001,gid=10001
-      - /data:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=10001,gid=10001
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -59,14 +57,14 @@ services:
     expose:
       - "8080"
     healthcheck:
-      test: [CMD, wget, -q, --spider, http://127.0.0.1:8080/healthz]
+      test: [CMD, nc, -z, -w, '2', 127.0.0.1, '8080']
       interval: 30s
       timeout: 5s
       start_period: 10s
       retries: 3
 
   caddy:
-    image: caddy:2-alpine
+    image: caddy:2.11.9-alpine@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
     restart: unless-stopped
     init: true
     depends_on:
@@ -85,7 +83,7 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     healthcheck:
-      test: [CMD-SHELL, "wget -q --spider http://127.0.0.1:2019/config/ || exit 1"]
+      test: [CMD, nc, -z, -w, '2', 127.0.0.1, '2019']
       interval: 30s
       timeout: 5s
       start_period: 10s

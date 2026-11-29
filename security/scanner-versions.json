@@ -30,11 +30,18 @@
   "zap": {
     "name": "OWASP ZAP",
     "version": "2.17.0",
-    "image": "ghcr.io/zaproxy/zaproxy:2.17.0@sha256:5ccfff9a411743ab2615136a2edd7416bec9ce41572fa94e935df38c14adb2b6",
-    "imageDigestVerified": false,
-    "imageDigestVerification": "Before pulling/running ZAP, the runner compares the pinned OCI index digest with the official GHCR 2.17.0 tag and records the digest-bearing manifest selected for locked linux/amd64; Compose receives only the locked platform. A mismatch, missing platform manifest digest, or unavailable check blocks DAST. No verification date is claimed until an actual registry check completes.",
+    "image": "ghcr.io/zaproxy/zaproxy:2.17.0@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af",
+    "imageDigestVerified": true,
+    "imageDigestVerification": "Before pulling/running ZAP, the runner compares the pinned OCI index digest with the official GHCR 2.17.0 tag and records the digest-bearing manifest selected for locked linux/amd64; Compose receives only the locked platform. A mismatch, missing platform manifest digest, or unavailable check blocks DAST. Registry index digest was observed from the official tag on 2026-11-28; the runner still independently verifies the exact digest and locked platform manifest before pulling or scanning.",
     "networkPolicy": "Docker internal network; only http://edge:8080 is in scope; no external egress"
   },
   "platform": "linux/amd64",
-  "evidenceRetention": "CI artifact; report JSON/SARIF/HTML is sanitized to omit source snippets and secret values"
+  "evidenceRetention": "CI artifact; report JSON/SARIF/HTML is sanitized to omit source snippets and secret values",
+  "edgeProxy": {
+    "name": "Caddy edge proxy",
+    "version": "2.11.9",
+    "image": "caddy:2.11.9-alpine@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b",
+    "imageDigestVerified": true,
+    "imageDigestVerification": "Pinned to the official Docker Hub library/caddy multi-platform 2.11.9-alpine index digest observed on 2026-11-28. CI pulls by digest and scans the exact deployed image with Trivy before the dependency gate can pass."
+  }
 }

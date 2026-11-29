@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary } from './open-source-security.mjs'
+import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, zapVersionProbeOutcome, classifyZapFailure, zapTargetHealthPassed, zapDnsHosts, zapTargetIp } from './open-source-security.mjs'
 import {
   gateFromScanner,
   TRIVY_PIP_REQUIREMENTS_LOCK_PATTERN,
@@ -25,6 +25,18 @@ import {
 } from './open-source-security-utils.mjs'
 
 const fixtureSecret = ['fixture', 'secret', 'value', 'MUST', 'NEVER', 'BE', 'PERSISTED', '9f41'].join('_')
+
+test('Trivy container coverage includes the exact digest-pinned production Caddy edge image', () => {
+  const compose = readFileSync(fileURLToPath(new URL('../../compose.yaml', import.meta.url)), 'utf8')
+  const lock = JSON.parse(readFileSync(fileURLToPath(new URL('../../security/scanner-versions.json', import.meta.url)), 'utf8'))
+  const scanner = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
+  const edge = compose.match(/^  caddy:\n(?:(?!^  [a-z0-9_-]+:)[\s\S])*?^[ \t]*image:[ \t]*(\S+)[ \t]*$/m)?.[1] ?? null
+  assert.equal(edge, lock.edgeProxy.image)
+  assert.match(edge, /^caddy:2\.11\.9-alpine@sha256:[a-f0-9]{64}$/)
+  assert.match(scanner, /name: 'edge',[\s\S]*?stem: 'trivy-container-edge',[\s\S]*?pull: true/)
+  assert.match(scanner, /name: \`container-image-\$\{item\.name\}-pull\`/)
+  assert.match(scanner, /label: \`container-image-\$\{item\.name\}-vulnerabilities-and-secrets\`/)
+})
 
 test('Trivy lockfile pattern targets the exact Fabric requirements.lock name', () => {
   assert.equal(TRIVY_PIP_REQUIREMENTS_LOCK_PATTERN, String.raw`pip:requirements\.lock`)
@@ -115,6 +127,85 @@ test('the OSS workflow keeps scanner failures visible but non-blocking only on P
   assert.doesNotMatch(runnerTestsJob, /continue-on-error:/, 'security runner regression tests remain blocking')
 })
 
+test('ZAP version preflight uses inline mode and accepts only bounded exit codes with an exact version match', () => {
+  const source = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
+  assert.match(source, /'zap\.sh', '-cmd', '-version'/)
+  const expected = '2.17.0'
+  assert.deepEqual(zapVersionProbeOutcome({ exitCode: 0, errorCode: null, signal: null }, expected, expected), {
+    complete: true, acceptedNonzeroExit: false,
+  })
+  assert.deepEqual(zapVersionProbeOutcome({ exitCode: 1, errorCode: null, signal: null }, expected, expected), {
+    complete: true, acceptedNonzeroExit: true,
+  })
+  assert.equal(zapVersionProbeOutcome({ exitCode: 2, errorCode: null, signal: null }, expected, expected).complete, false)
+  assert.equal(zapVersionProbeOutcome({ exitCode: 1, errorCode: 'ETIMEDOUT', signal: null }, expected, expected).complete, false)
+  assert.equal(zapVersionProbeOutcome({ exitCode: 1, errorCode: null, signal: 'SIGTERM' }, expected, expected).complete, false)
+  assert.equal(zapVersionProbeOutcome({ exitCode: 0, errorCode: null, signal: null }, '2.16.0', expected).complete, false)
+})
+
+
+test('ZAP DNS diagnostics expose only validated hostnames, never log lines or credentials', () => {
+  const result = zapDnsHosts({ exitCode: 3, stderr: 'java.net.UnknownHostException: edge' }, 'UnknownHostException: api.vendor.example?token=secret')
+  assert.deepEqual(result, ['edge', 'api.vendor.example'])
+  assert.deepEqual(zapDnsHosts({ exitCode: 3, stderr: 'UnknownHostException: ../../secret' }), [])
+  assert.deepEqual(zapDnsHosts({ exitCode: 3, stderr: 'UnknownHostException: edge..internal' }), [])
+})
+
+test('ZAP scans use the resolved edge IP and fetch OpenAPI through the isolated Nginx edge', () => {
+  const source = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
+  const compose = readFileSync(fileURLToPath(new URL('../../security/dast/compose.yaml', import.meta.url)), 'utf8')
+  assert.ok(source.includes("'zap-full-scan.py', '-I', '-t', `http://${targetIp}:8080`"))
+  assert.ok(source.includes("'-t', `http://${targetIp}:8080/openapi.yaml`, '-f', 'openapi', '-O', `${targetIp}:8080`"))
+  assert.match(compose, /\.\/openapi\.yaml:\/usr\/share\/nginx\/html\/openapi\.yaml:ro/)
+})
+
+test('ZAP scan target IP must be one valid IPv4 address reported after HTTP 200', () => {
+  assert.equal(zapTargetIp({ exitCode: 0, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=200\nRAGAM_DAST_TARGET_IP=172.31.255.3\n' }), '172.31.255.3')
+  assert.equal(zapTargetIp({ exitCode: 0, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=500\nRAGAM_DAST_TARGET_IP=172.31.255.3\n' }), null)
+  assert.equal(zapTargetIp({ exitCode: 0, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=200\nRAGAM_DAST_TARGET_IP=999.1.1.1\n' }), null)
+  assert.equal(zapTargetIp({ exitCode: 1, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=200\nRAGAM_DAST_TARGET_IP=172.31.255.3\n' }), null)
+})
+
+test('ZAP target health probe requires exactly one explicit HTTP 200 marker from a successful process', () => {
+  const result = (stdout, overrides = {}) => ({
+    exitCode: 0, errorCode: null, signal: null, stdout, ...overrides,
+  })
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\n')), true)
+  assert.equal(zapTargetHealthPassed(result('starting probe\nRAGAM_DAST_HTTP_STATUS=200\nprobe complete\n')), true)
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=500\n')), false)
+  assert.equal(zapTargetHealthPassed(result('200\n')), false, 'an unlabelled number is not health evidence')
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\nRAGAM_DAST_HTTP_STATUS=200\n')), false, 'duplicate markers are ambiguous')
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\nRAGAM_DAST_HTTP_STATUS=500\n')), false, 'conflicting markers are rejected')
+  assert.equal(zapTargetHealthPassed(result('')), false)
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\n', { exitCode: 1 })), false)
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\n', { errorCode: 'ETIMEDOUT' })), false)
+  assert.equal(zapTargetHealthPassed(result('RAGAM_DAST_HTTP_STATUS=200\n', { signal: 'SIGTERM' })), false)
+})
+
+test('ZAP failure diagnostics expose only allowlisted classes, never scanner output', () => {
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'Permission denied: /private/path/with/token=secret' }), 'filesystem_permission')
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'usage: scanner.py --target URL' }), 'command_line_rejected')
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'Connection refused for http://edge:8080' }), 'connection_refused')
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'Connection refused for localhost:8090' }), 'zap_daemon_connectivity')
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'Connection refused for 127.0.0.1:8090' }), 'zap_daemon_connectivity')
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'java.net.UnknownHostException: edge' }), 'dns_resolution')
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'Traceback: ModuleNotFoundError' }), 'python_runtime')
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: 'unmapped failure token=secret' }), 'unclassified_nonzero_exit')
+  assert.equal(classifyZapFailure({ exitCode: 3, stderr: '', stdout: '' }, 'ERROR: Permission denied while opening a local ZAP file'), 'filesystem_permission')
+})
+
+
+test('isolated DAST and Trivy Compose profiles supply an existing private ZAP home mount', () => {
+  const compose = readFileSync(fileURLToPath(new URL('../../security/dast/compose.yaml', import.meta.url)), 'utf8')
+  const source = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
+  assert.match(compose, /RAGAM_DAST_ZAP_HOME_DIR:\?set by the security runner/)
+  assert.match(compose, /RAGAM_DAST_ZAP_HOME_DIR:\?set by the security runner\}:/)
+  assert.match(source, /RAGAM_DAST_ZAP_HOME_DIR: zapHomeDir/)
+  assert.match(source, /mkdirSync\(rawReportsDir, \{ recursive: true, mode: 0o700 \}\)/)
+  assert.match(source, /mkdirSync\(zapHomeDir, \{ recursive: true, mode: 0o700 \}\)/)
+})
+
+
 test('ZAP registry inspection parser requires the locked OCI index, exact image, and platform manifest', () => {
   const image = 'ghcr.io/zaproxy/zaproxy:2.17.0'
   const digest = `sha256:${'a'.repeat(64)}`
@@ -194,9 +285,10 @@ test('production and isolated Core/Web containers preserve non-root and read-onl
     for (const relativePath of [
       'Dockerfile.core',
       'Dockerfile.web',
+      'deploy/Web.nginx.conf',
       'compose.yaml',
       'security/dast/compose.yaml',
-      'security/dast/Caddyfile',
+      'security/dast/nginx.conf',
       'security/dast/openapi.yaml',
     ]) {
       const target = join(fixtureRoot, relativePath)
@@ -205,12 +297,14 @@ test('production and isolated Core/Web containers preserve non-root and read-onl
     }
 
     const regressions = [
-      ['Dockerfile.core', 'FROM node:22.23.3-trixie-slim', 'FROM node:latest', 'Core image must retain the pinned Node 22.23.3 Trixie runtime'],
-      ['Dockerfile.core', 'RUN rm -f /usr/local/bin/npm /usr/local/bin/npx \\\n    && rm -rf /usr/local/lib/node_modules/npm', 'RUN true', 'Core runtime must remove the unused bundled npm dependency tree'],
+      ['Dockerfile.core', 'FROM node:22.23.5-alpine3.24', 'FROM node:latest', 'Core image must retain the pinned Node 22.23.5 Alpine 3.24 runtime'],
+      ['Dockerfile.core', 'rm -f /usr/local/bin/npm /usr/local/bin/npx \\\n    && rm -rf /usr/local/lib/node_modules/npm', 'rm -f /usr/local/bin/npm /usr/local/bin/npx \\\n    && true', 'Core runtime must remove the unused bundled npm dependency tree'],
+      ['Dockerfile.core', 'RUN apk upgrade --no-cache', 'RUN rm -f', 'Core runtime must upgrade the locked Alpine package set during image construction'],
       ['Dockerfile.core', 'USER node', 'USER root', 'Core image must run as the non-root node user'],
-      ['Dockerfile.web', 'FROM node:22.23.3-trixie-slim AS build', 'FROM node:latest AS build', 'Web build stage must retain the pinned Node 22.23.3 Trixie build runtime'],
-      ['Dockerfile.web', 'FROM caddy:2-alpine', 'FROM caddy:latest', 'Web runtime must retain the supported official Caddy 2 Alpine image'],
-      ['Dockerfile.web', 'USER 10001:10001', 'USER root', 'Web image must run as non-root UID/GID 10001'],
+      ['Dockerfile.web', 'FROM node:22.23.5-alpine3.24 AS build', 'FROM node:latest AS build', 'Web build stage must retain the pinned Node 22.23.5 Alpine 3.24 build runtime'],
+      ['Dockerfile.web', 'FROM nginx:1.31.10-alpine', 'FROM nginx:latest', 'Web runtime must retain the pinned official Nginx 1.31.10 Alpine image'],
+      ['Dockerfile.web', 'RUN apk upgrade --no-cache', 'RUN rm -f /etc/nginx/conf.d/default.conf', 'Web runtime must upgrade the locked Alpine package set during image construction'],
+      ['Dockerfile.web', 'USER 101:101', 'USER root', 'Web image must run as non-root UID/GID 101:101'],
       ['compose.yaml', '    volumes:\n      - ragam-data:/var/lib/ragam\n    expose:\n      - "8790"\n    read_only: true\n', '    volumes:\n      - ragam-data:/var/lib/ragam\n    expose:\n      - "8790"\n    read_only: false\n', 'compose.yaml Core root filesystem must be read-only'],
       ['security/dast/compose.yaml', "      AETHERIS_TELEMETRY_ENABLED: 'false'\n    read_only: true\n    tmpfs:\n", "      AETHERIS_TELEMETRY_ENABLED: 'false'\n    read_only: false\n    tmpfs:\n", 'security/dast/compose.yaml Core root filesystem must be read-only'],
       ['security/dast/compose.yaml', '/var/lib/ragam:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=1000,gid=1000', '/var/lib/ragam:rw', 'security/dast/compose.yaml Core must preserve its expected persistent/ephemeral data mount'],
@@ -218,7 +312,7 @@ test('production and isolated Core/Web containers preserve non-root and read-onl
       ['compose.yaml', '    init: true\n    read_only: true\n', '    init: true\n    read_only: false\n', 'compose.yaml Web root filesystem must be read-only'],
       ['compose.yaml', '      - no-new-privileges:true\n    cap_drop:\n      - ALL\n    expose:\n      - "8080"', '      - no-new-privileges:false\n    cap_drop:\n      - ALL\n    expose:\n      - "8080"', 'compose.yaml Web must enable no-new-privileges'],
       ['compose.yaml', '    cap_drop:\n      - ALL\n    expose:\n      - "8080"', '    cap_drop:\n      - NET_BIND_SERVICE\n    expose:\n      - "8080"', 'compose.yaml Web must drop all Linux capabilities'],
-      ['compose.yaml', '      - /data:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=10001,gid=10001', '      - /data:rw', 'compose.yaml Web is missing its restricted ephemeral /data mount'],
+      ['compose.yaml', '      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777', '      - /tmp:rw', 'compose.yaml Web is missing its restricted ephemeral /tmp mount'],
       ['security/dast/compose.yaml', '          - edge\n    security_opt:\n      - no-new-privileges:true\n    cap_drop:\n      - ALL\n    healthcheck:', '          - edge\n    security_opt:\n      - no-new-privileges:false\n    cap_drop:\n      - ALL\n    healthcheck:', 'security/dast/compose.yaml Web must enable no-new-privileges'],
       ['security/dast/compose.yaml', '    platform: ${RAGAM_DAST_PLATFORM:?set by the security runner}\n', '', 'ZAP platform must be set only from the scanner lock by the security runner'],
     ]
@@ -406,6 +500,42 @@ test('Semgrep reviews require the exact source-bound fingerprint; stale location
     ownerApproval: { required: true, status: 'APPROVED', owner: 'claimed owner', approvedAt: '2026-10-17' },
   }
   assert.equal(applySemgrepReviews([finding], { ok: true, entries: [unverifiedOwnerClaim] })[0].reviewState, 'UNREVIEWED', 'self-asserted owner-risk metadata must not count as authenticated owner approval')
+})
+
+test('Gitleaks reviews require exact history fingerprint, location, rule, and commit matches', () => {
+  const commit = 'b'.repeat(40)
+  const finding = {
+    id: 'a'.repeat(24),
+    ruleId: 'generic-api-key',
+    file: 'services/core/test/example.test.mjs',
+    startLine: 10,
+    endLine: 10,
+    commit,
+    scan: 'git-history',
+    fingerprint: commit + ':services/core/test/example.test.mjs:generic-api-key:10',
+  }
+  const entry = {
+    ...finding,
+    disposition: 'SYNTHETIC_TEST_FIXTURE',
+    reviewedAt: '2026-11-28',
+    reviewer: 'Automated code-path review; identity unauthenticated and not human owner approval',
+    rationale: 'This exact historical source location contains a deliberately synthetic test value used only to check secret redaction behaviour.',
+    evidence: ['The exact historical test case and its fixture setup were inspected.'],
+    residualRisk: 'This historical fixture remains in Git history; a changed fingerprint or a new working-tree match is unreviewed.',
+    ownerApproval: { required: false, status: 'NOT_REQUIRED' },
+  }
+  const catalog = { ok: true, entries: [entry] }
+  const reviewed = applyGitleaksReviews([finding], catalog)[0]
+  assert.equal(reviewed.reviewState, 'REVIEWED')
+  assert.equal(reviewed.review.reviewerIdentityAuthenticated, false)
+  assert.equal(reviewed.review.humanApprovalClaimed, false)
+  assert.equal(reviewed.review.ownerApproval.status, 'NOT_REQUIRED')
+
+  assert.equal(applyGitleaksReviews([{ ...finding, id: 'c'.repeat(24) }], catalog)[0].reviewState, 'UNREVIEWED')
+  assert.equal(applyGitleaksReviews([{ ...finding, startLine: 11 }], catalog)[0].reviewState, 'UNREVIEWED')
+  assert.equal(applyGitleaksReviews([{ ...finding, fingerprint: 'stale-fingerprint' }], catalog)[0].reviewState, 'UNREVIEWED')
+  assert.equal(applyGitleaksReviews([{ ...finding, scan: 'working-tree' }], catalog)[0].reviewState, 'UNREVIEWED')
+  assert.equal(applyGitleaksReviews([finding], { ok: false, entries: [entry] })[0].reviewState, 'UNREVIEWED')
 })
 
 test('Gitleaks machine reports retain affected location and rotation guidance, never secret matches', () => {
