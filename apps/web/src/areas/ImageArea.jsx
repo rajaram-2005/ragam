@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
+import DocumentsPanel from '../components/DocumentsPanel.jsx'
 import { buildMentionContext } from '../mention-context.js'
 
 // The Image area is a real provider surface, not a placeholder.
@@ -30,6 +31,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   const [jobs, setJobs] = useState([])
   const [prompt, setPrompt] = useState('')
   const [promptHistory, setPromptHistory] = useState([])
+  const [docs, setDocs] = useState([])
   const [size, setSize] = useState('auto')
   const [model, setModel] = useState('')
   const [busy, setBusy] = useState(false)
@@ -65,14 +67,21 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   const localOnlyUnsupported = Boolean(localOnlyMode && connection && !['klyvaron-native', 'comfyui'].includes(connection.id))
   const SIZES = connection?.sizes?.length ? connection.sizes : (connection ? [] : DEFAULT_SIZES)
 
+  // Referenceable documents become @ mention resources.
+  const fileMentions = useMemo(
+    () => docs.filter((doc) => doc.text != null && doc.text.trim()).map((doc) => ({ id: doc.id, label: doc.filename, description: doc.label })),
+    [docs],
+  )
+
   // The @ mention context for this workspace: image models + relevant tools.
   const mentionContext = useMemo(
     () => buildMentionContext('image', {
       pluginsEnabled: Boolean(readiness?.capabilities?.plugins),
       mcpEnabled: Boolean(readiness?.capabilities?.mcp),
       services: [],
+      files: fileMentions,
     }),
-    [readiness],
+    [readiness, fileMentions],
   )
 
   useEffect(() => {
@@ -135,7 +144,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   const succeeded = jobs.filter((job) => job.state === 'succeeded')
   const failed = jobs.filter((job) => job.state === 'failed' || job.state === 'cancelled' || job.state === 'timed_out')
 
-  return <Panel title="Online image generation" actions={<Button onClick={onSettings}>Provider Settings</Button>}>
+  return <><Panel title="Online image generation" actions={<Button onClick={onSettings}>Provider Settings</Button>}>
     {!connection
       ? <Banner tone="warn" title="No image provider is configured">
           <p>Add an image-capable connection in Provider Settings (OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, FLUX, fal.ai, Replicate, Adobe Firefly or ComfyUI) and test it. A chat connection is not reused as an image provider: a model name in a chat list does not prove image generation.</p>
@@ -259,4 +268,6 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
       <EmptyState title="No image jobs yet">Generate an image to create the first job. A job that fails stays visible with its reason and never becomes a picture.</EmptyState>
     )}
   </Panel>
+  <DocumentsPanel docs={docs} onDocsChange={setDocs} />
+</>
 }

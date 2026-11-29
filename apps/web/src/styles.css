@@ -2196,3 +2196,29 @@ body {
 .mention-item:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 .mention-item-label { font-weight: 600; }
 .mention-item-desc { font-size: var(--font-size-xs); color: var(--text-faint); }
+
+/* ============================================================================
+   DOCUMENTS PANEL
+   ========================================================================== */
+
+.documents-drop {
+  display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center;
+  padding: 22px; border-radius: var(--radius-md); border: 1.5px dashed var(--line-strong);
+  background: var(--surface); color: var(--text-soft); cursor: pointer; text-align: center;
+  transition: border-color var(--motion-fast), background var(--motion-fast);
+}
+.documents-drop:hover, .documents-drop.over { border-color: var(--accent-strong); background: var(--accent-dim); }
+.documents-drop:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.documents-list { display: grid; gap: 8px; }
+.document-item {
+  padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--line);
+  background: var(--surface-2); display: grid; gap: 2px;
+}
+.document-item[data-support="unsupported"] { border-color: rgba(233, 128, 102, 0.3); }
+.document-item[data-support="metadata"] { border-color: var(--line-strong); }
+.document-preview {
+  margin: 4px 0 0; padding: 8px 10px; border-radius: var(--radius-sm);
+  background: var(--surface); border: 1px solid var(--line); color: var(--text-soft);
+  font-family: var(--font-mono); font-size: var(--font-size-xs); white-space: pre-wrap;
+  overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+}
