@@ -28,8 +28,8 @@ import { normalizeLighting, lightAt } from './lighting.mjs'
 import { buildWorldGeometry } from './geometry.mjs'
 
 // Bounds on the render output, so a scene cannot demand an unbounded render.
-const MAX_WIDTH = 1024
-const MAX_HEIGHT = 1024
+export const MAX_WIDTH = 1024
+export const MAX_HEIGHT = 1024
 const DEFAULT_WIDTH = 256
 const DEFAULT_HEIGHT = 256
 // Bounds on the shadow-map resolution.
@@ -51,6 +51,22 @@ function cross(a, b) {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 }
 
+/** Rotate a 3-vector by degrees using the same Rz→Rx→Ry order as applyTransform. */
+function rotateVecDeg(vec, rotation) {
+  const [rx, ry, rz] = rotation.map((d) => (d * Math.PI) / 180)
+  const crx = Math.cos(rx), srx = Math.sin(rx)
+  const cry = Math.cos(ry), sry = Math.sin(ry)
+  const crz = Math.cos(rz), srz = Math.sin(rz)
+  let [x, y, z] = vec
+  const x1 = x * crz - y * srz
+  const y1 = x * srz + y * crz
+  const z1 = z
+  const x2 = x1
+  const y2 = y1 * crx - z1 * srx
+  const z2 = y1 * srx + z1 * crx
+  return [x2 * cry + z2 * sry, y2, -x2 * sry + z2 * cry]
+}
+
 /** Build a perspective camera from a transform and a field of view. */
 function buildCamera(transform, fovDeg = 55) {
   const pos = Array.isArray(transform?.position) ? transform.position : [transform?.x ?? 0, transform?.y ?? 0, transform?.z ?? 0]
@@ -60,8 +76,16 @@ function buildCamera(transform, fovDeg = 55) {
   const focal = 1 / Math.tan(fov / 2)
 
   // zAxis points from the camera toward the target (forward). Points in front
-  // of the camera then have a positive camera-space depth (cz > 0).
-  const zAxis = normalize([target[0] - pos[0], target[1] - pos[1], target[2] - pos[2]])
+  // of the camera then have a positive camera-space depth (cz > 0). The
+  // camera's rotation (e.g. a yaw from a seeded motion) is applied to the
+  // forward vector so motion actually changes the rendered view.
+  let forward = [target[0] - pos[0], target[1] - pos[1], target[2] - pos[2]]
+  if (forward[0] === 0 && forward[1] === 0 && forward[2] === 0) forward = [0, 0, -1]
+  const rotation = Array.isArray(transform?.rotation) ? transform.rotation : [0, 0, 0]
+  if (rotation[0] !== 0 || rotation[1] !== 0 || rotation[2] !== 0) {
+    forward = rotateVecDeg(forward, rotation)
+  }
+  const zAxis = normalize(forward)
   const xAxis = normalize(cross(up, zAxis))
   const yAxis = cross(zAxis, xAxis)
   return { position: pos, target, xAxis, yAxis, zAxis, focal }
