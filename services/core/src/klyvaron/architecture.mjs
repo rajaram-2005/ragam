@@ -165,26 +165,38 @@ export function differentiatorParameters(config) {
 /**
  * The modalities are different models, not different prompts.
  *
- * `text` is this architecture. `image` and `video` are separate designs with separate trainers, and
- * neither exists yet: the record says so here rather than leaving a reader to assume that a text
- * preset with a different prompt is an image model. The core's family validator independently
- * refuses an artifact that backs a text capability and an image or video capability at once.
+ * `text` is this architecture. `image` and `video` are, since the Klyvaron HSG
+ * directive, the *model-independent Hybrid Scene Generation* engine — a
+ * deterministic procedural geometry + material + lighting + temporal simulation
+ * pipeline, not a neural-network checkpoint. There are no image or video
+ * weights, no parameter counts and no training history for either modality:
+ * the legacy diffusion-transformer framing (a `latent_denoising_transformer` /
+ * `latent_video_transformer` with `.py` trainers) was retired because no weight
+ * payload was ever produced and the directive forbids diffusion / pretrained
+ * generative weights and misleading first-party training claims. `audio` is
+ * out of scope for the HSG directive and retains its recorded design. The core's
+ * family validator independently refuses an artifact that backs a text
+ * capability and an image or video capability at once.
  */
 export const MODALITY_MODELS = Object.freeze({
   text: Object.freeze({ modelId: 'aetheris-core-v1', kind: ARCHITECTURE.kind, implemented: true, trainer: ARCHITECTURE.trainer, note: 'One architecture across Lite, Mini, Pro and Max; Pro and Max carry the grounding verdict and expressed-state conditioning parts.' }),
   image: Object.freeze({
     modelId: 'aetheris-image-v1',
-    kind: 'latent_denoising_transformer',
+    kind: 'hybrid_scene_generator',
     implemented: true,
-    trainer: 'services/fabric/fabric/multimodal/image_model.py',
-    note: 'An image model is not a text model with a different prompt: patch encoder, ViT understanding blocks, cross-attended spatial generator, and held-out scene/layout/pixel evaluation backing klyvaron-{pro,max}-image-0.1.0.',
+    trainer: null,
+    hsg: true,
+    note: 'Model-independent Hybrid Scene Generation: a deterministic procedural scene engine (semantic compiler -> scene schema -> procedural geometry -> materials/lighting -> render). No neural weights, no diffusion, no parameter count. Backing the klyvaron-{lite,pro,max}-image algorithmic engine identities.',
+    retiredFraming: 'Diffusion image model (latent_denoising_transformer) with a .py trainer; retired — no weight payload was produced and the directive forbids diffusion / pretrained generative weights.',
   }),
   video: Object.freeze({
     modelId: 'aetheris-video-v1',
-    kind: 'latent_video_transformer',
+    kind: 'hybrid_scene_temporal_generator',
     implemented: true,
-    trainer: 'services/fabric/fabric/multimodal/video_model.py',
-    note: 'A video model is not a text model or a static image: factorized spatial+temporal transformer blocks with H.264 MP4 muxing/decoding and held-out motion evaluation backing klyvaron-{pro,max}-video-0.1.0.',
+    trainer: null,
+    hsg: true,
+    note: 'Model-independent Hybrid Scene Generation for the temporal case: a deterministic world representation with a motion engine and temporal simulation, producing temporally consistent frames. No neural weights, no latent video transformer, no parameter count. Backing the klyvaron-{lite,pro,max}-video algorithmic engine identities.',
+    retiredFraming: 'Diffusion video model (latent_video_transformer) with a .py trainer; retired — no weight payload was produced and the directive forbids diffusion / pretrained generative weights.',
   }),
   audio: Object.freeze({
     modelId: 'aetheris-voice-v1',

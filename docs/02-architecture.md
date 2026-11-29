@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 48,179 source lines, 32,712 test lines
+### `services/core` — 48,540 source lines, 32,900 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -185,7 +185,9 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/plan.mjs` | 187 | The development plan: thirteen per-tier gates derived from the tier records, including the stance, the two differentiators, modality separation and `own_weights`, each open gate with its reason |
 | `klyvaron/trends.mjs` | 186 | Dated, sourced observations that expire and abstain; the mechanism `trend.awareness` is defined against, with no model behind it |
 | `klyvaron/affect.mjs` | 181 | Consent-gated, evidence-cited states from the user's own messages, with abstention and no diagnosis; the mechanism `affect.history` is defined against |
-| `klyvaron/architecture.mjs` | 623 | Archived model-experiment configurations and resource arithmetic; no current model artifact is released. Active Lite/Pro/Max are processor resource/workflow profiles, not trained models. |
+| `klyvaron/architecture.mjs` | 635 | Archived model-experiment configurations and resource arithmetic; no current model artifact is released. Active Lite/Pro/Max are processor resource/workflow profiles, not trained models. Image/video modality entries are now the model-independent Hybrid Scene Generation engine (HSG), with the legacy diffusion framing retired and documented |
+| `klyvaron/hsg/schema.mjs` | 180 | HSG scene schema (Phase 1): the versioned, serializable world representation shared by the Image and Video engines, with fail-closed validation, normalisation, migration and round-trip serialization |
+| `klyvaron/hsg/core.mjs` | 169 | HSG shared core (Phase 1): the deterministic seedable engine foundation (reproducible PRNG, scene builder, seeded scene generator) and the six model-independent `klyvaron-{lite,pro,max}-{image,video}` engine identities |
 | `klyvaron/composition.mjs` | 259 | The training-free path this family refused: the eight composition steps, the licence allowlist, and the rules that keep a composed tier from claiming a trained one or from wearing a tier label |
 | `hardware/accelerators.mjs` | 194 | The accelerator registry (CUDA, ROCm, Metal, Vulkan, OpenVINO GPU/NPU, CPU) and the weight plus KV-cache arithmetic that decides whether a model fits |
 | `skills/registry.mjs` | 425 | Skill states and the append-only version history; promotion requires recorded checks that all passed |
@@ -603,3 +605,32 @@ no real, verifiable evidence exists to advance a record, and none is fabricated.
 Every phase follows the standing constraints: fail-closed, audited, bounded,
 no remote-code execution, no silent provider fallback, no fixture-as-live
 claim, and no record advanced without real evidence.
+
+### 9.1 Klyvaron Image & Video — HSG directive phase status (0–10)
+
+The NEW **Klyvaron Image & Video — model-independent Hybrid Scene Generation
+(HSG)** directive, recorded separately from the table above. The HSG engine is
+model-independent: no pretrained generative weights, no diffusion/GAN wrappers,
+no hidden weight download, no mandatory external generation API, no silent
+external fallback. The six `klyvaron-{lite,pro,max}-{image,video}` identities
+are algorithmic engine identities, not trained checkpoints.
+
+| Phase | Deliverable | Status |
+|---|---|---|
+| 0 | Repository audit + implementation plan | **Complete** (`d897360`) — audit in `docs/klyvaron/00-phase0-audit.md`; the `architecture.mjs` diffusion-conflict decision is recorded and the legacy diffusion framing retired |
+| 1 | Scene schema + shared HSG core | **Complete** (`hsg/schema.mjs`, `hsg/core.mjs`) — versioned serializable scene representation, deterministic seedable engine core, six model identities |
+| 2 | Semantic compiler + procedural geometry | Pending |
+| 3 | Materials, lighting, rendering | Pending |
+| 4 | Klyvaron Image Lite/Pro/Max | Pending |
+| 5 | Temporal world + motion engine | Pending |
+| 6 | Klyvaron Video Lite/Pro/Max | Pending |
+| 7 | Image Studio + Video Studio apps | Pending |
+| 8 | Job orchestration / resource mgmt / persistence | Pending |
+| 9 | Plugin + MCP integration | Pending |
+| 10 | Performance, security, release qualification | Pending |
+
+The HSG phases reuse the existing job queue, validation, audit, auth and storage
+infrastructure; the Image/Video Studios are built inside the existing Image and
+Video areas (the web app enforces exactly five areas, so no sixth nav entry is
+added). External provider adapters are preserved and clearly distinguished from
+native Klyvaron generation.
