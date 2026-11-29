@@ -160,10 +160,10 @@ test('ZAP scans use the resolved edge IP and fetch OpenAPI through the isolated 
 })
 
 test('ZAP scan target IP must be one valid IPv4 address reported after HTTP 200', () => {
-  assert.equal(zapTargetIp({ exitCode: 0, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=200\\nRAGAM_DAST_TARGET_IP=172.31.255.3\\n' }), '172.31.255.3')
-  assert.equal(zapTargetIp({ exitCode: 0, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=500\\nRAGAM_DAST_TARGET_IP=172.31.255.3\\n' }), null)
-  assert.equal(zapTargetIp({ exitCode: 0, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=200\\nRAGAM_DAST_TARGET_IP=999.1.1.1\\n' }), null)
-  assert.equal(zapTargetIp({ exitCode: 1, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=200\\nRAGAM_DAST_TARGET_IP=172.31.255.3\\n' }), null)
+  assert.equal(zapTargetIp({ exitCode: 0, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=200\nRAGAM_DAST_TARGET_IP=172.31.255.3\n' }), '172.31.255.3')
+  assert.equal(zapTargetIp({ exitCode: 0, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=500\nRAGAM_DAST_TARGET_IP=172.31.255.3\n' }), null)
+  assert.equal(zapTargetIp({ exitCode: 0, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=200\nRAGAM_DAST_TARGET_IP=999.1.1.1\n' }), null)
+  assert.equal(zapTargetIp({ exitCode: 1, errorCode: null, signal: null, stdout: 'RAGAM_DAST_HTTP_STATUS=200\nRAGAM_DAST_TARGET_IP=172.31.255.3\n' }), null)
 })
 
 test('ZAP target health probe requires exactly one explicit HTTP 200 marker from a successful process', () => {
