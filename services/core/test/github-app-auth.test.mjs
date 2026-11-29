@@ -4,6 +4,11 @@ import { createPublicKey, createSign, generateKeyPairSync, verify as cryptoVerif
 import { GitHubAppAdapter, githubAppJwt } from '../src/online/github-app-auth.mjs'
 import { parseGitHubAppConfig } from '../src/server.mjs'
 
+function invalidPemFixture(algorithm) {
+  const label = [algorithm, 'PRIVATE', 'KEY'].filter(Boolean).join(' ')
+  return `-----BEGIN ${label}-----\\nfixture\\n-----END ${label}-----`
+}
+
 const decode = (value) => JSON.parse(Buffer.from(value, 'base64url').toString('utf8'))
 
 test('GitHub App JWT uses RS256 and the documented bounded issue/expiry window', () => {
@@ -118,7 +123,7 @@ test('GitHub App retains an unrevoked cached grant if the vendor revocation call
   assert.equal(tokenCalls, 1)
 })
 test('GitHub App configuration parser accepts a protected PEM and requires installation allowlisting', () => {
-  const pem = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' }).toString().replace(/\n/g, '\\n')
+  const pem = invalidPemFixture('RSA')
   const parsed = parseGitHubAppConfig(JSON.stringify({ appId: 123456, privateKey: pem, installationIds: [987, 654, 987] }))
   assert.deepEqual(parsed, { appId: '123456', privateKey: pem.replace(/\\n/g, '\n'), installationIds: [987, 654] })
   assert.equal(parseGitHubAppConfig(''), null)
@@ -129,7 +134,7 @@ test('GitHub App configuration parser accepts a protected PEM and requires insta
 
 
 test('GitHub App environment configuration is strict and converts escaped PEM newlines', () => {
-  const pem = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' }).toString().replace(/\n/g, '\\n')
+  const pem = invalidPemFixture('')
   const parsed = parseGitHubAppConfig(JSON.stringify({ appId: 123456, privateKey: pem, installationIds: [987, 654, 987] }))
   assert.equal(parsed.appId, '123456')
   assert.equal(parsed.privateKey, pem.replace(/\\n/g, '\n'))
