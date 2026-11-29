@@ -124,14 +124,16 @@ test('ImageStudio lists jobs newest first', () => {
   assert.equal(jobs[1].id, first.jobId)
 })
 
-test('VideoStudio generates an APNG video with job metadata', () => {
+test('VideoStudio generates a genuine MP4 video with job metadata', () => {
   const studio = new VideoStudio()
   const result = studio.execute({ prompt: VIDEO_PROMPT, tier: 'lite', seed: 7 })
 
   assert.equal(result.status, 'completed')
   assert.equal(result.tier, 'lite')
   assert.equal(result.modelId, 'klyvaron-lite-video')
-  assert.ok(Buffer.isBuffer(result.apng))
+  assert.ok(Buffer.isBuffer(result.mp4))
+  assert.equal(result.format, 'mp4')
+  assert.equal(result.mimeType, 'video/mp4')
   assert.match(result.digest, /^[0-9a-f]{64}$/)
   assert.ok(result.jobId.startsWith('video-'))
   assert.ok(result.frameCount >= 1)
@@ -146,7 +148,7 @@ test('VideoStudio is deterministic — the same request reproduces the same vide
   const a = studio.execute({ prompt: VIDEO_PROMPT, tier: 'lite', seed: 3 })
   const b = studio.execute({ prompt: VIDEO_PROMPT, tier: 'lite', seed: 3 })
   assert.equal(a.digest, b.digest)
-  assert.ok(a.apng.equals(b.apng))
+  assert.ok(a.mp4.equals(b.mp4))
 })
 
 test('VideoStudio validates frames and fps fail-closed', () => {

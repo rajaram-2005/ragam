@@ -4,7 +4,7 @@
 // Klyvaron videos through the native Video engine (Phase 6). It validates each
 // request fail-closed (including the frame count and frame rate bounds), runs
 // the deterministic engine, records the job, audits the request, and returns
-// the video (single-file APNG bytes) with its reproducibility digest and job
+// the video (single-file MP4 bytes) with its reproducibility digest and job
 // metadata.
 //
 // This is a native Klyvaron application: it calls the deterministic HSG engine
@@ -45,7 +45,7 @@ function validateFps(value, field) {
  * @example
  * const studio = new VideoStudio()
  * const result = studio.execute({ prompt: 'a house on a coast', tier: 'lite', seed: 7 })
- * // result.apng is an APNG buffer, result.digest is the video reproducibility digest.
+ * // result.mp4 is an MP4 video buffer, result.digest is the video reproducibility digest.
  */
 export class VideoStudio extends StudioBase {
   constructor(options = {}) {
@@ -59,9 +59,9 @@ export class VideoStudio extends StudioBase {
   }
 
   /**
-   * Generate a video (single-file APNG bytes) from a normalized request.
+   * Generate a video (single-file MP4 bytes) from a normalized request.
    * @param {object} request { prompt, tier, seed, frames?, fps? }
-   * @returns {{ tier, modelId, width, height, frameCount, fps, durationMs, apng, digest }}
+   * @returns {{ tier, modelId, width, height, frameCount, fps, durationMs, mp4, format, mimeType, digest }}
    */
   generate(request) {
     return generateVideoFile(request)

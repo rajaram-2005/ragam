@@ -112,7 +112,7 @@ test('the HSG plugin installs and its capabilities invoke through the registry',
   assert.equal(video.output.tier, 'lite')
   assert.equal(video.output.modelId, 'klyvaron-lite-video')
   assert.equal(video.output.frameCount, 12)
-  assert.match(video.output.apngBase64, /^[A-Za-z0-9+/=]+$/)
+  assert.match(video.output.mp4Base64, /^[A-Za-z0-9+/=]+$/)
   assert.match(video.output.digest, /^[0-9a-f]{64}$/)
 })
 
@@ -211,7 +211,7 @@ test('the MCP generate_video tool produces a valid video', async () => {
   assert.equal(result.output.tier, 'lite')
   assert.equal(result.output.modelId, 'klyvaron-lite-video')
   assert.equal(result.output.frameCount, 12)
-  assert.match(result.output.apngBase64, /^[A-Za-z0-9+/=]+$/)
+  assert.match(result.output.mp4Base64, /^[A-Za-z0-9+/=]+$/)
   assert.match(result.output.digest, /^[0-9a-f]{64}$/)
 })
 

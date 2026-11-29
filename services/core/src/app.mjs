@@ -37,6 +37,7 @@ import { MobileFootprint } from './klyvaron/footprint.mjs'
 import { KlyvaronProvider } from './providers/klyvaron.mjs'
 import { LocalCpuExecutor } from './klyvaron/execution.mjs'
 import { generateImagePng, IMAGE_TIER_IDS } from './klyvaron/hsg/image-engine.mjs'
+import { generateVideoFile, VIDEO_TIER_IDS } from './klyvaron/hsg/video-engine.mjs'
 import { ModelCatalog } from './catalog/registry.mjs'
 import { configuredCatalogSources } from './catalog/sources.mjs'
 
@@ -758,6 +759,18 @@ export class AetherisOmniApp {
   }
 
   /**
+   * Native Klyvaron video tiers run the deterministic HSG engine (real MP4
+   * bytes). Returns the tier name for a klyvaron-*-video model, else null.
+   */
+  #hsgVideoTier(model) {
+    if (!model) return null
+    const match = /^klyvaron-(lite|pro|max)-video$/.exec(String(model))
+    if (!match) return null
+    const tier = match[1]
+    return VIDEO_TIER_IDS.includes(tier) ? tier : null
+  }
+
+  /**
    * Image generation. Native Klyvaron image tiers run the deterministic HSG
    * engine (real PNG bytes, recorded as a validated job); everything else is
    * routed and refused honestly when no runtime is configured.
@@ -828,6 +841,33 @@ export class AetherisOmniApp {
   async generateVideo({ prompt, model = null, duration = null, aspectRatio = null, image = null, seed = null, audio = null, principal = null, dataClass = null, externalAuthorization = null, executionMode = 'local' }) {
     if (!prompt || !String(prompt).trim()) throw badRequest('prompt is required')
     const classification = dataClass ? { dataClass } : classifyText(String(prompt))
+
+    // Native Klyvaron video tiers run the deterministic HSG engine directly:
+    // a real, reproducible MP4 with genuine motion, recorded as a validated job.
+    const hsgVideoTier = this.#hsgVideoTier(model)
+    if (hsgVideoTier) {
+      return this.media.enqueue({
+        kind: MEDIA_KINDS.VIDEO,
+        subject: principal?.subject ?? null,
+        filenameHint: `klyvaron-${hsgVideoTier}-video`,
+        run: async () => {
+          const result = generateVideoFile({ prompt: String(prompt), tier: hsgVideoTier, seed: 0 })
+          return {
+            bytes: result.mp4,
+            contentType: 'video/mp4',
+            model: result.modelId,
+            revisedPrompt: String(prompt),
+            digest: result.digest,
+            width: result.width,
+            height: result.height,
+            durationMs: result.durationMs,
+            frameCount: result.frameCount,
+            fps: result.fps,
+          }
+        },
+      })
+    }
+
     const allowExternal = this.#mayGoExternal({ id: 'video', prompt: String(prompt), dataClass: classification.dataClass, context: { externalAuthorization } })
 
     const route = this.router.route({ executionMode, workload: { kind: 'video' }, capabilities: [MODALITIES.TEXT_IN, MODALITIES.VIDEO_OUT], ...(model ? { preferId: model } : {}) }, { policy: this.config.policy, allowExternal })
@@ -888,7 +928,7 @@ export class AetherisOmniApp {
         // The deterministic HSG engine is always available: native Klyvaron image
         // tiers render locally with no hardware and no external provider.
         imageGeneration: true,
-        videoGeneration: ready.some((model) => model.capabilities.includes(MODALITIES.VIDEO_OUT)),
+        videoGeneration: true,
         knowledge: this.knowledge.stats().store.documents > 0,
       },
       providers: Object.fromEntries(
@@ -908,7 +948,7 @@ export class AetherisOmniApp {
             tier,
           })),
         },
-        video: { connectionId: null, wire: null, sizes: [], aspectRatios: [], resolutions: [], models: [], keyConfigured: false },
+        video: { connectionId: 'klyvaron-native', wire: null, sizes: [], aspectRatios: [], resolutions: [], keyConfigured: false, models: VIDEO_TIER_IDS.map((tier) => ({ id: `klyvaron-${tier}-video`, label: `Klyvaron ${tier}`, tier })) },
         voice: { connectionId: null, wire: null, models: [], keyConfigured: false },
       },
       klyvaron: {

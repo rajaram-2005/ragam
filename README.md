@@ -221,7 +221,7 @@ applies — and, for Fabric, **Python ≥ 3.11 + NumPy**. No GPU. No model weigh
 downloaded.
 
 ```bash
-npm test          # 2437 tests: core 1457, web 148, fabric 832
+npm test          # 2609 tests: core 1465, web 312, fabric 832
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -303,9 +303,9 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 52,297 | 34,743 | **zero npm packages** | 1457 |
+| `services/core` | Node 22 ESM | 53,083 | 34,954 | **zero npm packages** | 1465 |
 | `services/fabric` | Python 3.11 | 17,382 | 10,805 | NumPy only | 832 |
-| `apps/web` | React 18 + Vite | 8,473 | 2,699 | pdfjs-dist, react, react-dom | 148 |
+| `apps/web` | React 18 + Vite | 12,502 | 10,673 | pdfjs-dist, react, react-dom | 312 |
 
 The core service has **no npm dependencies at all** — that is why the root
 `package.json` is a script runner rather than an npm workspace: hoisting the web

@@ -5,7 +5,7 @@
 // HSG Image and Video engines as MCP tools:
 //
 //   - klyvaron_generate_image  — generate a Klyvaron image (PNG) from a prompt
-//   - klyvaron_generate_video  — generate a Klyvaron video (APNG) from a prompt
+//   - klyvaron_generate_video  — generate a Klyvaron video (MP4) from a prompt
 //   - klyvaron_list_image_tiers — list the Image engine tiers
 //   - klyvaron_list_video_tiers — list the Video engine tiers
 //
@@ -68,10 +68,10 @@ const VIDEO_OUTPUT_SCHEMA = {
     height: { type: 'integer' },
     frameCount: { type: 'integer' },
     fps: { type: 'integer' },
-    apngBase64: { type: 'string' },
+    mp4Base64: { type: 'string' },
     digest: { type: 'string' },
   },
-  required: ['tier', 'modelId', 'width', 'height', 'frameCount', 'fps', 'apngBase64', 'digest'],
+  required: ['tier', 'modelId', 'width', 'height', 'frameCount', 'fps', 'mp4Base64', 'digest'],
   additionalProperties: false,
 }
 
@@ -130,7 +130,7 @@ export function hsgMcpTools() {
     },
     {
       name: 'klyvaron_generate_video',
-      description: 'Generate a Klyvaron video (single-file APNG) from a prompt through the native HSG Video engine.',
+      description: 'Generate a Klyvaron video (single-file MP4) from a prompt through the native HSG Video engine.',
       inputSchema: GENERATION_INPUT_SCHEMA,
       outputSchema: VIDEO_OUTPUT_SCHEMA,
       risk: RISK.WRITE,
@@ -143,7 +143,7 @@ export function hsgMcpTools() {
           height: video.height,
           frameCount: video.frameCount,
           fps: video.fps,
-          apngBase64: video.apng.toString('base64'),
+          mp4Base64: video.mp4.toString('base64'),
           digest: video.digest,
         }
       },

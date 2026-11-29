@@ -12,6 +12,7 @@ import {
   encodeVideoFrames,
 } from '../src/klyvaron/hsg/video-engine.mjs'
 import { encodeApng } from '../src/klyvaron/hsg/png.mjs'
+import { validateMedia, assertGenuineVideo } from '../src/media/validate.mjs'
 
 /** A small, fast video prompt that the compiler recognises. */
 const PROMPT = 'a house on a coast, wide shot'
@@ -130,14 +131,22 @@ test('frame count and fps are bounded', () => {
   assert.ok(many.fps <= 1000)
 })
 
-test('generateVideoFile produces a single-file APNG with the right frame count', () => {
+test('generateVideoFile produces a single-file genuine MP4 video with the right frame count', () => {
   const file = generateVideoFile({ prompt: PROMPT, tier: 'lite', seed: 4 })
   assert.equal(file.tier, 'lite')
   assert.equal(file.frameCount, 12)
-  assert.ok(Buffer.isBuffer(file.apng))
-  assert.ok(file.apng.length > 0)
-  // APNG signature is a PNG signature.
-  assert.deepEqual([...file.apng.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  assert.equal(file.format, 'mp4')
+  assert.equal(file.mimeType, 'video/mp4')
+  assert.ok(Buffer.isBuffer(file.mp4))
+  assert.ok(file.mp4.length > 0)
+  // The MP4 signature is an ISO BMFF ftyp box ('ftyp' at bytes 4..8).
+  assert.deepEqual([...file.mp4.subarray(4, 8)], [0x66, 0x74, 0x79, 0x70])
+  // It passes the genuine-video validator (real video, not a still image).
+  const validation = validateMedia({ bytes: file.mp4, expectedKind: 'video', claimedContentType: 'video/mp4' })
+  assert.equal(validation.valid, true)
+  assert.equal(validation.format, 'mp4')
+  assert.equal(validation.kind, 'video')
+  assertGenuineVideo(validation)
   // The digest matches the underlying video.
   const video = generateVideo({ prompt: PROMPT, tier: 'lite', seed: 4 })
   assert.equal(file.digest, video.digest)
@@ -147,8 +156,8 @@ test('generateVideoFile is deterministic', () => {
   const a = generateVideoFile({ prompt: PROMPT, tier: 'lite', seed: 6 })
   const b = generateVideoFile({ prompt: PROMPT, tier: 'lite', seed: 6 })
   assert.equal(a.digest, b.digest)
-  // The APNG bytes are byte-identical.
-  assert.ok(a.apng.equals(b.apng))
+  // The MP4 bytes are byte-identical.
+  assert.ok(a.mp4.equals(b.mp4))
 })
 
 test('encodeVideoFrames returns one PNG per frame', () => {

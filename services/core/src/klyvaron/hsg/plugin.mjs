@@ -58,10 +58,10 @@ const VIDEO_OUTPUT_SCHEMA = {
     height: { type: 'integer' },
     frameCount: { type: 'integer' },
     fps: { type: 'integer' },
-    apngBase64: { type: 'string' },
+    mp4Base64: { type: 'string' },
     digest: { type: 'string' },
   },
-  required: ['tier', 'modelId', 'width', 'height', 'frameCount', 'fps', 'apngBase64', 'digest'],
+  required: ['tier', 'modelId', 'width', 'height', 'frameCount', 'fps', 'mp4Base64', 'digest'],
   additionalProperties: false,
 }
 
@@ -115,7 +115,7 @@ export function defineHsgPlugin() {
         requiredScopes: [SCOPES.MEDIA_WRITE],
       }),
       capability('klyvaron.generate_video', {
-        description: 'Generate a Klyvaron video (single-file APNG) from a prompt through the native HSG Video engine.',
+        description: 'Generate a Klyvaron video (single-file MP4) from a prompt through the native HSG Video engine.',
         inputSchema: GENERATION_INPUT_SCHEMA,
         outputSchema: VIDEO_OUTPUT_SCHEMA,
         requiredScopes: [SCOPES.MEDIA_WRITE],
@@ -170,7 +170,7 @@ export function hsgPluginHandlers() {
         height: video.height,
         frameCount: video.frameCount,
         fps: video.fps,
-        apngBase64: video.apng.toString('base64'),
+        mp4Base64: video.mp4.toString('base64'),
         digest: video.digest,
       }
     },

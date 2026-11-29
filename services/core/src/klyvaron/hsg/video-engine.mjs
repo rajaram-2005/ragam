@@ -19,9 +19,10 @@
 // hash over the ordered frame digests, so any change to the motion or the
 // sampling breaks the digest — there is no hidden per-frame randomness.
 //
-// The output is a sequence of PNG frames (one per sampled time) and, in one
-// step, a single-file Animated PNG (APNG) — a deterministic, dependency-free
-// video file. No external video encoder, no weights, no provider.
+// The output is a sequence of JPEG frames (one per sampled time) and, in one
+// step, a single-file Motion-JPEG-in-MP4 — a genuine, deterministic,
+// dependency-free video file with real motion between frames. No external
+// video encoder, no weights, no provider.
 
 import { createHash } from 'node:crypto'
 
@@ -30,7 +31,9 @@ import { createSceneRng } from './core.mjs'
 import { validateScene } from './schema.mjs'
 import { renderScene } from './render.mjs'
 import { evaluateScene, sampleFrames, temporalDigest } from './temporal.mjs'
-import { encodePng, encodeApng } from './png.mjs'
+import { encodePng } from './png.mjs'
+import { encodeJpeg } from './jpeg.mjs'
+import { encodeMp4 } from './mp4.mjs'
 
 /**
  * The three Klyvaron Video engine tiers. Each is a bounded resource profile:
@@ -240,21 +243,21 @@ function videoDigest(frames) {
 }
 
 /**
- * Generate a Klyvaron video and encode it to a single-file Animated PNG (APNG)
- * buffer in one step. APNG is a PNG extension stored in one file, with no
+ * Generate a Klyvaron video and encode it to a single-file Motion-JPEG-in-MP4
+ * buffer in one step. Every sampled frame is encoded as a complete JPEG, then
+ * wrapped in a genuine ISO Base Media (MP4) container — a real video file
+ * with distinct frames and motion, verified by the media validator. No
  * external video encoder.
  *
  * @param {object} options same as generateVideo
- * @returns {{ tier, modelId, width, height, frameCount, fps, durationMs, apng: Buffer, digest }}
+ * @returns {{ tier, modelId, width, height, frameCount, fps, durationMs, mp4: Buffer, format: string, mimeType: string, digest }}
  */
 export function generateVideoFile(options = {}) {
   const video = generateVideo(options)
-  const apng = encodeApng(
-    video.frames.map((f) => f.pixels),
-    video.width,
-    video.height,
-    { fps: video.fps },
+  const jpegs = video.frames.map((frame) =>
+    encodeJpeg(frame.pixels, frame.width, frame.height, 85),
   )
+  const mp4 = encodeMp4(jpegs, video.fps, video.width, video.height)
   return {
     tier: video.tier,
     modelId: video.modelId,
@@ -263,7 +266,9 @@ export function generateVideoFile(options = {}) {
     frameCount: video.frameCount,
     fps: video.fps,
     durationMs: video.durationMs,
-    apng,
+    mp4,
+    format: 'mp4',
+    mimeType: 'video/mp4',
     digest: video.digest,
   }
 }
@@ -271,7 +276,7 @@ export function generateVideoFile(options = {}) {
 /**
  * Encode an already-generated video's frames to PNG buffers (one per frame).
  * Useful when the caller wants the frame sequence without the single-file
- * APNG output.
+ * MP4 output.
  *
  * @param {object} video a result from generateVideo
  * @returns {Array<Buffer>} one PNG buffer per frame
