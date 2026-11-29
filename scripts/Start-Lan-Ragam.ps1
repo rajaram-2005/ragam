@@ -46,7 +46,7 @@ if (-not [string]::Equals($password, $confirm, [StringComparison]::Ordinal)) { t
 # a short-lived environment variable, never written to a file or placed in argv.
 $env:RAGAM_BASIC_PASSWORD = $password
 try {
-  $hashOutput = & docker run --rm --env RAGAM_BASIC_PASSWORD caddy:2-alpine sh -ec 'caddy hash-password --plaintext "$RAGAM_BASIC_PASSWORD"'
+  $hashOutput = & docker run --rm --env RAGAM_BASIC_PASSWORD caddy:2.11.9-alpine@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b sh -ec 'caddy hash-password --plaintext "$RAGAM_BASIC_PASSWORD"'
   if ($LASTEXITCODE -ne 0) { throw 'Caddy could not create a password hash. Check that Docker is running and the Caddy image can be pulled.' }
 } finally {
   Remove-Item Env:RAGAM_BASIC_PASSWORD -ErrorAction SilentlyContinue
