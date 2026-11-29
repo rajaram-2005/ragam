@@ -99,16 +99,11 @@ function normaliseRecord(id, record = {}) {
 
 export class OnlineStore {
   constructor(dir) {
-    mkdirSync(dir, { recursive: true, mode: 0o700 })
-    // The persistent volume is provisioned by the image/host with service ownership.
-    // A non-root runtime cannot chmod the volume root after mounting it (Distroless UID 65532).
-    // Enforce private modes on files we create or own; do not chmod an externally mounted dir.
+    mkdirSync(dir, { recursive: true, mode: 0o700 }); chmodSync(dir, 0o700)
     this.file = join(dir, 'provider.json')
     const master = join(dir, 'master.key')
     if (!existsSync(master)) writeFileSync(master, randomBytes(32), { mode: 0o600, flag: 'wx' })
-    if (existsSync(master)) {
-      try { chmodSync(master, 0o600) } catch (error) { if (error?.code !== 'EPERM' && error?.code !== 'EACCES') throw error }
-    }
+    chmodSync(master, 0o600)
     this.key = readFileSync(master)
     if (this.key.length !== 32) throw Error('Invalid provider encryption key')
     const raw = existsSync(this.file) ? JSON.parse(readFileSync(this.file, 'utf8')) : null
@@ -118,9 +113,7 @@ export class OnlineStore {
     const hasLegacyLiteConnection = Object.hasOwn(raw?.connections ?? {}, 'litellm') || raw?.kind === 'litellm' || raw?.active === 'litellm'
     const hasLegacyKlyvaronState = Object.hasOwn(raw ?? {}, 'klyvaron')
     if (raw !== null && (raw.schema !== STORE_SCHEMA || hasLegacyLiteConnection || hasLegacyKlyvaronState)) this.#persist()
-    if (existsSync(this.file)) {
-      try { chmodSync(this.file, 0o600) } catch (error) { if (error?.code !== 'EPERM' && error?.code !== 'EACCES') throw error }
-    }
+    if (existsSync(this.file)) chmodSync(this.file, 0o600)
   }
 
   /**
