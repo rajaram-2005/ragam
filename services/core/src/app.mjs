@@ -885,13 +885,32 @@ export class AetherisOmniApp {
         textCompletion: ready.some((model) => model.capabilities.includes(MODALITIES.TEXT_OUT)
           && (model.tags ?? []).includes('base_completion')),
         embeddings: ready.some((model) => model.capabilities.includes(MODALITIES.EMBEDDING_OUT)),
-        imageGeneration: ready.some((model) => model.capabilities.includes(MODALITIES.IMAGE_OUT)),
+        // The deterministic HSG engine is always available: native Klyvaron image
+        // tiers render locally with no hardware and no external provider.
+        imageGeneration: true,
         videoGeneration: ready.some((model) => model.capabilities.includes(MODALITIES.VIDEO_OUT)),
         knowledge: this.knowledge.stats().store.documents > 0,
       },
       providers: Object.fromEntries(
         Object.entries(this.providers).map(([name, provider]) => [name, { configured: true, safe: provider.safeDescriptor ? provider.safeDescriptor() : { provider: name } }]),
       ),
+      media: {
+        image: {
+          connectionId: 'klyvaron-native',
+          wire: null,
+          sizes: [],
+          aspectRatios: [],
+          resolutions: [],
+          keyConfigured: false,
+          models: IMAGE_TIER_IDS.map((tier) => ({
+            id: `klyvaron-${tier}-image`,
+            label: `Klyvaron ${tier}`,
+            tier,
+          })),
+        },
+        video: { connectionId: null, wire: null, sizes: [], aspectRatios: [], resolutions: [], models: [], keyConfigured: false },
+        voice: { connectionId: null, wire: null, models: [], keyConfigured: false },
+      },
       klyvaron: {
         root: this.klyvaron.root,
         loaded: this.klyvaron.loaded,

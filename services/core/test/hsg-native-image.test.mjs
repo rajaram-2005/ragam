@@ -116,3 +116,19 @@ test('a Klyvaron image tier with an empty prompt is refused before generation', 
     rmSync(dataDir, { recursive: true, force: true })
   }
 })
+
+test('readiness exposes the klyvaron-native image connection with all HSG tiers', async () => {
+  const { app, dataDir } = await startApp()
+  try {
+    const ready = app.readiness()
+    assert.equal(ready.capabilities.imageGeneration, true, 'HSG image generation is always available')
+    const image = ready.media.image
+    assert.equal(image.connectionId, 'klyvaron-native')
+    assert.equal(image.models.length, 3, 'lite, pro and max tiers are exposed')
+    const ids = image.models.map((m) => m.id).sort()
+    assert.deepEqual(ids, ['klyvaron-lite-image', 'klyvaron-max-image', 'klyvaron-pro-image'])
+  } finally {
+    app.close()
+    rmSync(dataDir, { recursive: true, force: true })
+  }
+})

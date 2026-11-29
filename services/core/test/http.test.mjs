@@ -103,8 +103,9 @@ test('system routes report real state', async () => {
     assert.equal(ready.json.offlineEnforced, true)
     assert.equal(ready.json.capabilities.chat, true)
     assert.equal(ready.json.models.ready, 1)
-    // Capabilities that are not backed by anything must be reported as false.
-    assert.equal(ready.json.capabilities.imageGeneration, false)
+    // Video generation is not backed by anything here and must be false.
+    // Image generation is backed by the deterministic HSG engine, so it is true.
+    assert.equal(ready.json.capabilities.imageGeneration, true)
     assert.equal(ready.json.capabilities.videoGeneration, false)
 
     const hardware = await core.get('/api/hardware')
