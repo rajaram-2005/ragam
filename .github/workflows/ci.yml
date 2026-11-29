@@ -326,7 +326,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ragam-backup"
           docker run --rm -v ragam-data:/source:ro -v "$RUNNER_TEMP/ragam-backup:/backup" busybox:1.36 tar -czf /backup/ragam-data.tar.gz -C /source .
           docker run --rm -v ragam-data:/target busybox:1.36 sh -c 'find /target -mindepth 1 -maxdepth 1 -exec rm -rf {} +'
-          docker run --rm -v ragam-data:/target -v "$RUNNER_TEMP/ragam-backup:/backup:ro" busybox:1.36 sh -c 'tar -xzf /backup/ragam-data.tar.gz -C /target && chown -R 65532:65532 /target'
+          docker run --rm -v ragam-data:/target -v "$RUNNER_TEMP/ragam-backup:/backup:ro" busybox:1.36 sh -c 'tar -xzf /backup/ragam-data.tar.gz -C /target && chown -R 1000:1000 /target'
           docker compose -f compose.yaml start core
           RAGAM_SMOKE_URL=http://localhost RAGAM_SMOKE_MODE=verify node scripts/self-host-smoke.mjs
 
