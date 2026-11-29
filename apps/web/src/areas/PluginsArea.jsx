@@ -46,6 +46,12 @@ export default function PluginsArea({ account }) {
   const [keyLabel, setKeyLabel] = useState('')
   const [keyScopes, setKeyScopes] = useState(['chat'])
   const [showKeyForm, setShowKeyForm] = useState(false)
+  // Automation Studio (Phase 8): persisted owner-defined workflows.
+  const [workflows, setWorkflows] = useState([])
+  const [workflowResult, setWorkflowResult] = useState(null)
+  const [showWorkflowForm, setShowWorkflowForm] = useState(false)
+  const [workflowName, setWorkflowName] = useState('')
+  const [workflowCaps, setWorkflowCaps] = useState('knowledge.index')
 
   const load = useCallback(async () => {
     try { setPlugins((await api.plugins()).plugins); setError(null) } catch (e) { setError(e) }
@@ -77,6 +83,43 @@ export default function PluginsArea({ account }) {
   const revokeKey = (id) => act(`revoke-${id}`, async () => {
     await api.revokeApiKey(id)
     await loadApiKeys()
+  })
+
+  const loadWorkflows = useCallback(async () => {
+    try { setWorkflows((await api.automation()).workflows ?? []); setError(null) } catch (e) { setError(e) }
+  }, [])
+  useEffect(() => { loadWorkflows() }, [loadWorkflows])
+
+  const createWorkflow = () => act('new-workflow', async () => {
+    const caps = workflowCaps.split(',').map((c) => c.trim()).filter(Boolean)
+    const steps = caps.map((cap, i) => ({ id: `step-${i}`, capability: cap, ...(i ? { dependsOn: [`step-${i - 1}`] } : {}) }))
+    const created = await api.createAutomation({
+      name: workflowName.trim() || 'Untitled workflow',
+      description: 'Owner-defined automation workflow.',
+      kind: 'document',
+      profile: 'lite',
+      privacyMode: 'local-only',
+      remoteExecutionConsent: false,
+      requiredCapabilities: caps,
+      steps,
+    })
+    setWorkflowName('')
+    setShowWorkflowForm(false)
+    await loadWorkflows()
+    setWorkflowResult({ action: 'created', id: created.id })
+  })
+  const runWorkflow = (id) => act(`run-${id}`, async () => {
+    const result = await api.runAutomation(id)
+    setWorkflowResult({ action: 'run', id, result })
+  })
+  const planWorkflow = (id) => act(`plan-${id}`, async () => {
+    const result = await api.planAutomation(id)
+    setWorkflowResult({ action: 'plan', id, result })
+  })
+  const deleteWorkflow = (id) => act(`del-${id}`, async () => {
+    await api.deleteAutomation(id)
+    await loadWorkflows()
+    setWorkflowResult(null)
   })
 
   const act = async (key, work) => {
@@ -145,6 +188,36 @@ export default function PluginsArea({ account }) {
           {!key.revokedAt ? <Button variant="danger" busy={busy === `revoke-${key.id}`} onClick={() => revokeKey(key.id)}>Revoke</Button> : null}
         </div>)}
       </div> : <EmptyState title="No API keys yet">Create a key to give a program access to the versioned API.</EmptyState>}
+    </Panel>
+
+    <Panel title="Automation Studio" actions={<Button onClick={() => { setShowWorkflowForm((v) => !v); setError(null) }}>{showWorkflowForm ? 'Cancel' : 'New workflow'}</Button>}>
+      <p>Persisted, owner-defined automation workflows. Each workflow is validated fail-closed on save and runs through the deterministic engine with no provider call unless it explicitly consents to external execution.</p>
+      {workflowResult ? <Banner tone={workflowResult.result?.status === 'BLOCKED' ? 'warn' : 'ok'} title={`${workflowResult.action}: ${workflowResult.result?.status ?? 'queued'}`}>
+        <p className="small">{workflowResult.result?.note ?? 'The workflow was processed by the deterministic engine.'} Provider calls: {workflowResult.result?.providerCalls ?? 0}.</p>
+      </Banner> : null}
+      {showWorkflowForm ? <div className="stack" style={{ marginBottom: 12 }}>
+        <Field label="Workflow name"><input className="input" value={workflowName} maxLength={200} placeholder="e.g. Nightly knowledge index" onChange={(e) => setWorkflowName(e.target.value)} /></Field>
+        <Field label="Capabilities" hint="A comma-separated chain of local capabilities. Each becomes a step; later steps depend on the one before.">
+          <input className="input" value={workflowCaps} onChange={(e) => setWorkflowCaps(e.target.value)} placeholder="knowledge.index, benchmark.evidence" />
+        </Field>
+        <Button variant="primary" busy={busy === 'new-workflow'} onClick={createWorkflow}>Save workflow</Button>
+      </div> : null}
+      <Stats>
+        <Stat label="Workflows" value={workflows.length} note="saved by the owner" />
+      </Stats>
+      {workflows.length ? <div className="stack">
+        {workflows.map((wf) => <div className="row between" key={wf.id} style={{ borderBottom: '1px solid var(--line)', paddingBottom: 8, marginBottom: 8 }}>
+          <div>
+            <strong>{wf.name}</strong>
+            <span className="muted small"> · {wf.stepCount} steps · {wf.privacyMode} · {wf.requiredCapabilities.join(', ')}</span>
+          </div>
+          <div className="row">
+            <Button className="ghost small" onClick={() => planWorkflow(wf.id)}>Plan</Button>
+            <Button className="ghost small" onClick={() => runWorkflow(wf.id)}>Run</Button>
+            <Button variant="danger" className="small" onClick={() => deleteWorkflow(wf.id)}>Delete</Button>
+          </div>
+        </div>)}
+      </div> : <EmptyState title="No workflows yet">Create a workflow to automate a bounded, deterministic sequence of steps.</EmptyState>}
     </Panel>
 
     <Panel title="Plugin marketplace" actions={<Button busy={busy === 'marketplace'} onClick={() => act('marketplace', loadMarketplace)}>Refresh</Button>}>

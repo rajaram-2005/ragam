@@ -400,6 +400,34 @@ export async function contextRoutes(request, response, app, session) {
       throw error
     }
   }
+  // Automation Studio (Phase 8): owner-defined, persisted workflows that plan
+  // and run through the deterministic engine. Saving validates fail-closed.
+  if (method === 'GET' && segments[1] === 'automation' && segments.length === 2) {
+    requireOwner()
+    return sendJson(response, 200, { workflows: app.automation.list({ ownerId: accountId }) }, app)
+  }
+  if (method === 'POST' && segments[1] === 'automation' && segments.length === 2) {
+    requireOwner()
+    const created = app.automation.create(await readJson({ maxBytes: 64 * 1024 }), { ownerId: accountId })
+    return sendJson(response, 201, created, app)
+  }
+  if (method === 'GET' && segments[1] === 'automation' && segments[2] && segments.length === 3) {
+    requireOwner()
+    return sendJson(response, 200, { workflow: app.automation.get(segments[2]) }, app)
+  }
+  if (method === 'POST' && segments[1] === 'automation' && segments[2] && segments[3] === 'plan' && segments.length === 4) {
+    requireOwner()
+    return sendJson(response, 200, app.automation.plan(segments[2], { ownerId: accountId }), app)
+  }
+  if (method === 'POST' && segments[1] === 'automation' && segments[2] && segments[3] === 'run' && segments.length === 4) {
+    requireOwner()
+    const body = await readJson({ maxBytes: 64 * 1024 })
+    return sendJson(response, 200, app.automation.run(segments[2], { ownerId: accountId, context: body?.context ?? {} }), app)
+  }
+  if (method === 'DELETE' && segments[1] === 'automation' && segments[2] && segments.length === 3) {
+    requireOwner()
+    return sendJson(response, 200, app.automation.remove(segments[2], { ownerId: accountId }), app)
+  }
 
 
  return false

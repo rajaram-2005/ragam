@@ -139,6 +139,14 @@ export const api = {
   revokeApiKey: (id) => request('DELETE', `/api/api-keys/${encodeURIComponent(id)}`, {}),
   renderStoryboard: (body) => request('POST', '/api/video/storyboard', body),
 
+  // --- automation studio (Phase 8) -----------------------------------------
+  automation: () => request('GET', '/api/automation'),
+  createAutomation: (body) => request('POST', '/api/automation', body),
+  automationWorkflow: (id) => request('GET', `/api/automation/${encodeURIComponent(id)}`),
+  planAutomation: (id) => request('POST', `/api/automation/${encodeURIComponent(id)}/plan`, {}),
+  runAutomation: (id, context) => request('POST', `/api/automation/${encodeURIComponent(id)}/run`, { context: context ?? {} }),
+  deleteAutomation: (id) => request('DELETE', `/api/automation/${encodeURIComponent(id)}`, {}),
+
   // --- local orchestration (Phase 3–9) ------------------------------------
   orchestrationPlan: (body, options) => request('POST', '/api/orchestration/plan', body, options),
   orchestrationExecute: (body, options) => request('POST', '/api/orchestration/execute', body, options),
