@@ -218,6 +218,10 @@ export const api = {
   // --- plugins ------------------------------------------------------------
   plugins: (state) => request('GET', `/api/plugins${state ? `?state=${encodeURIComponent(state)}` : ''}`),
   pluginCapabilities: () => request('GET', '/api/plugins/capabilities'),
+  pluginMarketplace: (query = '', protocol = '') =>
+    request('GET', `/api/plugins/marketplace?${new URLSearchParams({ query, protocol }.filter(([, v]) => v))}`),
+  pluginMarketplaceOffer: (id) => request('GET', `/api/plugins/marketplace/${encodeURIComponent(id)}`),
+  installMarketplacePlugin: (id) => request('POST', `/api/plugins/marketplace/${encodeURIComponent(id)}/install`, {}),
   // The trust store: which publisher keys this host has decided to trust. The route returns
   // key ids and labels, never key material.
   trustedKeys: () => request('GET', '/api/plugins/trust'),

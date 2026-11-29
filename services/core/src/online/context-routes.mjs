@@ -275,6 +275,20 @@ export async function contextRoutes(request, response, app, session) {
     )
   }
   if (method === 'GET' && path === '/api/plugins/capabilities') return sendJson(response, 200, { capabilities: app.plugins.capabilities() }, app)
+  if (method === 'GET' && path === '/api/plugins/marketplace') {
+    return sendJson(response, 200, {
+      offers: app.pluginMarketplace.list({ query: url.searchParams.get('query') ?? '', protocol: url.searchParams.get('protocol') }),
+      summary: app.pluginMarketplace.summary(),
+    }, app)
+  }
+  if (method === 'GET' && path.startsWith('/api/plugins/marketplace/')) {
+    const offerId = decodeURIComponent(path.slice('/api/plugins/marketplace/'.length))
+    return sendJson(response, 200, { offer: app.pluginMarketplace.get(offerId) }, app)
+  }
+  if (method === 'POST' && segments[1] === 'plugins' && segments[2] === 'marketplace' && segments[4] === 'install') {
+    requireOwner()
+    return sendJson(response, 201, app.pluginMarketplace.install(segments[3]), app)
+  }
   if (method === 'POST' && path === '/api/plugins/validate') {
     try {
       return sendJson(response, 200, { valid: true, ...validateManifest(await readJson()) }, app)

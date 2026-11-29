@@ -13,6 +13,8 @@ import { contextRoutes } from './context-routes.mjs'
 import { AccountStore, ROLES, DEFAULT_MAX_ACCOUNTS } from './accounts.mjs'
 import { AuditLedger } from '../audit/ledger.mjs'
 import { UsageMeter } from './usage-meter.mjs'
+import { createMarketplace } from '../plugins/marketplace.mjs'
+import { DEFAULT_MARKETPLACE_OFFERS } from '../plugins/catalog.mjs'
 import { MemoryStore } from '../memory/store.mjs'
 import { SkillService } from '../skills/product.mjs'
 import { StyleStore, instructionFor } from './styles.mjs'
@@ -354,6 +356,7 @@ export class OnlineApp {
     // explicit per-invocation approval. No local filesystem, terminal, credential or device
     // scopes are made available to remote code.
     this.plugins = new PluginRegistry({ ledger: this.ledger, grantedScopes: ['service.external'], requireSignature: false })
+    this.pluginMarketplace = createMarketplace({ offers: DEFAULT_MARKETPLACE_OFFERS, registry: this.plugins, ledger: this.ledger })
     this.mcp = new McpRegistry({ ledger: this.ledger, allowedRisks: [RISK.READ_ONLY, RISK.EXTERNAL] })
     // One reviewed in-process server makes the MCP area a working surface without pretending a
     // remote connection exists. It reads the documentation shipped with this build; it cannot

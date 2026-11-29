@@ -37,11 +37,20 @@ export default function PluginsArea({ account }) {
   const [bearerToken, setBearerToken] = useState('')
   const [trustEndpoint, setTrustEndpoint] = useState(false)
   const [externalConsents, setExternalConsents] = useState({})
+  const [marketplace, setMarketplace] = useState({ offers: [], summary: { total: 0, hosted: 0, remote: 0, installed: 0, available: 0 } })
+  const [marketplaceQuery, setMarketplaceQuery] = useState('')
 
   const load = useCallback(async () => {
     try { setPlugins((await api.plugins()).plugins); setError(null) } catch (e) { setError(e) }
   }, [])
+  const loadMarketplace = useCallback(async () => {
+    try {
+      const data = await api.pluginMarketplace(marketplaceQuery)
+      setMarketplace(data)
+    } catch (e) { setError(e) }
+  }, [marketplaceQuery])
   useEffect(() => { load() }, [load])
+  useEffect(() => { loadMarketplace() }, [loadMarketplace])
 
   const act = async (key, work) => {
     setBusy(key); setError(null)
@@ -57,7 +66,46 @@ export default function PluginsArea({ account }) {
   const totalCapabilities = plugins.reduce((sum, p) => sum + (p.capabilities?.length ?? 0), 0)
   const readOnlyCount = plugins.reduce((sum, p) => sum + (p.capabilities?.filter((c) => c.readOnly).length ?? 0), 0)
 
+  const installOffer = (offer) => act(`mk-install-${offer.id}`, async () => {
+    await api.installMarketplacePlugin(offer.id)
+    await loadMarketplace()
+    await load()
+  })
+  const connectOffer = (offer) => act(`mk-connect-${offer.id}`, async () => {
+    await api.pluginMarketplaceOffer(offer.id)
+    setManifestText(JSON.stringify(offer, null, 2))
+  })
+
   return <div className="stack">
+    <Panel title="Plugin marketplace" actions={<Button busy={busy === 'marketplace'} onClick={() => act('marketplace', loadMarketplace)}>Refresh</Button>}>
+      <p>Browse declared plugins available for this installation. Hosted plugins are installed by registering their reviewed manifest; remote plugins are connected through the reviewed <code>ragam-plugin/1</code> protocol and never executed in Ragam. No plugin code is downloaded or run locally.</p>
+      <div style={{ marginBottom: 12 }}>
+        <SearchInput value={marketplaceQuery} onChange={(e) => setMarketplaceQuery(e.target.value)} placeholder="Search the marketplace…" />
+      </div>
+      <Stats>
+        <Stat label="Available" value={marketplace.summary?.available ?? 0} note="not yet installed" />
+        <Stat label="Installed" value={marketplace.summary?.installed ?? 0} note="from this catalog" />
+        <Stat label="Hosted" value={marketplace.summary?.hosted ?? 0} note="manifest-installed" />
+        <Stat label="Remote" value={marketplace.summary?.remote ?? 0} note="connect to connect" />
+      </Stats>
+      {error ? <ErrorNote error={error} /> : null}
+      {!marketplace.offers?.length && !error ? <EmptyState title="No marketplace offers"><span className="small">The committed catalog is empty.</span></EmptyState> : null}
+      {marketplace.offers?.map((offer) => <div className="stack" key={offer.id} style={{ marginBottom: 16 }}>
+        <div className="row">
+          <strong>{offer.name}</strong>
+          <Chip tone={offer.installed ? 'ok' : 'neutral'}>{offer.installed ? 'installed' : 'available'}</Chip>
+          {offer.updateAvailable ? <Chip tone="warn">update available</Chip> : null}
+          <Chip>{offer.protocol}</Chip>
+          <span className="muted small">{offer.id} · v{offer.version}</span>
+        </div>
+        <p className="small">{offer.description}</p>
+        <p className="muted small">Scopes: {offer.scopes?.length ? offer.scopes.join(', ') : 'none declared'} · Capabilities: {offer.capabilities?.length ?? 0}</p>
+        <div className="row">
+          {offer.installable ? <Button variant="primary" busy={busy === `mk-install-${offer.id}`} disabled={offer.installed} onClick={() => installOffer(offer)}>{offer.installed ? 'Installed' : 'Install'}</Button> : null}
+          {offer.connectable ? <Button disabled={offer.installed} onClick={() => connectOffer(offer)}>Connect remote</Button> : null}
+        </div>
+      </div>)}
+    </Panel>
     <Panel title="Reviewed plugins" actions={<Button busy={busy === 'reload'} onClick={() => act('reload', load)}>Refresh</Button>}>
       <p>Reviewed built-ins run in Ragam. User-managed HTTP plugins run only on the endpoint you configure; Ragam does not download or execute plugin code. These connections can receive approved arguments, and their results are untrusted.</p>
       {account?.role === 'owner' ? <details style={{ margin: '12px 0' }}>
