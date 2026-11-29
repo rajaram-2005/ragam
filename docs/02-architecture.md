@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 46,572 source lines, 31,343 test lines
+### `services/core` — 46,860 source lines, 31,584 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -129,6 +129,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `knowledge/pipeline.mjs` | 384 | Local SQLite ingest, dedupe, chunk, index, search, grounded context, purge |
 | `knowledge/store.mjs` | 385 | SQLite metadata, chunks, ACL rows, deletion records |
 | `mcp/schema.mjs` | 246 | JSON Schema subset: validation of schemas *and* of arguments/output |
+| `mcp/stdio-transport.mjs` | 288 | MCP STDIO transport: spawns an operator-configured MCP server process (argv array, no shell, isolated runtime), speaks JSON-RPC 2.0 over newline-delimited stdio with the initialize handshake, and fails closed on spawn error, timeout, oversized output, cancellation and close — audited, bounded, never a provider call |
 | `catalog/registry.mjs` | 126 | Versioned discovery-only model records, provenance, bounded snapshots, TTL and search |
 | `catalog/sources.mjs` | 100 | Operator-configured metadata adapters, safe credential loading, egress, body/deadline bounds |
 | `klyvaron/execution.mjs` | 125 | One-slot CPU worker admission, bounded token acknowledgements, cancellation/deadlines and residency |
