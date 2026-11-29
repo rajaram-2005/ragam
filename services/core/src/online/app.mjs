@@ -12,6 +12,7 @@ import { MANUFACTURING_MODE, addIndustryInstruction, industryInstructionFor, ind
 import { contextRoutes } from './context-routes.mjs'
 import { AccountStore, ROLES, DEFAULT_MAX_ACCOUNTS } from './accounts.mjs'
 import { AuditLedger } from '../audit/ledger.mjs'
+import { UsageMeter } from './usage-meter.mjs'
 import { MemoryStore } from '../memory/store.mjs'
 import { SkillService } from '../skills/product.mjs'
 import { StyleStore, instructionFor } from './styles.mjs'
@@ -317,6 +318,7 @@ export class OnlineApp {
     const authVerdict = validateAuthenticationManifests(PROVIDERS)
     if (!authVerdict.valid) throw new Error('Invalid provider authentication manifest.')
     this.ledger = auditLedger ?? new AuditLedger(join(this.dir, 'audit.sqlite'))
+    this.usage = new UsageMeter({ ledger: this.ledger })
     if (auditLedger && (typeof auditLedger.record !== 'function' || typeof auditLedger.flush !== 'function')) {
       throw new TypeError('auditLedger must implement record() and durable flush()')
     }
@@ -961,6 +963,7 @@ export class OnlineApp {
         const now = new Date().toISOString()
         const next = this.updateConnectionReport(kind, { verified: { ...record.verified, [body.model]: now }, connectionCheck: { ...previous, state: 'inference_verified', authentication: config.apiKey || ['google_adc', 'entra_azure_cli'].includes(config.authMode) ? 'accepted' : 'not_required', endpoint: 'reachable', inference: 'verified', lastAttemptAt: attempted, lastSuccessAt: now, errorCategory: null } })
         this.ledger.record({ category: 'provider', action: 'verify_inference', outcome: 'success', subject: session?.accountId, detail: { kind } })
+        if (session?.accountId) this.usage.record({ accountId: session.accountId, provider: kind, model: body.model, modality: 'text', kind: 'verification', units: result?.usage?.output_tokens ?? 0, costEstimateUsd: result?.usage?.costUsd ?? null })
         return next
       } catch (error) {
         if (revision === this.store.revision) this.updateConnectionReport(kind, { connectionCheck: { ...previous, state: 'connection_failed', inference: 'failed', authentication: errorCategory(error) === 'authentication' ? 'rejected' : previous.authentication, lastAttemptAt: attempted, lastFailureAt: new Date().toISOString(), errorCategory: errorCategory(error) } })
@@ -1118,6 +1121,7 @@ export class OnlineApp {
       await context.memory.appendTurn(body.sessionId, { role: 'assistant', content: text, dataClass: classification })
     }
     this.ledger.record({ category: 'model', action: 'online_chat', outcome: 'success', subject: session.accountId, detail: { model, provider: config.id, classification, redacted: redacted.findings.length, role: session.role, skill: skillUsed?.name ?? null, tier: null } })
+    this.usage.record({ accountId: session.accountId, provider: config.id, model, modality: 'text', kind: 'inference', units: text.length })
     if (skillUsed) {
       this.skills.recordUse(skillUsed.name)
       this.ledger.record({ category: 'skills', action: 'skill_use', outcome: 'success', subject: session.accountId, detail: { skill: skillUsed.name, version: skillUsed.version } })
@@ -1356,6 +1360,8 @@ export class OnlineApp {
         }
         if (req.method === 'GET' && path === '/api/config') return sendJson(res, 200, { policy: 'online_only', offlineEnforced: false, auth: this.localSingleUser ? { mode: 'local', account: { role: session.role } } : { mode: 'accounts', account: { email: session.email, role: session.role } } })
         if (req.method === 'GET' && path === '/api/ready') return sendJson(res, 200, this.readiness())
+        if (req.method === 'GET' && path === '/api/usage') return sendJson(res, 200, this.usage.summary({ accountId: session.accountId }))
+        if (req.method === 'GET' && path === '/api/usage/events') return sendJson(res, 200, { events: this.usage.list({ accountId: session.accountId, limit: 100 }) })
         if (req.method === 'GET' && path === '/api/providers') return sendJson(res, 200, this.store.public())
         // Read-only meta-information about providers, separate from the installation's connection.
         if (req.method === 'GET' && path === '/api/providers/catalog') return sendJson(res, 200, this.providerCatalogue())
