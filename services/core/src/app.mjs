@@ -36,6 +36,7 @@ import { KlyvaronStore } from './klyvaron/store.mjs'
 import { MobileFootprint } from './klyvaron/footprint.mjs'
 import { KlyvaronProvider } from './providers/klyvaron.mjs'
 import { LocalCpuExecutor } from './klyvaron/execution.mjs'
+import { generateImagePng, IMAGE_TIER_IDS } from './klyvaron/hsg/image-engine.mjs'
 import { ModelCatalog } from './catalog/registry.mjs'
 import { configuredCatalogSources } from './catalog/sources.mjs'
 
@@ -745,12 +746,50 @@ export class AetherisOmniApp {
   }
 
   /**
-   * Image generation. Refused honestly on this host: no runtime is configured, so
-   * no job is created and no placeholder is returned in its place.
+   * Map a native Klyvaron image model id to an HSG tier. Returns null for
+   * any model that is not a Klyvaron image tier — those are routed normally.
+   */
+  #hsgImageTier(model) {
+    if (!model) return null
+    const match = /^klyvaron-(lite|pro|max)-image$/.exec(String(model))
+    if (!match) return null
+    const tier = match[1]
+    return IMAGE_TIER_IDS.includes(tier) ? tier : null
+  }
+
+  /**
+   * Image generation. Native Klyvaron image tiers run the deterministic HSG
+   * engine (real PNG bytes, recorded as a validated job); everything else is
+   * routed and refused honestly when no runtime is configured.
    */
   async generateImage({ prompt, model = null, n = 1, size = null, principal = null, dataClass = null, externalAuthorization = null, executionMode = 'local' }) {
     if (!prompt || !String(prompt).trim()) throw badRequest('prompt is required')
     const classification = dataClass ? { dataClass } : classifyText(String(prompt))
+
+    // Native Klyvaron image tiers run the deterministic HSG engine directly: a
+    // real, reproducible PNG, recorded as a validated job. This is the actual
+    // product path — no external provider, no weights, no placeholder.
+    const hsgTier = this.#hsgImageTier(model)
+    if (hsgTier) {
+      return this.media.enqueue({
+        kind: MEDIA_KINDS.IMAGE,
+        subject: principal?.subject ?? null,
+        filenameHint: `klyvaron-${hsgTier}-image`,
+        run: async ({ signal }) => {
+          const result = generateImagePng({ prompt: String(prompt), tier: hsgTier, seed: 0 })
+          return {
+            bytes: result.png,
+            contentType: 'image/png',
+            model: result.modelId,
+            revisedPrompt: String(prompt),
+            digest: result.digest,
+            width: result.width,
+            height: result.height,
+          }
+        },
+      })
+    }
+
     const allowExternal = this.#mayGoExternal({ id: 'image', prompt: String(prompt), dataClass: classification.dataClass, context: { externalAuthorization } })
 
     const route = this.router.route({ executionMode, workload: { kind: 'image' }, capabilities: [MODALITIES.TEXT_IN, MODALITIES.IMAGE_OUT], ...(model ? { preferId: model } : {}) }, { policy: this.config.policy, allowExternal })
