@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 47,260 source lines, 31,906 test lines
+### `services/core` — 47,458 source lines, 32,089 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -130,6 +130,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `knowledge/store.mjs` | 385 | SQLite metadata, chunks, ACL rows, deletion records |
 | `mcp/schema.mjs` | 246 | JSON Schema subset: validation of schemas *and* of arguments/output |
 | `mcp/stdio-transport.mjs` | 288 | MCP STDIO transport: spawns an operator-configured MCP server process (argv array, no shell, isolated runtime), speaks JSON-RPC 2.0 over newline-delimited stdio with the initialize handshake, and fails closed on spawn error, timeout, oversized output, cancellation and close — audited, bounded, never a provider call |
+| `mcp/ragam-server.mjs` | 198 | The external Ragam MCP server: exposes Ragam's deterministic, model-independent text processor as MCP tools (`klyvaron.process`, `klyvaron.profiles`, `ragam.status`) over JSON-RPC 2.0 stdio. No provider call, no credential, no arbitrary code; a standalone process any MCP client can connect to |
 | `catalog/registry.mjs` | 126 | Versioned discovery-only model records, provenance, bounded snapshots, TTL and search |
 | `catalog/sources.mjs` | 100 | Operator-configured metadata adapters, safe credential loading, egress, body/deadline bounds |
 | `klyvaron/execution.mjs` | 125 | One-slot CPU worker admission, bounded token acknowledgements, cancellation/deadlines and residency |
