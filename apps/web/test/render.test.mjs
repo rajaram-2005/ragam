@@ -113,7 +113,10 @@ async function loadComponents() {
     resolve: { extensions: ['.jsx', '.js', '.mjs'] },
     onwarn() {}, // rolldown warns about the CJS interop shim; it is expected here
   })
-  const { output } = await bundle.generate({ format: 'esm' })
+  // Inline dynamic imports: the production Vite build splits lazy chunks (which
+  // is correct), but this test writes only the single entry output. Inlining
+  // keeps the render test self-contained without affecting the real bundle.
+  const { output } = await bundle.generate({ format: 'esm', inlineDynamicImports: true })
 
   // React is CommonJS. Marking it external makes rolldown emit a bare
   // `require("react")` into an ESM bundle, where `require` does not exist. Prepend

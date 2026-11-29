@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
 import DocumentsPanel from '../components/DocumentsPanel.jsx'
+const Viewport3D = lazy(() => import('../components/Viewport3D.jsx'))
+import { boxGeometry } from '../viewport.js'
 import { buildMentionContext } from '../mention-context.js'
 
 // The Image area is a real provider surface, not a placeholder.
@@ -32,6 +34,15 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   const [prompt, setPrompt] = useState('')
   const [promptHistory, setPromptHistory] = useState([])
   const [docs, setDocs] = useState([])
+  const [scene, setScene] = useState(() => [{
+    id: 'scene-cube',
+    name: 'Cube',
+    transform: { position: [0, 1, 0], rotation: [20, 30, 0], scale: [1, 1, 1] },
+    geometry: boxGeometry(1),
+    visible: true,
+    locked: false,
+  }])
+  const [gizmoMode, setGizmoMode] = useState('move')
   const [size, setSize] = useState('auto')
   const [model, setModel] = useState('')
   const [busy, setBusy] = useState(false)
@@ -267,6 +278,11 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     ) : (
       <EmptyState title="No image jobs yet">Generate an image to create the first job. A job that fails stays visible with its reason and never becomes a picture.</EmptyState>
     )}
+  </Panel>
+  <Panel title="3D Scene" subtitle="Interactive viewport">
+    <Suspense fallback={<div className="viewport3d-loading">Loading 3D viewport…</div>}>
+        <Viewport3D scene={scene} onSceneChange={setScene} mode={gizmoMode} onModeChange={setGizmoMode} />
+      </Suspense>
   </Panel>
   <DocumentsPanel docs={docs} onDocsChange={setDocs} />
 </>
