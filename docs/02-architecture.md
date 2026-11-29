@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 49,628 source lines, 33,220 test lines
+### `services/core` — 49,981 source lines, 33,330 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -192,7 +192,8 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/hsg/geometry.mjs` | 312 | HSG procedural geometry (Phase 2): deterministic construction of sphere/box/cylinder/plane/terrain primitives from a scene spec, with bounding boxes, digests, object transforms and a whole-world world representation |
 | `klyvaron/hsg/materials.mjs` | 149 | HSG materials (Phase 3): the material model (colour, roughness, metalness, emissive, shading model) and a deterministic Lambert/Phong shading function with fog |
 | `klyvaron/hsg/lighting.mjs` | 172 | HSG lighting (Phase 3): the lighting model (ambient + directional lights), light evaluation, a Möller–Trumbore ray-triangle intersection and sampled shadow testing |
-| `klyvaron/hsg/render.mjs` | 229 | HSG renderer (Phase 3): a deterministic software rasterizer — perspective camera, triangle rasterization with a z-buffer, shading and shadows — producing a real RGBA pixel buffer |
+| `klyvaron/hsg/render.mjs` | 334 | HSG renderer (Phase 3): a deterministic software rasterizer — perspective camera, triangle rasterization with a z-buffer, Lambert/Phong shading and shadow maps — producing a real RGBA pixel buffer |
+| `klyvaron/hsg/image-engine.mjs` | 248 | Klyvaron Image Lite/Pro/Max (Phase 4): the three algorithmic image-engine tiers as bounded resource profiles (resolution, geometry detail, shadows) over the shared renderer; `generateImage` compiles a prompt to a scene, applies the tier budget and a seeded layout jitter, renders, and returns real RGBA pixels with a reproducibility digest; a pure-Node PNG encoder (`encodePng`, `generateImagePng`) uses no image library |
 | `klyvaron/composition.mjs` | 259 | The training-free path this family refused: the eight composition steps, the licence allowlist, and the rules that keep a composed tier from claiming a trained one or from wearing a tier label |
 | `hardware/accelerators.mjs` | 194 | The accelerator registry (CUDA, ROCm, Metal, Vulkan, OpenVINO GPU/NPU, CPU) and the weight plus KV-cache arithmetic that decides whether a model fits |
 | `skills/registry.mjs` | 425 | Skill states and the append-only version history; promotion requires recorded checks that all passed |
@@ -625,8 +626,8 @@ are algorithmic engine identities, not trained checkpoints.
 | 0 | Repository audit + implementation plan | **Complete** (`d897360`) — audit in `docs/klyvaron/00-phase0-audit.md`; the `architecture.mjs` diffusion-conflict decision is recorded and the legacy diffusion framing retired |
 | 1 | Scene schema + shared HSG core | **Complete** (`hsg/schema.mjs`, `hsg/core.mjs`) — versioned serializable scene representation, deterministic seedable engine core, six model identities |
 | 2 | Semantic compiler + procedural geometry | **Complete** (`hsg/semantic-compiler.mjs`, `hsg/geometry.mjs`) — deterministic prompt→scene-spec extractor (honest about absence) and deterministic sphere/box/cylinder/plane/terrain construction |
-| 3 | Materials, lighting, rendering | **Complete** (`hsg/materials.mjs`, `hsg/lighting.mjs`, `hsg/render.mjs`) — material model with Lambert/Phong shading, ambient+directional lighting with sampled shadows, and a deterministic software rasterizer producing a real RGBA pixel buffer |
-| 4 | Klyvaron Image Lite/Pro/Max | Pending |
+| 3 | Materials, lighting, rendering | **Complete** (`hsg/materials.mjs`, `hsg/lighting.mjs`, `hsg/render.mjs`) — material model with Lambert/Phong shading, ambient+directional lighting with shadow maps, and a deterministic software rasterizer producing a real RGBA pixel buffer |
+| 4 | Klyvaron Image Lite/Pro/Max | **Complete** (`hsg/image-engine.mjs`) — three algorithmic image-engine tiers as bounded resource profiles (resolution 256/512/1024, geometry detail, shadows) over the shared renderer; `generateImage` compiles a prompt to a scene, applies the tier budget and seeded layout jitter, renders real RGBA pixels with a reproducibility digest, and a pure-Node PNG encoder produces PNG bytes with no image library |
 | 5 | Temporal world + motion engine | Pending |
 | 6 | Klyvaron Video Lite/Pro/Max | Pending |
 | 7 | Image Studio + Video Studio apps | Pending |
