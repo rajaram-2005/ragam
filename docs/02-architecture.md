@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 50,718 source lines, 33,799 test lines
+### `services/core` — 51,020 source lines, 34,003 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -197,6 +197,9 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/hsg/temporal.mjs` | 349 | HSG temporal world + motion engine (Phase 5): deterministic motion primitives (static, rotate, oscillate, linear, keyframe) that change an object's or camera's transform over time; `evaluateScene` resolves a whole scene to any instant as a frame-ready snapshot, `buildTemporalWorld` builds the time-indexed world representation, and `sampleFrames` produces a deterministic frame sequence — the foundation for temporal-consistent video |
 | `klyvaron/hsg/png.mjs` | 166 | HSG shared PNG encoding (Phase 4/6): dependency-free PNG utilities (CRC32, chunks, raw scanlines) shared by the Image and Video engines — `encodePng` for a still image and `encodeApng` for a single-file Animated PNG (APNG) video, both pure Node zlib with no image library |
 | `klyvaron/hsg/video-engine.mjs` | 284 | Klyvaron Video Lite/Pro/Max (Phase 6): the three algorithmic video-engine tiers as bounded resource profiles (resolution, frame count, fps, geometry detail, shadows) over the renderer and temporal engine; `generateVideo` compiles a prompt to a scene, applies the tier budget and a deterministic seeded motion, samples frames from one temporal world, renders each to real RGBA pixels, and returns a frame sequence with a video digest; `generateVideoFile` encodes it to a single-file APNG — temporal consistency is guaranteed because every frame is one sample of the same motion |
+| `klyvaron/hsg/studio.mjs` | 189 | HSG studio app base (Phase 7): the shared foundation for the Image and Video Studio apps — fail-closed request validation, a bounded job store, and auditing, wrapping a native Klyvaron engine with no external provider or weights |
+| `klyvaron/hsg/image-studio.mjs` | 42 | Klyvaron Image Studio app (Phase 7): an application service that turns generation requests into Klyvaron images (PNG bytes) through the native Image engine, with job metadata and a reproducibility digest |
+| `klyvaron/hsg/video-studio.mjs` | 71 | Klyvaron Video Studio app (Phase 7): an application service that turns generation requests into Klyvaron videos (single-file APNG bytes) through the native Video engine, with frame/fps validation, job metadata and a reproducibility digest |
 | `klyvaron/composition.mjs` | 259 | The training-free path this family refused: the eight composition steps, the licence allowlist, and the rules that keep a composed tier from claiming a trained one or from wearing a tier label |
 | `hardware/accelerators.mjs` | 194 | The accelerator registry (CUDA, ROCm, Metal, Vulkan, OpenVINO GPU/NPU, CPU) and the weight plus KV-cache arithmetic that decides whether a model fits |
 | `skills/registry.mjs` | 425 | Skill states and the append-only version history; promotion requires recorded checks that all passed |
@@ -633,7 +636,7 @@ are algorithmic engine identities, not trained checkpoints.
 | 4 | Klyvaron Image Lite/Pro/Max | **Complete** (`hsg/image-engine.mjs`) — three algorithmic image-engine tiers as bounded resource profiles (resolution 256/512/1024, geometry detail, shadows) over the shared renderer; `generateImage` compiles a prompt to a scene, applies the tier budget and seeded layout jitter, renders real RGBA pixels with a reproducibility digest, and a pure-Node PNG encoder produces PNG bytes with no image library |
 | 5 | Temporal world + motion engine | **Complete** (`hsg/temporal.mjs`) — deterministic motion primitives (static, rotate, oscillate, linear, keyframe) that drive object and camera transforms over time; `evaluateScene` resolves a scene to any instant as a frame-ready snapshot, `buildTemporalWorld` builds the time-indexed world representation, and `sampleFrames` produces a deterministic frame sequence for temporal-consistent video |
 | 6 | Klyvaron Video Lite/Pro/Max | **Complete** (`hsg/video-engine.mjs`, `hsg/png.mjs`) — three algorithmic video-engine tiers as bounded resource profiles (resolution 256/512/1024, frame count, fps, geometry detail, shadows) over the renderer and temporal engine; `generateVideo` applies a deterministic seeded motion and samples one temporal world into a frame sequence with a video digest, and `generateVideoFile` encodes it to a single-file APNG — temporal consistency holds because every frame is a sample of the same motion, never an independently generated image |
-| 7 | Image Studio + Video Studio apps | Pending |
+| 7 | Image Studio + Video Studio apps | **Complete** (`hsg/studio.mjs`, `hsg/image-studio.mjs`, `hsg/video-studio.mjs`) — application services that wrap the native Image and Video engines with fail-closed request validation, a bounded job store, and auditing; the Image Studio returns PNG images and the Video Studio returns single-file APNG videos, both with job metadata and reproducibility digests, native-only with no external provider |
 | 8 | Job orchestration / resource mgmt / persistence | Pending |
 | 9 | Plugin + MCP integration | Pending |
 | 10 | Performance, security, release qualification | Pending |
