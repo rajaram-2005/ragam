@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 51,020 source lines, 34,003 test lines
+### `services/core` — 51,418 source lines, 34,305 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -200,6 +200,8 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/hsg/studio.mjs` | 189 | HSG studio app base (Phase 7): the shared foundation for the Image and Video Studio apps — fail-closed request validation, a bounded job store, and auditing, wrapping a native Klyvaron engine with no external provider or weights |
 | `klyvaron/hsg/image-studio.mjs` | 42 | Klyvaron Image Studio app (Phase 7): an application service that turns generation requests into Klyvaron images (PNG bytes) through the native Image engine, with job metadata and a reproducibility digest |
 | `klyvaron/hsg/video-studio.mjs` | 71 | Klyvaron Video Studio app (Phase 7): an application service that turns generation requests into Klyvaron videos (single-file APNG bytes) through the native Video engine, with frame/fps validation, job metadata and a reproducibility digest |
+| `klyvaron/hsg/job-store.mjs` | 131 | HSG job store (Phase 8): JSON-file-backed persistence for generation jobs — atomic writes (temp file + rename), fail-closed loading of a malformed store, and an in-memory mode; the job history survives a restart |
+| `klyvaron/hsg/orchestrator.mjs` | 267 | HSG job orchestrator (Phase 8): a managed job pipeline over the studios — a bounded queue with admission control, bounded concurrency, a queued→running→completed/failed lifecycle, a per-job time budget, and persistence of every transition through the JobStore |
 | `klyvaron/composition.mjs` | 259 | The training-free path this family refused: the eight composition steps, the licence allowlist, and the rules that keep a composed tier from claiming a trained one or from wearing a tier label |
 | `hardware/accelerators.mjs` | 194 | The accelerator registry (CUDA, ROCm, Metal, Vulkan, OpenVINO GPU/NPU, CPU) and the weight plus KV-cache arithmetic that decides whether a model fits |
 | `skills/registry.mjs` | 425 | Skill states and the append-only version history; promotion requires recorded checks that all passed |
@@ -637,7 +639,7 @@ are algorithmic engine identities, not trained checkpoints.
 | 5 | Temporal world + motion engine | **Complete** (`hsg/temporal.mjs`) — deterministic motion primitives (static, rotate, oscillate, linear, keyframe) that drive object and camera transforms over time; `evaluateScene` resolves a scene to any instant as a frame-ready snapshot, `buildTemporalWorld` builds the time-indexed world representation, and `sampleFrames` produces a deterministic frame sequence for temporal-consistent video |
 | 6 | Klyvaron Video Lite/Pro/Max | **Complete** (`hsg/video-engine.mjs`, `hsg/png.mjs`) — three algorithmic video-engine tiers as bounded resource profiles (resolution 256/512/1024, frame count, fps, geometry detail, shadows) over the renderer and temporal engine; `generateVideo` applies a deterministic seeded motion and samples one temporal world into a frame sequence with a video digest, and `generateVideoFile` encodes it to a single-file APNG — temporal consistency holds because every frame is a sample of the same motion, never an independently generated image |
 | 7 | Image Studio + Video Studio apps | **Complete** (`hsg/studio.mjs`, `hsg/image-studio.mjs`, `hsg/video-studio.mjs`) — application services that wrap the native Image and Video engines with fail-closed request validation, a bounded job store, and auditing; the Image Studio returns PNG images and the Video Studio returns single-file APNG videos, both with job metadata and reproducibility digests, native-only with no external provider |
-| 8 | Job orchestration / resource mgmt / persistence | Pending |
+| 8 | Job orchestration / resource mgmt / persistence | **Complete** (`hsg/job-store.mjs`, `hsg/orchestrator.mjs`) — a managed job pipeline over the studios: a bounded queue with admission control, bounded concurrency, a queued→running→completed/failed lifecycle, a per-job time budget, and atomic JSON-file persistence of every job transition so the history survives a restart |
 | 9 | Plugin + MCP integration | Pending |
 | 10 | Performance, security, release qualification | Pending |
 
