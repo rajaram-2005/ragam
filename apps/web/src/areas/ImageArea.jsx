@@ -6,6 +6,7 @@ import DocumentsPanel from '../components/DocumentsPanel.jsx'
 const Viewport3D = lazy(() => import('../components/Viewport3D.jsx'))
 import { boxGeometry } from '../viewport.js'
 import { buildMentionContext } from '../mention-context.js'
+import { parsePrompt } from '../mentions.js'
 
 // The Image area is a real provider surface, not a placeholder.
 //
@@ -135,7 +136,23 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     setPrompt(text)
     setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
     try {
-      const job = await api.generateImage({ prompt: text, size: SIZES.length ? size : undefined, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) })
+      // Document-aware generation (section 8): attach referenced, referenceable
+      // documents as structured context. The backend ignores unknown fields,
+      // and the reference report records exactly what was attached.
+      const segments = parsePrompt(text)
+      const { referencedDocumentIds, buildGenerationRequest } = await import('../document-generation.js')
+      const refIds = referencedDocumentIds(segments, docs)
+      const body = buildGenerationRequest({
+        prompt: text,
+        docs,
+        referencedIds: refIds,
+        base: { size: SIZES.length ? size : undefined, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
+      })
+      const report = body._referenceReport
+      const job = await api.generateImage(body)
+      if (report.count > 0) {
+        setNotice('Generation queued with ' + report.count + ' document reference(s) attached (' + report.attachedChars + ' characters of extracted context).' + (report.truncated.length ? ' Some references were truncated: ' + report.truncated.join(', ') + '.' : ''))
+      }
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
       setNotice('Generation queued. The image appears here when the provider returns bytes this build can validate.')

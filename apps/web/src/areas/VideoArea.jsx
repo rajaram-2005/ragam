@@ -3,6 +3,8 @@ import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Progress, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
 import { buildMentionContext } from '../mention-context.js'
+import { parsePrompt } from '../mentions.js'
+import DocumentsPanel from '../components/DocumentsPanel.jsx'
 
 // The Video area is a job surface, not a placeholder.
 //
@@ -43,6 +45,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   // when it is submitted; the preview here is a local convenience only.
   const [shots, setShots] = useState([{ prompt: '', durationMs: 3000 }])
   const [storyboardError, setStoryboardError] = useState(null)
+  const [docs, setDocs] = useState([])
 
   // Same rule as the Image area: the server names the connection a request will use and the
   // controls that wire documents. An empty list means the adapter has no such input, so the
@@ -74,13 +77,19 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const resolutionOptions = connection?.resolutions ?? []
 
   // The @ mention context for this workspace: video models + timeline tools.
+  // Referenceable documents become @ mention resources.
+  const fileMentions = useMemo(
+    () => docs.filter((doc) => doc.text != null && doc.text.trim()).map((doc) => ({ id: doc.id, label: doc.filename, description: doc.label })),
+    [docs],
+  )
   const mentionContext = useMemo(
     () => buildMentionContext('video', {
       pluginsEnabled: Boolean(readiness?.capabilities?.plugins),
       mcpEnabled: Boolean(readiness?.capabilities?.mcp),
       services: [],
+      files: fileMentions,
     }),
-    [readiness],
+    [readiness, fileMentions],
   )
 
   useEffect(() => {
@@ -126,7 +135,21 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     setPrompt(text)
     setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
     try {
-      const job = await api.generateVideo({ prompt: text, aspectRatio, resolution, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) })
+      // Document-aware generation (section 8): attach referenced documents.
+      const segments = parsePrompt(text)
+      const { referencedDocumentIds, buildGenerationRequest } = await import('../document-generation.js')
+      const refIds = referencedDocumentIds(segments, docs)
+      const body = buildGenerationRequest({
+        prompt: text,
+        docs,
+        referencedIds: refIds,
+        base: { aspectRatio, resolution, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
+      })
+      const report = body._referenceReport
+      const job = await api.generateVideo(body)
+      if (report.count > 0) {
+        setNotice('Generation queued with ' + report.count + ' document reference(s) attached (' + report.attachedChars + ' characters of extracted context).' + (report.truncated.length ? ' Some references were truncated: ' + report.truncated.join(', ') + '.' : ''))
+      }
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
       setNotice('Generation queued. A provider renders this for minutes; the clip appears here only when its bytes pass validation.')
@@ -347,5 +370,6 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       <EmptyState title="No video jobs yet">Generate a clip to create the first job. A job that fails stays visible with its reason and never becomes a video element.</EmptyState>
     )}
   </Panel>
+  <DocumentsPanel docs={docs} onDocsChange={setDocs} />
   </div>
 }
