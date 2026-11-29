@@ -1,17 +1,18 @@
 {
   "schema": "aetheris-provider-connection-evidence/1",
-  "recordedAt": "2026-11-28T12:41:14.495Z",
-  "branch": "arena/fdbc3a7c-ragam",
-  "baseCommit": "fc6bb764a3e4e064f7172d0604adbba1d0fc1a6c",
-  "workingTreeUncommitted": true,
+  "recordedAt": "2026-11-28T19:56:59.000Z",
+  "branch": "arena/bf13f5b0-ragam",
+  "baseCommit": "2f9a1d8da03bb404562ba844d39b1a68e2661101",
+  "workingTreeUncommitted": false,
+  "verificationTree": "clean committed HEAD (arena/bf13f5b0-ragam @ 2f9a1d8)",
   "completeMasterDirective": false,
   "core": {
-    "cases": 1116,
-    "passed": 1112,
+    "cases": 1219,
+    "passed": 1215,
     "failed": 0,
     "skipped": 4,
     "exitCode": 0,
-    "skipReason": "pre-existing ignored legacy model artifacts absent"
+    "skipReason": "pre-existing ignored legacy Pro/Max model-artifact acceptance cases absent"
   },
   "web": {
     "cases": 148,
@@ -23,10 +24,10 @@
     "passed": 832,
     "failed": 0,
     "exitCode": 0,
-    "durationSeconds": 287.45
+    "durationSeconds": 280.64
   },
   "newProviderSuite": {
-    "passed": 30,
+    "passed": 38,
     "includedInCore": true,
     "realVendorRequests": 0
   },
@@ -41,16 +42,33 @@
   "staticSecurityWorkflow": {
     "passed": 10,
     "failed": 0,
-    "scope": "tracked files only"
+    "scope": "tracked files only (791 tracked files; 321 JS/MJS modules syntax-checked)"
   },
   "sourceSyntax": {
-    "files": 192,
+    "files": 321,
     "failed": 0,
-    "scope": "Core MJS and Web JS, including new files; JSX compiled by production build"
+    "scope": "Core MJS and Web JS; JSX compiled by the production build"
+  },
+  "liveApiSmoke": {
+    "status": "passed",
+    "scope": "loopback Core (127.0.0.1) with a fake OpenAI-compatible peer; no real vendor was contacted",
+    "steps": [
+      "GET /api/providers/catalog -> valid, 46 entries, counts ready=23 gateway_only=22 pending=1",
+      "GET /api/providers -> empty vault, no credentials",
+      "PUT /api/providers/diffusers -> 400 adapter_pending (pending adapter refused)",
+      "PUT /api/providers/openai -> 200, configured=true, credential sealed",
+      "POST /api/providers/openai/test -> 200, models discovered, endpoint reachable",
+      "GET /api/providers/openai/health -> models_discovered / reachable / provider_endpoint",
+      "POST /api/providers/openai/verify-inference -> 200 inference_verified with current revision",
+      "POST verify-inference with stale revision -> 403 consent_required (revision guard)",
+      "POST verify-inference without billable consent -> 403 consent_required",
+      "GET /api/providers -> vault contains no decrypted credential",
+      "DELETE /api/providers/openai -> 200, connection and credential removed locally"
+    ]
   },
   "dockerCompose": {
     "status": "blocked",
-    "reason": "Docker/Podman absent"
+    "reason": "Docker/Podman absent in this environment; compose.yaml, Dockerfile.core/web and Caddy configs are preserved and statically checked"
   },
   "externalScanners": {
     "status": "not_qualified",
@@ -58,9 +76,10 @@
     "gitleaks": "absent; downloads explicitly disabled",
     "trivy": "absent; downloads explicitly disabled",
     "zap": "blocked by absent Docker/Podman",
-    "sourceIntegrity": "not qualified: dirty uncommitted worktree"
+    "sourceIntegrity": "verification ran on a clean committed tree; not independently re-verified by a scanner"
   },
   "liveAuthenticationProviders": 0,
   "liveInferenceProviders": 0,
-  "knownDependencyWarning": "Existing Fabric lock pins yanked PyAV 18.1.0; installation warns of audio-decoding memory corruption and recommends 18.1.1. Lock unchanged in this increment."
+  "knownDependencyWarning": "The committed Fabric lock pins yanked PyAV 18.1.0 (audio-decoding memory-corruption advisory; 18.1.1 recommended). This verification run installed the locked set with PyAV 18.1.1 substituted; the 832-test Fabric suite passed. The lock itself was left unchanged as it is outside provider-work scope.",
+  "note": "Deterministic fixture and loopback evidence only. No real vendor API, credential or billable request was made. The Provider Connection Center is implemented and integration-tested; live vendor qualification, Docker runtime execution and external scanner qualification remain unestablished."
 }
