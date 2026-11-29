@@ -4308,6 +4308,18 @@ function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange, showGr
 		const factor = event.deltaY < 0 ? .9 : 1.1;
 		updateCamera({ distance: Math.max(2, Math.min(60, cameraRef.current.distance * factor)) });
 	}, [updateCamera]);
+	const exportRender = useCallback(() => {
+		const canvas = canvasRef.current;
+		if (!canvas) return;
+		render();
+		const dataUrl = canvas.toDataURL("image/png");
+		const link = document.createElement("a");
+		link.href = dataUrl;
+		link.download = `klyvaron-scene-${Date.now()}.png`;
+		document.body.appendChild(link);
+		link.click();
+		document.body.removeChild(link);
+	}, [render]);
 	useEffect(() => {
 		const canvas = canvasRef.current;
 		if (!canvas || typeof ResizeObserver === "undefined") return void 0;
@@ -4399,6 +4411,13 @@ function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange, showGr
 							"aria-pressed": showAxesState,
 							onClick: () => setShowAxesState((v) => !v),
 							children: "Axes"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime$1.jsx)("button", {
+							type: "button",
+							className: "btn view-tool",
+							title: "Export the current render as a PNG",
+							onClick: exportRender,
+							children: "Export"
 						})
 					]
 				})]

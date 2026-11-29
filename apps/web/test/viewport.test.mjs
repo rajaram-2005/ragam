@@ -173,3 +173,44 @@ test('boxGeometry has 36 vertices (flat buffer) and 36 indices (12 triangles)', 
   assert.equal(box.vertices.length, 36 * 3)
   assert.equal(box.indices.length, 36)
 })
+
+test('renderScenePixels produces a non-empty RGBA buffer for a scene', async () => {
+  const { renderScenePixels } = await import('../src/viewport.js')
+  const cam = cameraFromSpherical({ yaw: 0.6, pitch: 0.45, distance: 10, target: [0, 1, 0] })
+  const pixels = renderScenePixels(
+    [{ id: 'a', transform: { position: [0, 1, 0], rotation: [0, 0, 0], scale: [1, 1, 1] }, geometry: boxGeometry(1), visible: true }],
+    cam, 200, 160, { showGrid: true, showAxes: true },
+  )
+  assert.equal(pixels.length, 200 * 160 * 4)
+  // The buffer is not uniform — the background tone is present but the
+  // rendered object and grid add non-background pixels.
+  const background = [18, 20, 28]
+  let differs = 0
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i] !== background[0] || pixels[i + 1] !== background[1] || pixels[i + 2] !== background[2]) differs++
+  }
+  assert.ok(differs > 0, 'the render must contain non-background pixels')
+})
+
+test('renderScenePixels hides invisible objects', async () => {
+  const { renderScenePixels } = await import('../src/viewport.js')
+  const cam = cameraFromSpherical({ yaw: 0, pitch: 0, distance: 10, target: [0, 0, 0] })
+  const visible = renderScenePixels(
+    [{ id: 'a', transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] }, geometry: boxGeometry(1), visible: true }],
+    cam, 200, 160, {},
+  )
+  const hidden = renderScenePixels(
+    [{ id: 'a', transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] }, geometry: boxGeometry(1), visible: false }],
+    cam, 200, 160, {},
+  )
+  assert.notDeepEqual(Array.from(visible), Array.from(hidden), 'hiding an object changes the render')
+})
+
+test('renderScenePixels marks the selected object with a highlight ring', async () => {
+  const { renderScenePixels } = await import('../src/viewport.js')
+  const cam = cameraFromSpherical({ yaw: 0, pitch: 0, distance: 10, target: [0, 0, 0] })
+  const scene = [{ id: 'a', transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] }, geometry: boxGeometry(1), visible: true }]
+  const plain = renderScenePixels(scene, cam, 200, 160, {})
+  const selected = renderScenePixels(scene, cam, 200, 160, { selectedId: 'a' })
+  assert.notDeepEqual(Array.from(plain), Array.from(selected), 'selection adds a highlight')
+})

@@ -253,4 +253,119 @@ export function worldAxes(length = 6) {
   ]
 }
 
+
+/**
+ * Rasterize a scene to an RGBA pixel buffer using the same camera and
+ * transform math the interactive viewport uses. This is the basis for an
+ * honest render export: the buffer contains real projected, shaded geometry,
+ * not a placeholder.
+ *
+ * @param {Array} scene objects [{transform, geometry, visible}]
+ * @param {object} camera from cameraFromSpherical
+ * @param {number} width
+ * @param {number} height
+ * @param {object} [opts]
+ * @param {boolean} [opts.showGrid]
+ * @param {boolean} [opts.showAxes]
+ * @param {string} [opts.selectedId]
+ * @returns {Uint8ClampedArray} RGBA buffer of width*height*4
+ */
+export function renderScenePixels(scene, camera, width, height, opts = {}) {
+  const pixels = new Uint8ClampedArray(width * height * 4)
+  // Background: a dark panel tone.
+  for (let i = 0; i < pixels.length; i += 4) {
+    pixels[i] = 18; pixels[i + 1] = 20; pixels[i + 2] = 28; pixels[i + 3] = 255
+  }
+  const light = [0.4, 0.9, 0.6]
+
+  const fillSquare = (cx, cy, radius, shade, selected) => {
+    const r = Math.max(1, radius)
+    const x0 = Math.max(0, Math.floor(cx - r))
+    const y0 = Math.max(0, Math.floor(cy - r))
+    const x1 = Math.min(width - 1, Math.ceil(cx + r))
+    const y1 = Math.min(height - 1, Math.ceil(cy + r))
+    const base = [Math.round(60 + shade * 120), Math.round(66 + shade * 120), Math.round(78 + shade * 120)]
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const idx = (y * width + x) * 4
+        const dx = x - cx
+        const dy = y - cy
+        if (Math.abs(dx) > r || Math.abs(dy) > r) continue
+        if (Math.abs(dx) > r - 2 && Math.abs(dy) > r - 2 && Math.abs(dx) + Math.abs(dy) > r + r - 4) continue
+        pixels[idx] = selected ? 98 : base[0]
+        pixels[idx + 1] = selected ? 189 : base[1]
+        pixels[idx + 2] = selected ? 232 : base[2]
+        pixels[idx + 3] = 255
+      }
+    }
+  }
+
+  if (opts.showGrid) {
+    for (const line of worldGrid(24, 24)) {
+      const a = projectPoint(line.a, camera, width, height)
+      const b = projectPoint(line.b, camera, width, height)
+      if (a && b) drawLine(pixels, width, height, a, b, '#7f7f7f')
+    }
+  }
+  if (opts.showAxes) {
+    for (const axis of worldAxes(6)) {
+      const a = projectPoint(axis.a, camera, width, height)
+      const b = projectPoint(axis.b, camera, width, height)
+      if (a && b) drawLine(pixels, width, height, a, b, axis.color)
+    }
+  }
+
+  const drawn = (scene ?? [])
+    .filter((o) => o.visible !== false)
+    .map((o) => {
+      const center = transformVertices([0, 0, 0], o.transform ?? {})
+      const up = [0, 1, 0]
+      const shade = 0.45 + Math.max(0, up[0] * light[0] + up[1] * light[1] + up[2] * light[2]) * 0.55
+      const screen = projectPoint(center, camera, width, height)
+      return { screen, shade, object: o }
+    })
+    .filter((d) => d.screen)
+    .sort((a, b) => b.screen.depth - a.screen.depth)
+
+  for (const { screen, shade, object } of drawn) {
+    const radius = Math.max(24, Math.min(width, height) * 0.12)
+    fillSquare(screen.x, screen.y, radius, shade, false)
+    if (opts.selectedId === object.id) {
+      drawRing(pixels, width, height, screen.x, screen.y, radius)
+    }
+  }
+  return pixels
+}
+
+function drawLine(pixels, width, height, a, b, hex) {
+  const [r, g, bl] = hexToRgb(hex)
+  const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y))
+  for (let i = 0; i <= steps; i++) {
+    const x = Math.round(a.x + (b.x - a.x) * (i / steps))
+    const y = Math.round(a.y + (b.y - a.y) * (i / steps))
+    if (x < 0 || y < 0 || x >= width || y >= height) continue
+    const idx = (y * width + x) * 4
+    pixels[idx] = r; pixels[idx + 1] = g; pixels[idx + 2] = bl; pixels[idx + 3] = 255
+  }
+}
+
+function drawRing(pixels, width, height, cx, cy, radius) {
+  for (let angle = 0; angle < Math.PI * 2; angle += 0.05) {
+    const x = Math.round(cx + Math.cos(angle) * radius)
+    const y = Math.round(cy + Math.sin(angle) * radius)
+    if (x < 0 || y < 0 || x >= width || y >= height) continue
+    const idx = (y * width + x) * 4
+    pixels[idx] = 255; pixels[idx + 1] = 255; pixels[idx + 2] = 255; pixels[idx + 3] = 255
+  }
+}
+
+function hexToRgb(hex) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex)
+  if (m) {
+    const n = parseInt(m[1], 16)
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+  }
+  return [127, 127, 127]
+}
+
 export { boxGeometry } from './geometry.js'

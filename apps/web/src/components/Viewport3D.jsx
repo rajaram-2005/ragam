@@ -230,6 +230,21 @@ export function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange,
     updateCamera({ distance: Math.max(2, Math.min(60, cameraRef.current.distance * factor)) })
   }, [updateCamera])
 
+  // Export the current render as a PNG. The canvas holds the real rendered
+  // scene, so the downloaded file is the actual viewport output.
+  const exportRender = useCallback(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    render()
+    const dataUrl = canvas.toDataURL('image/png')
+    const link = document.createElement('a')
+    link.href = dataUrl
+    link.download = `klyvaron-scene-${Date.now()}.png`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }, [render])
+
   // Resize observer keeps the projection in sync with the canvas.
   useEffect(() => {
     const canvas = canvasRef.current
@@ -291,6 +306,7 @@ export function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange,
           <button type="button" className="btn view-tool" title="Reset camera" onClick={() => updateCamera({ yaw: 0.6, pitch: 0.45, distance: 10 })}>Reset</button>
           <button type="button" className="btn view-tool" aria-pressed={showGridState} onClick={() => setShowGridState((v) => !v)}>Grid</button>
           <button type="button" className="btn view-tool" aria-pressed={showAxesState} onClick={() => setShowAxesState((v) => !v)}>Axes</button>
+          <button type="button" className="btn view-tool" title="Export the current render as a PNG" onClick={exportRender}>Export</button>
         </div>
       </div>
       {selectedObject ? (
