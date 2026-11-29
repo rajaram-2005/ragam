@@ -11,12 +11,11 @@
 // Pipeline: PROMPT → semantic compiler → scene spec → world representation →
 // procedural construction → rendering → quality evaluation → OUTPUT.
 
-import zlib from 'node:zlib'
-
 import { compilePrompt } from './semantic-compiler.mjs'
 import { createSceneRng } from './core.mjs'
 import { validateScene } from './schema.mjs'
 import { renderScene } from './render.mjs'
+import { encodePng } from './png.mjs'
 
 /**
  * The three Klyvaron Image engine tiers. Each is a bounded resource profile:
@@ -162,72 +161,11 @@ function sceneDigest(scene) {
 }
 
 /**
- * Encode an RGBA pixel buffer to a PNG file buffer. Uses Node's built-in
- * zlib — no external image library. Deterministic: the same pixels produce the
- * same PNG bytes.
- *
- * @param {Uint8ClampedArray|Uint8Array} pixels RGBA buffer
- * @param {number} width
- * @param {number} height
- * @returns {Buffer} a PNG file
+ * Re-export the shared PNG encoder for convenience. The implementation lives
+ * in `png.mjs` so the Image and Video engines share one dependency-free
+ * encoder.
  */
-export function encodePng(pixels, width, height) {
-  if (!pixels || pixels.length !== width * height * 4) {
-    throw new Error('pixels must be an RGBA buffer of width*height*4 bytes')
-  }
-  // PNG signature.
-  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-
-  // IHDR chunk: width, height, 8-bit, colour type 6 (RGBA).
-  const ihdr = Buffer.alloc(13)
-  ihdr.writeUInt32BE(width, 0)
-  ihdr.writeUInt32BE(height, 4)
-  ihdr[8] = 8 // bit depth
-  ihdr[9] = 6 // colour type RGBA
-  ihdr[10] = 0 // compression
-  ihdr[11] = 0 // filter
-  ihdr[12] = 0 // interlace
-
-  // IDAT: raw image data with a filter byte (0) per scanline, then zlib-compressed.
-  const stride = width * 4
-  const raw = Buffer.alloc((stride + 1) * height)
-  for (let y = 0; y < height; y++) {
-    raw[y * (stride + 1)] = 0 // filter type none
-    for (let x = 0; x < stride; x++) {
-      raw[y * (stride + 1) + 1 + x] = pixels[y * stride + x]
-    }
-  }
-  const compressed = zlib.deflateSync(raw)
-
-  return Buffer.concat([
-    signature,
-    chunk('IHDR', ihdr),
-    chunk('IDAT', compressed),
-    chunk('IEND', Buffer.alloc(0)),
-  ])
-}
-
-/** Build a PNG chunk: length + type + data + CRC32. */
-function chunk(type, data) {
-  const length = Buffer.alloc(4)
-  length.writeUInt32BE(data.length, 0)
-  const typeBuf = Buffer.from(type, 'ascii')
-  const crc = Buffer.alloc(4)
-  crc.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0)
-  return Buffer.concat([length, typeBuf, data, crc])
-}
-
-/** CRC32 (PNG chunk checksum). */
-function crc32(buf) {
-  let crc = 0xffffffff
-  for (let i = 0; i < buf.length; i++) {
-    crc ^= buf[i]
-    for (let j = 0; j < 8; j++) {
-      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1))
-    }
-  }
-  return (crc ^ 0xffffffff) >>> 0
-}
+export { encodePng }
 
 /**
  * Generate a Klyvaron image and encode it to a PNG buffer in one step.

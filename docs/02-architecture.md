@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 50,330 source lines, 33,613 test lines
+### `services/core` — 50,718 source lines, 33,799 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -193,8 +193,10 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/hsg/materials.mjs` | 149 | HSG materials (Phase 3): the material model (colour, roughness, metalness, emissive, shading model) and a deterministic Lambert/Phong shading function with fog |
 | `klyvaron/hsg/lighting.mjs` | 172 | HSG lighting (Phase 3): the lighting model (ambient + directional lights), light evaluation, a Möller–Trumbore ray-triangle intersection and sampled shadow testing |
 | `klyvaron/hsg/render.mjs` | 334 | HSG renderer (Phase 3): a deterministic software rasterizer — perspective camera, triangle rasterization with a z-buffer, Lambert/Phong shading and shadow maps — producing a real RGBA pixel buffer |
-| `klyvaron/hsg/image-engine.mjs` | 248 | Klyvaron Image Lite/Pro/Max (Phase 4): the three algorithmic image-engine tiers as bounded resource profiles (resolution, geometry detail, shadows) over the shared renderer; `generateImage` compiles a prompt to a scene, applies the tier budget and a seeded layout jitter, renders, and returns real RGBA pixels with a reproducibility digest; a pure-Node PNG encoder (`encodePng`, `generateImagePng`) uses no image library |
+| `klyvaron/hsg/image-engine.mjs` | 186 | Klyvaron Image Lite/Pro/Max (Phase 4): the three algorithmic image-engine tiers as bounded resource profiles (resolution, geometry detail, shadows) over the shared renderer; `generateImage` compiles a prompt to a scene, applies the tier budget and a seeded layout jitter, renders, and returns real RGBA pixels with a reproducibility digest; PNG encoding is shared from `png.mjs` (`generateImagePng`) |
 | `klyvaron/hsg/temporal.mjs` | 349 | HSG temporal world + motion engine (Phase 5): deterministic motion primitives (static, rotate, oscillate, linear, keyframe) that change an object's or camera's transform over time; `evaluateScene` resolves a whole scene to any instant as a frame-ready snapshot, `buildTemporalWorld` builds the time-indexed world representation, and `sampleFrames` produces a deterministic frame sequence — the foundation for temporal-consistent video |
+| `klyvaron/hsg/png.mjs` | 166 | HSG shared PNG encoding (Phase 4/6): dependency-free PNG utilities (CRC32, chunks, raw scanlines) shared by the Image and Video engines — `encodePng` for a still image and `encodeApng` for a single-file Animated PNG (APNG) video, both pure Node zlib with no image library |
+| `klyvaron/hsg/video-engine.mjs` | 284 | Klyvaron Video Lite/Pro/Max (Phase 6): the three algorithmic video-engine tiers as bounded resource profiles (resolution, frame count, fps, geometry detail, shadows) over the renderer and temporal engine; `generateVideo` compiles a prompt to a scene, applies the tier budget and a deterministic seeded motion, samples frames from one temporal world, renders each to real RGBA pixels, and returns a frame sequence with a video digest; `generateVideoFile` encodes it to a single-file APNG — temporal consistency is guaranteed because every frame is one sample of the same motion |
 | `klyvaron/composition.mjs` | 259 | The training-free path this family refused: the eight composition steps, the licence allowlist, and the rules that keep a composed tier from claiming a trained one or from wearing a tier label |
 | `hardware/accelerators.mjs` | 194 | The accelerator registry (CUDA, ROCm, Metal, Vulkan, OpenVINO GPU/NPU, CPU) and the weight plus KV-cache arithmetic that decides whether a model fits |
 | `skills/registry.mjs` | 425 | Skill states and the append-only version history; promotion requires recorded checks that all passed |
@@ -630,7 +632,7 @@ are algorithmic engine identities, not trained checkpoints.
 | 3 | Materials, lighting, rendering | **Complete** (`hsg/materials.mjs`, `hsg/lighting.mjs`, `hsg/render.mjs`) — material model with Lambert/Phong shading, ambient+directional lighting with shadow maps, and a deterministic software rasterizer producing a real RGBA pixel buffer |
 | 4 | Klyvaron Image Lite/Pro/Max | **Complete** (`hsg/image-engine.mjs`) — three algorithmic image-engine tiers as bounded resource profiles (resolution 256/512/1024, geometry detail, shadows) over the shared renderer; `generateImage` compiles a prompt to a scene, applies the tier budget and seeded layout jitter, renders real RGBA pixels with a reproducibility digest, and a pure-Node PNG encoder produces PNG bytes with no image library |
 | 5 | Temporal world + motion engine | **Complete** (`hsg/temporal.mjs`) — deterministic motion primitives (static, rotate, oscillate, linear, keyframe) that drive object and camera transforms over time; `evaluateScene` resolves a scene to any instant as a frame-ready snapshot, `buildTemporalWorld` builds the time-indexed world representation, and `sampleFrames` produces a deterministic frame sequence for temporal-consistent video |
-| 6 | Klyvaron Video Lite/Pro/Max | Pending |
+| 6 | Klyvaron Video Lite/Pro/Max | **Complete** (`hsg/video-engine.mjs`, `hsg/png.mjs`) — three algorithmic video-engine tiers as bounded resource profiles (resolution 256/512/1024, frame count, fps, geometry detail, shadows) over the renderer and temporal engine; `generateVideo` applies a deterministic seeded motion and samples one temporal world into a frame sequence with a video digest, and `generateVideoFile` encodes it to a single-file APNG — temporal consistency holds because every frame is a sample of the same motion, never an independently generated image |
 | 7 | Image Studio + Video Studio apps | Pending |
 | 8 | Job orchestration / resource mgmt / persistence | Pending |
 | 9 | Plugin + MCP integration | Pending |
