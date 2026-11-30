@@ -197,12 +197,13 @@ test('ZAP failure diagnostics expose only allowlisted classes, never scanner out
 
 test('ZAP runs without external call-home requests while preserving both active scans', () => {
   const source = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
-  assert.match(source, /'zap\.sh', '-silent', '-cmd', '-version'/)
-  assert.match(source, /zap-full-scan\.py', '-z', '-silent'/)
-  assert.match(source, /zap-api-scan\.py'[\s\S]*?'-z', '-silent -config replacer/)
-  assert.match(source, /name: 'web-full-active'/)
-  assert.match(source, /name: 'api-active'/)
-  assert.match(source, /if \(!nativeReportsExist \|\| !nativeHtmlValid\)/)
+  assert.ok(source.includes("'zap.sh', '-silent', '-cmd', '-version'"))
+  assert.ok(source.includes("'zap-full-scan.py', '-z', '-silent'"))
+  assert.ok(source.includes("'zap-api-scan.py'"))
+  assert.ok(source.includes("'-z', '-silent -config replacer.full_list(0).description=Ragam-local-mutation-marker"))
+  assert.ok(source.includes("name: 'web-full-active'"))
+  assert.ok(source.includes("name: 'api-active'"))
+  assert.ok(source.includes('if (!nativeReportsExist || !nativeHtmlValid)'))
 })
 
 test('isolated DAST and Trivy Compose profiles supply an existing private ZAP home mount', () => {
