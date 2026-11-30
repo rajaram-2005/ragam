@@ -95,7 +95,7 @@ function passingEvidence(overrides = {}) {
   })
 }
 
-test('the OSS workflow keeps scanner failures blocking on PR/main/release refs and advisory only on Arena pushes', () => {
+test('the OSS workflow keeps scanner failures blocking on pull requests and main/release refs', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/open-source-security.yml', import.meta.url), 'utf8')
   assert.match(workflow, /^on:/m)
   assert.match(workflow, /pull_request:/)
@@ -129,7 +129,7 @@ test('the OSS workflow keeps scanner failures blocking on PR/main/release refs a
 
 test('ZAP version preflight uses inline mode and accepts only bounded exit codes with an exact version match', () => {
   const source = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
-  assert.match(source, /'zap\.sh', '-cmd', '-version'/)
+  assert.match(source, /'zap\.sh', '-silent', '-cmd', '-version'/)
   const expected = '2.17.0'
   assert.deepEqual(zapVersionProbeOutcome({ exitCode: 0, errorCode: null, signal: null }, expected, expected), {
     complete: true, acceptedNonzeroExit: false,
@@ -155,7 +155,7 @@ test('ZAP scans use the resolved edge IP and fetch OpenAPI through the isolated 
   const source = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
   const compose = readFileSync(fileURLToPath(new URL('../../security/dast/compose.yaml', import.meta.url)), 'utf8')
   assert.ok(source.includes("'zap-full-scan.py', '-z', '-silent', '-I', '-t', `http://${targetIp}:8080`"))
-  assert.ok(source.includes("'-t', `http://${targetIp}:8080/openapi.yaml`, '-f', 'openapi', '-O', `${targetIp}:8080`"))
+  assert.ok(source.includes("'-t', `http://${targetIp}:8080/openapi.yaml`, '-f', 'openapi', '-O', `${targetIp}:8080`, '-T', '20', '-z', '-silent -config replacer"))
   assert.match(compose, /\.\/openapi\.yaml:\/usr\/share\/nginx\/html\/openapi\.yaml:ro/)
 })
 
