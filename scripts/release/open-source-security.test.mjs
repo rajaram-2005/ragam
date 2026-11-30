@@ -209,6 +209,7 @@ test('ZAP runs without external call-home requests while preserving both active 
 test('isolated ZAP profile disables update, news and call-home network requests before startup', () => {
   const runner = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
   assert.ok(runner.includes("const zapConfigPath = join(zapConfigDir, 'config.xml')"))
+  assert.ok(runner.includes("].join('\\n')"), 'ZAP XML profile must use real newline separators, not literal backslash-n text')
   assert.ok(runner.includes('<checkForUpdates>false</checkForUpdates>'))
   assert.ok(runner.includes('<checkForUpdatesOnStart>false</checkForUpdatesOnStart>'))
   assert.ok(runner.includes('<news>false</news>'))
