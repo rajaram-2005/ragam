@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check installed Python dependencies against the GitHub Advisory Database.
+"""Check installed Python dependencies against GitHub Advisories and PyPI release metadata.
 
 `npm audit` covers the web tree in CI. Nothing covered the Python tree, so a newly
 published numpy advisory would not have failed the build — an asymmetry that existed
@@ -48,6 +48,50 @@ API = "https://api.github.com/advisories"
 # numerical/multimodal runtime libraries and test tooling against GitHub Advisories.
 RUNTIME_PACKAGES = ("numpy", "jax", "av", "Pillow")
 TEST_PACKAGES = ("pytest", "pluggy", "iniconfig", "packaging")
+
+
+
+PYPI_JSON = "https://pypi.org/pypi/{package}/json"
+
+
+def fetch_pypi_release(package: str, version: str) -> dict:
+    """Fetch the canonical PyPI release metadata; failures are not a clean result."""
+    url = PYPI_JSON.format(
+        package=urllib.parse.quote(package, safe=""),
+    )
+    request = urllib.request.Request(url)
+    request.add_header("Accept", "application/json")
+    request.add_header("User-Agent", "aetheris-omni-dependency-audit")
+    with urllib.request.urlopen(request, timeout=30) as response:
+        payload = json.load(response)
+    if not isinstance(payload, dict) or not isinstance(payload.get("releases"), dict):
+        raise ValueError(f"unexpected PyPI metadata for {package}")
+    files = payload["releases"].get(version)
+    if not isinstance(files, list) or not files:
+        raise ValueError(f"PyPI has no release files for {package} {version}")
+    return {"info": payload.get("info") or {}, "files": files}
+
+
+def check_pypi_yanked(package: str, version: str) -> list[dict]:
+    """Reject a release when PyPI marks any distribution file for that version yanked."""
+    metadata = fetch_pypi_release(package, version)
+    if not isinstance(metadata, dict):
+        raise ValueError(f"unexpected PyPI release metadata for {package} {version}")
+    files = metadata.get("files")
+    if not isinstance(files, list) or not files:
+        raise ValueError(f"PyPI has no release files for {package} {version}")
+    if any(not isinstance(item, dict) or not isinstance(item.get("filename"), str) for item in files):
+        raise ValueError(f"PyPI returned malformed release files for {package} {version}")
+    yanked = [
+        {
+            "filename": item.get("filename"),
+            "reason": item.get("yanked_reason"),
+            "url": item.get("url"),
+        }
+        for item in files
+        if item.get("yanked") is True
+    ]
+    return yanked
 
 
 def installed_version(name: str) -> str | None:
@@ -142,14 +186,30 @@ def audit(targets: dict[str, str]) -> tuple[list[dict], list[str]]:
         for advisory in advisories:
             matched.extend(matching_vulnerabilities(advisory, package, version))
 
+        yanked_files = check_pypi_yanked(package, raw_version)
+        if yanked_files:
+            for item in yanked_files:
+                findings.append({
+                    "package": package,
+                    "installed": raw_version,
+                    "kind": "yanked_release",
+                    "severity": "high",
+                    "range": f"=={raw_version}",
+                    "fixed": None,
+                    "ghsa": None,
+                    "cve": None,
+                    "summary": f"PyPI yanked {item['filename'] or package} {raw_version}: {item['reason'] or 'no reason supplied'}",
+                    "url": item["url"] or f"https://pypi.org/project/{urllib.parse.quote(package)}/{raw_version}/",
+                })
+
         if matched:
-            findings.extend(dict(item, package=package, installed=raw_version) for item in matched)
-        else:
+            findings.extend(dict(item, package=package, installed=raw_version, kind="advisory") for item in matched)
+        if not matched and not yanked_files:
             # Distinguish "no advisory exists for this package at all" from
             # "advisories exist but none covers this version" — the second is the
-            # interesting result, and collapsing them hides it.
+            # interesting result, and collapsing them hides them.
             label = package if advisories else f"{package} (none recorded)"
-            clean.append(f"{label} {raw_version}: {len(advisories)} advisory(ies) recorded, none covers this version")
+            clean.append(f"{label} {raw_version}: {len(advisories)} advisory(ies) recorded, none covers this version; PyPI release is not yanked")
 
     return findings, clean
 
@@ -182,26 +242,27 @@ def main(argv: list[str]) -> int:
         findings, clean = audit(targets)
     except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, OSError) as error:
         kind = "rate limited or refused" if isinstance(error, urllib.error.HTTPError) else "unreachable"
-        print(f"FATAL: the advisory database could not be consulted ({kind}): {error}", file=sys.stderr)
+        print(f"FATAL: a dependency security metadata source could not be consulted ({kind}): {error}", file=sys.stderr)
         print(
-            "This is exit 2, not exit 0. A dependency check that cannot reach the "
-            "database has verified nothing and must not report success.",
+            "This is exit 2, not exit 0. A dependency check that cannot reach GitHub Advisories "
+            "or PyPI release metadata has verified nothing and must not report success.",
             file=sys.stderr,
         )
         return 2
 
-    print(f"checked {len(targets)} package(s) against the GitHub Advisory Database\n")
+    print(f"checked {len(targets)} package(s) against GitHub Advisories and PyPI release metadata\n")
     for line in clean:
         print(f"  clean      {line}")
 
     if not findings:
-        print("\nno installed version is covered by a known advisory")
+        print("\nno checked version is covered by an advisory or marked yanked on PyPI")
         return 0
 
     print(f"\n{len(findings)} finding(s):")
     for item in findings:
-        print(f"  {item['severity'] or 'unknown':9} {item['package']} {item['installed']}")
-        print(f"            {item['ghsa']}" + (f" / {item['cve']}" if item["cve"] else ""))
+        print(f"  {item['severity'] or 'unknown':9} {item['package']} {item['installed']} [{item.get('kind', 'advisory')}]")
+        if item.get("ghsa") or item.get("cve"):
+            print(f"            {item['ghsa'] or ''}" + (f" / {item['cve']}" if item["cve"] else ""))
         print(f"            affects {item['range']}")
         if item["fixed"]:
             print(f"            fixed in {item['fixed']}")

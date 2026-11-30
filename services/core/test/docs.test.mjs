@@ -773,20 +773,20 @@ test('the status doc reports the real test totals', () => {
   // to move with it.
   assert.equal(count('services/core/test', /\.test\.mjs$/), 109)
   assert.equal(count('apps/web/test', /\.test\.mjs$/), 21)
-  assert.equal(count('services/fabric/tests', /^test_.*\.py$/), 42)
+  assert.equal(count('services/fabric/tests', /^test_.*\.py$/), 43)
 
   const status = squash(doc.status())
   assert.ok(status.includes('**1465 tests**'), 'current core test inventory must be stated')
-  assert.ok(status.includes('**832 tests**'), 'fabric test inventory must be stated')
+  assert.ok(status.includes('**837 tests**'), 'fabric test inventory must be stated')
   assert.ok(status.includes('**312 tests**'), 'web test inventory must be stated')
-  assert.ok(status.includes('2609 cases across the three suites'), 'the grand total must equal the current suite inventory')
+  assert.ok(status.includes('2614 cases across the three suites'), 'the grand total must equal the current suite inventory')
   // README and docs/03 must state the *same* total.
-  assert.ok(squash(doc.readme()).includes('2609 tests: core 1465, web 312, fabric 832'),
+  assert.ok(squash(doc.readme()).includes('2614 tests: core 1465, web 312, fabric 837'),
     'README must state the current inventory as docs/03 does')
   assert.ok(squash(doc.readme()).includes('An earlier full CI run')
     && squash(doc.readme()).includes('41394564087')
     && squash(doc.readme()).includes('1,916 tests (Core 985, Web 109, Fabric 822)')
-    && squash(doc.readme()).includes('Before Provider Connection Center, the tree had 2,061 tests (Core 1,086, Web 143, Fabric 832). The full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed locally; the acceptance test remains intact. Core test files run serially in CI and an in-flight acceptance run is not cancelled by a newer commit. Legacy weights are used only by that compatibility test, never by app startup or desktop packaging. Web passed 143/143 and the production bundle built. On the current Arena branch, Fabric passed 832/832 with NumPy, JAX, PyAV and Pillow installed from the committed lock in an isolated venv.')
+    && squash(doc.readme()).includes('Before Provider Connection Center, the tree had 2,061 tests (Core 1,086, Web 143, Fabric 832). The full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed locally; the acceptance test remains intact. Core test files run serially in CI and an in-flight acceptance run is not cancelled by a newer commit. Legacy weights are used only by that compatibility test, never by app startup or desktop packaging. Web passed 143/143 and the production bundle built. On the current Arena branch, Fabric passed 837/837 with NumPy, JAX, PyAV and Pillow installed from the committed lock in an isolated venv.')
     && squash(doc.readme()).includes('Documentation/release consistency tests passed 67/67, and the security regression passed 16/16.') && squash(doc.readme()).includes('Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](docs/release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The Compose smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished.')
     && squash(doc.readme()).includes('loopback-only Compose persistence/restore smoke') && squash(doc.status()).includes('Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157]'),
   'README must distinguish the last full CI run from the current full local suite')
@@ -796,13 +796,13 @@ test('the status doc reports the real test totals', () => {
   assert.equal(perComponent.length, 3, `expected three component headings, found ${JSON.stringify(perComponent)}`)
   const fromHeadings = perComponent
   assert.ok(fromHeadings.includes(1465), `core heading must say 1465, found ${JSON.stringify(fromHeadings)}`)
-  assert.ok(fromHeadings.includes(832), `fabric heading must say 832, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(837), `fabric heading must say 837, found ${JSON.stringify(fromHeadings)}`)
   assert.ok(fromHeadings.includes(312), `web heading must say 148, found ${JSON.stringify(fromHeadings)}`)
   // And the headings must sum to the stated grand total, not merely contain it.
   assert.equal(
     fromHeadings.reduce((a, b) => a + b, 0),
-    2609,
-    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2609`,
+    2614,
+    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2614`,
   )
 })
 
