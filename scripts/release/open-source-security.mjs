@@ -1832,7 +1832,7 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zap
     '  </callhome>',
     '</config>',
     '',
-  ].join('\\n')
+  ].join('\n')
   writeFileSync(zapConfigPath, zapConfig, { encoding: 'utf8', mode: 0o600 })
   try {
     const versionResult = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'zap.sh', '-silent', '-cmd', '-version'], { env, timeout: 120_000, maxBuffer: 2 * 1024 * 1024 })
