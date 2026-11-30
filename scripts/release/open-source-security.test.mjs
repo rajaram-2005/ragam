@@ -206,6 +206,18 @@ test('ZAP runs without external call-home requests while preserving both active 
   assert.ok(source.includes('if (!nativeReportsExist || !nativeHtmlValid)'))
 })
 
+test('isolated ZAP profile disables update, news and call-home network requests before startup', () => {
+  const runner = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
+  assert.ok(runner.includes("const zapConfigPath = join(zapConfigDir, 'config.xml')"))
+  assert.ok(runner.includes('<checkForUpdates>false</checkForUpdates>'))
+  assert.ok(runner.includes('<checkForUpdatesOnStart>false</checkForUpdatesOnStart>'))
+  assert.ok(runner.includes('<news>false</news>'))
+  assert.ok(runner.includes('<enabled>false</enabled>'))
+  assert.ok(runner.indexOf('writeFileSync(zapConfigPath') < runner.indexOf("const versionResult = run(docker"))
+  assert.ok(runner.includes("zap-full-scan.py', '-z', '-silent'"))
+  assert.ok(runner.includes('zap-api-scan.py'))
+})
+
 test('isolated DAST and Trivy Compose profiles supply an existing private ZAP home mount', () => {
   const compose = readFileSync(fileURLToPath(new URL('../../security/dast/compose.yaml', import.meta.url)), 'utf8')
   const source = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
