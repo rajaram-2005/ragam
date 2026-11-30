@@ -179,36 +179,36 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
         setMessages((old) => replaceLastMessage(old, { role: 'assistant', content: result.text, meta: result, pending: false }))
       } else {
         await streamChat({
-        messages: history,
-        model,
-        localOnly: localOnlyMode,
-        sessionId: id,
-        temperature: Number(temperature),
-        maxTokens: Number(maxTokens),
-        ...(industryMode ? { industryMode: 'manufacturing' } : {}),
-        useKnowledge,
-        useMemory,
-        ...(nativeSearchConsent ? { nativeSearch: true } : {}),
-        ...(toolsConsent && offeredTools.length ? { tools: offeredTools } : {}),
-        ...(skill ? { skill } : {}),
-        ...(style ? { style } : {}),
-        authorization: {
-          confirmed: true,
-          providerRevision: provider?.revision ?? 0,
-          includeContext: useKnowledge || useMemory,
-          allowSensitive,
-          mediaConfirmed: mediaAttachments.length > 0 && mediaConsent,
-          nativeSearchConfirmed: nativeSearchConsent,
-          toolsConfirmed: toolsConsent && offeredTools.length > 0,
-        },
-      }, {
-        signal: controller.signal,
-        onEvent: ({ name, data }) => {
-          if (name === 'error') throw Object.assign(new Error(data.message), { code: data.error })
-          if (name === 'delta') { text += data.text; setMessages((old) => replaceLastMessage(old, { role: 'assistant', content: text, pending: true, failed: false })) }
-          if (name === 'done') { completed = true; setMessages((old) => replaceLastMessage(old, { role: 'assistant', content: data.text, meta: data, pending: false, failed: false })) }
-        },
-      })
+          messages: history,
+          model,
+          localOnly: localOnlyMode,
+          sessionId: id,
+          temperature: Number(temperature),
+          maxTokens: Number(maxTokens),
+          ...(industryMode ? { industryMode: 'manufacturing' } : {}),
+          useKnowledge,
+          useMemory,
+          ...(nativeSearchConsent ? { nativeSearch: true } : {}),
+          ...(toolsConsent && offeredTools.length ? { tools: offeredTools } : {}),
+          ...(skill ? { skill } : {}),
+          ...(style ? { style } : {}),
+          authorization: {
+            confirmed: true,
+            providerRevision: provider?.revision ?? 0,
+            includeContext: useKnowledge || useMemory,
+            allowSensitive,
+            mediaConfirmed: mediaAttachments.length > 0 && mediaConsent,
+            nativeSearchConfirmed: nativeSearchConsent,
+            toolsConfirmed: toolsConsent && offeredTools.length > 0,
+          },
+        }, {
+          signal: controller.signal,
+          onEvent: ({ name, data }) => {
+            if (name === 'error') throw Object.assign(new Error(data.message), { code: data.error })
+            if (name === 'delta') { text += data.text; setMessages((old) => replaceLastMessage(old, { role: 'assistant', content: text, pending: true, failed: false })) }
+            if (name === 'done') { completed = true; setMessages((old) => replaceLastMessage(old, { role: 'assistant', content: data.text, meta: data, pending: false, failed: false })) }
+          },
+        })
       }
       if (!completed) throw Error('The response did not complete. Your draft is retained.')
       setPrompt((draft) => draft.trim() === prompt.trim() ? '' : draft)
@@ -368,108 +368,154 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
     clearTranscriptState()
   }
 
-  return <div className="online-chat">
+  const resetConversation = () => {
+    setMessages([]); setSessionId(null); setLoadedSavedSession(false); setLoadedSavedSessionHasMedia(false)
+    setMediaConsent(false); setToolsConsent(false); setNativeSearchConsent(false); setError(null)
+    setPrompt(''); setAttachments([]); setAttachmentError(''); clearTranscriptState()
+  }
+
+  return <div className="online-chat chat-shell">
     {localOnlyMode ? <Banner tone="info" title="Local-only mode is active"><p>{modelIndependent ? 'The built-in Klyvaron processor runs deterministic text workflows on this Core host without a model, provider, or network request.' : 'Remote gateways are blocked for this request. Only an allowed self-hosted local Chat endpoint can run; no external model provider is contacted.'}</p></Banner> : null}
     {localOnlyUnsupported ? <Banner tone="warn" title="Selected model is remote"><p>Local-only mode prevents sending this Chat request to {provider?.name ?? 'the selected provider'}. Choose an allowed local model or turn Local-only off; remote APIs may bill.</p></Banner> : null}
     {industryMode ? <Banner tone="info" title="Manufacturing Operations mode is active"><p>{modelIndependent ? 'The deterministic Klyvaron processor can inspect or summarize supplied text, but it does not provide manufacturing advice or operate equipment.' : 'Safety-first context is added to this text Chat request for the selected gateway model. This does not train model weights or guarantee correct advice. Retrieved files are included only when you separately enable Knowledge and approve context transfer; verify every action against approved site procedures.'}</p></Banner> : null}
     {industryUnsupported ? <Banner tone="bad" title="The selected model cannot use this mode"><p>The provider's catalogue does not mark this model as instruction-tuned. Turn Manufacturing Operations mode off or choose a compatible Chat model; Ragam will not switch models for you.</p></Banner> : null}
-    <GettingStarted
-      providerReady={Boolean(provider?.configured)}
-      modelReady={selectedModelReady}
-      modelIndependent={modelIndependent}
-      onSettings={onSettings}
-      onUseExample={() => useStarter('The project stores supplied knowledge in an account-isolated local index. Retrieval uses deterministic token ranking. A user can delete saved knowledge at any time.')}
-      onDismiss={() => setSetupGuideOpen(false)}
-      hidden={!showSetupGuide}
-    />
-    {!modelIndependent && !showSetupGuide && !provider?.configured ? <Banner tone="info" title="Connect an optional model provider"><p>Klyvaron works without a model. If you switch to the optional provider engine, connect using your own API key. Provider API use may incur charges and follow that provider's policies.</p><Button onClick={onSettings}>Choose a provider</Button></Banner> : null}
-    <Panel className="chat-panel" title="Conversation">
-      <div className="row between chat-toolbar">
+
+    <aside className="chat-sidebar" aria-label="Chat workspace controls">
+      <GettingStarted
+        providerReady={Boolean(provider?.configured)}
+        modelReady={selectedModelReady}
+        modelIndependent={modelIndependent}
+        onSettings={onSettings}
+        onUseExample={() => useStarter('The project stores supplied knowledge in an account-isolated local index. Retrieval uses deterministic token ranking. A user can delete saved knowledge at any time.')}
+        onDismiss={() => setSetupGuideOpen(false)}
+        hidden={!showSetupGuide}
+      />
+      {!modelIndependent && !showSetupGuide && !provider?.configured ? <Banner tone="info" title="Connect an optional model provider"><p>Klyvaron works without a model. If you switch to the optional provider engine, connect using your own API key. Provider API use may incur charges and follow that provider's policies.</p><Button onClick={onSettings}>Choose a provider</Button></Banner> : null}
+
+      <section className="chat-sidebar-card" aria-label="Engine and model">
+        <h3 className="chat-sidebar-title">Engine &amp; model</h3>
         <div className="chat-model-fields">
-        <Field label="Processing engine">
-          <select aria-label="Processing engine" className="select" value={processingMode} disabled={busy} onChange={(event) => { setProcessingMode(event.target.value); setMediaConsent(false); setError(null) }}>
-            <option value="klyvaron">Klyvaron built-in (no AI model)</option>
-            <option value="provider">Optional connected AI provider</option>
-          </select>
-        </Field>
-        {modelIndependent ? <>
-          <Field label="Klyvaron tier">
-            <select aria-label="Klyvaron tier" className="select" value={processorTier} disabled={busy} onChange={(event) => setProcessorTier(event.target.value)}>
-              <option value="lite">Lite · concise local workflows</option>
-              <option value="pro">Pro · larger context and multi-step workflows</option>
-              <option value="max">Max · largest bounded workflows</option>
+          <Field label="Processing engine">
+            <select aria-label="Processing engine" className="select" value={processingMode} disabled={busy} onChange={(event) => { setProcessingMode(event.target.value); setMediaConsent(false); setError(null) }}>
+              <option value="klyvaron">Klyvaron built-in (no AI model)</option>
+              <option value="provider">Optional connected AI provider</option>
             </select>
           </Field>
-          <Field label="Processing task">
-            <select aria-label="Klyvaron processing task" className="select" value={processorTask} disabled={busy} onChange={(event) => {
-              const next = event.target.value
-              setProcessorTask(next)
-              setProcessorAdditionalTasks((current) => current.filter((task) => task !== next))
-            }}>
-              {PROCESSOR_TASK_OPTIONS.map((task) => <option key={task.id} value={task.id}>{task.label}</option>)}
+          {modelIndependent ? <>
+            <Field label="Klyvaron tier">
+              <select aria-label="Klyvaron tier" className="select" value={processorTier} disabled={busy} onChange={(event) => setProcessorTier(event.target.value)}>
+                <option value="lite">Lite · concise local workflows</option>
+                <option value="pro">Pro · larger context and multi-step workflows</option>
+                <option value="max">Max · largest bounded workflows</option>
+              </select>
+            </Field>
+            <Field label="Processing task">
+              <select aria-label="Klyvaron processing task" className="select" value={processorTask} disabled={busy} onChange={(event) => {
+                const next = event.target.value
+                setProcessorTask(next)
+                setProcessorAdditionalTasks((current) => current.filter((task) => task !== next))
+              }}>
+                {PROCESSOR_TASK_OPTIONS.map((task) => <option key={task.id} value={task.id}>{task.label}</option>)}
+              </select>
+            </Field>
+            <details className="processor-task-details">
+              <summary>Additional independent steps ({processorTasks.length - 1} selected)</summary>
+              <p className="small">Selected tasks each process the same input independently; they are not chained. {processorTier.toUpperCase()} allows up to {PROCESSOR_PROFILE_TASK_LIMITS[processorTier]} task(s). Retrieval uses local account data only when you separately opt in below.</p>
+              <div role="group" aria-label="Additional independent Klyvaron tasks">
+                {PROCESSOR_TASK_OPTIONS.filter((task) => task.id !== processorTask).map((task) => {
+                  const checked = processorAdditionalTasks.includes(task.id)
+                  const atLimit = processorTasks.length >= PROCESSOR_PROFILE_TASK_LIMITS[processorTier]
+                  return <label className="checkbox" key={task.id}>
+                    <input type="checkbox" checked={checked} disabled={busy || (!checked && atLimit)} onChange={(event) => {
+                      const enabled = event.target.checked
+                      setProcessorAdditionalTasks((current) => enabled
+                        ? [...current, task.id]
+                        : current.filter((item) => item !== task.id))
+                    }} />
+                    {task.label}
+                  </label>
+                })}
+              </div>
+            </details>
+            {processorTaskLimitExceeded ? <p className="small" role="alert">This task set exceeds the {processorTier.toUpperCase()} profile limit. Remove steps or choose a larger profile.</p> : null}
+          </> : null}
+          <Field label="Optional provider">
+            <span className="chat-provider-value"><i className="chat-provider-dot" aria-hidden="true" />{modelIndependent ? 'Not used by built-in processor' : (provider?.name ?? 'No provider connected')}</span>
+          </Field>
+          <Field label="Optional model" hint="Used only with the optional provider engine. No silent substitution: the built-in Klyvaron processor never loads weights.">
+            <select aria-label="Model" className="select" value={model} disabled={modelIndependent || busy || saving || !hasSelectableModels} onChange={async (e) => { const next = e.target.value; setSaving(true); setError(null); try { await api.selectModel(next); setModel(next); setMediaConsent(false); setToolsConsent(false); setNativeSearchConsent(false); await refreshReadiness?.() } catch (err) { setError(err) } finally { setSaving(false) } }}>
+              <option value="" disabled>Choose a model</option>
+              {gatewayModels.map((id) => <option key={id} value={id}>{id}</option>)}
             </select>
           </Field>
-          <details className="processor-task-details">
-            <summary>Additional independent steps ({processorTasks.length - 1} selected)</summary>
-            <p className="small">Selected tasks each process the same input independently; they are not chained. {processorTier.toUpperCase()} allows up to {PROCESSOR_PROFILE_TASK_LIMITS[processorTier]} task(s). Retrieval uses local account data only when you separately opt in below.</p>
-            <div role="group" aria-label="Additional independent Klyvaron tasks">
-              {PROCESSOR_TASK_OPTIONS.filter((task) => task.id !== processorTask).map((task) => {
-                const checked = processorAdditionalTasks.includes(task.id)
-                const atLimit = processorTasks.length >= PROCESSOR_PROFILE_TASK_LIMITS[processorTier]
-                return <label className="checkbox" key={task.id}>
-                  <input type="checkbox" checked={checked} disabled={busy || (!checked && atLimit)} onChange={(event) => {
-                    const enabled = event.target.checked
-                    setProcessorAdditionalTasks((current) => enabled
-                      ? [...current, task.id]
-                      : current.filter((item) => item !== task.id))
-                  }} />
-                  {task.label}
-                </label>
-              })}
-            </div>
-          </details>
-          {processorTaskLimitExceeded ? <p className="small" role="alert">This task set exceeds the {processorTier.toUpperCase()} profile limit. Remove steps or choose a larger profile.</p> : null}
-        </> : null}
-        <Field label="Optional provider">
-          <span className="chat-provider-value"><i className="chat-provider-dot" aria-hidden="true" />{modelIndependent ? 'Not used by built-in processor' : (provider?.name ?? 'No provider connected')}</span>
-        </Field>
-        <Field label="Optional model" hint="Used only with the optional provider engine. No silent substitution: the built-in Klyvaron processor never loads weights.">
-          <select aria-label="Model" className="select" value={model} disabled={modelIndependent || busy || saving || !hasSelectableModels} onChange={async (e) => { const next = e.target.value; setSaving(true); setError(null); try { await api.selectModel(next); setModel(next); setMediaConsent(false); setToolsConsent(false); setNativeSearchConsent(false); await refreshReadiness?.() } catch (err) { setError(err) } finally { setSaving(false) } }}>
-            <option value="" disabled>Choose a model</option>
-            {gatewayModels.map((id) => <option key={id} value={id}>{id}</option>)}
-          </select>
-        </Field>
         </div>
-        <div className="chat-toolbar-actions">
+
+        <details className="context-section chat-evidence">
+          <summary>Engine &amp; evidence details</summary>
+          <p className="small chat-model-note">
+            {modelIndependent
+              ? `Klyvaron deterministic processor · ${processorTier.toUpperCase()} · tasks: ${processorTasks.join(', ')} · no model, weights, training, download, provider or network call.`
+              : `${provider?.baseUrl || 'No gateway configured'} · Listed models are not inference-verified until a request succeeds.`}
+          </p>
+          {modelIndependent ? <Banner tone="info" title="Model-independent Klyvaron processing"><p>Uses deterministic parsing, extractive ranking, local retrieval and bounded arithmetic. It does not train or download AI models and does not claim open-ended language reasoning. Text and locally extracted document text only; binary image, audio and video understanding are not included.</p></Banner> : null}
+          {modelIndependent && processorTasks.includes('compare') ? <Field label="Comparison text">
+            <textarea aria-label="Comparison text" className="textarea" value={comparisonInput} disabled={busy} maxLength={100000} onChange={(event) => setComparisonInput(event.target.value)} placeholder="Paste the second text to compare lexically…" />
+          </Field> : null}
+          {selectedModelEvidence?.capabilities ? <p className="small chat-capability-evidence" aria-label="Selected model capability evidence">
+            Provider catalogue for {selectedModelEvidence.name ?? model}: input {(selectedModelEvidence.capabilities.input ?? ['unknown']).join(', ')}, output {(selectedModelEvidence.capabilities.output ?? ['unknown']).join(', ')}, streaming {selectedModelEvidence.capabilities.streaming ?? 'unknown'}, image input {selectedModelEvidence.capabilities.imageInput ?? 'unknown'}, tools {provider?.chatTools && selectedModelEvidence.capabilities.tools === 'not_exposed_by_ragam' ? 'unknown' : selectedModelEvidence.capabilities.tools ?? 'unknown'}.
+            {selectedModelEvidence.capabilities.provenance?.source ? ` Evidence source: ${selectedModelEvidence.capabilities.provenance.source}.` : ''}
+            {' '}Catalogue metadata is not an inference or modality test. This wire accepts function schemas, but the selected model may not support them. Search and function calls are opt-in; any returned function call is a proposal, never automatic execution.
+          </p> : model ? <p className="small chat-capability-evidence">This provider has not supplied capability evidence for the selected model. Ragam does not infer image, search, audio or tool support from a model name.</p> : null}
+          <p className="small chat-provider-fabric" aria-label="Provider fabric evidence">
+            Provider fabric: {readiness?.providerFabric?.counts?.total ?? 'unknown'} catalogued · {readiness?.providerFabric?.counts?.local ?? 0} local · {readiness?.providerFabric?.counts?.cloud ?? 0} cloud · {readiness?.providerFabric?.counts?.unknown ?? 0} unknown · evidence {readiness?.providerFabric?.evidenceState ?? 'unknown'} · live qualification {readiness?.providerFabric?.liveQualification?.state ?? 'not_requested'}.
+          </p>
+          <p className="small chat-context-limit" aria-label="Selected engine and context evidence">
+            {modelIndependent
+              ? 'Route: local deterministic Klyvaron · no provider, model context window, weights or network call. Context limits are bounded input/task limits, not a model context window. Evidence state: implemented and contract-tested; live provider verification is not applicable.'
+              : `Route: optional provider with no silent substitution · context limit ${contextLimitLabel(selectedModelEvidence)} · max output ${outputLimitLabel(selectedModelEvidence)}. Evidence state: catalogue metadata, contract-tested only; not live-verified.`}
+          </p>
+          {loadedSavedSession ? <p className="small chat-history-disclosure" role="status">Saved conversation opened. The earlier provider/model was not recorded. When you press Send, this visible transcript will be processed by the selected engine.{loadedSavedSessionHasMedia ? ' Earlier binary media is not stored in history; reattach it if you want an optional model provider to inspect it again.' : ''}</p> : null}
+        </details>
+      </section>
+
+      <details className="context-section"><summary>Conversation history</summary><HistoryPanel sessionId={sessionId} onOpen={openSavedSession} onDelete={handleDeletedSession} disabled={busy || saving} /></details>
+      <details className="context-section"><summary>Use a connected MCP tool (manual, optional)</summary><ChatToolRunner onAddResult={addToolResultToDraft} onToolsChange={setOfferedTools} /></details>
+      <details className="context-section"><summary>Optional files &amp; knowledge</summary><KnowledgePanel /></details>
+      <details className="context-section"><summary>Optional approved memory</summary><MemoryPanel /></details>
+      <details className="context-section"><summary>Reviewed procedure (optional)</summary><SkillsPanel value={skill} onChange={setSkill} account={account} model={model} provider={provider} /></details>
+      <details className="context-section orchestration-panel"><summary>Phase 3–9 local orchestration</summary>
+        <p className="small">Contract-tested local workflows only. Live provider calls, model inference, sandboxes, deployments, telemetry and release publication are refused; unknown capabilities are never substituted.</p>
+        <div className="orchestration-row">
+          <Field label="Capability"><select aria-label="Local orchestration capability" className="select" value={orchestrationCapability} onChange={(event) => setOrchestrationCapability(event.target.value)} disabled={orchestrationBusy}>
+            {ORCHESTRATION_CAPABILITY_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+          </select></Field>
+          <Field label="Profile"><select aria-label="Local orchestration profile" className="select" value={orchestrationProfile} onChange={(event) => setOrchestrationProfile(event.target.value)} disabled={orchestrationBusy}>
+            <option value="lite">Lite</option><option value="pro">Pro</option><option value="max">Max</option>
+          </select></Field>
+          <Button type="button" className="ghost small" disabled={orchestrationBusy || !prompt.trim()} onClick={() => runLocalOrchestration('plan')}>Preview local workflow</Button>
+          <Button type="button" className="ghost small" disabled={orchestrationBusy || !prompt.trim()} onClick={() => runLocalOrchestration('execute')}>Run local workflow</Button>
+          {orchestrationBusy ? <Button type="button" variant="danger" onClick={() => orchestrationAbort.current?.abort()}>Stop</Button> : null}
+        </div>
+        {orchestrationError ? <p className="small chat-attachment-error" role="status">{orchestrationError}</p> : null}
+        {orchestrationPlanResult ? <pre className="code orchestration-output" aria-label="Local workflow plan">{JSON.stringify(orchestrationPlanResult, null, 2).slice(0, 4000)}</pre> : null}
+        {orchestrationRunResult ? <pre className="code orchestration-output" aria-label="Local workflow result">{JSON.stringify(orchestrationRunResult, null, 2).slice(0, 4000)}</pre> : null}
+      </details>
+    </aside>
+
+    <main className="chat-main">
+      <div className="row between chat-topbar">
+        <div className="chat-topbar-model">
+          <span className="chat-provider-dot" aria-hidden="true" />
+          <strong>{modelIndependent ? 'Klyvaron built-in' : (provider?.name ?? 'No provider connected')}</strong>
           <span className="chat-online-label"><i aria-hidden="true" />Online</span>
+        </div>
+        <div className="chat-topbar-actions">
           <Button className="ghost small" type="button" aria-expanded={showSetupGuide} aria-controls="chat-getting-started" onClick={() => setSetupGuideOpen(!showSetupGuide)}>Setup guide</Button>
-          <Button disabled={busy} onClick={() => { setMessages([]); setSessionId(null); setLoadedSavedSession(false); setLoadedSavedSessionHasMedia(false); setMediaConsent(false); setToolsConsent(false); setNativeSearchConsent(false); setError(null); setPrompt(''); setAttachments([]); setAttachmentError(''); clearTranscriptState() }}>New conversation</Button>
+          <Button disabled={busy} onClick={resetConversation}>New conversation</Button>
           <Button className="chat-settings-button" disabled={busy} onClick={onSettings}>Provider Settings</Button>
         </div>
       </div>
-      <p className="small chat-model-note">
-        {modelIndependent
-          ? `Klyvaron deterministic processor · ${processorTier.toUpperCase()} · tasks: ${processorTasks.join(', ')} · no model, weights, training, download, provider or network call.`
-          : `${provider?.baseUrl || 'No gateway configured'} · Listed models are not inference-verified until a request succeeds.`}
-      </p>
-      {modelIndependent ? <Banner tone="info" title="Model-independent Klyvaron processing"><p>Uses deterministic parsing, extractive ranking, local retrieval and bounded arithmetic. It does not train or download AI models and does not claim open-ended language reasoning. Text and locally extracted document text only; binary image, audio and video understanding are not included.</p></Banner> : null}
-      {modelIndependent && processorTasks.includes('compare') ? <Field label="Comparison text">
-        <textarea aria-label="Comparison text" className="textarea" value={comparisonInput} disabled={busy} maxLength={100000} onChange={(event) => setComparisonInput(event.target.value)} placeholder="Paste the second text to compare lexically…" />
-      </Field> : null}
-      {selectedModelEvidence?.capabilities ? <p className="small chat-capability-evidence" aria-label="Selected model capability evidence">
-        Provider catalogue for {selectedModelEvidence.name ?? model}: input {(selectedModelEvidence.capabilities.input ?? ['unknown']).join(', ')}, output {(selectedModelEvidence.capabilities.output ?? ['unknown']).join(', ')}, streaming {selectedModelEvidence.capabilities.streaming ?? 'unknown'}, image input {selectedModelEvidence.capabilities.imageInput ?? 'unknown'}, tools {provider?.chatTools && selectedModelEvidence.capabilities.tools === 'not_exposed_by_ragam' ? 'unknown' : selectedModelEvidence.capabilities.tools ?? 'unknown'}.
-        {selectedModelEvidence.capabilities.provenance?.source ? ` Evidence source: ${selectedModelEvidence.capabilities.provenance.source}.` : ''}
-        {' '}Catalogue metadata is not an inference or modality test. This wire accepts function schemas, but the selected model may not support them. Search and function calls are opt-in; any returned function call is a proposal, never automatic execution.
-      </p> : model ? <p className="small chat-capability-evidence">This provider has not supplied capability evidence for the selected model. Ragam does not infer image, search, audio or tool support from a model name.</p> : null}
-      <p className="small chat-provider-fabric" aria-label="Provider fabric evidence">
-        Provider fabric: {readiness?.providerFabric?.counts?.total ?? 'unknown'} catalogued · {readiness?.providerFabric?.counts?.local ?? 0} local · {readiness?.providerFabric?.counts?.cloud ?? 0} cloud · {readiness?.providerFabric?.counts?.unknown ?? 0} unknown · evidence {readiness?.providerFabric?.evidenceState ?? 'unknown'} · live qualification {readiness?.providerFabric?.liveQualification?.state ?? 'not_requested'}.
-      </p>
-      <p className="small chat-context-limit" aria-label="Selected engine and context evidence">
-        {modelIndependent
-          ? 'Route: local deterministic Klyvaron · no provider, model context window, weights or network call. Context limits are bounded input/task limits, not a model context window. Evidence state: implemented and contract-tested; live provider verification is not applicable.'
-          : `Route: optional provider with no silent substitution · context limit ${contextLimitLabel(selectedModelEvidence)} · max output ${outputLimitLabel(selectedModelEvidence)}. Evidence state: catalogue metadata, contract-tested only; not live-verified.`}
-      </p>
-      {loadedSavedSession ? <p className="small chat-history-disclosure" role="status">Saved conversation opened. The earlier provider/model was not recorded. When you press Send, this visible transcript will be processed by the selected engine.{loadedSavedSessionHasMedia ? ' Earlier binary media is not stored in history; reattach it if you want an optional model provider to inspect it again.' : ''}</p> : null}
+
       <div className="chat-transcript-tools" role="search" aria-label="Transcript tools">
         <input
           ref={searchInput}
@@ -497,6 +543,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
           <Button type="button" className="ghost small" aria-label={`Unpin message ${index + 1}`} onClick={() => togglePinned(message.id)}>Unpin</Button>
         </li>)}</ul>
       </div> : null}
+
       <div className="thread" id="chat-transcript" ref={thread} aria-live="polite" aria-label="Conversation transcript">
         {visibleMessages.length ? visibleMessages.map(({ message: m, index: i }) => (
           <div className={`message ${m.role}${pinnedIds.has(m.id) ? ' pinned' : ''}`} data-role={m.role} key={m.id ?? i}>
@@ -535,6 +582,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
           </div>
         </div>}
       </div>
+
       {error ? <Banner tone="bad" title={error.message} /> : null}
       <form onSubmit={send}>
         <div className="composer">
@@ -607,28 +655,6 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
         </div>
         <div className="chat-composer-foot"><span>Enter to send <b>·</b> Shift + Enter for a new line <b>·</b> Ctrl/⌘+K search <b>·</b> Esc clear <b>·</b> Ctrl/⌘+Shift+S stop</span><span>{modelIndependent ? `Klyvaron ${processorTier.toUpperCase()} · deterministic local processing · no model, weights or network` : localOnlyMode && LOCAL_CHAT_CONNECTIONS.has(provider?.kind) ? 'Sent only to the configured self-hosted runtime · remote vendor requests blocked' : localOnlyMode ? 'Local-only mode · remote requests blocked' : 'Sent to the selected provider · charges and retention policies may apply'}</span></div>
       </form>
-    </Panel>
-    <details className="context-section orchestration-panel"><summary>Phase 3–9 local orchestration</summary>
-      <p className="small">Contract-tested local workflows only. Live provider calls, model inference, sandboxes, deployments, telemetry and release publication are refused; unknown capabilities are never substituted.</p>
-      <div className="orchestration-row">
-        <Field label="Capability"><select aria-label="Local orchestration capability" className="select" value={orchestrationCapability} onChange={(event) => setOrchestrationCapability(event.target.value)} disabled={orchestrationBusy}>
-          {ORCHESTRATION_CAPABILITY_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-        </select></Field>
-        <Field label="Profile"><select aria-label="Local orchestration profile" className="select" value={orchestrationProfile} onChange={(event) => setOrchestrationProfile(event.target.value)} disabled={orchestrationBusy}>
-          <option value="lite">Lite</option><option value="pro">Pro</option><option value="max">Max</option>
-        </select></Field>
-        <Button type="button" className="ghost small" disabled={orchestrationBusy || !prompt.trim()} onClick={() => runLocalOrchestration('plan')}>Preview local workflow</Button>
-        <Button type="button" className="ghost small" disabled={orchestrationBusy || !prompt.trim()} onClick={() => runLocalOrchestration('execute')}>Run local workflow</Button>
-        {orchestrationBusy ? <Button type="button" variant="danger" onClick={() => orchestrationAbort.current?.abort()}>Stop</Button> : null}
-      </div>
-      {orchestrationError ? <p className="small chat-attachment-error" role="status">{orchestrationError}</p> : null}
-      {orchestrationPlanResult ? <pre className="code orchestration-output" aria-label="Local workflow plan">{JSON.stringify(orchestrationPlanResult, null, 2).slice(0, 4000)}</pre> : null}
-      {orchestrationRunResult ? <pre className="code orchestration-output" aria-label="Local workflow result">{JSON.stringify(orchestrationRunResult, null, 2).slice(0, 4000)}</pre> : null}
-    </details>
-    <details className="context-section"><summary>Conversation history</summary><HistoryPanel sessionId={sessionId} onOpen={openSavedSession} onDelete={handleDeletedSession} disabled={busy || saving} /></details>
-    <details className="context-section"><summary>Use a connected MCP tool (manual, optional)</summary><ChatToolRunner onAddResult={addToolResultToDraft} onToolsChange={setOfferedTools} /></details>
-    <details className="context-section"><summary>Optional files &amp; knowledge</summary><KnowledgePanel /></details>
-    <details className="context-section"><summary>Optional approved memory</summary><MemoryPanel /></details>
-    <details className="context-section"><summary>Reviewed procedure (optional)</summary><SkillsPanel value={skill} onChange={setSkill} account={account} model={model} provider={provider} /></details>
+    </main>
   </div>
 }

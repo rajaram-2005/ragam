@@ -12,11 +12,17 @@ import { MANUFACTURING_MODE, addIndustryInstruction, industryInstructionFor, ind
 import { contextRoutes } from './context-routes.mjs'
 import { AccountStore, ROLES, DEFAULT_MAX_ACCOUNTS } from './accounts.mjs'
 import { AuditLedger } from '../audit/ledger.mjs'
+import { UsageMeter } from './usage-meter.mjs'
+import { ApiKeyStore } from './api-keys.mjs'
+import { AutomationStudio } from '../orchestration/automation-studio.mjs'
+import { createMarketplace } from '../plugins/marketplace.mjs'
+import { DEFAULT_MARKETPLACE_OFFERS } from '../plugins/catalog.mjs'
 import { MemoryStore } from '../memory/store.mjs'
 import { SkillService } from '../skills/product.mjs'
 import { StyleStore, instructionFor } from './styles.mjs'
 import { auditWording } from '../adaptive/wording.mjs'
 import { MediaJobQueue } from '../media/jobs.mjs'
+import { createStoryboard, StoryboardError } from '../media/storyboard.mjs'
 import { KnowledgePipeline } from '../knowledge/pipeline.mjs'
 import { classifyText, redactDeep } from '../policy/classify.mjs'
 import { mostSensitiveDataClass } from '../policy/egress.mjs'
@@ -263,7 +269,7 @@ export function readInstallationDoc(name) {
 
 
 export class OnlineApp {
-  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null }) {
+  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null, apiKeyStore = null, automationStudio = null }) {
     // Checked before anything is created on disk: a configuration this service refuses
     // should refuse without leaving a half-written data directory behind.
     const sameSite = String(cookieSameSite ?? 'strict').trim().toLowerCase()
@@ -317,6 +323,11 @@ export class OnlineApp {
     const authVerdict = validateAuthenticationManifests(PROVIDERS)
     if (!authVerdict.valid) throw new Error('Invalid provider authentication manifest.')
     this.ledger = auditLedger ?? new AuditLedger(join(this.dir, 'audit.sqlite'))
+    this.usage = new UsageMeter({ ledger: this.ledger })
+    // Developer platform credentials: API keys authenticate programmatic access.
+    this.apiKeys = apiKeyStore ?? new ApiKeyStore({ ledger: this.ledger })
+    // Automation Studio: a persisted workspace for owner-defined workflows.
+    this.automation = automationStudio ?? new AutomationStudio({ ledger: this.ledger })
     if (auditLedger && (typeof auditLedger.record !== 'function' || typeof auditLedger.flush !== 'function')) {
       throw new TypeError('auditLedger must implement record() and durable flush()')
     }
@@ -352,6 +363,7 @@ export class OnlineApp {
     // explicit per-invocation approval. No local filesystem, terminal, credential or device
     // scopes are made available to remote code.
     this.plugins = new PluginRegistry({ ledger: this.ledger, grantedScopes: ['service.external'], requireSignature: false })
+    this.pluginMarketplace = createMarketplace({ offers: DEFAULT_MARKETPLACE_OFFERS, registry: this.plugins, ledger: this.ledger })
     this.mcp = new McpRegistry({ ledger: this.ledger, allowedRisks: [RISK.READ_ONLY, RISK.EXTERNAL] })
     // One reviewed in-process server makes the MCP area a working surface without pretending a
     // remote connection exists. It reads the documentation shipped with this build; it cannot
@@ -724,6 +736,35 @@ export class OnlineApp {
    * Queue one video generation. Video is a long-running provider operation, so the HTTP response is
    * the job record and nothing else; polling, cancellation and the restart rule live in the queue.
    */
+  /**
+   * Validate a video storyboard and render it as one clip. The plan is
+   * validated and composed deterministically here (fail-closed); the composed
+   * prompt is then handed to the same video generation path a single-prompt
+   * request uses, so a storyboard is never a separate, unvalidated render.
+   */
+  async startStoryboard(body, session, requestSignal = null) {
+    let board
+    try {
+      board = createStoryboard({ shots: body.shots, aspectRatio: body.aspectRatio })
+    } catch (error) {
+      if (error instanceof StoryboardError) {
+        throw failure('invalid_storyboard', error.message, error.status)
+      }
+      throw error
+    }
+    this.ledger.record({
+      category: 'media', action: 'storyboard_render', outcome: 'queued', subject: session.accountId,
+      detail: { shotCount: board.shotCount, totalDurationMs: board.totalDurationMs, aspectRatio: board.aspectRatio },
+    })
+    // The composed prompt carries the per-shot spans; the render is traceable
+    // to the validated plan. Aspect ratio is forwarded only when it was set.
+    return this.startVideo(
+      { ...body, prompt: board.composedPrompt, shots: undefined, aspectRatio: board.aspectRatio ?? body.aspectRatio },
+      session,
+      requestSignal,
+    )
+  }
+
   async startVideo(body, session, requestSignal = null) {
     const localOnly = requestedLocalOnly(body)
     const industryMode = requestedIndustryMode(body)
@@ -961,6 +1002,7 @@ export class OnlineApp {
         const now = new Date().toISOString()
         const next = this.updateConnectionReport(kind, { verified: { ...record.verified, [body.model]: now }, connectionCheck: { ...previous, state: 'inference_verified', authentication: config.apiKey || ['google_adc', 'entra_azure_cli'].includes(config.authMode) ? 'accepted' : 'not_required', endpoint: 'reachable', inference: 'verified', lastAttemptAt: attempted, lastSuccessAt: now, errorCategory: null } })
         this.ledger.record({ category: 'provider', action: 'verify_inference', outcome: 'success', subject: session?.accountId, detail: { kind } })
+        if (session?.accountId) this.usage.record({ accountId: session.accountId, provider: kind, model: body.model, modality: 'text', kind: 'verification', units: result?.usage?.output_tokens ?? 0, costEstimateUsd: result?.usage?.costUsd ?? null })
         return next
       } catch (error) {
         if (revision === this.store.revision) this.updateConnectionReport(kind, { connectionCheck: { ...previous, state: 'connection_failed', inference: 'failed', authentication: errorCategory(error) === 'authentication' ? 'rejected' : previous.authentication, lastAttemptAt: attempted, lastFailureAt: new Date().toISOString(), errorCategory: errorCategory(error) } })
@@ -1118,6 +1160,7 @@ export class OnlineApp {
       await context.memory.appendTurn(body.sessionId, { role: 'assistant', content: text, dataClass: classification })
     }
     this.ledger.record({ category: 'model', action: 'online_chat', outcome: 'success', subject: session.accountId, detail: { model, provider: config.id, classification, redacted: redacted.findings.length, role: session.role, skill: skillUsed?.name ?? null, tier: null } })
+    this.usage.record({ accountId: session.accountId, provider: config.id, model, modality: 'text', kind: 'inference', units: text.length })
     if (skillUsed) {
       this.skills.recordUse(skillUsed.name)
       this.ledger.record({ category: 'skills', action: 'skill_use', outcome: 'success', subject: session.accountId, detail: { skill: skillUsed.name, version: skillUsed.version } })
@@ -1134,6 +1177,14 @@ export class OnlineApp {
   /** The live session behind a request, or null: `{ token, accountId, email, role, expires }`. */
   sessionFor(req) {
     if (this.localSingleUser) return { token: 'local', accountId: this.localAccountId, role: ROLES.OWNER, mode: 'local', expires: Number.MAX_SAFE_INTEGER }
+    // A developer API key authenticates a program before any cookie is considered.
+    const bearer = typeof req.headers.authorization === 'string' ? /^Bearer\s+(.+)$/i.exec(req.headers.authorization)?.[1] : null
+    if (bearer) {
+      const keyRecord = this.apiKeys?.verify(bearer.trim()) ?? null
+      if (keyRecord) {
+        return { token: `api:${keyRecord.id}`, accountId: keyRecord.accountId, role: keyRecord.accountId ? ROLES.OWNER : 'developer', mode: 'api_key', scopes: keyRecord.scopes, expires: Number.MAX_SAFE_INTEGER }
+      }
+    }
     if (this.sessionStore) {
       const token = /(?:^|;\s*)aetheris_session=([A-Za-z0-9_-]+)/.exec(req.headers.cookie ?? '')?.[1]
       return token ? this.sessionStore.get(token) : null
@@ -1356,6 +1407,8 @@ export class OnlineApp {
         }
         if (req.method === 'GET' && path === '/api/config') return sendJson(res, 200, { policy: 'online_only', offlineEnforced: false, auth: this.localSingleUser ? { mode: 'local', account: { role: session.role } } : { mode: 'accounts', account: { email: session.email, role: session.role } } })
         if (req.method === 'GET' && path === '/api/ready') return sendJson(res, 200, this.readiness())
+        if (req.method === 'GET' && path === '/api/usage') return sendJson(res, 200, this.usage.summary({ accountId: session.accountId }))
+        if (req.method === 'GET' && path === '/api/usage/events') return sendJson(res, 200, { events: this.usage.list({ accountId: session.accountId, limit: 100 }) })
         if (req.method === 'GET' && path === '/api/providers') return sendJson(res, 200, this.store.public())
         // Read-only meta-information about providers, separate from the installation's connection.
         if (req.method === 'GET' && path === '/api/providers/catalog') return sendJson(res, 200, this.providerCatalogue())
@@ -1591,6 +1644,10 @@ export class OnlineApp {
         }
         if (req.method === 'POST' && path === '/api/video/generate') {
           const job = await this.startVideo(await readBody(req, { principal: session.accountId }), session, controller.signal)
+          return sendJson(res, 202, job)
+        }
+        if (req.method === 'POST' && path === '/api/video/storyboard') {
+          const job = await this.startStoryboard(await readBody(req, { principal: session.accountId }), session, controller.signal)
           return sendJson(res, 202, job)
         }
         if (req.method === 'POST' && path === '/api/video/understand') {

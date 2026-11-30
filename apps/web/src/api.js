@@ -130,6 +130,23 @@ export const api = {
   events: () => request('GET', '/api/events'),
   audit: (limit = 50) => request('GET', `/api/audit?limit=${limit}`),
 
+  // --- usage and API keys (developer platform, Phase 9) -------------------\n  // The usage dashboard reads the bounded, audited usage ledger. API keys
+  // authenticate programmatic access; the secret is shown once at issue time.
+  usage: () => request('GET', '/api/usage'),
+  usageEvents: () => request('GET', '/api/usage/events'),
+  apiKeys: () => request('GET', '/api/api-keys'),
+  createApiKey: (body) => request('POST', '/api/api-keys', body),
+  revokeApiKey: (id) => request('DELETE', `/api/api-keys/${encodeURIComponent(id)}`, {}),
+  renderStoryboard: (body) => request('POST', '/api/video/storyboard', body),
+
+  // --- automation studio (Phase 8) -----------------------------------------
+  automation: () => request('GET', '/api/automation'),
+  createAutomation: (body) => request('POST', '/api/automation', body),
+  automationWorkflow: (id) => request('GET', `/api/automation/${encodeURIComponent(id)}`),
+  planAutomation: (id) => request('POST', `/api/automation/${encodeURIComponent(id)}/plan`, {}),
+  runAutomation: (id, context) => request('POST', `/api/automation/${encodeURIComponent(id)}/run`, { context: context ?? {} }),
+  deleteAutomation: (id) => request('DELETE', `/api/automation/${encodeURIComponent(id)}`, {}),
+
   // --- local orchestration (Phase 3–9) ------------------------------------
   orchestrationPlan: (body, options) => request('POST', '/api/orchestration/plan', body, options),
   orchestrationExecute: (body, options) => request('POST', '/api/orchestration/execute', body, options),
@@ -218,6 +235,10 @@ export const api = {
   // --- plugins ------------------------------------------------------------
   plugins: (state) => request('GET', `/api/plugins${state ? `?state=${encodeURIComponent(state)}` : ''}`),
   pluginCapabilities: () => request('GET', '/api/plugins/capabilities'),
+  pluginMarketplace: (query = '', protocol = '') =>
+    request('GET', `/api/plugins/marketplace?${new URLSearchParams({ query, protocol }.filter(([, v]) => v))}`),
+  pluginMarketplaceOffer: (id) => request('GET', `/api/plugins/marketplace/${encodeURIComponent(id)}`),
+  installMarketplacePlugin: (id) => request('POST', `/api/plugins/marketplace/${encodeURIComponent(id)}/install`, {}),
   // The trust store: which publisher keys this host has decided to trust. The route returns
   // key ids and labels, never key material.
   trustedKeys: () => request('GET', '/api/plugins/trust'),

@@ -36,6 +36,8 @@ import { KlyvaronStore } from './klyvaron/store.mjs'
 import { MobileFootprint } from './klyvaron/footprint.mjs'
 import { KlyvaronProvider } from './providers/klyvaron.mjs'
 import { LocalCpuExecutor } from './klyvaron/execution.mjs'
+import { generateImagePng, IMAGE_TIER_IDS } from './klyvaron/hsg/image-engine.mjs'
+import { generateVideoFile, VIDEO_TIER_IDS } from './klyvaron/hsg/video-engine.mjs'
 import { ModelCatalog } from './catalog/registry.mjs'
 import { configuredCatalogSources } from './catalog/sources.mjs'
 
@@ -745,12 +747,62 @@ export class AetherisOmniApp {
   }
 
   /**
-   * Image generation. Refused honestly on this host: no runtime is configured, so
-   * no job is created and no placeholder is returned in its place.
+   * Map a native Klyvaron image model id to an HSG tier. Returns null for
+   * any model that is not a Klyvaron image tier — those are routed normally.
+   */
+  #hsgImageTier(model) {
+    if (!model) return null
+    const match = /^klyvaron-(lite|pro|max)-image$/.exec(String(model))
+    if (!match) return null
+    const tier = match[1]
+    return IMAGE_TIER_IDS.includes(tier) ? tier : null
+  }
+
+  /**
+   * Native Klyvaron video tiers run the deterministic HSG engine (real MP4
+   * bytes). Returns the tier name for a klyvaron-*-video model, else null.
+   */
+  #hsgVideoTier(model) {
+    if (!model) return null
+    const match = /^klyvaron-(lite|pro|max)-video$/.exec(String(model))
+    if (!match) return null
+    const tier = match[1]
+    return VIDEO_TIER_IDS.includes(tier) ? tier : null
+  }
+
+  /**
+   * Image generation. Native Klyvaron image tiers run the deterministic HSG
+   * engine (real PNG bytes, recorded as a validated job); everything else is
+   * routed and refused honestly when no runtime is configured.
    */
   async generateImage({ prompt, model = null, n = 1, size = null, principal = null, dataClass = null, externalAuthorization = null, executionMode = 'local' }) {
     if (!prompt || !String(prompt).trim()) throw badRequest('prompt is required')
     const classification = dataClass ? { dataClass } : classifyText(String(prompt))
+
+    // Native Klyvaron image tiers run the deterministic HSG engine directly: a
+    // real, reproducible PNG, recorded as a validated job. This is the actual
+    // product path — no external provider, no weights, no placeholder.
+    const hsgTier = this.#hsgImageTier(model)
+    if (hsgTier) {
+      return this.media.enqueue({
+        kind: MEDIA_KINDS.IMAGE,
+        subject: principal?.subject ?? null,
+        filenameHint: `klyvaron-${hsgTier}-image`,
+        run: async ({ signal }) => {
+          const result = generateImagePng({ prompt: String(prompt), tier: hsgTier, seed: 0 })
+          return {
+            bytes: result.png,
+            contentType: 'image/png',
+            model: result.modelId,
+            revisedPrompt: String(prompt),
+            digest: result.digest,
+            width: result.width,
+            height: result.height,
+          }
+        },
+      })
+    }
+
     const allowExternal = this.#mayGoExternal({ id: 'image', prompt: String(prompt), dataClass: classification.dataClass, context: { externalAuthorization } })
 
     const route = this.router.route({ executionMode, workload: { kind: 'image' }, capabilities: [MODALITIES.TEXT_IN, MODALITIES.IMAGE_OUT], ...(model ? { preferId: model } : {}) }, { policy: this.config.policy, allowExternal })
@@ -789,6 +841,33 @@ export class AetherisOmniApp {
   async generateVideo({ prompt, model = null, duration = null, aspectRatio = null, image = null, seed = null, audio = null, principal = null, dataClass = null, externalAuthorization = null, executionMode = 'local' }) {
     if (!prompt || !String(prompt).trim()) throw badRequest('prompt is required')
     const classification = dataClass ? { dataClass } : classifyText(String(prompt))
+
+    // Native Klyvaron video tiers run the deterministic HSG engine directly:
+    // a real, reproducible MP4 with genuine motion, recorded as a validated job.
+    const hsgVideoTier = this.#hsgVideoTier(model)
+    if (hsgVideoTier) {
+      return this.media.enqueue({
+        kind: MEDIA_KINDS.VIDEO,
+        subject: principal?.subject ?? null,
+        filenameHint: `klyvaron-${hsgVideoTier}-video`,
+        run: async () => {
+          const result = generateVideoFile({ prompt: String(prompt), tier: hsgVideoTier, seed: 0 })
+          return {
+            bytes: result.mp4,
+            contentType: 'video/mp4',
+            model: result.modelId,
+            revisedPrompt: String(prompt),
+            digest: result.digest,
+            width: result.width,
+            height: result.height,
+            durationMs: result.durationMs,
+            frameCount: result.frameCount,
+            fps: result.fps,
+          }
+        },
+      })
+    }
+
     const allowExternal = this.#mayGoExternal({ id: 'video', prompt: String(prompt), dataClass: classification.dataClass, context: { externalAuthorization } })
 
     const route = this.router.route({ executionMode, workload: { kind: 'video' }, capabilities: [MODALITIES.TEXT_IN, MODALITIES.VIDEO_OUT], ...(model ? { preferId: model } : {}) }, { policy: this.config.policy, allowExternal })
@@ -846,13 +925,32 @@ export class AetherisOmniApp {
         textCompletion: ready.some((model) => model.capabilities.includes(MODALITIES.TEXT_OUT)
           && (model.tags ?? []).includes('base_completion')),
         embeddings: ready.some((model) => model.capabilities.includes(MODALITIES.EMBEDDING_OUT)),
-        imageGeneration: ready.some((model) => model.capabilities.includes(MODALITIES.IMAGE_OUT)),
-        videoGeneration: ready.some((model) => model.capabilities.includes(MODALITIES.VIDEO_OUT)),
+        // The deterministic HSG engine is always available: native Klyvaron image
+        // tiers render locally with no hardware and no external provider.
+        imageGeneration: true,
+        videoGeneration: true,
         knowledge: this.knowledge.stats().store.documents > 0,
       },
       providers: Object.fromEntries(
         Object.entries(this.providers).map(([name, provider]) => [name, { configured: true, safe: provider.safeDescriptor ? provider.safeDescriptor() : { provider: name } }]),
       ),
+      media: {
+        image: {
+          connectionId: 'klyvaron-native',
+          wire: null,
+          sizes: [],
+          aspectRatios: [],
+          resolutions: [],
+          keyConfigured: false,
+          models: IMAGE_TIER_IDS.map((tier) => ({
+            id: `klyvaron-${tier}-image`,
+            label: `Klyvaron ${tier}`,
+            tier,
+          })),
+        },
+        video: { connectionId: 'klyvaron-native', wire: null, sizes: [], aspectRatios: [], resolutions: [], keyConfigured: false, models: VIDEO_TIER_IDS.map((tier) => ({ id: `klyvaron-${tier}-video`, label: `Klyvaron ${tier}`, tier })) },
+        voice: { connectionId: null, wire: null, models: [], keyConfigured: false },
+      },
       klyvaron: {
         root: this.klyvaron.root,
         loaded: this.klyvaron.loaded,
@@ -1558,10 +1656,19 @@ async function handle(request, response, app) {
   // --- image --------------------------------------------------------------
   if (method === 'POST' && path === '/api/image/generate') return sendJson(response, 202, await app.generateImage(await readBody(request)), app)
   if (method === 'GET' && path === '/api/image/jobs') return sendJson(response, 200, { jobs: app.media.list({ kind: MEDIA_KINDS.IMAGE, limit: Number(url.searchParams.get('limit') ?? 50) }) }, app)
+  // Artifact content for a specific image job (the web's imageArtifactUrl).
+  if (method === 'GET' && /^\/api\/image\/jobs\/[0-9a-f-]{36}\/content$/.test(path)) {
+    const jobId = path.split('/')[4]
+    return sendArtifact(response, await app.readArtifact(jobId), app)
+  }
 
   // --- video --------------------------------------------------------------
   if (method === 'POST' && path === '/api/video/generate') return sendJson(response, 202, await app.generateVideo(await readBody(request)), app)
   if (method === 'GET' && path === '/api/video/jobs') return sendJson(response, 200, { jobs: app.media.list({ kind: MEDIA_KINDS.VIDEO, limit: Number(url.searchParams.get('limit') ?? 50) }) }, app)
+  if (method === 'GET' && /^\/api\/video\/jobs\/[0-9a-f-]{36}\/content$/.test(path)) {
+    const jobId = path.split('/')[4]
+    return sendArtifact(response, await app.readArtifact(jobId), app)
+  }
 
   // --- media jobs (shared) ------------------------------------------------
   if (method === 'GET' && segments[1] === 'media' && segments[2] === 'jobs') {
@@ -1749,6 +1856,17 @@ function sendJson(response, status, payload, app) {
   const body = JSON.stringify(payload)
   response.writeHead(status, corsHeaders(app, { 'content-type': 'application/json; charset=utf-8', 'content-length': String(Buffer.byteLength(body)) }))
   response.end(body)
+}
+/** Stream a validated artifact (image/video bytes) to the response. */
+function sendArtifact(response, { bytes, artifact }, app) {
+  response.writeHead(200, corsHeaders(app, {
+    'content-type': artifact.mime ?? 'application/octet-stream',
+    'content-length': String(bytes.byteLength),
+    'cache-control': 'private, no-store',
+    'x-aetheris-sha256': artifact.sha256,
+    'x-aetheris-validated': 'true',
+  }))
+  response.end(Buffer.from(bytes))
 }
 
 function readBody(request) {

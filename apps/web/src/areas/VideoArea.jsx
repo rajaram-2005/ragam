@@ -1,6 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Progress, Stat, Stats } from '../components/ui.jsx'
+import PromptComposer from '../components/PromptComposer.jsx'
+import { buildMentionContext } from '../mention-context.js'
+import { parsePrompt } from '../mentions.js'
+import DocumentsPanel from '../components/DocumentsPanel.jsx'
+const Timeline = lazy(() => import('../components/Timeline.jsx').then((m) => ({ default: m.Timeline })))
+import { createDefaultTimeline } from '../timeline.js'
 
 // The Video area is a job surface, not a placeholder.
 //
@@ -28,12 +34,21 @@ const when = (value) => {
 export default function VideoArea({ provider, readiness, refreshReadiness, onSettings, industryMode = false, localOnlyMode = false }) {
   const [jobs, setJobs] = useState([])
   const [prompt, setPrompt] = useState('')
+  const [promptHistory, setPromptHistory] = useState([])
   const [aspectRatio, setAspectRatio] = useState(ASPECT_RATIOS[0])
   const [resolution, setResolution] = useState(RESOLUTIONS[0])
   const [model, setModel] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
+
+  // Storyboard (Phase 5): an ordered list of shots that compose into a
+  // timeline before anything is rendered. The plan is validated by the Core
+  // when it is submitted; the preview here is a local convenience only.
+  const [shots, setShots] = useState([{ prompt: '', durationMs: 3000 }])
+  const [storyboardError, setStoryboardError] = useState(null)
+  const [docs, setDocs] = useState([])
+  const [editTimeline, setEditTimeline] = useState(createDefaultTimeline)
 
   // Same rule as the Image area: the server names the connection a request will use and the
   // controls that wire documents. An empty list means the adapter has no such input, so the
@@ -63,6 +78,22 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const localOnlyUnsupported = Boolean(localOnlyMode && connection && connection.id !== 'klyvaron-native')
   const aspectOptions = connection?.aspectRatios ?? []
   const resolutionOptions = connection?.resolutions ?? []
+
+  // The @ mention context for this workspace: video models + timeline tools.
+  // Referenceable documents become @ mention resources.
+  const fileMentions = useMemo(
+    () => docs.filter((doc) => doc.text != null && doc.text.trim()).map((doc) => ({ id: doc.id, label: doc.filename, description: doc.label })),
+    [docs],
+  )
+  const mentionContext = useMemo(
+    () => buildMentionContext('video', {
+      pluginsEnabled: Boolean(readiness?.capabilities?.plugins),
+      mcpEnabled: Boolean(readiness?.capabilities?.mcp),
+      services: [],
+      files: fileMentions,
+    }),
+    [readiness, fileMentions],
+  )
 
   useEffect(() => {
     if (models.length && !models.includes(model)) setModel(models[0])
@@ -98,13 +129,30 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     return () => { alive = false; clearInterval(id) }
   }, [pending])
 
-  const generate = async (event) => {
-    event.preventDefault()
-    if (!connection || !model || !prompt.trim()) return
+  const generate = async (event, promptText) => {
+    if (event?.preventDefault) event.preventDefault()
+    const text = (promptText ?? prompt).trim()
+    if (!connection || !model || !text) return
     if (localOnlyUnsupported) { setError(Error('Local-only mode blocked this remote video provider. Only verified native Klyvaron video runs without a vendor API call; turn Local-only off to use remote APIs that may bill.')); return }
     setBusy(true); setError(null); setNotice('')
+    setPrompt(text)
+    setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
     try {
-      const job = await api.generateVideo({ prompt, aspectRatio, resolution, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) })
+      // Document-aware generation (section 8): attach referenced documents.
+      const segments = parsePrompt(text)
+      const { referencedDocumentIds, buildGenerationRequest } = await import('../document-generation.js')
+      const refIds = referencedDocumentIds(segments, docs)
+      const body = buildGenerationRequest({
+        prompt: text,
+        docs,
+        referencedIds: refIds,
+        base: { aspectRatio, resolution, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
+      })
+      const report = body._referenceReport
+      const job = await api.generateVideo(body)
+      if (report.count > 0) {
+        setNotice('Generation queued with ' + report.count + ' document reference(s) attached (' + report.attachedChars + ' characters of extracted context).' + (report.truncated.length ? ' Some references were truncated: ' + report.truncated.join(', ') + '.' : ''))
+      }
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
       setNotice('Generation queued. A provider renders this for minutes; the clip appears here only when its bytes pass validation.')
@@ -134,7 +182,77 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const succeeded = jobs.filter((job) => job.state === 'succeeded')
   const failed = jobs.filter((job) => ['failed', 'cancelled', 'timed_out'].includes(job.state))
 
-  return <Panel title="Online video generation" actions={<Button onClick={onSettings}>Provider Settings</Button>}>
+  // Local preview of the timeline: the same deterministic composition the
+  // Core validates on submit. It never renders anything by itself.
+  const timeline = useMemo(() => {
+    const valid = shots.filter((shot) => shot.prompt.trim())
+    if (!valid.length) return null
+    let total = 0
+    return valid.map((shot, index) => {
+      const offsetMs = total
+      total += Number(shot.durationMs) || 0
+      return { index, prompt: shot.prompt.trim(), durationMs: Number(shot.durationMs) || 0, offsetMs, endMs: total }
+    })
+  }, [shots])
+
+  const addShot = () => setShots((current) => [...current, { prompt: '', durationMs: 3000 }])
+  const updateShot = (index, key, value) => setShots((current) => current.map((shot, i) => (i === index ? { ...shot, [key]: value } : shot)))
+  const removeShot = (index) => setShots((current) => current.filter((_, i) => i !== index))
+
+  const renderStoryboard = async () => {
+    setError(null); setNotice(''); setStoryboardError(null)
+    const valid = shots.filter((shot) => shot.prompt.trim())
+    if (!valid.length) { setStoryboardError(Error('Add at least one shot with a prompt before rendering.')); return }
+    if (!connection || !model) { setStoryboardError(Error('A video provider and model are required to render a storyboard.')); return }
+    setBusy(true)
+    try {
+      const board = await api.renderStoryboard({
+        shots: valid.map((shot) => ({ prompt: shot.prompt.trim(), durationMs: Number(shot.durationMs) })),
+        aspectRatio,
+        model,
+        localOnly: localOnlyMode,
+        ...(industryMode ? { industryMode: 'manufacturing' } : {}),
+      })
+      setJobs((current) => [board, ...current.filter((entry) => entry.id !== board.id)])
+      setNotice('Storyboard render queued. The clip appears here only when its bytes pass validation.')
+    } catch (e) { setStoryboardError(e) } finally { setBusy(false) }
+  }
+
+  return <div className="stack">
+    <Panel title="Storyboard" actions={<Button onClick={addShot}>Add shot</Button>}>
+      <p>Compose a clip as an ordered list of shots. The Core validates the plan and builds the timeline when you render; nothing is sent until you do. A storyboard that fails validation is refused, never partially rendered.</p>
+      {shots.map((shot, index) => <div className="row" key={index} style={{ gap: 8, marginBottom: 8, alignItems: 'flex-start' }}>
+        <Field label={`Shot ${index + 1}`}>
+          <input className="input" value={shot.prompt} placeholder="Describe this shot…" onChange={(e) => updateShot(index, 'prompt', e.target.value)} />
+        </Field>
+        <Field label="Duration (ms)" hint="500–60000">
+          <input className="input" type="number" min={500} max={60000} value={shot.durationMs} onChange={(e) => updateShot(index, 'durationMs', Number(e.target.value))} />
+        </Field>
+        <Button variant="danger" onClick={() => removeShot(index)} disabled={shots.length === 1}>Remove</Button>
+      </div>)}
+      {timeline ? <div style={{ marginTop: 8 }}>
+        <Stats>
+          <Stat label="Shots" value={timeline.length} note="in the timeline" />
+          <Stat label="Total" value={`${(timeline[timeline.length - 1].endMs / 1000).toFixed(1)} s`} note="composed duration" />
+        </Stats>
+        <div style={{ marginTop: 8 }}>
+          {timeline.map((shot) => <div key={shot.index} className="row between small" style={{ borderBottom: '1px solid var(--line)', paddingBottom: 4 }}>
+            <span>{shot.prompt}</span>
+            <span className="muted">{(shot.offsetMs / 1000).toFixed(1)}s – {(shot.endMs / 1000).toFixed(1)}s · {shot.durationMs}ms</span>
+          </div>)}
+        </div>
+      </div> : <EmptyState title="No shots yet"><span className="small">Add a shot to build a timeline.</span></EmptyState>}
+      {storyboardError ? <ErrorNote error={storyboardError} /> : null}
+      {connection && models.length ? <Button variant="primary" busy={busy} onClick={renderStoryboard} disabled={busy || !timeline}>Render storyboard</Button> : null}
+    </Panel>
+
+    <Panel title="Timeline" subtitle="Drag the ruler to scrub · drag clips to move them">
+      <Suspense fallback={<div className="viewport3d-loading">Loading timeline…</div>}>
+        <Timeline timeline={editTimeline} onTimelineChange={setEditTimeline} shots={shots} onError={(message) => setStoryboardError(Error(message))} />
+      </Suspense>
+    </Panel>
+
+    <Panel title="Online video generation" actions={<Button onClick={onSettings}>Provider Settings</Button>}>
     {!connection
       ? <Banner tone="warn" title="No video provider is configured">
           <p>Add a video-capable connection in Provider Settings (Google Veo, Runway, Luma, fal.ai video or Replicate video) and test it. A chat or image connection is not reused for video: a model name in another list does not prove video generation.</p>
@@ -152,33 +270,39 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><p>Guidance is appended to video prompts as advisory text. Generated clips are illustrative, not evidence of actual equipment, safe operation or approved procedures.</p></Banner> : null}
 
     {connection && models.length
-      ? <form onSubmit={generate}>
-          <Field label="Video prompt" hint="Sent only to the configured video provider. This product caps prompts at 4,000 characters.">
-            <textarea className="textarea" value={prompt} maxLength={4000} rows={3} required placeholder="Describe the shot, motion and camera…" onChange={(e) => setPrompt(e.target.value)} disabled={busy} />
-          </Field>
-          <div className="row">
-            <Field label="Model" hint={connection.label}>
-              <select className="select" value={model} onChange={(e) => setModel(e.target.value)} disabled={busy}>
-                {models.map((id) => <option key={id} value={id}>{id}</option>)}
-              </select>
-            </Field>
+      ? <div className="stack" style={{ gap: 12 }}>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
             {aspectOptions.length
               ? <Field label="Aspect ratio" hint="What the provider is asked for; the artifact records what arrived.">
-                  <select className="select" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)} disabled={busy}>
+                  <select className="select" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)} disabled={busy} style={{ width: 150 }}>
                     {aspectOptions.map((value) => <option key={value} value={value}>{value}</option>)}
                   </select>
                 </Field>
               : null}
             {resolutionOptions.length
               ? <Field label="Resolution" hint="The resolutions this adapter documents for the selected provider.">
-                  <select className="select" value={resolution} onChange={(e) => setResolution(e.target.value)} disabled={busy}>
+                  <select className="select" value={resolution} onChange={(e) => setResolution(e.target.value)} disabled={busy} style={{ width: 150 }}>
                     {resolutionOptions.map((value) => <option key={value} value={value}>{value}</option>)}
                   </select>
                 </Field>
               : null}
-            <Button type="submit" variant="primary" busy={busy} disabled={busy || localOnlyUnsupported || !prompt.trim() || !model}>Generate video</Button>
           </div>
-        </form>
+          <PromptComposer
+            workspace="video"
+            context={mentionContext}
+            value={prompt}
+            onChange={setPrompt}
+            onGenerate={(text) => generate(null, text)}
+            models={models}
+            model={model}
+            onModelChange={setModel}
+            history={promptHistory}
+            placeholder="Describe the shot, motion and camera… use @ to reference a model, timeline or file"
+            generateLabel="Generate video"
+            busy={busy}
+            onAttachFiles={() => { onSettings?.() }}
+          />
+        </div>
       : null}
 
     {error ? <ErrorNote error={error} /> : null}
@@ -255,4 +379,6 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       <EmptyState title="No video jobs yet">Generate a clip to create the first job. A job that fails stays visible with its reason and never becomes a video element.</EmptyState>
     )}
   </Panel>
+  <DocumentsPanel docs={docs} onDocsChange={setDocs} />
+  </div>
 }

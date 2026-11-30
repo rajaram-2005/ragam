@@ -18,6 +18,7 @@ import PluginsArea from './areas/PluginsArea.jsx'
 import McpArea from './areas/McpArea.jsx'
 import HostedByokApp from './HostedByokApp.jsx'
 import { readIndustryMode, writeIndustryMode, readLocalOnlyMode, writeLocalOnlyMode } from './industry-operations.js'
+import { ThemeProvider } from './components/ThemeProvider.jsx'
 
 // What the address bar can say, and what the app shows for each of them.
 //
@@ -32,8 +33,11 @@ const currentPage = () => authPageFromHash(hash())
 const goTo = (target) => { if (globalThis.location) globalThis.location.hash = target }
 
 export default function App() {
-  if (import.meta.env?.VITE_HOSTED_BYOK === 'true') return <HostedByokApp />
-  return <LocalApp />
+  return (
+    <ThemeProvider>
+      {import.meta.env?.VITE_HOSTED_BYOK === 'true' ? <HostedByokApp /> : <LocalApp />}
+    </ThemeProvider>
+  )
 }
 
 function LocalApp() {

@@ -343,15 +343,24 @@ test('the differentiators are parts of the model, and the prototype measured the
   assert.ok(prototype.limitations.length >= 4)
 })
 
-test('image, video and audio are separate models with dedicated trainers, never prompts on a text model', () => {
+test('image and video are model-independent HSG engine identities, not neural checkpoints', () => {
   assert.equal(MODALITY_MODELS.text.kind, ARCHITECTURE.kind)
   assert.equal(MODALITY_MODELS.text.implemented, true)
-  for (const modality of ['image', 'video', 'audio']) {
+  // image and video are the model-independent Hybrid Scene Generation engine:
+  // deterministic procedural generation, no neural weights, no .py trainer.
+  for (const modality of ['image', 'video']) {
     const record = modalityModel(modality)
     assert.equal(record.implemented, true, `${modality} has a real first-party implementation`)
-    assert.ok(record.trainer && record.trainer.endsWith('.py'))
+    assert.equal(record.hsg, true, `${modality} is a model-independent HSG engine`)
+    assert.equal(record.trainer, null, `${modality} carries no neural trainer`)
+    assert.ok(!/transformer$/.test(record.kind), `${modality} is not a transformer/diffusion model`)
     assert.notEqual(record.modelId, ARCHITECTURE.id)
     assert.notEqual(record.modelId, SIZE_PRESETS.pro.modelId)
   }
+  // audio is out of scope for the HSG directive and retains its recorded design.
+  const audio = modalityModel('audio')
+  assert.equal(audio.implemented, true)
+  assert.ok(audio.trainer && audio.trainer.endsWith('.py'))
+  assert.notEqual(audio.modelId, ARCHITECTURE.id)
   assert.throws(() => modalityModel('smell'), /unknown modality/)
 })

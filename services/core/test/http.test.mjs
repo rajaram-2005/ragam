@@ -27,6 +27,7 @@ import { RUNTIME_POLICIES } from '../src/policy/egress.mjs'
 import { RISK, SERVER_KINDS } from '../src/mcp/layer.mjs'
 import { PROTOCOLS, SCOPES } from '../src/plugins/manifest.mjs'
 import { parseAllowlist } from '../src/mcp/layer.mjs'
+import { validateMedia, assertGenuineVideo } from '../src/media/validate.mjs'
 import { awsEnvSecret } from './security-probes.mjs'
 
 /** Boot the app plus a real HTTP listener on an ephemeral loopback port. */
@@ -103,9 +104,10 @@ test('system routes report real state', async () => {
     assert.equal(ready.json.offlineEnforced, true)
     assert.equal(ready.json.capabilities.chat, true)
     assert.equal(ready.json.models.ready, 1)
-    // Capabilities that are not backed by anything must be reported as false.
-    assert.equal(ready.json.capabilities.imageGeneration, false)
-    assert.equal(ready.json.capabilities.videoGeneration, false)
+    // Video generation is backed by the deterministic HSG engine, so it is true.
+    // Image generation is backed by the deterministic HSG engine, so it is true.
+    assert.equal(ready.json.capabilities.imageGeneration, true)
+    assert.equal(ready.json.capabilities.videoGeneration, true)
 
     const hardware = await core.get('/api/hardware')
     assert.equal(hardware.status, 200)
@@ -461,7 +463,45 @@ test('Video: a refusal states the limitation and never substitutes a still image
     assert.deepEqual(jobs.json.jobs, [])
 
     const ready = await core.get('/api/ready')
-    assert.equal(ready.json.capabilities.videoGeneration, false)
+    assert.equal(ready.json.capabilities.videoGeneration, true)
+  } finally {
+    await core.close()
+  }
+})
+
+test('Video: a native Klyvaron video model generates a genuine MP4 end to end', async () => {
+  const core = await startCore()
+  try {
+    const reply = await core.post('/api/video/generate', { prompt: 'a cat walking', model: 'klyvaron-lite-video' })
+    assert.equal(reply.status, 202, JSON.stringify(reply.json))
+    const jobId = reply.json.id
+
+    // The HSG engine runs async; poll until the job reaches a terminal state.
+    const terminal = new Set(['succeeded', 'failed', 'cancelled', 'timed_out'])
+    let job = null
+    const deadline = Date.now() + 30000
+    while (Date.now() < deadline) {
+      const jobs = await core.get('/api/video/jobs')
+      const found = jobs.json.jobs.find((entry) => entry.id === jobId)
+      if (found && terminal.has(found.state)) { job = found; break }
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+    assert.ok(job, 'the native video job must complete')
+    assert.equal(job.state, 'succeeded')
+    assert.equal(job.kind, 'video')
+    assert.equal(job.artifact.format, 'mp4')
+    assert.equal(job.artifact.mime, 'video/mp4')
+
+    // The stored bytes are a genuine MP4, served through the content route.
+    const response = await fetch(core.baseUrl + '/api/video/jobs/' + jobId + '/content')
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-type'), 'video/mp4')
+    const bytes = Buffer.from(await response.arrayBuffer())
+    const validation = validateMedia({ bytes, expectedKind: 'video', claimedContentType: 'video/mp4' })
+    assert.equal(validation.valid, true)
+    assert.equal(validation.format, 'mp4')
+    assert.equal(validation.kind, 'video')
+    assertGenuineVideo(validation)
   } finally {
     await core.close()
   }

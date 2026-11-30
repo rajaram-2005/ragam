@@ -80,3 +80,48 @@ Historical measured verification behind the generated PASS gates (not rerun on t
 ## Post-remediation CI
 
 Pushed code/evidence commit `110f73e7fcb8878fc5ede9dc6fc9c4aab8d7f874` on `arena/d44183df-ragam`: PR #28 CI `42572053423` **PASS** (six jobs; one intentional fail-closed skip) and Desktop packages `42572053368` **PASS** (four platforms); push CI `42572046568` and push Desktop `42572046553` also **PASS**. `gh pr checks 28` reported 13 PASS / 0 FAIL / 2 skips plus Vercel preview passes. This head adds the fail-closed owner-authorized commercial SAST/DAST workflow, its strict conditional `S02` evidence gate, a measured exit-2 refusal, regression guards in `services/core/test/{docs,release-qualification}.test.mjs`, and refreshed local qualification evidence. It retains the clean-checkout repair: artifact gates use the committed `docs/release/artifacts/` set, `B04` accepts all recorded successful push/pull_request runs, and a regression test regenerates identical gate statuses without `build/`. The 16-check real-trainer cancellation/resume evidence was regenerated at parent commit `16db404f4085819c8cececb714a5aa6816f4609c`; the R8 workflow commit contains no trainer or worker-runtime changes. Earlier transient Electron/toolset 504s were fixed by the documented mirror overrides and a bounded retry, then all four packaging jobs passed. Recorded in [evidence/ci-runs.json](evidence/ci-runs.json). CI success is build/test evidence, not live qualification, and `S02` remains NOT TESTED.
+
+## Current Arena-branch addendum (Phase 3–9 build, 2026-11-28)
+
+This addendum records the regression state of the Phase 3–9 workstream built on
+`arena/bf13f5b0-ragam`. It is **component test evidence only**; it does not
+refresh the committed `qualification.json` snapshot, does not convert any
+BLOCKED or NOT TESTED gate to PASS, and does not change the overall verdict,
+which remains **NOT RELEASE READY**.
+
+**Phase 3–9 capabilities added on this branch (all deterministic, audited,
+fail-closed, dependency-free):**
+
+- **Phase 3 — MCP ecosystem:** an external Ragam MCP server (`mcp/ragam-server.mjs`)
+  exposing the deterministic processor as MCP tools over JSON-RPC 2.0 stdio,
+  driven end-to-end by the Phase 1 STDIO client transport.
+- **Phase 5 — Video Studio storyboard:** `media/storyboard.mjs` validates an
+  ordered shot list fail-closed, builds the timeline, and composes a bounded
+  render prompt that feeds the existing render queue; no provider call.
+- **Phase 8 — Automation Studio:** `orchestration/automation-studio.mjs`
+  persists owner-scoped workflows, re-validates each on save, and runs them
+  through the deterministic engine with no provider call unless explicit
+  external consent is given.
+- **Phase 9 — Developer platform:** `online/api-keys.mjs` (scoped keys stored
+  only as a salted hash, shown once) and `online/api-version.mjs` (a stable,
+  scope-gated `/api/v1` surface), plus a usage dashboard and API-key panel.
+
+**Current-branch regression state (measured, not assumed):**
+
+| Check | Status | Boundary |
+|---|---|---|
+| Core suite | **PASS** (component) | 1,296 tests: 1,283 pass, 5 fail (`klyvaron-training-worker` environmental `preflight_failed` — no Python/NumPy), 4 skipped real-artifact acceptance cases |
+| Web suite and production build | **PASS** | 148/148 tests; production bundle builds |
+| Documentation / release-consistency tests | **PASS** | `docs.test.mjs` 52/52; `release.test.mjs` 15/15 |
+| Open-source security regression | **PASS** (regression) | 21/21 local checks; not a fresh scanner run |
+| Fabric suite | **NOT RUN** (environmental) | `pytest`/NumPy not installed in this sandbox; the committed Fabric lock was verified in CI elsewhere |
+| Live vendor provider calls | **NOT TESTED** | No authorized vendor credentials or quotas; provider contracts are fixture-tested only |
+| Signed-bundle verification, Docker scans, full CI | **NOT TESTED** | As recorded at the 2026-10-17 cutoff; unchanged |
+
+The five Core failures are a fail-closed environmental gate (the training
+worker refuses to start without Python/NumPy) and are unrelated to the
+Phase 3–9 work. No provider call, credential, model weight, signing key,
+destructive action or release publication was performed for this addendum.
+**The overall verdict remains NOT RELEASE READY:** component passes do not
+establish full release qualification, and the signing, scanner, and live-vendor
+gates remain unestablished.
