@@ -95,7 +95,7 @@ function passingEvidence(overrides = {}) {
   })
 }
 
-test('the OSS workflow keeps scanner failures visible but non-blocking only on PR/Arena refs', () => {
+test('the OSS workflow keeps scanner failures blocking on PR/main/release refs and advisory only on Arena pushes', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/open-source-security.yml', import.meta.url), 'utf8')
   assert.match(workflow, /^on:/m)
   assert.match(workflow, /pull_request:/)
@@ -112,7 +112,7 @@ test('the OSS workflow keeps scanner failures visible but non-blocking only on P
   assert.notEqual(scannerStart, -1)
   assert.notEqual(scannerEnd, -1)
   const scannerStep = qualificationJob.slice(scannerStart, scannerEnd)
-  assert.ok(scannerStep.includes("continue-on-error: ${{ github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/arena/') }}"))
+  assert.ok(scannerStep.includes("continue-on-error: ${{ startsWith(github.ref, 'refs/heads/arena/') }}"))
   assert.ok(scannerStep.includes('run: npm run release:security:full'))
   assert.ok(qualificationJob.includes('Clarify OSS qualification status'))
   assert.ok(qualificationJob.includes('workflow success does not mean qualification passed'))
@@ -154,7 +154,7 @@ test('ZAP DNS diagnostics expose only validated hostnames, never log lines or cr
 test('ZAP scans use the resolved edge IP and fetch OpenAPI through the isolated Nginx edge', () => {
   const source = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
   const compose = readFileSync(fileURLToPath(new URL('../../security/dast/compose.yaml', import.meta.url)), 'utf8')
-  assert.ok(source.includes("'zap-full-scan.py', '-I', '-t', `http://${targetIp}:8080`"))
+  assert.ok(source.includes("'zap-full-scan.py', '-z', '-silent', '-I', '-t', `http://${targetIp}:8080`"))
   assert.ok(source.includes("'-t', `http://${targetIp}:8080/openapi.yaml`, '-f', 'openapi', '-O', `${targetIp}:8080`"))
   assert.match(compose, /\.\/openapi\.yaml:\/usr\/share\/nginx\/html\/openapi\.yaml:ro/)
 })
@@ -197,7 +197,7 @@ test('ZAP failure diagnostics expose only allowlisted classes, never scanner out
 
 test('ZAP runs without external call-home requests while preserving both active scans', () => {
   const source = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
-  assert.match(source, /zap\.sh', '-silent', '-cmd', '-version'/)
+  assert.match(source, /'zap\.sh', '-silent', '-cmd', '-version'/)
   assert.match(source, /zap-full-scan\.py', '-z', '-silent'/)
   assert.match(source, /zap-api-scan\.py'[\s\S]*?'-z', '-silent -config replacer/)
   assert.match(source, /name: 'web-full-active'/)
@@ -218,8 +218,8 @@ test('isolated DAST and Trivy Compose profiles supply an existing private ZAP ho
 
 test('OSS security workflow is blocking on pull requests and main/release refs', () => {
   const workflow = readFileSync(fileURLToPath(new URL('../../.github/workflows/open-source-security.yml', import.meta.url)), 'utf8')
-  assert.ok(workflow.includes("  pull_request:\\n    branches: [main, 'release/**']"))
-  assert.ok(workflow.includes("  push:\\n    branches: [main, 'release/**', 'arena/**']"))
+  assert.match(workflow, /pull_request:\s*\n\s+branches: \[main, 'release\/\*\*'\]/)
+  assert.match(workflow, /push:\s*\n\s+branches: \[main, 'release\/\*\*', 'arena\/\*\*'\]/)
   assert.ok(workflow.includes("continue-on-error: ${{ startsWith(github.ref, 'refs/heads/arena/') }}"))
   assert.ok(!workflow.includes("continue-on-error: ${{ github.event_name == 'pull_request'"))
   assert.ok(workflow.includes('if [[ "$GITHUB_REF" == refs/heads/arena/* ]]; then'))
