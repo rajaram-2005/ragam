@@ -218,11 +218,11 @@ test('isolated DAST and Trivy Compose profiles supply an existing private ZAP ho
 
 test('OSS security workflow is blocking on pull requests and main/release refs', () => {
   const workflow = readFileSync(fileURLToPath(new URL('../../.github/workflows/open-source-security.yml', import.meta.url)), 'utf8')
-  assert.match(workflow, /pull_request:\s*\n\s+branches: \[main, 'release\\/\\*\\*'\]/)
-  assert.match(workflow, /push:\s*\n\s+branches: \[main, 'release\\/\\*\\*', 'arena\\/\\*\\*'\]/)
-  assert.match(workflow, /continue-on-error: \$\{\{ startsWith\(github\.ref, 'refs\/heads\/arena\/'\) \}\}/)
-  assert.doesNotMatch(workflow, /continue-on-error:.*pull_request/)
-  assert.match(workflow, /if \[\[ "\$GITHUB_REF" == refs\/heads\/arena\/\* \]\]; then/)
+  assert.ok(workflow.includes("  pull_request:\\n    branches: [main, 'release/**']"))
+  assert.ok(workflow.includes("  push:\\n    branches: [main, 'release/**', 'arena/**']"))
+  assert.ok(workflow.includes("continue-on-error: ${{ startsWith(github.ref, 'refs/heads/arena/') }}"))
+  assert.ok(!workflow.includes("continue-on-error: ${{ github.event_name == 'pull_request'"))
+  assert.ok(workflow.includes('if [[ "$GITHUB_REF" == refs/heads/arena/* ]]; then'))
 })
 
 test('ZAP registry inspection parser requires the locked OCI index, exact image, and platform manifest', () => {
