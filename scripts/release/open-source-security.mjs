@@ -1808,6 +1808,32 @@ export function zapVersionProbeOutcome(result, observedVersion, expectedVersion)
 async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zapHomeDir, timeout = 1_500_000 }) {
   mkdirSync(rawReportsDir, { recursive: true, mode: 0o700 })
   mkdirSync(zapHomeDir, { recursive: true, mode: 0o700 })
+  // ZAP's -silent option disables telemetry, but the core update check and
+  // Quick Start news request are separate call-home paths. Configure the
+  // disposable profile before any ZAP JVM starts so isolated DAST does not
+  // require external DNS while scanning only the internal target.
+  const zapConfigDir = join(zapHomeDir, '.ZAP')
+  mkdirSync(zapConfigDir, { recursive: true, mode: 0o700 })
+  const zapConfigPath = join(zapConfigDir, 'config.xml')
+  const zapConfig = [
+    '<?xml version="1.0" encoding="UTF-8" standalone="no"?>',
+    '<config>',
+    '  <view>',
+    '    <general>',
+    '      <checkForUpdates>false</checkForUpdates>',
+    '      <checkForUpdatesOnStart>false</checkForUpdatesOnStart>',
+    '    </general>',
+    '  </view>',
+    '  <quickstart>',
+    '    <news>false</news>',
+    '  </quickstart>',
+    '  <callhome>',
+    '    <enabled>false</enabled>',
+    '  </callhome>',
+    '</config>',
+    '',
+  ].join('\\n')
+  writeFileSync(zapConfigPath, zapConfig, { encoding: 'utf8', mode: 0o600 })
   try {
     const versionResult = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'zap.sh', '-cmd', '-version'], { env, timeout: 120_000, maxBuffer: 2 * 1024 * 1024 })
     const versionOutput = `${versionResult.stdout}\n${versionResult.stderr}`
