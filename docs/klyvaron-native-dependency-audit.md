@@ -55,7 +55,7 @@ The active Image/Video generation path is native HSG only. The obsolete image/vi
 
 1. Run the complete Core, Web and Fabric suites and resolve every regression.
 2. Run Docker/Compose, desktop and security workflows.
-3. Execute the six-engine benchmark on CI and record its measured output. A passing benchmark qualifies deterministic renderer behavior and declared latency budgets on that host only.
+3. **PASS:** the six-engine CI benchmark completed on 2026-12-03 (AMD EPYC 7763, 4 allocated CPUs, Node 22.23.5). All six engines passed deterministic output, PNG/MP4 signatures, and p95 latency budgets; the 10-point HSG security battery passed 10/10. Full measurements and digests are recorded in `docs/release/evidence/klyvaron-hsg-benchmark-2026-12-03.json`. This qualifies renderer behavior and declared latency budgets on that CI host only.
 4. Do not claim unrestricted photorealistic image synthesis, general-purpose cinematic text-to-video, image editing or media understanding.
 5. Keep release status blocked until current qualification gates and owner authorization pass.
 
