@@ -95,6 +95,10 @@ def run_multimodal_training_job(
     started_monotonic = time.perf_counter()
     mode = spec.get("mode", "lightweight_adapter")
     modality = spec["modality"]
+    if modality in {"image", "video"}:
+        raise ValueError("Image/Video training is retired; native HSG engines handle media generation")
+    if modality != "voice":
+        raise ValueError("only retained Voice compatibility training is supported")
     max_duration_ms = float(spec.get("maxDurationMs", INTERACTIVE_LIMIT_MS))
     if mode == "lightweight_adapter":
         max_duration_ms = min(max_duration_ms, INTERACTIVE_LIMIT_MS)
