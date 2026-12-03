@@ -1,4 +1,4 @@
-// User-Computer-First Training Controller for Klyvaron Pro, Klyvaron Max, and Klyvaron checkpoints.
+// User-Computer-First Training Controller for explicitly authorized Klyvaron Chat and retained Voice research.
 //
 // Core architectural guarantees:
 //   1. Never defaults to the coding agent's / server's own host (`executionEnvironment = 'user_local_worker'`,
@@ -59,7 +59,7 @@ function safeEquals(a, b) {
   return timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest())
 }
 
-const MULTIMODAL_MODEL_SPECS = Object.freeze({
+const VOICE_MODEL_SPECS = Object.freeze({
   'klyvaron-pro-voice': { tier: 'pro', modality: 'voice', parameterCount: 1_150_000, dModel: 128, nLayers: 6, seqLen: 48 },
   'klyvaron-max-voice': { tier: 'max', modality: 'voice', parameterCount: 4_300_000, dModel: 224, nLayers: 8, seqLen: 48 },
 })
@@ -71,8 +71,8 @@ function resolveModelSpec(modelId, inspectedModel = null) {
       { code: 'modality_training_retired', status: 410 },
     )
   }
-  if (MULTIMODAL_MODEL_SPECS[modelId]) {
-    const mm = MULTIMODAL_MODEL_SPECS[modelId]
+  if (VOICE_MODEL_SPECS[modelId]) {
+    const mm = VOICE_MODEL_SPECS[modelId]
     return {
       modelId,
       preset: mm.tier,
@@ -1194,7 +1194,7 @@ export class UserTrainingController {
     return structuredClone(entry)
   }
 
-  /** Build the exact 9-field release gate structure required per model across all modalities. */
+  /** Build the exact 9-field release-gate structure for the active Chat host and research modalities. */
   releaseGatesFor(modelId) {
     const tierKey = modelId.includes('-max-') ? 'max' : 'pro'
     const hostRecord = this.nativeKlyvaron?.records?.get(modelId) ?? null
