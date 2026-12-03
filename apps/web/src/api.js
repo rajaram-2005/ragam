@@ -194,13 +194,10 @@ export const api = {
   // Generation is a job: the POST returns a record (202) and the area polls it. The bytes are
   // fetched from the job the Core validated, never from a provider-supplied URL.
   generateImage: (body) => request('POST', '/api/image/generate', body),
-  editImage: (body) => request('POST', '/api/image/edit', body),
-  understandImage: (body) => request('POST', '/api/image/understand', body),
   imageJobs: () => request('GET', '/api/image/jobs'),
   imageJob: (id) => request('GET', `/api/image/jobs/${encodeURIComponent(id)}`),
   deleteImageJob: (id) => request('DELETE', `/api/image/jobs/${encodeURIComponent(id)}`, {}),
   generateVideo: (body) => request('POST', '/api/video/generate', body),
-  understandVideo: (body) => request('POST', '/api/video/understand', body),
   videoJobs: () => request('GET', '/api/video/jobs'),
   videoJob: (id) => request('GET', `/api/video/jobs/${encodeURIComponent(id)}`),
   deleteVideoJob: (id) => request('DELETE', `/api/video/jobs/${encodeURIComponent(id)}`, {}),
