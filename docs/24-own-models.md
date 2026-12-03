@@ -367,31 +367,27 @@ capability's gate. `no base checkpoint` is not a promise here either: the parts 
 random initialisation of this repository's own model class, exactly like the pretrained base they
 sit in.
 
-## 8. Image, video and voice are separate first-party designs
+## 8. Native Image/Video engines and retained Voice research
 
-`MODALITY_MODELS` records four separate first-party architectures, never one text model wearing
-different prompts: `aetheris-core-v1` for text (`klyvaron-{pro,max}-lm`), `aetheris-image-v1` for
-native HSG Image and Video generation are procedural engines, not trained model checkpoints. The historical `klyvaron-{pro,max}-image` and `klyvaron-{pro,max}-video` weight experiments are marked `retired_legacy`; their model cards and run records are preserved only for audit history. Image editing, vision understanding and video understanding are not active capabilities.
-(`klyvaron-{pro,max}-video`), and `aetheris-voice-v1` for 16 kHz WAV speech transcription and
-synthesis (`klyvaron-{pro,max}-voice`). Each has its own trainer in `services/fabric/fabric/multimodal/`,
-its own released Pro and Max checkpoints trained from random initialisation, and its own committed
-model cards and evaluation records. The family validator independently refuses an artifact that
-backs a text capability and an image, video, or audio capability at once
-([22 §4](22-klyvaron-differentiation.md)).
+The active product separates trained model artifacts from procedural engines:
+
+- **Chat:** `klyvaron-deterministic-v1` is the model-independent processor described in [33](33-model-independent-klyvaron.md). The Pro/Max language-model training experiments remain historical; no production Chat model release is claimed.
+- **Image:** `klyvaron-lite-image`, `klyvaron-pro-image` and `klyvaron-max-image` are first-party HSG procedural engine profiles. They compile bounded prompts into scenes, geometry, materials and lighting, then render PNG artifacts. They do not load learned weights.
+- **Video:** `klyvaron-lite-video`, `klyvaron-pro-video` and `klyvaron-max-video` use the HSG temporal engine to sample deterministic motion from a shared scene and encode MP4 artifacts. They do not load learned weights.
+- **Voice:** the retained Fabric Voice trainer and worker compatibility code are separate research/compatibility infrastructure. Its historical Pro/Max model cards are not production release evidence; no online first-party Voice inference capability is claimed.
+
+The historical `klyvaron-{pro,max}-image` and `klyvaron-{pro,max}-video` trained-weight experiments are marked `retired_legacy`. Their model cards and experiment records are preserved only for audit history and are not HSG manifests or downloadable model packages.
+
+HSG is an algorithmic procedural renderer with a bounded prompt vocabulary. It is not unrestricted photorealistic image synthesis or general-purpose cinematic text-to-video. Image editing, image understanding, video understanding and unified cross-modal fusion are not active capabilities.
 
 ## 9. What is claimed, and what is not
 
-* **Not claimed:** that Pro or Max exist. No weights, no artifact, no card, no date. The tier status
-  is `unbuilt` and the plan says so gate by gate.
-* **Not claimed:** any tokens per second, any peak memory figure, any benchmark comparison. The only
-  comparisons this family makes are against its own computed baselines ([22 §1](22-klyvaron-differentiation.md)).
-* **Not claimed:** that an architecture is a capability. `trend.awareness` and `affect.history` stay
-  `unavailable` at every tier until an artifact is measured against their acceptance rules; the
-  mechanisms in `klyvaron/trends.mjs` and `klyvaron/affect.mjs` are wired to the plan, and a
-  mechanism is not a model.
-* **Claimed, and checkable:** the configuration, the parameter arithmetic, the memory arithmetic, the
-  digests, and the recipe with its open steps — all in `klyvaron/architecture.mjs`, all covered by
-  `test/architecture.test.mjs`, and all print-able without a GPU.
+- **Claimed:** six native HSG engine identities, actual PNG/MP4 generation routes, deterministic fixed-seed behavior, and measurable latency/output evidence. The benchmark and its limitations are recorded in [the HSG qualification specification](release/04-model-qualification.md).
+- **Not claimed:** that HSG uses trained neural weights, diffusion checkpoints, third-party model APIs or a frontier generative model.
+- **Not claimed:** unrestricted natural-language understanding, photorealistic quality, cinema-scale video quality, image editing or media understanding.
+- **Not claimed:** a production release of trained Pro/Max Chat or Voice models. Historical training records do not establish a released model.
+- **Not claimed:** any tokens per second, peak memory figure or benchmark comparison for learned models without a measured artifact.
+- **Claimed, and checkable:** deterministic Chat processing, HSG scene compilation and rendering, model/engine identities, artifact signatures, resource profiles and release-gate evidence.
 
 ## Where the code is
 
