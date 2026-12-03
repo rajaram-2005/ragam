@@ -13,9 +13,9 @@ const close = (server) => new Promise((resolve) => { server.closeAllConnections(
 
 async function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'ragam-hsg-native-'))
-  const server = createServer()
   const app = new OnlineApp({ dataDir: dir })
-  const url = await listen(app.server())
+  const server = app.server()
+  const url = await listen(server)
   let cookie = ''
   const request = async (method, path, body) => {
     const response = await fetch(url + path, {
@@ -47,7 +47,7 @@ async function fixture(t) {
     throw new Error(`${kind} job ${id} did not complete within ${timeoutMs}ms`)
   }
   t.after(async () => {
-    await close(app.serverInstance ?? server).catch(() => {})
+    await close(server).catch(() => {})
     app.close()
     rmSync(dir, { recursive: true, force: true })
   })
