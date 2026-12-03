@@ -20,7 +20,7 @@ Klyvaron Lite/Pro/Max are **processing/resource/context/orchestration profiles o
 | Chat model selection | **PASS** (explicit provider model; isolated test service) | **PASS** | **PASS** |
 | Model identity vs commercial subscription tier | **PASS** (410 refusals, no tier→model mapping) | **PASS** | **PASS** |
 | Unavailable models reported unavailable | **PASS** (409 `model_unavailable`, 503 `provider_not_configured`) | **PASS** | **PASS** |
-| Multimodal (image/audio/video) | **NOT APPLICABLE** — no first-party multimodal weights; requests refused with 410 | **NOT APPLICABLE** | **NOT APPLICABLE** |
+| Learned multimodal weights | **NOT APPLICABLE** — no trained Image/Video weights are part of HSG; native procedural generation is qualified separately | **NOT APPLICABLE** | **NOT APPLICABLE** |
 
 Evidence for the PASS rows: [evidence/e2e-qualification.json](evidence/e2e-qualification.json), `services/core/test/online.test.mjs`, `services/core/test/klyvaron-app.test.mjs`, `docs/33-model-independent-klyvaron.md`.
 
