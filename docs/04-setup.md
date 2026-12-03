@@ -14,9 +14,9 @@ Every command below was run on the host described in
 | `services/core` | **Node ≥ 22.5.0** (for `node:sqlite`). Zero npm dependencies | Node v22.22.3 |
 | `services/fabric` | **Python ≥ 3.11** + **NumPy** | Python 3.11.2, NumPy 2.1.3 |
 | `apps/web` | Node 22.x and npm. Vite 8 requires ≥ 20.19 or ≥ 22.12. 2 runtime packages, 23 installed in total | Vite 8.3.4, React 18.3.1 |
-| Tests | Core processor/routes and Web tests require no model files; retained Fabric/worker tests may use Python dependencies and `pytest` | Python 3.11.2, NumPy 2.4.6, JAX 0.10.2, PyAV 18.1.0, Pillow 13.0.0, pytest 9.2.0 |
+| Tests | Core/Web tests need no model files. Retained Chat/Voice worker compatibility tests use Python, NumPy, JAX and pytest; Image/Video use native HSG in Core. | Python 3.11, NumPy, JAX, pytest. PyAV and Pillow are not required. |
 
-No GPU or model weights are required to run Klyvaron's built-in processor or its Core/Web tests — see §7. Retained model-artifact and worker tests cover separate legacy paths; optional Python test prerequisites are described in §4 and kept outside Git. Passing those tests is not evidence that a model release has occurred.
+No GPU or Image/Video model weights are required to run Klyvaron's built-in processor, native HSG engines or Core/Web tests. The full worker compatibility suite retains Chat and Voice artifacts only; optional Python prerequisites are described in §4. Passing those tests is not evidence that a new model release has occurred.
 
 > **Do not `pip install torch`.** Nothing here imports it. On a GPU-less host pip
 > resolves torch to the CUDA build and pulls several gigabytes of runtime that
@@ -279,23 +279,19 @@ limitations.
 
 ### Full Core test prerequisites
 
-The application itself needs neither Python nor model weights. To run the **entire** Core acceptance suite locally, provide the Python test environment and the same genuine, digest-verified first-party artifacts used by CI. The artifacts live only under ignored `.aetheris-data/`; they are not committed. Run from the repository root:
+The Core service itself needs neither Python nor model weights. The complete compatibility suite retains a small set of Chat and Voice model artifacts for worker tests; Image and Video HSG tests require no weights. PyAV and Pillow were removed with the retired Image/Video Fabric trainers.
+
+Run from the repository root:
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install numpy==2.4.6 jax==0.10.2 av==18.1.0 Pillow==13.0.0 pytest==9.2.0
-mkdir -p .aetheris-data/online/klyvaron/models
-curl -fsSL https://codeload.github.com/rajaram-2005/ragam/tar.gz/c9f6aa2f5e31ed462caae1f94395ba46ea808a40 \
-  | tar -xz --strip-components=1 -C .aetheris-data/online/klyvaron/models
-(
-  cd .aetheris-data/online/klyvaron/models
-  cat klyvaron-max-lm/klyvaron-max-lm-0.1.0.npz.part* > klyvaron-max-lm/klyvaron-max-lm-0.1.0.npz
-  sha256sum -c SHA256SUMS
-)
+.venv/bin/python -m pip install -r services/fabric/requirements.lock
+bash services/core/scripts/provision-chat-voice-test-artifacts.sh
 PATH="$PWD/.venv/bin:$PATH" node --test services/core/test/*.test.mjs services/core/test/klyvaron-release/*.test.mjs
 ```
 
-The pinned archive includes the model manifests and checksum list. The full CI run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed all 985 Core tests with the pinned Pro/Max artifacts and Python prerequisites. The Baidu Qianfan contract fixtures make no vendor calls. Without the packages and Python libraries, the artifact/worker acceptance tests fail closed rather than substituting fixtures or downgrading model claims. The Core service still declares zero npm dependencies.
+The provisioner downloads only Pro/Max Chat and Voice compatibility files from a pinned historical commit, verifies their SHA-256 digests, and never downloads Image or Video checkpoints. CI uses the same script. The old full source archive is retained as historical evidence but is no longer fetched by CI or installation instructions. The Core service still declares zero npm dependencies.
+
 
 # 1465
 
@@ -428,61 +424,39 @@ Deterministic apart from `latencyMs`. Seeds: data `1`, model `7`. See the
 
 ---
 
-## 7. Built-in Klyvaron processing and optional media/model providers
+## 7. Built-in Klyvaron processing and native HSG media
 
-The active product — `npm run core`, which is `services/core/src/server.mjs` — includes
-Klyvaron's built-in, model-independent deterministic text processor; it downloads and loads
-no model weights. Model-backed Chat is an optional separate integration. The catalogue includes direct Chat APIs
-(OpenAI, Anthropic Claude, Google Gemini, Google Vertex AI, Azure OpenAI, Amazon Bedrock,
-Cohere and other listed providers), separate Image APIs, and separate Video APIs. The
-full provider matrix and each connection's authentication/endpoint details are in
-[docs/27](./27-provider-framework.md). ChatGPT and Claude are product names; their API
-connections are OpenAI and Anthropic respectively. Google Gemini and Vertex AI are
-separate connection choices with different credential formats.
+The active product entry point (`npm run core`, `services/core/src/server.mjs`) provides the deterministic, model-independent Klyvaron Chat processor and native HSG Image/Video engines. Chat provider connections are optional and remain separate from media generation.
 
-In Chat, the default **Klyvaron built-in** engine works without a model or provider. Choose a deterministic task (such as extractive summary, input inspection, local retrieval or bounded arithmetic) and a resource profile. Its output is limited to those documented operations; it does not provide open-ended language reasoning. Text and browser-extracted document text are supported, not binary-media understanding. See [33 — Model-independent Klyvaron](./33-model-independent-klyvaron.md).
+### Built-in Chat
+
+The default Klyvaron Chat processor works without model weights, provider credentials or network access. It supports deterministic inspection, extractive summaries, pattern extraction, lexical comparison, local retrieval and bounded arithmetic. It does not claim open-ended language reasoning or binary image/audio/video understanding. See [33 — Model-independent Klyvaron](./33-model-independent-klyvaron.md).
+
+### Native Image and Video
+
+Klyvaron Image and Klyvaron Video use the first-party Hybrid Scene Generation (HSG) engines in Core:
+
+- Image compiles bounded prompts into procedural scenes, geometry, materials and lighting, then rasterizes a validated PNG.
+- Video uses persistent scene state and deterministic temporal motion, then encodes a validated MP4.
+- The six native engine identities are Lite/Pro/Max Image and Lite/Pro/Max Video.
+- The selected tier controls a documented resource profile. These are algorithmic profiles over shared HSG code, not six trained neural networks.
+- No API key, hosted generation service, ComfyUI endpoint, Diffusers package, checkpoint download, PyAV or Pillow is required.
+- The current prompt compiler has a bounded vocabulary. This is not unrestricted photorealistic image synthesis or general-purpose cinematic text-to-video. Image editing, image understanding and video understanding are not currently implemented.
+
+The previous ComfyUI and hosted Image/Video provider adapters have been removed from the active provider catalogue and wire registry. Historical model cards and run records remain marked `retired_legacy` for audit history only; they are not active model manifests or release evidence.
 
 ### Connect an optional Chat provider in the browser
 
 1. Sign in to the local Ragam installation as its **owner** and open **Provider Settings**.
-2. Under **Add a connection**, select the API vendor (for example, OpenAI, Anthropic Claude
-   or Google Gemini). Enter that vendor's API base URL and credential in the fields shown.
-   Vertex AI, Bedrock and Fireworks may ask for structured credentials or extra account
-   metadata; follow the field labels and the provider's own documentation.
-3. Select **Save and use**, then **Test connection & refresh models**. This tests the model
-   catalogue only; it does not send a chat prompt or prove live inference compatibility.
-4. In Chat, switch the engine to **Optional connected AI provider**, then explicitly choose a listed model. Ragam sends that request to the selected connection, keeps provider/model provenance, and does not silently switch providers. API calls may incur provider charges; the default Klyvaron processor does not use this connection.
+2. Under **Add a connection**, select a Chat provider (for example, OpenAI, Anthropic Claude or Google Gemini). Enter that vendor's documented API base URL and credential.
+3. Select **Save and use**, then **Test connection & refresh models**. This tests model discovery only; it does not send a Chat prompt or prove live inference compatibility.
+4. In Chat, switch to **Optional connected AI provider** and explicitly choose a listed model. Ragam preserves provider/model provenance and does not silently switch providers. API calls may incur vendor charges.
 
-Enter credentials only in Provider Settings, never in chat or source files. Credentials are
-stored encrypted by the local Core and are not returned by its API. A consumer ChatGPT or
-Claude subscription should not be assumed to include API access or API usage; check the
-provider's current API terms and billing before sending prompts. No live provider is contacted
-merely by viewing the catalogue.
+Credentials belong only in Provider Settings, never in chat or source files. They are stored encrypted by Core. A consumer subscription does not imply API access. No live vendor is contacted merely by viewing the catalogue.
 
-The catalogue currently has 46 entries: 23 `ready` entries with fixture-tested code paths,
-22 individually contract-tested Chat adapters that retain the historical `gateway_only`
-classification, and Diffusers as the sole `pending` entry. “Fixture-tested” is not a claim
-of live account access or model qualification. No vendor credentials or live quota were
-available for qualification in this repository. Synthetic fixtures prove request/response
-handling only.
+The current provider catalogue contains 30 Chat/local entries: 8 `ready`, 22 `gateway_only`, and 0 `pending`. These statuses describe adapter and fixture coverage, not live vendor qualification. FreeLLMAPI remains excluded. See [docs/27](./27-provider-framework.md).
 
-### Image and Video are separate connections
-
-Open **Image** or **Video**, choose **Provider Settings**, and add a provider that supports
-that modality; a Chat credential or model is not reused for media generation. Image has nine
-cloud adapters plus the local ComfyUI adapter. Video has five cloud adapters. Select a listed
-model in the relevant area and submit a generation explicitly; those requests can incur
-provider charges. Returned artifacts are validated before Ragam stores or displays them.
-
-ComfyUI is **local image generation only** in this integration. It needs a running ComfyUI
-HTTP service and an installed checkpoint; Ragam installs neither. After you save the endpoint and select **Test connection & refresh models**, Ragam also reads ComfyUI’s `/system_stats` report and shows the devices, backend labels, reported VRAM and installed checkpoint names. This is automatic hardware reporting from the connected ComfyUI process—not a hardware qualification or proof that a particular checkpoint fits. Ragam does not choose, download or silently substitute a model.
-
-The exact endpoint origin must be trusted by Core. In Docker, `localhost` refers to the Core container, not Windows, and `http://comfyui:8188` works only if a ComfyUI service named `comfyui` is on the same private Docker network. The default Compose stack does not start that service. Do not expose unauthenticated ComfyUI to the LAN or Internet. Diffusers remains pending until a concrete service/model and license are selected.
-
-Until a Chat connection is saved, `/api/ready` may report `status: "setup_required"` with
-`capabilities.chat: false` for the optional model-backed route. The built-in Klyvaron processor
-remains available for its deterministic text workflows. Saving connections does not qualify a
-model: model-list success is not inference verification, and no fallback is performed.
+Until a Chat connection is saved, `/api/ready` may report `status: "setup_required"` for the optional model-backed Chat route. Built-in Klyvaron deterministic Chat and native HSG Image/Video remain separate local capabilities.
 
 ### Local models with Ollama or llama.cpp
 
@@ -537,42 +511,13 @@ controls described in §7 — set the runtime in Provider Settings, not in `.env
 
 ---
 
-## 8. External providers and metadata catalogs
+## 8. Chat providers and metadata catalogs
 
-**The active build routes Chat, Image and Video through one guarded online transport.** Its provider
-registry has 46 entries: 23 `ready` entries with tested code paths, twenty-two individually adapted Chat providers
-with individually defined contract-tested adapters (retaining `gateway_only` for catalogue
-compatibility), and one `pending` local media entry (Diffusers). The optional ComfyUI image adapter
-uses its local HTTP API and a built-in stock workflow; Ragam does not install ComfyUI or model
-checkpoints. Contract tests do not qualify live vendor access. No vendor is contacted unless you
-save its endpoint and credential in Provider Settings and explicitly test or send a request. See
-[docs/27](27-provider-framework.md); FreeLLMAPI remains excluded.
+The active provider catalogue and wire registry contain Chat and local Chat runtimes only. The 30 entries are 8 `ready`, 22 `gateway_only`, and 0 `pending`; provider status is contract/fixture evidence, not a live vendor call. FreeLLMAPI remains excluded. See [docs/27](27-provider-framework.md).
 
-**Image and video generation have separate provider adapters.** Ten image integrations (nine
-cloud providers plus ComfyUI) and five video providers have fixture-tested request/result paths;
-no vendor has been live-qualified here. Save the connection you choose, explicitly test it to list
-models, then submit a job from the Image or Video area. Jobs are durable and returned media bytes are
-validated by Core before storage and display. ComfyUI requires an already-running service reachable
-from Core and an exact-origin entry in `AETHERIS_TRUSTED_ORIGINS`; it uses installed checkpoints and
-does not download or choose weights. Keep an unauthenticated ComfyUI service off the LAN/Internet.
-Provider requests may incur charges; no calls happen merely because a catalogue entry is visible.
+Image and Video do not route through provider adapters. Their generation jobs are handled by the native HSG ImageStudio and VideoStudio in Core. The retired ComfyUI, Diffusers, OpenAI Images, Gemini Images, Stability, Recraft, Ideogram, Black Forest Labs, fal.ai, Replicate, Firefly, Veo, Runway and Luma integrations are not selectable providers and are not part of the active install path.
 
-Optional **metadata-only** sources are now configured using
-`AETHERIS_MODEL_CATALOG_FILE`; see [17 — Model catalog](./17-model-catalog.md).
-Credentials stay in protected server-side files. An explicit refresh is separate
-from inference authorization, and Strict Offline blocks external catalog sources,
-even a loopback model gateway that could consult upstream services.
-
-A ComfyUI connection is not installed by the standard Compose stack. For an existing private ComfyUI
-service, configure its base URL in Provider Settings and add that exact origin to
-`AETHERIS_TRUSTED_ORIGINS` in the Core environment before restarting the stack. For example, use
-`http://host.docker.internal:8188` only when the service is reachable from the Core container and
-network/firewall policy keeps the unauthenticated endpoint private. Then select **ComfyUI (local)**,
-click **Test connection & refresh models**, and choose an enumerated checkpoint in the Image area.
-Saving only records the endpoint; Test performs local checkpoint discovery, and Generate submits the
-explicit user prompt. Diffusers remains unselectable until a concrete service API is chosen.
-
----
+Optional metadata-only sources can still be configured using `AETHERIS_MODEL_CATALOG_FILE`; see [17 — Model catalog](./17-model-catalog.md). Metadata refresh is separate from inference authorization. Strict Offline blocks external catalog sources, including loopback gateways that consult upstream services.
 
 ### Identity providers, SSO and machine credentials
 
@@ -658,15 +603,15 @@ npm run worker -- --workspace ./.aetheris-data/worker-workspace --pairing-secret
 | Symptom | Cause | Fix |
 |---|---|---|
 | Optional provider model list is empty or `/api/ready` says `setup_required` | No provider connection is configured for model-backed Chat | The built-in Klyvaron text processor remains available. To use a provider, follow §7 — Provider Settings, then **Test connection & refresh models** |
-| `400 endpoint_blocked` when saving a provider | A loopback or private base URL whose exact origin is not trusted | For ComfyUI or another local endpoint, set `AETHERIS_TRUSTED_ORIGINS` to the exact origin and restart Core; do not expose an unauthenticated service to the LAN/Internet |
+| `400 endpoint_blocked` when saving a Chat provider | A loopback or private Chat base URL whose exact origin is not trusted | Set `AETHERIS_TRUSTED_ORIGINS` to the exact Chat endpoint origin and restart Core; do not expose unauthenticated services to the LAN/Internet |
 | Sign-in succeeds, then the app returns to the sign-in page | The session cookie is not being sent — the app is inside another site's iframe and the cookie is `SameSite=Strict` | Start Core with `AETHERIS_COOKIE_SAMESITE=none` and `AETHERIS_COOKIE_SECURE=true`; see [docs/20](20-accounts-and-sign-in.md) |
 | `502 invalid_stream` on every message | The base URL is missing `/v1`, or the gateway answers with an error page | §7 — check the two `curl` calls against the gateway directly |
 | Web UI shows "Core service unreachable" | Core not running, or the proxy target is wrong | Start the core; check `AETHERIS_CORE_URL` |
 | UI works locally but not behind a proxy | Dev server rejecting the host | Already handled: `allowedHosts: true`. Check the proxy forwards `/api` |
 | `No module named pytest` | System interpreter has no pytest | `AETHERIS_PYTHON=/path/to/venv/bin/python` |
 | `Database opened` / sqlite errors | Node < 22.5 | Upgrade Node; `node:sqlite` is required |
-| Image says `provider_not_configured` | No usable image connection is saved | §8 — add and test a listed cloud image provider or an already-running trusted ComfyUI service |
-| Video refuses with `needs_hardware` | No local video runtime | Expected on this hardware class. The refusal never substitutes a still image |
+| Native Image says `engine_unavailable` | The HSG Image engine is not available in Core readiness | Check the Core startup logs and the native HSG readiness record; do not add a third-party provider as a fallback |
+| Native Video says `engine_unavailable` | The HSG Video engine is not available in Core readiness | Check the Core startup logs and the native HSG readiness record; the procedural renderer does not require a GPU |
 | Fabric `POST /pipeline/run` returns `failed` | Trained MRR below the 0.60 release floor | Correct behaviour. Raise `epochs`; see the model card's release requirements |
 | Fabric returns 413 | Body over 1 MB | Expected; this service takes small JSON commands, not datasets |
 | A blank `AETHERIS_RUNTIME_POLICY` | — | Fails safe to `strict_offline` and records a warning. It never fails open |
