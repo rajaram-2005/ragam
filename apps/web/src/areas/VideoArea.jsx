@@ -52,22 +52,6 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
   const tier = model.includes('-lite-') ? 'lite' : model.includes('-max-') ? 'max' : 'pro'
   const tierProfile = mediaVideo?.tierProfiles?.[tier] ?? null
 
-  // The @ mention context for this workspace: video models + timeline tools.
-  // Referenceable documents become @ mention resources.
-  const fileMentions = useMemo(
-    () => docs.filter((doc) => doc.text != null && doc.text.trim()).map((doc) => ({ id: doc.id, label: doc.filename, description: doc.label })),
-    [docs],
-  )
-  const mentionContext = useMemo(
-    () => buildMentionContext('video', {
-      pluginsEnabled: Boolean(readiness?.capabilities?.plugins),
-      mcpEnabled: Boolean(readiness?.capabilities?.mcp),
-      services: [],
-      files: fileMentions,
-    }),
-    [readiness, fileMentions],
-  )
-
   useEffect(() => {
     if (models.length && !models.includes(model)) setModel(models[0])
     if (!models.length && model) setModel('')
@@ -218,7 +202,6 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
           {tierProfile ? <p className="small muted">Native {tier} profile: {tierProfile.width}×{tierProfile.height}, {tierProfile.frames} frames at {tierProfile.fps} fps. Output geometry is fixed by the selected engine tier.</p> : null}
           <PromptComposer
             workspace="video"
-            context={mentionContext}
             value={prompt}
             onChange={setPrompt}
             onGenerate={(text) => generate(null, text)}
