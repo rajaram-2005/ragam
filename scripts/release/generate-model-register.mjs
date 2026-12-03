@@ -75,12 +75,7 @@ const tier = (id, label, family) => ({
     unavailableReporting: { status: 'PASS', evidence: 'services/core/test/online-klyvaron-hsg.test.mjs verifies native Image/Video PNG/MP4 generation without provider credentials; unsupported editing and media understanding remain explicitly unavailable.' },
     multimodal: { status: 'NOT APPLICABLE', justification: 'This register qualifies learned model artifacts only. Native HSG Image/Video generation is procedural and uses no trained media weights; image editing and media understanding are unsupported. The six HSG engines are qualified separately by benchmark evidence.' },
   },
-  unblock: [
-    `Provide an authorized, licensed weight payload for the archived ${label} architecture (expected filenames and digests listed under archivedCards).`,
-    'Publish a trusted download source with a SHA-256 manifest, then independently verify the downloaded bytes.',
-    'Provide compatible hardware/runtime (CPU memory for the fp32/int8 NumPy artifacts) and an installation procedure that does not place weights in Git.',
-    'Record real load, inference, latency, resource and error-handling logs for the exact verified bytes; do not classify metadata as an operational model.',
-  ].join(' '),
+  unblock: 'For any future trained Chat or Voice release, provide an authorized licensed payload, trusted immutable source, SHA-256 manifest, hardware/runtime requirements and real load/inference/latency/resource/error logs. Do not create or imply trained Image/Video checkpoints; the active media engines are HSG procedural algorithms.',
   notFirstPartyClaim: false,
 })
 
