@@ -204,6 +204,3 @@ test('native HSG Image/Video routes do not consult external provider connections
   assert.equal(videoJob.data.artifact.mime, 'video/mp4')
 })
 
-  assert.equal(rejected.status, 410)
-  assert.equal(rejected.data.error, 'model_independent_tier')
-})
