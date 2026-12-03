@@ -321,7 +321,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
         if (s) {
           setNotice(`Model-list check completed: ${s.connections?.find((entry) => entry.id === kind)?.models.length ?? 0} listed models. Curated lists do not verify authentication or endpoint health; inference is separate.`)
         }
-      }}>Test connection &amp; refresh models</Button>
+      }}>Test connection & refresh models</Button>
       <Button variant="danger" disabled={busy || !owner || !saved} onClick={async () => { if (window.confirm('Remove the connection and any stored key? Your conversations are kept.')) { if (await act(() => api.removeProvider(kind))) setNotice('Connection and stored credential removed.') } }}>Remove connection</Button>
     </div>
     {selectedEvidence ? <p className="small" aria-label="Selected model capability evidence">
