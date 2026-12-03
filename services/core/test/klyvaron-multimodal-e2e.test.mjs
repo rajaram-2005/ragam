@@ -153,7 +153,7 @@ test('historical artifact records remain separate from active model-independent 
   assert.equal(plan.valid, true)
 })
 
-test('active Klyvaron HTTP surface uses shared resource profiles and retires modality-specific model APIs', async () => {
+test('active Klyvaron HTTP surface uses shared Chat profiles and native HSG media engines', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'ragam-model-independent-http-'))
   const app = new OnlineApp({ dataDir: workDir, secureCookie: false })
   const server = app.server()
@@ -169,6 +169,8 @@ test('active Klyvaron HTTP surface uses shared resource profiles and retires mod
     assert.equal(ready.status, 200)
     assert.equal(ready.data.klyvaron.weightsRequired, false)
     assert.equal(ready.data.capabilities.chat, false)
+    assert.equal(ready.data.capabilities.imageGeneration, true)
+    assert.equal(ready.data.capabilities.videoGeneration, true)
 
     const info = await call('GET', '/api/klyvaron/processor')
     assert.equal(info.status, 200)
@@ -194,10 +196,24 @@ test('active Klyvaron HTTP surface uses shared resource profiles and retires mod
       assert.equal(chat.status, 410)
       assert.equal(chat.data.error, 'model_independent_architecture')
     }
-    for (const [path, tier] of [['/api/image/generate', 'pro'], ['/api/video/generate', 'max']]) {
-      const retired = await call('POST', path, { prompt: 'no tier-specific media model', tier })
-      assert.equal(retired.status, 410)
-      assert.equal(retired.data.error, 'model_independent_tier')
+    for (const [kind, path, model] of [
+      ['image', '/api/image/generate', 'klyvaron-pro-image'],
+      ['video', '/api/video/generate', 'klyvaron-max-video'],
+    ]) {
+      const created = await call('POST', path, { prompt: 'a small mountain cabin under a blue sky', model, seed: 7, frames: 3, fps: 4 })
+      assert.equal(created.status, 202, JSON.stringify(created.data))
+      const deadline = Date.now() + 15000
+      let job
+      do {
+        await new Promise((resolveDelay) => setTimeout(resolveDelay, 25))
+        const status = await call('GET', `/api/${kind}/jobs/${created.data.id}`)
+        assert.equal(status.status, 200)
+        job = status.data
+      } while (!job.terminal && Date.now() < deadline)
+      assert.equal(job.state, 'succeeded', JSON.stringify(job))
+      assert.equal(job.params.provider, 'klyvaron-native')
+      assert.equal(job.params.model, model)
+      assert.equal(job.artifact.mime, kind === 'image' ? 'image/png' : 'video/mp4')
     }
 
     const processed = await call('POST', '/api/klyvaron/process', {
