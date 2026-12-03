@@ -210,7 +210,7 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
             model={model}
             onModelChange={setModel}
             history={promptHistory}
-            placeholder="Describe the shot, motion and camera… use @ to reference a model, timeline or file"
+            placeholder="Describe the shot, motion and camera…"
             generateLabel="Generate video"
             busy={busy}
           />
