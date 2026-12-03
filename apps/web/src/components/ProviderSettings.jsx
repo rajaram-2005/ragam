@@ -23,7 +23,10 @@ const RETIRED_MEDIA_PROVIDER_IDS = new Set([
   'comfyui', 'diffusers', 'openai-images', 'gemini-images', 'stability', 'recraft', 'ideogram',
   'black-forest-labs', 'fal', 'replicate', 'firefly', 'veo', 'runway', 'luma', 'fal-video', 'replicate-video',
 ])
-const retiredConnection = (id) => RETIRED_MEDIA_PROVIDER_IDS.has(String(id ?? '').split('--acct-')[0])
+const retiredConnection = (id) => {
+  const normalized = String(id ?? '').toLowerCase().split('--acct-')[0]
+  return RETIRED_MEDIA_PROVIDER_IDS.has(normalized) || normalized === 'comfyui_images'
+}
 const safeConnectionId = (id) => retiredConnection(id) ? 'ollama' : (id ?? 'ollama')
 const CUSTOM_OPTION = { id: 'custom', label: 'Custom OpenAI-compatible endpoint', wire: 'openai_chat', credential: 'api_key' }
 // A wire decides what the base URL points at and what the credential is. The server returns both
@@ -71,7 +74,9 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   const [addUrl, setAddUrl] = useState(''), [addKey, setAddKey] = useState(''), [addAccountId, setAddAccountId] = useState('')
   const [addAccountLabel, setAddAccountLabel] = useState('Additional account')
   const [addScopes, setAddScopes] = useState('')
-  const connections = (provider?.connections ?? []).filter((connection) => !retiredConnection(connection.providerId ?? connection.id))
+  const connections = Object.values(provider?.connections ?? {}).filter((connection) => (
+    !retiredConnection(connection.providerId ?? connection.id) && !retiredConnection(connection.wire)
+  ))
   // The saved connection, when it is for the runtime on screen. Test and remove act on that.
   const saved = connections.find((connection) => connection.id === kind) ?? null
   const selectedEvidence = saved?.modelDetails?.find((entry) => entry.id === saved?.selectedModel) ?? null
