@@ -80,3 +80,10 @@ cd docs/release/artifacts && sha256sum -c SHA256SUMS
 ```
 
 Result: all four entries `OK` ([evidence/final-committed-artifacts-check.log](evidence/final-committed-artifacts-check.log)). `.gitignore` has an explicit exception for this directory: these archives are reproducible build outputs, not model weights. No signature file (`SHA256SUMS.asc`) exists.
+
+
+## Historical 0.2.0 bundle — superseded
+
+The committed files in `docs/release/artifacts/` are immutable qualification evidence for the 2026-11-08 source commit `b53c8748a82946ac57b4471be177677258bcf4f5`. They predate the native HSG migration and contain the superseded provider/worker implementation in the historical source archive. They are not a current installer, not a current product release, and must not be used to deploy the post-migration Image/Video architecture.
+
+The old manifest, checksums, SBOM, provenance and archives are retained unchanged so their recorded digests remain valid. The directory is marked `export-ignore` in `.gitattributes`: future source archives exclude these historical binaries while the evidence remains available in Git. Current releases must be built from the current commit using `scripts/release/build-release.mjs` and must pass the current CI, security and HSG qualification gates. No published release or Git history was rewritten.
