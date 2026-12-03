@@ -2,7 +2,7 @@
 
 RAGAM's built-in provider catalogue contains **30 Chat/local entries**: 8 ready, 22 gateway_only, and 0 pending. ready and gateway_only describe implemented Chat API contracts and fixture coverage; neither means that a vendor was contacted, the user has account access, or an account is free.
 
-The **Recommended** label in Provider Settings is a curated set of **30 Chat/local entries**. It is a navigation aid, not a live verification, quality/reliability ranking, capability guarantee, or price endorsement. All 30 catalogue entries remain available according to their Chat adapter status.
+The **Recommended** label in Provider Settings is a curated set of 30 Chat/local entries. It is a navigation aid, not a live verification, quality/reliability ranking, capability guarantee, or price endorsement. All 30 catalogue entries remain available according to their Chat adapter status.
 
 ### Recommended shortlist
 
