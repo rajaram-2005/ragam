@@ -36,7 +36,7 @@ export function authenticationManifest(provider) {
         : provider.credential === 'service_account' ? 'service_account_required'
             : provider.credential === 'aws_credentials' ? 'manual_configuration'
               : provider.credential === 'api_key' ? 'api_key_required' : 'authentication_unknown'
-  const endpoint = provider.id === 'ollama' ? { placeholder: 'http://<core-host>:11434/v1', hint: 'Ollama must be running and reachable from Core. Trust this exact origin explicitly.' } : provider.id === 'llamacpp' ? { placeholder: 'http://<core-host>:8080/v1', hint: 'Start llama-server separately and trust its exact origin. Optional key only if configured on that runtime.' } : ENDPOINT_FOR_WIRE[provider.wire] ?? ENDPOINT_FOR_WIRE[provider.wire === 'gemini_images' ? 'gemini_generate' : ''] ?? null
+  const endpoint = provider.id === 'ollama' ? { placeholder: 'http://<core-host>:11434/v1', hint: 'Ollama must be running and reachable from Core. Trust this exact origin explicitly.' } : provider.id === 'llamacpp' ? { placeholder: 'http://<core-host>:8080/v1', hint: 'Start llama-server separately and trust its exact origin. Optional key only if configured on that runtime.' } : ENDPOINT_FOR_WIRE[provider.wire] ?? null
   const candidate = local ? null : wire?.defaultBaseUrl ?? endpoint?.placeholder
   const apiBaseUrl = candidate && !/[<>]/.test(candidate) && !candidate.includes('example.com') ? candidate : null
   const modelSource = pending ? 'unavailable' : Array.isArray(wire?.MODELS) ? 'adapter_catalogue' : 'provider_endpoint'
