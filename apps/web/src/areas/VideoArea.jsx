@@ -2,9 +2,6 @@ import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Progress, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
-import { buildMentionContext } from '../mention-context.js'
-import { parsePrompt } from '../mentions.js'
-import DocumentsPanel from '../components/DocumentsPanel.jsx'
 const Timeline = lazy(() => import('../components/Timeline.jsx').then((m) => ({ default: m.Timeline })))
 import { createDefaultTimeline } from '../timeline.js'
 
@@ -43,7 +40,6 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
   // when it is submitted; the preview here is a local convenience only.
   const [shots, setShots] = useState([{ prompt: '', durationMs: 3000 }])
   const [storyboardError, setStoryboardError] = useState(null)
-  const [docs, setDocs] = useState([])
   const [editTimeline, setEditTimeline] = useState(createDefaultTimeline)
 
   // Native HSG is the only Video generation runtime. The readiness record publishes
@@ -106,21 +102,11 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
     setPrompt(text)
     setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
     try {
-      // Document-aware generation (section 8): attach referenced documents.
-      const segments = parsePrompt(text)
-      const { referencedDocumentIds, buildGenerationRequest } = await import('../document-generation.js')
-      const refIds = referencedDocumentIds(segments, docs)
-      const body = buildGenerationRequest({
+      const job = await api.generateVideo({
         prompt: text,
-        docs,
-        referencedIds: refIds,
-        base: { model, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
+        model,
+        ...(industryMode ? { industryMode: 'manufacturing' } : {}),
       })
-      const report = body._referenceReport
-      const job = await api.generateVideo(body)
-      if (report.count > 0) {
-        setNotice('Generation queued with ' + report.count + ' document reference(s) attached (' + report.attachedChars + ' characters of extracted context).' + (report.truncated.length ? ' Some references were truncated: ' + report.truncated.join(', ') + '.' : ''))
-      }
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
       setNotice('Klyvaron is constructing and animating the world. The clip appears after its MP4 artifact passes validation.')
