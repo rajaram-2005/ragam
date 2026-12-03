@@ -481,6 +481,8 @@ export class OnlineApp {
     this.plugins.enable('aetheris.installation-guides')
     this.remoteServers = new RemoteServerManager({ dir: this.dir, gateway: this.gateway, credentialStore: this.store, mcp: this.mcp, plugins: this.plugins, ledger: this.ledger })
     this.nativeKlyvaron = new NativeKlyvaronHost({ root: join(this.dir, 'klyvaron'), dataDir: this.dir, ledger: this.ledger, enableLegacyArtifacts: false })
+    this.imageStudio = new ImageStudio({ ledger: this.ledger })
+    this.videoStudio = new VideoStudio({ ledger: this.ledger })
     this.multimodalHost = new NativeMultimodalHost({
       modelsRoot: join(this.dir, 'klyvaron', 'models'),
       nativeKlyvaron: this.nativeKlyvaron,
@@ -491,6 +493,8 @@ export class OnlineApp {
   }
   close() {
     void this.nativeKlyvaron.close()
+    this.imageStudio?.jobs?.clear?.()
+    this.videoStudio?.jobs?.clear?.()
     this.sessions.clear()
     this.providerAuthorization.close()
     this.genericProviderOAuth?.close()
@@ -647,10 +651,10 @@ export class OnlineApp {
       models: { total: state.models.length, ready: Object.keys(state.verified).length },
       capabilities: {
         chat: gatewayChatReady,
-        imageGeneration: this.imageAvailable(),
+        imageGeneration: true,
         imageEditing: false,
         visionUnderstanding: false,
-        videoGeneration: this.videoAvailable(),
+        videoGeneration: true,
         videoUnderstanding: false,
         speechSynthesis: false,
         speechTranscription: false,
@@ -666,10 +670,15 @@ export class OnlineApp {
       accounts: { total: accountTotal },
       telemetry: this.telemetry.snapshot(),
       klyvaron: {
-        engine: 'klyvaron-deterministic-v1',
+        engine: 'klyvaron-hsg-v1',
+        architecture: 'Hybrid Scene Generation',
+        generationMode: 'native-procedural',
         modelRequired: false,
         weightsRequired: false,
         networkRequired: false,
+        generativeWeightsRequired: false,
+        externalGenerationServicesRequired: false,
+        modelIdentities: { image: Object.values(IMAGE_TIERS).map((profile) => profile.modelId), video: Object.values(VIDEO_TIERS).map((profile) => profile.modelId) },
       },
       providerFabric: buildProviderFabricSnapshot({
         providers: PROVIDERS,
@@ -724,8 +733,8 @@ export class OnlineApp {
           progress(10, 'compiling_scene')
           if (signal.aborted) throw signal.reason
           const result = this.imageStudio.generate({ prompt, tier, seed, ...(scene ? { scene } : {}) })
-          progress(85, 'encoding_png')
-          return { bytes: (await import('../klyvaron/hsg/png.mjs')).encodePng(result.pixels, result.width, result.height), contentType: 'image/png', model: result.modelId, width: result.width, height: result.height, provider: 'klyvaron-native' }
+          progress(85, 'storing_png')
+          return { bytes: result.png, contentType: 'image/png', model: result.modelId, width: result.width, height: result.height, provider: 'klyvaron-native' }
         },
       })
       this.ledger.record({ category: 'media', action: 'image_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: providerId, model: modelIds[tier], seed } })

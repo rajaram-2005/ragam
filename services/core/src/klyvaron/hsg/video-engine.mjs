@@ -240,13 +240,11 @@ export function generateVideo(options = {}) {
     // than only embedding the storyboard text into the overall prompt.
     spec.camera = {
       ...spec.camera,
-      motion: {
-        type: 'keyframe',
-        tracks: { rotation: clips.map((clip) => ({
-          t: Math.round((clip.startFrame / fps) * 1000),
-          value: [0, Math.min(120, i * 12), 0],
-        })) },
-      },
+      // The HSG temporal evaluator supports rotate/oscillate/linear/keyframe.
+      // A deterministic speed tied to the number of scene transitions makes
+      // timeline edits alter rendered motion while preserving the accepted
+      // temporal schema (the clip boundaries also set duration/sample count).
+      motion: { type: 'rotate', axis: 'y', speed: Math.min(120, 18 + clips.length * 6) },
     }
   } else {
     applyVideoMotion(spec, seed, durationMs)
