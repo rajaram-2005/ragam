@@ -757,13 +757,13 @@ test('Provider Settings offers supported local runtimes and no LiteLLM connectio
   assert.doesNotMatch(chat, /Connect a model provider/)
   assert.match(chat, /Not used by built-in processor/)
 
-  const comfySettings = render('ProviderSettings (ComfyUI hardware)', React.createElement(components.ProviderSettings, {
+  const retiredMediaSettings = render('ProviderSettings (retired media migration)', React.createElement(components.ProviderSettings, {
     account: { id: 'a1', email: 'owner@example.test', role: 'owner' }, onClose: noop,
-    provider: { kind: 'comfyui', connections: [{ id: 'comfyui', label: 'ComfyUI (local)', wire: 'comfyui_images', credential: 'none', keyRequired: false, configured: true, baseUrl: 'http://comfyui:8188', models: ['checkpoint-fixture.safetensors'] }] },
+    provider: { kind: 'comfyui', baseUrl: 'http://comfyui:8188', connections: [{ id: 'comfyui', providerId: 'comfyui', label: 'ComfyUI (local)', wire: 'comfyui_images', credential: 'none', keyRequired: false, configured: true, baseUrl: 'http://comfyui:8188', models: ['checkpoint-fixture.safetensors'] }] },
   }))
-  assert.match(comfySettings, /ComfyUI hardware and checkpoints/)
-  assert.match(comfySettings, /Detect hardware/)
-  assert.match(comfySettings, /ComfyUI must be reachable from the Core container/)
+  assert.match(retiredMediaSettings, /Ollama/)
+  assert.doesNotMatch(retiredMediaSettings, /ComfyUI|checkpoint-fixture|comfyui:8188|Detect hardware/,
+    'retired media-provider connections must not reappear in the browser even when stale state is supplied')
 })
 
 test('archived Pro/Max artifacts are not selectable; provider models stay separate from the built-in processor', () => {
