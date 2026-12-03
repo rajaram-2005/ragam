@@ -275,6 +275,8 @@ test('native HSG is the only Image/Video generation path and no external media p
   const retired = ['comfyui', 'diffusers', 'openai-images', 'gemini-images', 'stability', 'recraft', 'ideogram', 'black-forest-labs', 'fal', 'replicate', 'firefly', 'veo', 'runway', 'luma', 'fal-video', 'replicate-video']
   assert.equal(catalog.data.providers.some((entry) => retired.includes(entry.id)), false)
   assert.equal(f.calls.length, 0)
+  assert.equal((await f.request('GET', '/api/providers/openai/hardware')).status, 404,
+    'retired provider hardware/checkpoint discovery endpoint must not remain available')
 })
 
 test('model refresh is non-activating; inference is explicit, minimal and separately recorded', async (t) => {
