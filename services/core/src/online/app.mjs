@@ -48,6 +48,8 @@ import { monitorFromEnv } from '../telemetry/monitor.mjs'
 import { KLYVARON_PROCESSOR_PROFILES, KLYVARON_PROCESSOR_TASKS } from '../klyvaron/processor.mjs'
 import { ImageStudio } from '../klyvaron/hsg/image-studio.mjs'
 import { VideoStudio } from '../klyvaron/hsg/video-studio.mjs'
+import { IMAGE_TIERS } from '../klyvaron/hsg/image-engine.mjs'
+import { VIDEO_TIERS } from '../klyvaron/hsg/video-engine.mjs'
 
 /**
  * Session bounds.
@@ -595,8 +597,26 @@ export class OnlineApp {
         speechTranscription: false,
       },
       media: {
-        image: { connectionId: 'klyvaron-native', models: ['klyvaron-lite-image', 'klyvaron-pro-image', 'klyvaron-max-image'], sizes: ['256x256', '512x512', '1024x1024'], native: true },
-        video: { connectionId: 'klyvaron-native', models: ['klyvaron-lite-video', 'klyvaron-pro-video', 'klyvaron-max-video'], aspectRatios: ['1:1'], resolutions: ['256x256', '512x512', '1024x1024'], native: true },
+        image: {
+          connectionId: 'klyvaron-native',
+          models: Object.values(IMAGE_TIERS).map((profile) => profile.modelId),
+          tierProfiles: Object.fromEntries(Object.entries(IMAGE_TIERS).map(([tier, profile]) => [tier, {
+            width: profile.resolution.width,
+            height: profile.resolution.height,
+          }])),
+          native: true,
+        },
+        video: {
+          connectionId: 'klyvaron-native',
+          models: Object.values(VIDEO_TIERS).map((profile) => profile.modelId),
+          tierProfiles: Object.fromEntries(Object.entries(VIDEO_TIERS).map(([tier, profile]) => [tier, {
+            width: profile.resolution.width,
+            height: profile.resolution.height,
+            frames: profile.frames,
+            fps: profile.fps,
+          }])),
+          native: true,
+        },
         voice: mediaFor('voice'),
       },
       provider: {
@@ -684,7 +704,8 @@ export class OnlineApp {
           bytes: result.png,
           contentType: 'image/png',
           model: result.modelId,
-          
+          width: result.width,
+          height: result.height,
           provider: 'klyvaron-native',
         }
       },
@@ -775,6 +796,10 @@ export class OnlineApp {
           contentType: 'video/mp4',
           model: result.modelId,
           durationSeconds: result.durationMs / 1000,
+          width: result.width,
+          height: result.height,
+          frameCount: result.frameCount,
+          fps: result.fps,
           provider: 'klyvaron-native',
         }
       },
