@@ -565,16 +565,6 @@ export class OnlineApp {
     let chatWire = null
     try { chatWire = state.kind ? wireFor(runtimeFor(state.kind).wire) : null } catch { chatWire = null }
     const gatewayChatReady = state.configured && state.models.length > 0 && typeof chatWire?.chat === 'function'
-    const mediaFor = (kind) => {
-      const connectionId = state.preferred?.[kind] ?? null
-      const connection = connectionId ? (state.connections ?? []).find((entry) => entry.id === connectionId) : null
-      return {
-        connectionId,
-        wire: connection?.wire ?? null,
-        models: connection?.models ?? [],
-        keyConfigured: Boolean(connection?.keyConfigured),
-      }
-    }
     const accountTotal = typeof this.accounts.countForReadiness === 'function'
       ? this.accounts.countForReadiness()
       : this.accounts.count()
@@ -614,7 +604,7 @@ export class OnlineApp {
           }])),
           native: true,
         },
-        voice: mediaFor('voice'),
+        voice: { connectionId: null, wire: null, models: [], keyConfigured: false },
       },
       provider: {
         kind: state.kind,
