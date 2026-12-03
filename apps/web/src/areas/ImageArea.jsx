@@ -74,23 +74,6 @@ export default function ImageArea({ readiness, refreshReadiness, industryMode = 
     : null
   const models = connection?.models ?? []
 
-  // Referenceable documents become @ mention resources.
-  const fileMentions = useMemo(
-    () => docs.filter((doc) => doc.text != null && doc.text.trim()).map((doc) => ({ id: doc.id, label: doc.filename, description: doc.label })),
-    [docs],
-  )
-
-  // The @ mention context for this workspace: image models + relevant tools.
-  const mentionContext = useMemo(
-    () => buildMentionContext('image', {
-      pluginsEnabled: Boolean(readiness?.capabilities?.plugins),
-      mcpEnabled: Boolean(readiness?.capabilities?.mcp),
-      services: [],
-      files: fileMentions,
-    }),
-    [readiness, fileMentions],
-  )
-
   useEffect(() => {
     if (models.length && !models.includes(model)) setModel(models[0])
     if (!models.length && model) setModel('')
@@ -162,7 +145,6 @@ export default function ImageArea({ readiness, refreshReadiness, industryMode = 
       ? <div className="stack" style={{ gap: 12 }}>
           <PromptComposer
             workspace="image"
-            context={mentionContext}
             value={prompt}
             onChange={setPrompt}
             onGenerate={(text) => generate(null, text)}
@@ -170,7 +152,7 @@ export default function ImageArea({ readiness, refreshReadiness, industryMode = 
             model={model}
             onModelChange={setModel}
             history={promptHistory}
-            placeholder="Describe a scene to construct… use @ to reference a model, tool or file"
+            placeholder="Describe a scene to construct…"
             generateLabel="Generate image"
             busy={busy}
           />
