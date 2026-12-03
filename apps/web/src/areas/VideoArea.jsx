@@ -6,7 +6,7 @@ import { buildMentionContext } from '../mention-context.js'
 import { parsePrompt } from '../mentions.js'
 import DocumentsPanel from '../components/DocumentsPanel.jsx'
 const Timeline = lazy(() => import('../components/Timeline.jsx').then((m) => ({ default: m.Timeline })))
-import { createDefaultTimeline, createTrack, createClip, buildTimeline } from '../timeline.js'
+import { createDefaultTimeline, addShotToTimeline } from '../timeline.js'
 
 // The Video area is a job surface, not a placeholder.
 //

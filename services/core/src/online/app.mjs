@@ -808,6 +808,7 @@ export class OnlineApp {
 
   /** Validate storyboard plus the editable scene track before any render is queued. */
   async startStoryboard(body, session, requestSignal = null) {
+    if (body.provider && body.provider !== 'klyvaron-native') throw failure('capability_unavailable', 'The selected external adapter does not consume editable scene timelines. Select Klyvaron Native for storyboard rendering.', 409)
     let board
     try {
       board = createStoryboard({ shots: body.shots, aspectRatio: body.aspectRatio })
