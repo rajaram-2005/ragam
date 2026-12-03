@@ -105,7 +105,6 @@ export const api = {
   githubAppProbe: (installationId) => request('POST', `/api/provider-auth/github-app/installations/${encodeURIComponent(installationId)}/probe`, {}),
   githubAppRevokeTokens: (installationId) => request('POST', `/api/provider-auth/github-app/installations/${encodeURIComponent(installationId)}/revoke-tokens`, { confirmInstallationTokenRevocation: true }),
   verifyProviderInference: (kind, body) => request('POST', `/api/providers/${encodeURIComponent(kind)}/verify-inference`, body),
-  providerHardware: (kind) => request('GET', `/api/providers/${encodeURIComponent(kind)}/hardware`),
   removeProvider: (kind) => request('DELETE', `/api/providers/${encodeURIComponent(kind)}`, {}),
   activateProvider: (id, modality) => request('PUT', '/api/providers/active', { id, ...(modality ? { modality } : {}) }),
   // Klyvaron Chat tiers are model-independent resource profiles. Image and Video use native HSG engines; the provider catalogue is Chat-only.
