@@ -632,15 +632,36 @@ export class OnlineApp {
     try { chatWire = state.kind ? wireFor(runtimeFor(state.kind).wire) : null } catch { chatWire = null }
     const gatewayChatReady = state.configured && state.models.length > 0 && typeof chatWire?.chat === 'function'
     const mediaFor = (kind) => {
-      const connectionId = state.preferred?.[kind] ?? null
-      const connection = connectionId ? (state.connections ?? []).find((entry) => entry.id === connectionId) : null
+      const externalConnectionId = state.preferred?.[kind] ?? null
+      const connection = externalConnectionId ? (state.connections ?? []).find((entry) => entry.id === externalConnectionId) : null
+      const native = kind === 'image' || kind === 'video'
+      const nativeModels = kind === 'image'
+        ? Object.values(IMAGE_TIERS).map((profile) => profile.modelId)
+        : kind === 'video'
+          ? Object.values(VIDEO_TIERS).map((profile) => profile.modelId)
+          : []
+      const externalConnections = (state.connections ?? []).filter((entry) => {
+        try { return wireFor(entry.wire).modality === kind } catch { return false }
+      }).map((entry) => ({
+        id: entry.id, label: entry.label ?? entry.name ?? entry.id, modality: kind,
+        configured: Boolean(entry.configured ?? entry.keyConfigured), models: entry.models ?? [],
+        sizes: entry.sizes ?? [], aspectRatios: entry.aspectRatios ?? [], resolutions: entry.resolutions ?? [],
+      }))
       return {
-        connectionId,
+        connectionId: native ? 'klyvaron-native' : externalConnectionId,
+        externalConnectionId,
         wire: connection?.wire ?? null,
         sizes: connection?.sizes ?? [],
         aspectRatios: connection?.aspectRatios ?? [],
         resolutions: connection?.resolutions ?? [],
-        models: connection?.models ?? [],
+        models: native ? nativeModels : connection?.models ?? [],
+        tierProfiles: kind === 'image'
+          ? Object.fromEntries(Object.entries(IMAGE_TIERS).map(([tier, profile]) => [tier, { width: profile.resolution.width, height: profile.resolution.height }]))
+          : kind === 'video'
+            ? Object.fromEntries(Object.entries(VIDEO_TIERS).map(([tier, profile]) => [tier, { width: profile.resolution.width, height: profile.resolution.height, frames: profile.frames, fps: profile.fps }]))
+            : {},
+        native,
+        externalConnections,
         keyConfigured: Boolean(connection?.keyConfigured),
       }
     }
