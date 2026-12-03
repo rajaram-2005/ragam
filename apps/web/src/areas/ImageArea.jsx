@@ -1,14 +1,11 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Panel, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
-import DocumentsPanel from '../components/DocumentsPanel.jsx'
 const LayersPanel = lazy(() => import('../components/LayersPanel.jsx').then((m) => ({ default: m.LayersPanel })))
 const Viewport3D = lazy(() => import('../components/Viewport3D.jsx'))
 import { boxGeometry } from '../geometry.js'
 import { createHistory, commit, undo, redo, canUndo, canRedo, current } from '../history.js'
-import { buildMentionContext } from '../mention-context.js'
-import { parsePrompt } from '../mentions.js'
 
 // The Image area is a native HSG surface, not a provider proxy.
 //
@@ -35,7 +32,6 @@ export default function ImageArea({ readiness, refreshReadiness, industryMode = 
   const [jobs, setJobs] = useState([])
   const [prompt, setPrompt] = useState('')
   const [promptHistory, setPromptHistory] = useState([])
-  const [docs, setDocs] = useState([])
   const initialScene = [{
     id: 'scene-cube',
     name: 'Cube',
@@ -129,23 +125,11 @@ export default function ImageArea({ readiness, refreshReadiness, industryMode = 
     setPrompt(text)
     setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
     try {
-      // Document-aware generation (section 8): attach referenced, referenceable
-      // documents as structured context. The backend ignores unknown fields,
-      // and the reference report records exactly what was attached.
-      const segments = parsePrompt(text)
-      const { referencedDocumentIds, buildGenerationRequest } = await import('../document-generation.js')
-      const refIds = referencedDocumentIds(segments, docs)
-      const body = buildGenerationRequest({
+      const job = await api.generateImage({
         prompt: text,
-        docs,
-        referencedIds: refIds,
-        base: { model, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
+        model,
+        ...(industryMode ? { industryMode: 'manufacturing' } : {}),
       })
-      const report = body._referenceReport
-      const job = await api.generateImage(body)
-      if (report.count > 0) {
-        setNotice('Generation queued with ' + report.count + ' document reference(s) attached (' + report.attachedChars + ' characters of extracted context).' + (report.truncated.length ? ' Some references were truncated: ' + report.truncated.join(', ') + '.' : ''))
-      }
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
       setNotice('Klyvaron is constructing the scene. The image appears after its PNG artifact passes validation.')
