@@ -132,7 +132,7 @@ const native = (id, label, doc, wire, auth, { streaming: streams = true, capabil
 })
 
 // Curation, not a live quality/reliability rating. These IDs cover major direct model/cloud APIs
-// and established multi-model/model-specific API platforms across Chat, Image and Video. Local
+// and established multi-model/model-specific API platforms across Chat. Local
 // runtimes remain catalogued but are identified separately by their Local-only UI.
 export const RECOMMENDED_PROVIDER_IDS = Object.freeze([
   'openai', 'anthropic', 'gemini', 'azure-openai', 'vertex', 'bedrock', 'cohere', 'mistral', 'xai', 'deepseek',
