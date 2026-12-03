@@ -43,7 +43,7 @@ const ALL_FOUR_MODELS = [
 // These live acceptance flows need operator-installed trained artifacts plus the optional Python
 // runtime dependencies. A clean checkout does not contain those ignored artifacts, so report an
 // explicit skip instead of turning their absence into a product-code test failure.
-const missingModels = ALL_EIGHT_MODELS.filter((id) => !existsSync(join(LIVE_MODELS_DIR, id)))
+const missingModels = ALL_FOUR_MODELS.filter((id) => !existsSync(join(LIVE_MODELS_DIR, id)))
 const pythonE2e = spawnSync('python3', ['-c', 'import numpy; import jax'], { encoding: 'utf8' })
 const LIVE_ACCEPTANCE_SKIP = missingModels.length
   ? `requires ignored trained model packages: ${missingModels.join(', ')}`
@@ -52,7 +52,7 @@ const LIVE_ACCEPTANCE_SKIP = missingModels.length
     : false
 
 function stageInstalledModels(targetModelsDir) {
-  for (const modelId of ALL_EIGHT_MODELS) {
+  for (const modelId of ALL_FOUR_MODELS) {
     const src = join(LIVE_MODELS_DIR, modelId)
     assert.equal(existsSync(src), true, `Expected live trained model package at ${src}`)
     cpSync(src, join(targetModelsDir, modelId), { recursive: true })
@@ -108,7 +108,7 @@ test('historical artifact records remain separate from active model-independent 
     assert.equal(plan.weightsImplied, false)
   }
 
-  assert.deepEqual(Object.keys(KLYVARON_MODEL_IDENTITIES), ALL_EIGHT_MODELS)
+  assert.deepEqual(Object.keys(KLYVARON_MODEL_IDENTITIES), ALL_FOUR_MODELS)
   const digests = new Set()
   for (const [id, spec] of Object.entries(KLYVARON_MODEL_IDENTITIES)) {
     assert.match(spec.artifactSha256, /^[0-9a-f]{64}$/, `${id} must have a real 64-hex SHA-256`)
