@@ -75,7 +75,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       ?? null
   }, [provider, readiness])
   const models = connection?.models ?? []
-  const localOnlyUnsupported = false
+  const localOnlyUnsupported = false // Native HSG runs on-device; no provider egress is involved.
   const aspectOptions = connection?.aspectRatios ?? []
   const resolutionOptions = connection?.resolutions ?? []
 
@@ -252,10 +252,10 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       </Suspense>
     </Panel>
 
-    <Panel title="Online video generation" actions={<Button onClick={onSettings}>Provider Settings</Button>}>
+    <Panel title="Klyvaron Video" actions={<Button onClick={onSettings}>Settings</Button>}>
     {!connection
       ? <Banner tone="warn" title="Native video engine unavailable">
-          <p>The native Klyvaron Video engine is unavailable (Google Veo, Runway, Luma, fal.ai video or Replicate video) and test it. A chat or image connection is not reused for video: a model name in another list does not prove video generation.</p>
+          <p>The native Klyvaron Video engine is not available in this build. Provider credentials are not required.</p>
           <p>No simulated output or local fallback is ever shown here.</p>
         </Banner>
       : null}
