@@ -1,35 +1,39 @@
-# Provider Connection Center — repository audit
+# Provider Connection Center — current repository audit
 
-Audit base: `fc6bb764a3e4e064f7172d0604adbba1d0fc1a6c`, branch `arena/fdbc3a7c-ragam`.
+Audit target: `feature/klyvaron-native-generative-core`  
+Scope: active provider registrations, provider wires, native Image/Video generation and repository cleanup.
 
-## Reuse
+## Current architecture
 
-- Active entry: `services/core/src/server.mjs` → `online/app.mjs`; legacy App is not the product server.
-- `providers/catalog.mjs` is the authoritative registry (46 records at audit, 45 adapter-backed; Diffusers pending). Evidence and adapter integration classes must remain unchanged.
-- `providers/wires/index.mjs` dispatches existing vendor-specific wires. Google service-account JWT exchange, AWS SigV4 + temporary session credentials, and Adobe client-credentials exchange already exist.
-- `online/store.mjs`: schema-3 multi-provider AES-256-GCM vault, random IVs, atomic rename, master key beside encrypted records. Credentials are installation-owned, not per-member. Only installation owners can mutate; members can use configured providers.
-- `online/gateway.mjs`: DNS filtering at socket lookup, exact trusted origins, no redirects, bounded bodies and request deadlines. Reuse for every new outbound request.
-- Existing React Provider Settings supports encrypted credential entry and separate media connections. Preserve its advanced/custom endpoint and ComfyUI hardware workflows.
-- Docker Compose persists the online data directory and master key in `ragam-data`, with Caddy same-origin routing. No hosted service needed.
+- Provider catalogue: 30 retained Chat/local providers (8 ready, 22 gateway_only, 0 pending).
+- Native Image and Video: first-party HSG engines in `services/core/src/klyvaron/hsg/`.
+- HSG does not require OSS image/video model packages, checkpoints, ComfyUI, Diffusers, or hosted generation APIs.
+- Chat provider authentication, encrypted credential storage, provider fabric, plugins, MCP and unrelated services remain separate.
 
-## Missing / incorrect behavior to address
+## Removed from the active codebase
 
-- No centralized authentication classification or unified searchable provider cards.
-- Model-list success is not necessarily an authenticated check: several image/video adapters return curated constants without network access. Never promote these to authenticated or account-discovered.
-- Model refresh activates the inspected connection; background checks should not change the request recipient.
-- No persisted normalized last failure or stage-specific verification dashboard.
-- No provider-management-specific network concurrency/rate limits.
-- Existing Adobe cache is indexed by client ID only, incorrectly reusing a token after secret rotation; cache needs credential isolation, bounds and invalidation.
-- No browser authorization framework. OpenRouter's documented PKCE flow returns an API key (not OIDC or a refreshable OAuth access token). Do not invent refresh/revocation endpoints for it.
-- ADC, IAM Identity Center and Entra browser flows are not implemented by the existing wires. A valid service-account or temporary IAM JSON workflow must not be labelled as browser/cloud identity completion.
-- Vault permits several provider IDs, but not multiple accounts for the same catalogue ID. Shared identities require an explicit ownership/scopes model; no automatic cross-modality key copying.
+- ComfyUI image wire and hardware-provider registration.
+- External image wires for OpenAI Images, Gemini Images, Stability, Recraft, Ideogram, Black Forest Labs, fal.ai, Replicate and Adobe Firefly.
+- External video wires for Veo, Runway, Luma, fal.ai Video and Replicate Video.
+- Diffusers pending provider registration.
+- Shared media-provider polling helpers used only by the removed wires.
+- Legacy Fabric image/video model trainers, runtime modules and checkpoint worker branches.
+- Legacy Core multimodal checkpoint host and its dedicated worker-exec wrapper.
+- CI extraction/download of image/video checkpoint artifacts.
 
-## Baseline evidence
+## Retained intentionally
 
-- Web: 143/143 passed.
-- Core: 1077 passed, five failed, four skipped; failures require the documented Python/NumPy worker prerequisite, absent from initial environment.
-- Docker CLI is absent; Compose runtime validation is blocked in this environment.
+- Chat provider wires, provider auth, endpoint allowlists, credential vault and provider fabric.
+- Native media byte validation, asynchronous media job queue, HSG PNG/MP4 encoders.
+- Voice compatibility model training and Chat model training; these are separate from Image/Video.
+- Historical image/video model cards, experiment records and the old source archive are retained as **retired historical evidence**. They are not executable dependencies, active model manifests, or current release evidence. Published Git history and release archives were not rewritten or purged.
 
-## Documentation qualification
+## Validation requirements
 
-Existing adapter documentation references are retained, not upgraded to live qualification. During implementation, re-read official OpenRouter PKCE/authentication and Adobe Firefly credential guides. Portal URL validation checks HTTPS structure; it is not evidence of reachability, API entitlement or live authentication. No ordinary test may use real vendor credentials.
+- All Core and Web tests.
+- Fabric voice-only training and worker tests.
+- Docker Compose build/startup/health/backup-restore.
+- Static security and release qualification workflows.
+- Six-engine HSG benchmark with measured latency, dimensions, output size, determinism and actual PNG/MP4 signatures.
+
+Live vendor calls are not required for HSG qualification and were not made.
