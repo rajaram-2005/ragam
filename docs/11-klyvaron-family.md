@@ -427,9 +427,10 @@ artifact that gets committed.
 Stated plainly, because §7 of the directive asks for it and because a list of what exists
 without a list of what does not is a sales document:
 
-- **Klyvaron Pro and Max do not exist.** No artifact, no measurements, no plan that has
-  produced a file. On this host no route to a model registry exists and there is no GPU,
-  so obtaining base weights is not possible; the tiers are unbuilt rather than pending.
+- **No production trained Pro/Max Chat or Voice release is claimed.** The model-card and
+  experiment records are historical research evidence, not installed production weights.
+  Pro/Max still exist as subscription tiers; Image/Video generation is provided by the six
+  native HSG procedural engines, not by trained media checkpoints.
 - **Lite does not chat, translate, summarise or reason.** Only `text.completion` and
   `text.extract` are backed.
 - **L2's user interface does not cover superseding.** The panel lists, adds, edits,
