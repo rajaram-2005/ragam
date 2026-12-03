@@ -4,7 +4,7 @@ and `NativeMultimodalHost`.
 
 Never executes shell commands or arbitrary Python strings: accepts only a JSON spec file
 for fixed typed operations (`inspect`, `validate`, `qualify`, `infer`, `train`) across all four
-Klyvaron first-party modalities (`chat`/`text`, `image`, `video`, `voice`).
+Klyvaron worker modalities (`chat`/`text` and legacy voice). Image and Video use native HSG in Core.
 """
 
 from __future__ import annotations
@@ -42,8 +42,6 @@ from fabric.multimodal.adapter import (
     run_multimodal_training_job,
 )
 from fabric.multimodal.common import MULTIMODAL_FORMAT, load_multimodal_package
-from fabric.multimodal.image_model import KlyvaronImageRuntime, parse_size_spec
-from fabric.multimodal.video_model import KlyvaronVideoRuntime
 from fabric.multimodal.voice_model import KlyvaronVoiceRuntime
 
 
@@ -96,6 +94,8 @@ def cmd_inspect(spec: dict) -> None:
     model_dir = Path(spec["modelDir"])
     if _is_multimodal_dir(model_dir):
         manifest, processor, params = load_multimodal_package(model_dir)
+        if manifest.get("modality") != "voice":
+            raise ValueError("Image and Video checkpoint artifacts are retired; use native HSG generation in Core.")
         adapter_info = None
         if spec.get("adapterDir"):
             _, adapter_manifest = apply_multimodal_adapter(params, Path(spec["adapterDir"]), manifest)
@@ -204,6 +204,8 @@ def cmd_validate(spec: dict) -> None:
             return
 
         manifest, _, params = load_multimodal_package(artifact_dir)
+        if manifest.get("modality") != "voice":
+            raise ValueError("Image and Video checkpoint artifacts are retired; use native HSG generation in Core.")
         finite = all(bool(np.all(np.isfinite(v))) for v in params.values())
         emit(
             {
@@ -304,55 +306,10 @@ def cmd_infer(spec: dict) -> None:
         task = spec.get("task")
         t0 = time.perf_counter()
 
-        if modality == "image":
-            rt = KlyvaronImageRuntime(manifest, processor, params)
-            task = task or "image.generate"
-            seed_val = int(spec["seed"]) if spec.get("seed") is not None else 42
-            if task == "image.generate":
-                w, h = parse_size_spec(spec.get("size"), default_side=int(spec.get("width") or 256))
-                if spec.get("width") and spec.get("height"):
-                    w, h = int(spec["width"]), int(spec["height"])
-                out = rt.generate(spec["prompt"], width=w, height=h, seed=seed_val)
-                payload_b64 = base64.b64encode(out.pop("pngBytes")).decode("ascii")
-                out["mediaBase64"] = payload_b64
-            elif task == "image.edit":
-                img_bytes = base64.b64decode(spec["imageBase64"])
-                strength_val = float(spec["strength"]) if spec.get("strength") is not None else 0.72
-                out = rt.edit(
-                    img_bytes,
-                    spec["prompt"],
-                    strength=strength_val,
-                    width=int(spec["width"]) if spec.get("width") else None,
-                    height=int(spec["height"]) if spec.get("height") else None,
-                    seed=seed_val,
-                )
-                out["mediaBase64"] = base64.b64encode(out.pop("pngBytes")).decode("ascii")
-            elif task == "vision.understand":
-                img_bytes = base64.b64decode(spec["imageBase64"])
-                out = rt.understand(img_bytes, question=spec.get("prompt") or "")
-            else:
-                raise ValueError(f"Unsupported image task '{task}' (supported: {manifest['supportedTasks']})")
+        if modality != "voice":
+            raise ValueError("Image and Video checkpoint inference is retired; use native HSG generation in Core.")
 
-        elif modality == "video":
-            rt = KlyvaronVideoRuntime(manifest, processor, params)
-            task = task or "video.generate"
-            seed_val = int(spec["seed"]) if spec.get("seed") is not None else 42
-            if task == "video.generate":
-                out = rt.generate(
-                    spec["prompt"],
-                    aspect_ratio=spec.get("aspectRatio") or "16:9",
-                    resolution=spec.get("resolution") or "720p",
-                    duration_ms=int(spec["durationMs"]) if spec.get("durationMs") is not None else 2000,
-                    seed=seed_val,
-                )
-                out["mediaBase64"] = base64.b64encode(out.pop("mp4Bytes")).decode("ascii")
-            elif task == "video.understand":
-                vid_bytes = base64.b64decode(spec["videoBase64"])
-                out = rt.understand(vid_bytes, question=spec.get("prompt") or "")
-            else:
-                raise ValueError(f"Unsupported video task '{task}' (supported: {manifest['supportedTasks']})")
-
-        elif modality == "voice":
+        if modality == "voice":
             rt = KlyvaronVoiceRuntime(manifest, processor, params)
             task = task or ("speech.transcribe" if spec.get("audioBase64") else "speech.synthesize")
             if task == "speech.synthesize":
@@ -447,19 +404,10 @@ def cmd_qualify(spec: dict) -> None:
         init_ms = round((time.perf_counter() - t_init0) * 1000.0, 2)
         modality = manifest["modality"]
         t_inf0 = time.perf_counter()
-        if modality == "image":
-            rt = KlyvaronImageRuntime(manifest, processor, params)
-            gen = rt.generate("warm crimson sunset horizon over calm water", width=128, height=128, seed=7)
-            und = rt.understand(gen["pngBytes"])
-            out_bytes = gen["pngBytes"]
-            summary = {"generatedBytes": len(out_bytes), "detectedScene": und["scene"], "confidence": und["confidence"]}
-        elif modality == "video":
-            rt = KlyvaronVideoRuntime(manifest, processor, params)
-            gen = rt.generate("smooth camera pan right motion across ocean tide waves", aspect_ratio="16:9", resolution="720p", duration_ms=2000, seed=7)
-            und = rt.understand(gen["mp4Bytes"])
-            out_bytes = gen["mp4Bytes"]
-            summary = {"generatedBytes": len(out_bytes), "durationSeconds": gen["durationSeconds"], "detectedMotion": und["motion"], "motionEnergy": gen["motionEnergy"]}
-        elif modality == "voice":
+        if modality != "voice":
+            raise ValueError("Image and Video checkpoint inference is retired; use native HSG generation in Core.")
+
+        if modality == "voice":
             rt = KlyvaronVoiceRuntime(manifest, processor, params)
             syn = rt.synthesize("system ready")
             rec = rt.transcribe(syn["wavBytes"])
@@ -544,7 +492,9 @@ def cmd_train(spec: dict) -> None:
     def check_cancelled() -> bool:
         return cancelled["flag"] or bool(cancel_file and cancel_file.exists())
 
-    if spec.get("modality") in ("image", "video", "voice"):
+    if spec.get("modality") in ("image", "video"):
+        raise ValueError("Image and Video checkpoint training is retired; use native HSG generation in Core.")
+    if spec.get("modality") == "voice":
         result = run_multimodal_training_job(
             spec,
             emit_progress=lambda p: emit({"type": "progress", **p}),
