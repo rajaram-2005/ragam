@@ -780,7 +780,7 @@ export class OnlineApp {
     const job = await context.media.enqueue({
       kind: 'video',
       timeoutMs: 15 * 60 * 1000,
-      params: { prompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, provenance: 'first_party_hsg' },
+      params: { prompt: userPrompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, industryMode, provenance: 'first_party_hsg' },
       subject: session.accountId,
       filenameHint: `klyvaron-${tier}-video`,
       run: async () => {
