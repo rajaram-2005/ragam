@@ -254,7 +254,9 @@ function validateStoryboardTimeline(shots, timeline, fps) {
     return { prompt: shot.prompt.trim(), durationMs }
   })
   if (!timeline || !Array.isArray(timeline.tracks) || timeline.tracks.length > 12) throw failure('invalid_timeline', 'An editable timeline with tracks is required.', 400)
-  const sceneTracks = timeline.tracks.filter((track) => track?.kind === 'scene' && track.hidden !== true)
+  const visibleTracks = timeline.tracks.filter((track) => track && track.hidden !== true)
+  if (visibleTracks.some((track) => track.kind !== 'scene')) throw failure('unsupported_timeline_track', 'Native storyboard rendering currently supports scene tracks only. Hide or remove unsupported audio, caption and effect tracks before rendering.', 400)
+  const sceneTracks = visibleTracks.filter((track) => track.kind === 'scene')
   if (sceneTracks.length !== 1 || sceneTracks[0].locked || !Array.isArray(sceneTracks[0].clips)) throw failure('invalid_timeline', 'Rendering requires exactly one visible, unlocked scene track.', 400)
   const clips = [...sceneTracks[0].clips].sort((a, b) => a.startFrame - b.startFrame)
   if (clips.length !== normalized.length) throw failure('invalid_timeline', 'Every storyboard shot must be represented by one scene clip.', 400)
