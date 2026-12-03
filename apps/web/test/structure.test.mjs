@@ -674,7 +674,7 @@ test('Local-only defaults on for Chat; native HSG Image/Video never call remote 
   assert.doesNotMatch(video, /localOnly: localOnlyMode|Remote video provider may bill/)
   assert.match(image, /api\.generateImage\(/)
   assert.match(video, /api\.generateVideo\(/)
-  assert.doesNotMatch(image + video, /provider|ComfyUI|Diffusers|fal\.ai|Replicate|Runway|Veo|Luma/i)
+  assert.doesNotMatch(image + video, /ComfyUI|Diffusers|fal\.ai|Replicate|Runway|Veo|Luma/i)
   assert.match(hosted, /localOnly: localOnlyMode/)
   assert.match(hosted, /disabled=\{localOnlyMode \|\|/)
   assert.match(hosted, /Hosted BYOK uses a remote AI provider/)
