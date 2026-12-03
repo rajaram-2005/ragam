@@ -701,8 +701,7 @@ const PRO = Object.freeze({
     accelerator: Object.freeze({ id: null, measured: false }),
     evidence: 'klyvaron-pro-lm and klyvaron-pro-voice trained from random initialisation; HSG image/video are procedural engines without checkpoint artifacts.',
   }),
-  statusNote: 'Partially available: four distinct first-party artifacts back chat, image, short-clip video, '
-    + 'and bidirectional voice, while long-document synthesis and real-world differentiator benchmarks remain open.',
+  statusNote: 'Partially available: two trained artifacts back chat and bidirectional voice. Native HSG provides procedural image/video generation without trained checkpoints; editing, understanding, unified cross-modal fusion, and real-world differentiator benchmarks remain open.',
   targetHardware: HARDWARE_CLASS.LAPTOP,
   description: 'Stronger local intelligence on qualified laptops and desktops.',
   storageProfile: {
@@ -739,7 +738,7 @@ const MAX_CAPABILITIES = Object.freeze({
   'multimodal.understanding': {
     state: CAPABILITY_STATES.UNAVAILABLE,
     backing: null,
-    reason: 'Open capability: text, image, video, and voice run as four separate first-party models rather than a single unified cross-modal trunk.',
+    reason: 'Open capability: trained Chat/Voice artifacts and procedural HSG Image/Video engines remain separate; no unified cross-modal trunk or fusion is implemented.',
   },
   'vision.understand': {
     state: CAPABILITY_STATES.UNAVAILABLE,
