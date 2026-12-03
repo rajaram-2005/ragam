@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { filterConnections, officialLink, readableState } from '../src/provider-connections.js'
 import { PROVIDERS, describeProvider } from '../../../services/core/src/providers/catalog.mjs'
 import { authenticationManifest } from '../../../services/core/src/providers/auth-manifest.mjs'
@@ -20,6 +21,10 @@ test('Chat and Local filters compose with authentication and status after media-
   }
   assert.deepEqual(filterConnections(providers, { category: 'local', authentication: 'adapter_pending', status: 'adapter_pending' }).map((provider) => provider.id), [])
   assert.ok(!PROVIDERS.some((provider) => ['image', 'video'].includes(authenticationManifest(provider).modality)), 'media generation providers must not remain in the active catalogue')
+  const settings = readFileSync(new URL('../src/components/ProviderSettings.jsx', import.meta.url), 'utf8')
+  assert.match(settings, /External provider connections are Chat-only/)
+  assert.doesNotMatch(settings, /ComfyUI|comfyui_images|providerHardware|Adobe client JSON|Firefly/,
+    'Provider Settings must not retain retired media-provider or checkpoint controls')
   const oauth = filterConnections(providers, { authentication: 'oauth_supported' })
   assert.deepEqual(oauth.map((provider) => provider.id), ['openrouter'])
 })
