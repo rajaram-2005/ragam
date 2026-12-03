@@ -9,16 +9,17 @@ const providers = PROVIDERS.map((provider) => ({ ...describeProvider(provider.id
 test('provider search covers the complete Core catalogue without a frontend list', () => {
   assert.equal(filterConnections(providers).length, PROVIDERS.length)
   assert.ok(filterConnections(providers, { search: '  OPENAI ' }).every((provider) => provider.label.includes('OpenAI')))
-  assert.deepEqual(filterConnections(providers, { search: 'diffusers' }).map((provider) => provider.id), ['diffusers'])
+  assert.deepEqual(filterConnections(providers, { search: 'diffusers' }).map((provider) => provider.id), [])
   assert.deepEqual(filterConnections(providers, { search: 'not-a-real-provider' }), [])
 })
-test('Chat, Image, Video and Local filters compose with authentication and status', () => {
-  for (const category of ['chat', 'image', 'video', 'local']) {
+test('Chat and Local filters compose with authentication and status after media-provider retirement', () => {
+  for (const category of ['chat', 'local']) {
     const actual = filterConnections(providers, { category })
     assert.ok(actual.length > 0)
     assert.ok(actual.every((entry) => entry.authentication.category === category || entry.authentication.modality === category))
   }
-  assert.deepEqual(filterConnections(providers, { category: 'local', authentication: 'adapter_pending', status: 'adapter_pending' }).map((provider) => provider.id), ['diffusers'])
+  assert.deepEqual(filterConnections(providers, { category: 'local', authentication: 'adapter_pending', status: 'adapter_pending' }).map((provider) => provider.id), [])
+  assert.ok(!PROVIDERS.some((provider) => ['image', 'video'].includes(authenticationManifest(provider).modality)), 'media generation providers must not remain in the active catalogue')
   const oauth = filterConnections(providers, { authentication: 'oauth_supported' })
   assert.deepEqual(oauth.map((provider) => provider.id), ['openrouter'])
 })
