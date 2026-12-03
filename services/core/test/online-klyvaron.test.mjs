@@ -189,7 +189,7 @@ test('native HSG Image/Video routes do not consult external provider connections
   assert.equal(imageJob.data.artifact.mime, 'image/png')
 
   const video = await f.owner('POST', '/api/video/generate', {
-    prompt: 'a small red square moves left', model: 'klyvaron-lite-video', seed: 17, frames: 3, fps: 3,
+    prompt: 'a small red square moves left', model: 'klyvaron-lite-video', seed: 17, frames: 6, fps: 6,
   })
   assert.equal(video.status, 202, JSON.stringify(video.data))
   let videoJob
