@@ -19,6 +19,12 @@ export const RUNTIME_OPTIONS = Object.freeze([
 // A connection may be one of the built-in local runtimes, a catalogue vendor whose wire this build speaks,
 // or a named custom endpoint. Pending adapters are never offered: the server refuses them, and an
 // option that the server refuses is a promise this dialog cannot keep.
+const RETIRED_MEDIA_PROVIDER_IDS = new Set([
+  'comfyui', 'diffusers', 'openai-images', 'gemini-images', 'stability', 'recraft', 'ideogram',
+  'black-forest-labs', 'fal', 'replicate', 'firefly', 'veo', 'runway', 'luma', 'fal-video', 'replicate-video',
+])
+const retiredConnection = (id) => RETIRED_MEDIA_PROVIDER_IDS.has(String(id ?? '').split('--acct-')[0])
+const safeConnectionId = (id) => retiredConnection(id) ? 'ollama' : (id ?? 'ollama')
 const CUSTOM_OPTION = { id: 'custom', label: 'Custom OpenAI-compatible endpoint', wire: 'openai_chat', credential: 'api_key' }
 // A wire decides what the base URL points at and what the credential is. The server returns both
 // on every catalogue entry and every saved connection; this table only supplies the sentence that
@@ -49,7 +55,7 @@ const connectionOption = (connection) => ({
 export default function ProviderSettings({ account, onClose, onChanged, provider: loaded = null }) {
   const owner = account?.role === 'owner'
   const dialog = useRef(null)
-  const [provider, setProvider] = useState(loaded), [kind, setKind] = useState(loaded?.kind ?? 'ollama'), [url, setUrl] = useState(loaded?.baseUrl ?? ''), [key, setKey] = useState('')
+  const [provider, setProvider] = useState(loaded), [kind, setKind] = useState(safeConnectionId(loaded?.kind)), [url, setUrl] = useState(retiredConnection(loaded?.kind) ? '' : (loaded?.baseUrl ?? '')), [key, setKey] = useState('')
   const [busy, setBusy] = useState(false), [error, setError] = useState(null), [notice, setNotice] = useState('')
   // Non-fatal: the catalogue is information, and failing to load it must not stop somebody from
   // configuring or testing their connection.
@@ -65,7 +71,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   const [addUrl, setAddUrl] = useState(''), [addKey, setAddKey] = useState(''), [addAccountId, setAddAccountId] = useState('')
   const [addAccountLabel, setAddAccountLabel] = useState('Additional account')
   const [addScopes, setAddScopes] = useState('')
-  const connections = provider?.connections ?? []
+  const connections = (provider?.connections ?? []).filter((connection) => !retiredConnection(connection.providerId ?? connection.id))
   // The saved connection, when it is for the runtime on screen. Test and remove act on that.
   const saved = connections.find((connection) => connection.id === kind) ?? null
   const selectedEvidence = saved?.modelDetails?.find((entry) => entry.id === saved?.selectedModel) ?? null
@@ -152,7 +158,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   useEffect(() => {
     dialog.current?.showModal()
     api.provider().then((s) => {
-      setProvider(s); setKind(s.kind ?? 'ollama'); setUrl(s.baseUrl)
+      setProvider(s); setKind(safeConnectionId(s.kind)); setUrl(retiredConnection(s.kind) ? '' : s.baseUrl)
       const activeConnection = s.connections?.find((connection) => connection.id === s.kind)
       setAddAccountId(activeConnection?.options?.accountId ?? s.options?.accountId ?? '')
     }).catch(setError)
@@ -166,7 +172,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   const act = async (action) => {
     setBusy(true); setError(null); setNotice('')
     try {
-      const result = await action(); setProvider(result); setKind(result.kind ?? kind); setUrl(result.baseUrl); setKey(''); await onChanged?.()
+      const result = await action(); setProvider(result); setKind(safeConnectionId(result.kind ?? kind)); setUrl(retiredConnection(result.kind) ? '' : result.baseUrl); setKey(''); await onChanged?.()
       return result
     } catch (e) { setError(e); return null } finally { setBusy(false) }
   }
