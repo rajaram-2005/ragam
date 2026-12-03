@@ -4,7 +4,7 @@
   "branch": "feature/klyvaron-native-generative-core",
   "pullRequest": 49,
   "releaseReady": false,
-  "verdict": "NOT RELEASE READY — HSG benchmark, Docker, security and desktop gates passed; complete test suite rerun pending after one stale count assertion was corrected.",
+  "verdict": "NOT RELEASE READY — six-engine HSG benchmark, Docker, security and desktop gates passed; complete Core/Web/Fabric suite rerun pending after correcting stale documentation and test-count assertions.",
   "scope": {
     "nativeImageVideo": "First-party HSG procedural engines; no pretrained generative weights or external generation providers.",
     "capabilityBoundary": "Bounded scene vocabulary and procedural animation; not unrestricted photorealistic image synthesis or general-purpose cinematic text-to-video.",
@@ -189,8 +189,8 @@
     },
     {
       "id": "CORE_WEB_FABRIC_TESTS",
-      "status": "FAIL",
-      "evidence": "Run 47100559334: Core 1432/1433 passed; the only failure was stale expected suite count 1465 vs actual 1433 in services/core/test/release.test.mjs. Web and Fabric jobs passed."
+      "status": "NOT TESTED",
+      "evidence": "The prior CI run exposed one stale expected count (1465 versus the measured 1433 Core tests). The assertion and status inventory have been corrected; a full rerun on the updated branch head is pending."
     },
     {
       "id": "DOCKER_COMPOSE_BUILD_AND_HEALTH",
@@ -235,9 +235,10 @@
   ],
   "counts": {
     "PASS": 7,
-    "FAIL": 1,
+    "FAIL": 0,
     "BLOCKED": 1,
-    "NOT TESTED": 0,
+    "NOT TESTED": 1,
     "NOT APPLICABLE": 3
-  }
+  },
+  "updatedAt": "2026-12-03T19:56:00+05:30"
 }
