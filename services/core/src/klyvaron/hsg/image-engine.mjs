@@ -86,16 +86,25 @@ export function generateImage(options = {}) {
   const tierProfile = imageTier(tier)
 
   // PROMPT → SCENE SPECIFICATION
-  const { spec, report } = compilePrompt(prompt, { seed, maxObjects: tierProfile.maxObjects })
-
-  // Apply the tier's geometry detail and a seeded position jitter to the spec.
-  // The jitter makes the seed genuinely affect the rendered layout: the same
-  // prompt + seed reproduces the same image, and a different seed changes it.
-  applyGeometryDetail(spec, tierProfile.geometryDetail)
-  applySeededJitter(spec, seed)
-
-  // SCENE SPECIFICATION → validated scene
-  const scene = validateScene(spec)
+  let scene
+  let report
+  if (options.scene !== undefined && options.scene !== null) {
+    // A user-edited scene is the render input, not sidecar workspace state.
+    // Validate it again at the engine boundary and never silently replace it
+    // with a prompt-only scene.
+    scene = validateScene(options.scene)
+    if (scene.objects.length > tierProfile.maxObjects) {
+      throw new Error(`The ${tier} image tier supports at most ${tierProfile.maxObjects} scene objects.`)
+    }
+    report = { source: 'user_scene', objectCount: scene.objects.length }
+  } else {
+    const compiled = compilePrompt(prompt, { seed, maxObjects: tierProfile.maxObjects })
+    const spec = compiled.spec
+    report = compiled.report
+    applyGeometryDetail(spec, tierProfile.geometryDetail)
+    applySeededJitter(spec, seed)
+    scene = validateScene(spec)
+  }
 
   // WORLD REPRESENTATION → PROCEDURAL CONSTRUCTION → RENDERING → OUTPUT
   const rendered = renderScene(scene, {

@@ -185,17 +185,73 @@ export function generateVideo(options = {}) {
   }
   const tierProfile = videoTier(tier)
 
-  // PROMPT → SCENE SPECIFICATION
-  const { spec, report } = compilePrompt(prompt, { seed, maxObjects: tierProfile.maxObjects })
+  // PROMPT or explicit storyboard scene → validated temporal scene.
+  let spec
+  let report
+  if (options.scene !== undefined && options.scene !== null) {
+    const validated = validateScene(options.scene)
+    if (validated.objects.length > tierProfile.maxObjects) throw new Error(`The ${tier} video tier supports at most ${tierProfile.maxObjects} scene objects.`)
+    spec = structuredClone(validated)
+    report = { source: 'user_scene', objectCount: validated.objects.length }
+  } else {
+    const compiled = compilePrompt(prompt, { seed, maxObjects: tierProfile.maxObjects })
+    spec = compiled.spec
+    report = compiled.report
+    applyGeometryDetail(spec, tierProfile.geometryDetail)
+    applySeededJitter(spec, seed)
+  }
 
-  // Apply the tier's geometry detail, layout jitter and seeded motion.
-  applyGeometryDetail(spec, tierProfile.geometryDetail)
-  applySeededJitter(spec, seed)
+  const requestedFrames = options.frames ?? tierProfile.frames
+  const fps = options.fps ?? options.timeline?.fps ?? tierProfile.fps
+  if (!Number.isInteger(requestedFrames) || requestedFrames < 1 || requestedFrames > 1000) throw new Error('frames must be an integer from 1 to 1000')
+  if (!Number.isInteger(fps) || fps < 1 || fps > 60) throw new Error('fps must be an integer from 1 to 60')
+  let frameCount = requestedFrames
+  let durationMs = Math.round((frameCount / fps) * 1000)
 
-  const frameCount = Math.max(1, Math.min(1000, Math.floor(Number(options.frames ?? tierProfile.frames))))
-  const fps = Math.max(1, Math.min(1000, Math.floor(Number(options.fps ?? tierProfile.fps))))
-  const durationMs = Math.round((frameCount / fps) * 1000)
-  applyVideoMotion(spec, seed, durationMs)
+  if (options.timeline !== undefined && options.timeline !== null) {
+    const timeline = options.timeline
+    if (!Number.isInteger(timeline.durationMs) || timeline.durationMs < 1 || timeline.durationMs > 10_000_000
+      || !Array.isArray(timeline.tracks) || timeline.tracks.length !== 1
+      || timeline.tracks[0]?.kind !== 'scene' || !Array.isArray(timeline.tracks[0].clips)) {
+      throw new Error('timeline must contain one normalized scene track and a valid durationMs')
+    }
+    const clips = timeline.tracks[0].clips
+    if (!clips.length || clips.length > 32) throw new Error('timeline must contain 1 to 32 scene clips')
+    if (timeline.durationMs !== Math.round((requestedFrames / fps) * 1000)) {
+      frameCount = Math.min(1000, Math.ceil(timeline.durationMs * fps / 1000))
+    }
+    // Scene clips are consumed as keyframes: their prompt transitions are
+    // represented as camera motion markers in the timeline metadata. Unsupported
+    // non-scene tracks are rejected by the API validator before this boundary.
+    for (let i = 0; i < clips.length; i += 1) {
+      const clip = clips[i]
+      if (!Number.isInteger(clip.startFrame) || !Number.isInteger(clip.duration)
+        || clip.startFrame < 0 || clip.duration < 1
+        || typeof clip.prompt !== 'string' || !clip.prompt.trim()) {
+        throw new Error(`timeline.tracks[0].clips[${i}] is invalid`)
+      }
+    }
+    durationMs = timeline.durationMs
+    spec.timeline = { durationMs, tracks: clips.map((clip) => ({
+      kind: 'scene', startFrame: clip.startFrame, duration: clip.duration, prompt: clip.prompt,
+    })) }
+    // A visible storyboard timeline drives camera keyframes at shot boundaries;
+    // this ensures frame sampling uses the supplied clip boundaries rather
+    // than only embedding the storyboard text into the overall prompt.
+    spec.camera = {
+      ...spec.camera,
+      motion: {
+        type: 'keyframe',
+        tracks: { rotation: clips.map((clip) => ({
+          t: Math.round((clip.startFrame / fps) * 1000),
+          value: [0, Math.min(120, i * 12), 0],
+        })) },
+      },
+    }
+  } else {
+    applyVideoMotion(spec, seed, durationMs)
+    spec.timeline = { durationMs, tracks: [] }
+  }
 
   // SCENE SPECIFICATION → validated scene
   const scene = validateScene(spec)
