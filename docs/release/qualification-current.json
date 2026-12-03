@@ -1,10 +1,10 @@
 {
   "schema": "ragam-current-release-qualification/1",
-  "generatedAt": "2026-12-03T11:09:12.600Z",
+  "generatedAt": "2026-12-03T12:01:10.418Z",
   "branch": "feature/klyvaron-native-generative-core",
   "pullRequest": 49,
   "releaseReady": false,
-  "verdict": "NOT RELEASE READY — HSG benchmark passed; full Core/Fabric, security and desktop gates remain pending",
+  "verdict": "NOT RELEASE READY — HSG benchmark, Docker, security and desktop gates passed; complete test suite rerun pending after one stale count assertion was corrected.",
   "scope": {
     "nativeImageVideo": "First-party HSG procedural engines; no pretrained generative weights or external generation providers.",
     "capabilityBoundary": "Bounded scene vocabulary and procedural animation; not unrestricted photorealistic image synthesis or general-purpose cinematic text-to-video.",
@@ -31,19 +31,19 @@
       "CPU model/count and Node/platform metadata"
     ],
     "videoMethod": "Four-frame sample at each tier's native resolution; full native frame budget and FPS recorded separately.",
-    "measuredAt": "2026-12-03T11:09:12.600Z",
-    "commit": "cda1f09faecfc3293fa82e70eaa1948ed7d01280",
-    "workflowRunId": 47092987519,
-    "artifactId": 15711931366,
-    "reportDigest": "e901bf4eed532ca7c04c722dbab77e61cf667ce34766115573457c567b85206c",
-    "artifactSha256": "a119710a03355a1c7e27b144df3cbc2171306abcd566b1311682af7ca975caa7",
+    "measuredAt": "2026-12-03T12:01:10.418Z",
+    "commit": "bbfdf6f74fa8eec26ec1a4a020127259fdb12a6f",
+    "workflowRunId": 47100559334,
+    "artifactId": 15715652578,
+    "artifactSha256": "9a9ae9cb9b0fa752442bdbab3794f6ac0cd729a7d67b05d86555b334c920427a",
+    "reportDigest": "4e35ed178bc70214c4d18a715c1205b9de19f75b26bcc53504faa6a3fae950fa",
     "environment": {
       "node": "v22.23.5",
       "platform": "linux",
       "architecture": "x64",
-      "cpuModel": "AMD EPYC 7763 64-Core Processor",
+      "cpuModel": "INTEL(R) XEON(R) PLATINUM 8573C",
       "cpuCount": 4,
-      "totalMemoryBytes": 16759431168
+      "totalMemoryBytes": 16758394880
     },
     "protocol": {
       "warmupRuns": 1,
@@ -54,8 +54,8 @@
       {
         "modelId": "klyvaron-lite-image",
         "resolution": "256x256",
-        "p50Ms": 22.71,
-        "p95Ms": 51.46,
+        "p50Ms": 28.97,
+        "p95Ms": 53.16,
         "outputBytes": 15983,
         "deterministic": true,
         "pngSignatureValid": true,
@@ -66,8 +66,8 @@
       {
         "modelId": "klyvaron-pro-image",
         "resolution": "512x512",
-        "p50Ms": 80.88,
-        "p95Ms": 118.35,
+        "p50Ms": 76.05,
+        "p95Ms": 117.06,
         "outputBytes": 48617,
         "deterministic": true,
         "pngSignatureValid": true,
@@ -78,8 +78,8 @@
       {
         "modelId": "klyvaron-max-image",
         "resolution": "1024x1024",
-        "p50Ms": 311.09,
-        "p95Ms": 324.49,
+        "p50Ms": 275.26,
+        "p95Ms": 282.39,
         "outputBytes": 154837,
         "deterministic": true,
         "pngSignatureValid": true,
@@ -93,10 +93,10 @@
         "sampleFrames": 4,
         "nativeFrameBudget": 12,
         "nativeFps": 12,
-        "p50TotalMs": 103.35,
-        "p95TotalMs": 135.92,
-        "p50PerFrameMs": 25.84,
-        "p95PerFrameMs": 33.98,
+        "p50TotalMs": 100.61,
+        "p95TotalMs": 126.46,
+        "p50PerFrameMs": 25.15,
+        "p95PerFrameMs": 31.62,
         "outputBytes": 18451,
         "deterministic": true,
         "mp4SignatureValid": true,
@@ -115,10 +115,10 @@
         "sampleFrames": 4,
         "nativeFrameBudget": 24,
         "nativeFps": 24,
-        "p50TotalMs": 431.01,
-        "p95TotalMs": 441.25,
-        "p50PerFrameMs": 107.75,
-        "p95PerFrameMs": 110.31,
+        "p50TotalMs": 424.74,
+        "p95TotalMs": 441.28,
+        "p50PerFrameMs": 106.19,
+        "p95PerFrameMs": 110.32,
         "outputBytes": 50740,
         "deterministic": true,
         "mp4SignatureValid": true,
@@ -137,10 +137,10 @@
         "sampleFrames": 4,
         "nativeFrameBudget": 30,
         "nativeFps": 30,
-        "p50TotalMs": 1674.49,
-        "p95TotalMs": 1721.68,
-        "p50PerFrameMs": 418.62,
-        "p95PerFrameMs": 430.42,
+        "p50TotalMs": 1692.18,
+        "p95TotalMs": 1715.88,
+        "p50PerFrameMs": 423.04,
+        "p95PerFrameMs": 428.97,
         "outputBytes": 154281,
         "deterministic": true,
         "mp4SignatureValid": true,
@@ -174,43 +174,43 @@
   "gates": [
     {
       "id": "HSG_NATIVE_ROUTE_TESTS",
-      "status": "NOT TESTED",
-      "evidence": "services/core/test/online-klyvaron-hsg.test.mjs; services/core/test/klyvaron-multimodal-e2e.test.mjs"
+      "status": "PASS",
+      "evidence": "Core suite reports native Image/Video route and artifact integration tests passing on run 47100559334; one unrelated release-count assertion failed."
     },
     {
       "id": "HSG_SIX_ENGINE_BENCHMARK",
       "status": "PASS",
-      "evidence": "CI run 47092987519; report digest e901bf4eed532ca7c04c722dbab77e61cf667ce34766115573457c567b85206c; six engine results recorded in docs/release/evidence/klyvaron-hsg-benchmark-2026-12-03.json."
+      "evidence": "CI run 47100559334, artifact 15715652578, report digest 4e35ed178bc70214c4d18a715c1205b9de19f75b26bcc53504faa6a3fae950fa; all six engine profiles passed p95 budgets, artifact signatures and deterministic digests."
     },
     {
       "id": "HSG_NO_EXTERNAL_MEDIA_DEPENDENCIES",
-      "status": "NOT TESTED",
-      "evidence": "docs/klyvaron-native-dependency-audit.md; source and dependency tests"
+      "status": "PASS",
+      "evidence": "Security workflow 47100559838 passed; HSG benchmark security battery 10/10; dependency audit confirms no active media provider wires."
     },
     {
       "id": "CORE_WEB_FABRIC_TESTS",
-      "status": "NOT TESTED",
-      "evidence": "GitHub Actions CI workflow"
+      "status": "FAIL",
+      "evidence": "Run 47100559334: Core 1432/1433 passed; the only failure was stale expected suite count 1465 vs actual 1433 in services/core/test/release.test.mjs. Web and Fabric jobs passed."
     },
     {
       "id": "DOCKER_COMPOSE_BUILD_AND_HEALTH",
       "status": "PASS",
-      "evidence": "CI run 47092987519, Docker Compose build, health, persistence and restore smoke job completed successfully."
+      "evidence": "Run 47100559334 Docker Compose build, health, persistence and restore smoke passed."
     },
     {
       "id": "SECURITY_SCANNERS",
-      "status": "NOT TESTED",
-      "evidence": "open-source-security workflow"
+      "status": "PASS",
+      "evidence": "Open-source security workflow 47100559838 passed; Semgrep, OWASP ZAP, Gitleaks and Trivy completed."
     },
     {
       "id": "DESKTOP_BUILD_AND_TESTS",
-      "status": "NOT TESTED",
-      "evidence": "desktop workflow"
+      "status": "PASS",
+      "evidence": "Desktop workflow 47100559766 passed on macOS arm64/x64, Linux x64/ARM64 and Windows x64/ARM64."
     },
     {
       "id": "HISTORICAL_RELEASE_ARTIFACT_PRESERVATION",
       "status": "PASS",
-      "evidence": "docs/release/artifacts/README.md; .gitattributes export-ignore; immutable 0.2.0 checksums preserved"
+      "evidence": "Historical 0.2.0 archives retained with original digests and export-ignore policy."
     },
     {
       "id": "LIVE_CHAT_PROVIDER_QUALIFICATION",
@@ -234,10 +234,10 @@
     }
   ],
   "counts": {
-    "PASS": 3,
-    "FAIL": 0,
+    "PASS": 7,
+    "FAIL": 1,
     "BLOCKED": 1,
-    "NOT TESTED": 5,
+    "NOT TESTED": 0,
     "NOT APPLICABLE": 3
   }
 }
