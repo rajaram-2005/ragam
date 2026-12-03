@@ -244,6 +244,44 @@ function sceneDigest(scene) {
   return createHash('sha256').update(JSON.stringify(scene)).digest('hex')
 }
 
+function validateStoryboardTimeline(shots, timeline, fps) {
+  if (!Array.isArray(shots) || shots.length < 1 || shots.length > 32) throw failure('invalid_storyboard', 'A storyboard needs 1–32 shots.', 400)
+  if (!Number.isInteger(fps) || fps < 1 || fps > 60) throw failure('invalid_parameters', 'Native video frame rate must be from 1 to 60 fps.', 400)
+  const normalized = shots.map((shot, index) => {
+    if (!shot || typeof shot.prompt !== 'string' || !shot.prompt.trim() || shot.prompt.length > 2000) throw failure('invalid_storyboard', `Shot ${index + 1} needs a valid prompt.`, 400)
+    const durationMs = shot.durationMs ?? 3000
+    if (!Number.isInteger(durationMs) || durationMs < 250 || durationMs > 30_000) throw failure('invalid_storyboard', `Shot ${index + 1} duration must be 250–30000 ms.`, 400)
+    return { prompt: shot.prompt.trim(), durationMs }
+  })
+  if (!timeline || !Array.isArray(timeline.tracks) || timeline.tracks.length > 12) throw failure('invalid_timeline', 'An editable timeline with tracks is required.', 400)
+  const tracks = timeline.tracks.filter((track) => track?.kind === 'scene' && track.hidden !== true)
+  if (tracks.length !== 1 || tracks[0].locked || !Array.isArray(tracks[0].clips)) throw failure('invalid_timeline', 'Rendering requires exactly one visible, unlocked scene track.', 400)
+  const clips = [...tracks[0].clips].sort((a, b) => a.startFrame - b.startFrame)
+  if (clips.length !== normalized.length) throw failure('invalid_timeline', 'Every storyboard shot must be represented by one scene clip.', 400)
+  let cursor = 0
+  const mapped = normalized.map((shot, index) => {
+    const clip = clips[index]
+    const expectedDuration = Math.max(1, Math.round(shot.durationMs * fps / 1000))
+    if (clip?.kind !== 'scene' || !Number.isInteger(clip.startFrame) || !Number.isInteger(clip.duration) || clip.startFrame !== cursor || clip.duration !== expectedDuration || clip.payload?.prompt !== shot.prompt) {
+      throw failure('invalid_timeline', 'Scene clips must be contiguous, non-overlapping and exactly match shot prompts and durations.', 400)
+    }
+    const startFrame = cursor
+    cursor += expectedDuration
+    return { ...shot, startFrame, durationFrames: expectedDuration }
+  })
+  const durationMs = Math.round(cursor * 1000 / fps)
+  const normalizedTimeline = {
+    durationMs,
+    totalFrames: cursor,
+    tracks: [{ kind: 'scene', clips: mapped.map((shot, index) => ({
+      id: clips[index].id, kind: 'scene', startFrame: shot.startFrame, duration: shot.durationFrames,
+      prompt: shot.prompt,
+    })) }],
+  }
+  const digest = createHash('sha256').update(JSON.stringify(normalizedTimeline)).digest('hex')
+  return { fps, shots: mapped, totalFrames: cursor, durationMs, timeline: normalizedTimeline, digest }
+}
+
 function requestedIndustryMode(body) {
   const mode = body?.industryMode
   if (mode !== undefined && mode !== null && mode !== false && mode !== '' && mode !== MANUFACTURING_MODE) {
@@ -728,105 +766,106 @@ export class OnlineApp {
     throw failure('capability_unavailable', 'The shared Klyvaron processor does not interpret image bytes. No separate image model weights are loaded.', 410)
   }
 
-  /** Whether an explicitly configured external video connection can start a job now. */
-  videoAvailable() {
-    try {
-      const config = this.videoConnection()
-      const record = this.store.connections.find((connection) => connection.id === config.id)
-      return Boolean((record?.key || !runtimeFor(config.id).keyRequired) && (record.models ?? []).length)
-    } catch { return false }
+  /** External video provider chosen by the account, available only as an explicit route. */
+  videoConnection() {
+    const id = this.store.public().preferred.video
+    if (!id) throw failure('provider_not_configured', 'Add a video connection in Provider Settings.', 503)
+    return this.providerConfig(id)
   }
 
-  /**
-   * Queue one video generation. Video is a long-running provider operation, so the HTTP response is
-   * the job record and nothing else; polling, cancellation and the restart rule live in the queue.
-   */
-  /**
-   * Validate a video storyboard and render it as one clip. The plan is
-   * validated and composed deterministically here (fail-closed); the composed
-   * prompt is then handed to the same video generation path a single-prompt
-   * request uses, so a storyboard is never a separate, unvalidated render.
-   */
+  /** Validate storyboard plus the editable scene track before any render is queued. */
   async startStoryboard(body, session, requestSignal = null) {
     let board
     try {
       board = createStoryboard({ shots: body.shots, aspectRatio: body.aspectRatio })
     } catch (error) {
-      if (error instanceof StoryboardError) {
-        throw failure('invalid_storyboard', error.message, error.status)
-      }
+      if (error instanceof StoryboardError) throw failure('invalid_storyboard', error.message, error.status)
       throw error
     }
+    const timeline = validateStoryboardTimeline(board.shots, body.timeline, body.fps ?? 12)
     this.ledger.record({
       category: 'media', action: 'storyboard_render', outcome: 'queued', subject: session.accountId,
-      detail: { shotCount: board.shotCount, totalDurationMs: board.totalDurationMs, aspectRatio: board.aspectRatio },
+      detail: { shotCount: board.shotCount, totalDurationMs: timeline.durationMs, timelineDigest: timeline.digest },
     })
-    // The composed prompt carries the per-shot spans; the render is traceable
-    // to the validated plan. Aspect ratio is forwarded only when it was set.
-    return this.startVideo(
-      { ...body, prompt: board.composedPrompt, shots: undefined, aspectRatio: board.aspectRatio ?? body.aspectRatio },
-      session,
-      requestSignal,
-    )
+    return this.startVideo({ ...body, prompt: board.composedPrompt, shots: board.shots, timeline }, session, requestSignal)
   }
 
   async startVideo(body, session, requestSignal = null) {
-    const localOnly = requestedLocalOnly(body)
-    const industryMode = requestedIndustryMode(body)
-    if (body.tier !== undefined && body.tier !== null) throw failure('model_independent_tier', 'Lite/Pro/Max are processor resource profiles, not video-provider model mappings. Choose a video provider and model directly.', 410)
-    const explicitNativeModel = this.multimodalHost.isFirstPartyMultimodalModel(body.model) ? body.model : null
-
-    if (explicitNativeModel || body.provider === 'klyvaron-native') {
-      throw failure('model_independent_architecture', 'Klyvaron does not load separate video weights. Select an explicitly configured video provider.', 410)
+    const providerId = typeof body.provider === 'string' ? body.provider : 'klyvaron-native'
+    if (providerId === 'klyvaron-native') {
+      const modelIds = { lite: 'klyvaron-lite-video', pro: 'klyvaron-pro-video', max: 'klyvaron-max-video' }
+      const tiersByModel = Object.fromEntries(Object.entries(modelIds).map(([tier, id]) => [id, tier]))
+      const suppliedModel = typeof body.model === 'string' ? body.model : null
+      const tier = body.tier ?? (suppliedModel ? tiersByModel[suppliedModel] : 'pro')
+      if (!Object.hasOwn(modelIds, tier)) throw failure('invalid_parameters', 'Video tier must be lite, pro or max.', 400)
+      if (suppliedModel && suppliedModel !== modelIds[tier]) throw failure('model_unavailable', 'Selected video model does not match the requested tier.', 409)
+      const { userPrompt, prompt, industryMode } = mediaPromptFor(body, 'video', 'generate')
+      const seed = body.seed === undefined ? 0 : body.seed
+      if (!Number.isSafeInteger(seed) || seed < 0 || seed > 2 ** 31 - 1) throw failure('invalid_parameters', 'Video seed must be an integer from 0 to 2147483647.', 400)
+      const storyboard = Array.isArray(body.shots) ? validateStoryboardTimeline(body.shots, body.timeline, body.fps ?? VIDEO_TIERS[tier].fps) : null
+      if (body.timeline !== undefined && !storyboard) throw failure('invalid_timeline', 'The timeline must include one scene clip for every storyboard shot.', 400)
+      const frames = body.frames ?? storyboard?.totalFrames
+      const fps = body.fps ?? storyboard?.fps
+      const context = await this.contextFor(session.accountId)
+      const job = context.media.enqueue({
+        kind: 'video',
+        timeoutMs: 15 * 60 * 1000,
+        params: {
+          prompt: userPrompt, model: modelIds[tier], tier, provider: providerId, wire: 'hsg-native',
+          seed, industryMode, provenance: 'first_party_hsg', storyboard: storyboard?.shots ?? null,
+          timelineDigest: storyboard?.digest ?? null, durationMs: storyboard?.durationMs ?? null,
+        },
+        subject: session.accountId,
+        filenameHint: `klyvaron-${tier}-video`,
+        run: async ({ signal, progress }) => {
+          progress(5, 'compiling_storyboard')
+          if (signal.aborted) throw signal.reason
+          const result = this.videoStudio.generate({
+            prompt, tier, seed, ...(frames !== undefined ? { frames } : {}), ...(fps !== undefined ? { fps } : {}),
+            ...(storyboard ? { timeline: storyboard.timeline } : {}),
+          })
+          progress(90, 'encoding_mp4')
+          return {
+            video: result.mp4, contentType: 'video/mp4', model: result.modelId,
+            durationSeconds: result.durationMs / 1000, width: result.width, height: result.height,
+            frameCount: result.frameCount, fps: result.fps, provider: 'klyvaron-native',
+          }
+        },
+      })
+      this.ledger.record({ category: 'media', action: 'video_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: providerId, model: modelIds[tier], seed } })
+      return job
     }
-
-    const config = this.videoConnection()
-    if (localOnly) assertLocalOnlyProvider(body, config, 'video')
+    if (requestedLocalOnly(body)) throw failure('local_only_blocked', 'Local-only mode blocks external video providers. Explicitly turn Local-only off and confirm the external request.', 409)
+    if (body.authorization?.remoteMediaConfirmed !== true) throw failure('consent_required', 'Confirm this external video request. The prompt and storyboard context will be sent to the selected provider and may incur charges.', 403)
+    const config = this.providerConfig(providerId)
     const record = this.store.connections.find((connection) => connection.id === config.id)
     const models = record?.models ?? []
     const model = typeof body.model === 'string' && body.model ? body.model : (record?.selectedModel || models[0])
-    if (!model) throw failure('model_unavailable', 'Test the video connection to list its models, then choose one.', 409)
-    if (models.length && !models.includes(model)) throw failure('model_unavailable', 'Choose a model this connection listed. No substitution is performed.', 409)
+    if (!model) throw failure('model_unavailable', 'Test the selected video connection and choose one of its listed models.', 409)
+    if (models.length && !models.includes(model)) throw failure('model_unavailable', 'Choose a model listed by the selected connection. No substitution is performed.', 409)
     const wire = wireFor(config.wire)
-    if (typeof wire.generate !== 'function') throw failure('capability_unavailable', 'That connection does not generate video.', 409)
-    const { userPrompt, prompt } = mediaPromptFor(body, 'video', 'generate')
-    // A wire with an empty list does not send that control at all. Replicate video, for
-    // example, documents no common geometry input across its models; sending one would be a
-    // guess. An unsupported value on a wire that DOES document the control is a 400 here.
+    if (typeof wire.generate !== 'function') throw failure('capability_unavailable', 'The selected connection does not generate video.', 409)
+    const { userPrompt, prompt, industryMode } = mediaPromptFor(body, 'video', 'generate')
     const aspects = wire.ASPECT_RATIOS ?? []
     const resolutions = wire.RESOLUTIONS ?? []
     const aspectRatio = aspects.length ? body.aspectRatio : undefined
     const resolution = resolutions.length ? body.resolution : undefined
-    if (body.aspectRatio !== undefined && aspects.length && !aspects.includes(body.aspectRatio)) {
-      throw failure('invalid_parameters', `Aspect ratio must be one of ${aspects.join(', ')}.`, 400)
-    }
-    if (body.resolution !== undefined && resolutions.length && !resolutions.includes(body.resolution)) {
-      throw failure('invalid_parameters', `Resolution must be one of ${resolutions.join(', ')}.`, 400)
-    }
+    if (body.aspectRatio !== undefined && aspects.length && !aspects.includes(body.aspectRatio)) throw failure('invalid_parameters', `Aspect ratio must be one of ${aspects.join(', ')}.`, 400)
+    if (body.resolution !== undefined && resolutions.length && !resolutions.includes(body.resolution)) throw failure('invalid_parameters', `Resolution must be one of ${resolutions.join(', ')}.`, 400)
     const context = await this.contextFor(session.accountId)
-    const job = await context.media.enqueue({
-      kind: 'video',
-      // Video renders for minutes and the provider operation is paid for once; the deadline is
-      // bounded and stated in the job record, and the job is failed honestly if it is exceeded.
-      timeoutMs: 15 * 60 * 1000,
-      params: { prompt: userPrompt, appliedPrompt: prompt, industryMode, aspectRatio: aspectRatio ?? null, resolution: resolution ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: null },
-      subject: session.accountId,
-      filenameHint: `${config.id}-video`,
-      signal: requestSignal,
-      run: ({ signal, progress }) => wire.generate(gatewayTransport(this.gateway, localOnly), config, {
-        model,
-        prompt,
-        aspectRatio,
-        resolution,
-        signal,
-        onProgress: progress,
-        poll: this.mediaPoll ?? undefined,
-        trustedOrigins: this.gateway.trustedOrigins,
+    const job = context.media.enqueue({
+      kind: 'video', timeoutMs: 15 * 60 * 1000,
+      params: { prompt: userPrompt, appliedPrompt: prompt, industryMode, aspectRatio: aspectRatio ?? null, resolution: resolution ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: 'explicit_external_provider' },
+      subject: session.accountId, filenameHint: `${config.id}-video`,
+      run: ({ signal, progress }) => wire.generate(gatewayTransport(this.gateway, false), config, {
+        model, prompt, aspectRatio, resolution, signal, onProgress: progress,
+        poll: this.mediaPoll ?? undefined, trustedOrigins: this.gateway.trustedOrigins,
       }),
     })
     this.ledger.record({ category: 'media', action: 'video_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: config.id, model } })
     return job
   }
+
   async understandVideo() {
     throw failure('capability_unavailable', 'The shared Klyvaron processor does not interpret video bytes. No separate video model weights are loaded.', 410)
   }
