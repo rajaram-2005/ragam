@@ -233,7 +233,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `packs/registry.mjs` | 277 | Installed, enabled and disabled packs; readiness measured against the provider fabric (a capability this installation cannot serve is reported by name, never substituted), application that refuses an unavailable pack unless the caller acknowledges it, and no method that grants, authorises or executes |
 | `packs/builtin.mjs` | 131 | Three shipped packs — engineering repo maintenance, legal document review (confidential, human review, "reading support, not legal advice"), grounded tutoring — each narrow, and each capability either evidenced by a file in this repository or marked unimplemented |
 | `benchmark/harness.mjs` | 254 | The measured benchmark of the adaptive core: every entry calls the real module, a failed entry is kept in the table with its error and fails the run, and a benchmark that measures nothing is refused rather than reported as zero |
-| `release/manifest.mjs` | 290 | Release verification: one version across `VERSION` and the three packages, a dated changelog entry, documented totals compared against supplied measurements (not against each other), all 8 Pro/Max multimodal cards and run records verified present, and every shipped pack capability evidenced |
+| `release/manifest.mjs` | 290 | Release verification: one version across `VERSION` and the three packages, a dated changelog entry, documented totals compared against supplied measurements (not against each other), retained historical model cards and run records verified as non-release evidence, and every shipped pack capability evidenced |
 | providers/catalog.mjs | 328 | The provider catalogue: wire format, auth kind, documentation URL, support status, and a curated `recommended` descriptor for major hosted APIs and selected Local-only runtimes. The label is not a live quality or price check; local runtimes remain available separately. A `ready` entry may only claim capabilities backed by a test in this repository; `gateway_only` may claim none; `pending` is refused by name. Validation is what keeps a credential field unrepresentable |
 | `providers/select.mjs` | 173 | Capability selection with reasons: strict offline refuses a remote request before candidates are considered, an unrecorded context limit does not satisfy a stated minimum, and every rejected candidate is returned with a code rather than silently dropped |
 | `providers/errors.mjs` | 228 | One failure shape for every provider: status→code mapping, retryability decided by code, bounded `Retry-After`, and messages redacted against six credential patterns before they can reach a log |
@@ -279,8 +279,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 Data validation → base selection → domain training → SFT → preference
 optimization → distillation → evaluation → release, as a single reproducible
 `Pipeline`. Plus the experiment ledger, the failure-memory recurrence, the model
-release manager, first-party multimodal architectures (`fabric/multimodal/` for
-`aetheris-image-v1`, `aetheris-video-v1`, and `aetheris-voice-v1`), a hand-written
+release manager, retained Voice research architecture (`fabric/multimodal/voice_model.py`); Image and Video are implemented in Core's native HSG procedural engines, a hand-written
 dual encoder whose **five parameter gradients all match central finite differences to ~3e-10**,
 and a prototype that trains the two differentiator parts in the same loss as the language objective.
 See its own [`README`](../services/fabric/README.md).
@@ -633,3 +632,23 @@ infrastructure; the Image/Video Studios are built inside the existing Image and
 Video areas (the web app enforces exactly five areas, so no sixth nav entry is
 added). External provider adapters are preserved and clearly distinguished from
 native Klyvaron generation.
+
+| `klyvaron/hsg/qualification.mjs` | 519 | Native HSG Image/Video qualification, repeated latency samples, PNG/MP4 signature checks and deterministic artifact digests |
+
+| `klyvaron/tiers.mjs` | 998 | Chat resource profiles, six native HSG Image/Video engine identities and capability/release boundaries |
+
+| `klyvaron/training-controller.mjs` | 1,287 | Owner-consented training orchestration for retained Chat/Voice research; not used by HSG media engines |
+
+| `online/app.mjs` | 1,721 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
+
+| `providers/auth-manifest.mjs` | 85 | Chat/local provider authentication and capability metadata; no media provider registrations |
+
+| `providers/catalog.mjs` | 328 | Curated Chat/local provider catalogue; status and capability claims backed by local contracts, not live vendor qualification |
+
+| `providers/endpoint-instructions.mjs` | 31 | Safe endpoint setup instructions for retained Chat/local provider connections |
+
+| `providers/fabric.mjs` | 485 | Chat/local provider fabric: capability metadata, health/evidence states, cost/latency scaffolding and fail-closed live qualification |
+
+| `providers/wires/index.mjs` | 110 | Chat-only wire registry; removed image/video generation wires are not selectable |
+
+| `server.mjs` | 180 | Active Core server entry point and lifecycle |
