@@ -11,7 +11,6 @@ import { OnlineStore } from '../src/online/store.mjs'
 import { OnlineApp } from '../src/online/app.mjs'
 import { ProviderAuthorization, pkceChallenge } from '../src/online/provider-authorization.mjs'
 import { connectionHealth, normaliseConnectionCheck } from '../src/online/provider-verification.mjs'
-import * as firefly from '../src/providers/wires/firefly-images.mjs'
 import * as bedrock from '../src/providers/wires/bedrock.mjs'
 
 const listen = (server) => new Promise((done) => server.listen(0, '127.0.0.1', () => done(`http://127.0.0.1:${server.address().port}`)))
