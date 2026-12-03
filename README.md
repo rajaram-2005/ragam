@@ -108,7 +108,7 @@ The app itself does not provide a hosted AI subscription, provider credentials, 
 
 For a desktop source preview, install Node.js 22.12 or later, then run `npm run desktop:install` and `npm run desktop`. The desktop wrapper starts Core and serves the UI only on loopback; workspace data stays in the operating system's Ragam application-data directory. It does not expose a LAN or public listener.
 
-The installers do **not** bundle or silently download model weights. Klyvaron Lite/Pro/Max are built-in deterministic processing profiles; optional Chat provider assignments are separate integrations. Image and Video use native HSG resource profiles and do not load learned checkpoints or silently substitute an external provider.
+The installers do **not** bundle or silently download model weights. Klyvaron Chat Lite/Pro/Max are deterministic processing profiles; Image and Video Lite/Pro/Max are native HSG procedural resource profiles. Optional Chat provider assignments are separate integrations. Native media generation never silently substitutes an external provider.
 
 Aetheris Omni supports a local Docker workspace and a separate opt-in hosted BYOK web edition; see [the hosted setup guide](docs/30-hosted-byok.md) for its security boundary and launch prerequisites. The hosted scope currently provides account-backed Chat and Provider Settings, not every local-workspace area.
 
