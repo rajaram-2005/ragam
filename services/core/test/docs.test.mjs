@@ -2361,13 +2361,13 @@ test('the provider matrix in docs/27 is the catalogue, not a retyped copy', () =
   assert.ok(text.includes('No live provider call was made'), 'the absence of live verification must be stated')
 
   const landscape = read('docs/31-provider-landscape.md')
-  assert.equal(RECOMMENDED_PROVIDER_IDS.length, 45)
-  assert.match(landscape, /curated set of 45 entries: 40 major hosted model providers and API platforms/)
-  assert.match(landscape, /five selected self-hosted runtimes intended for Local-only use/)
+  assert.equal(RECOMMENDED_PROVIDER_IDS.length, 30)
+  assert.match(landscape, /curated set of 30 Chat\/local entries/)
+  assert.match(landscape, /four selected self-hosted runtimes for Chat/)
   assert.match(landscape, /not a live verification, quality\/reliability ranking, capability guarantee, or price endorsement/)
-  assert.match(landscape, /All 46 catalogue entries remain available/)
-  assert.match(landscape, /Self-hosted runtimes for Local-only use:\*\* Ollama, llama\.cpp, vLLM, LocalAI, and ComfyUI/)
-  for (const label of ['OpenAI', 'Anthropic Claude', 'OpenRouter', 'Hugging Face Inference Providers', 'Baidu Qianfan', 'Alibaba Cloud Model Studio', 'Sarvam AI', 'SiliconFlow', 'SambaNova', 'Recraft', 'Ideogram', 'fal.ai Video', 'Replicate Video', 'Ollama', 'llama.cpp', 'vLLM', 'LocalAI', 'ComfyUI']) {
+  assert.match(landscape, /All 30 catalogue entries remain available/)
+  assert.match(landscape, /Self-hosted runtimes for Chat:\*\* Ollama, llama\.cpp, vLLM, and LocalAI/)
+  for (const label of ['OpenAI', 'Anthropic Claude', 'OpenRouter', 'Hugging Face Inference Providers', 'Baidu Qianfan', 'Alibaba Cloud Model Studio', 'Sarvam AI', 'SiliconFlow', 'SambaNova', 'Ollama', 'llama.cpp', 'vLLM', 'LocalAI']) {
     assert.ok(landscape.includes(label), `docs/31 must include recommended ${label}`)
   }
 })
@@ -2387,10 +2387,13 @@ test('all archived model-card records are explicitly not release evidence', () =
   for (const filename of readdirSync(cardsDir).filter((name) => name.endsWith('.json'))) {
     const wrapper = JSON.parse(readFileSync(resolve(cardsDir, filename), 'utf8'))
     const card = wrapper.card ?? wrapper
-    assert.equal(card.status, 'not_released', `${filename} must not claim a current release`)
-    assert.match(wrapper.archiveNotice ?? wrapper.note, /not release evidence/, `${filename} needs an archive notice`)
+    const retiredMedia = /klyvaron-(pro|max)-(image|video)/.test(filename)
+    const expectedStatus = retiredMedia ? 'retired_legacy' : 'not_released'
+    assert.equal(card.status, expectedStatus, `${filename} must not claim an active release`)
+    assert.match(wrapper.archiveNotice ?? wrapper.note ?? card.releaseNote, /not release evidence|not an active|not be used/, `${filename} needs an archive notice`)
     const markdown = readFileSync(resolve(cardsDir, filename.replace(/\.json$/, '.md')), 'utf8')
-    assert.match(markdown, /\*\*Status\*\* \| `not_released`/, `${filename} Markdown twin must agree`)
+    const statusMarker = `**Status** | ${String.fromCharCode(96)}${expectedStatus}${String.fromCharCode(96)}`
+    assert.ok(markdown.includes(statusMarker), `${filename} Markdown twin must agree`)
   }
   const statusText = squash(doc.status())
   assert.match(statusText, /no production model released/)
