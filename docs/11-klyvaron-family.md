@@ -32,7 +32,9 @@ is not automatically granted a family release label.
 
 The two differentiator capabilities that were added to each tier are the ones this family exists for: knowing what is current (`trend.awareness`) and understanding what the user expressed across a session (`affect.history`). They are defined, refused and gated — see [22 — The family's purpose](22-klyvaron-differentiation.md) — and they are `unavailable` on every tier, because a mechanism is not a model artifact. They are also **parts of the model** now: `age_buckets` and the `verdict_head` for the present, `state_emb` and the `state_head` for the person, trained in the same loss as next-token prediction ([24 §6](24-own-models.md)), with a measured prototype and no artifact yet.
 
-The Pro/Max trained artifacts in this table are Chat and Voice research records only. Image and Video use the six native HSG procedural engine identities (`klyvaron-lite/pro/max-image` and `klyvaron-lite/pro/max-video`); their historical trained-weight cards are `retired_legacy`, not backing artifacts. The status column is a value in `services/core/src/klyvaron/tiers.mjs`, not prose. Pro
+The Pro/Max trained artifacts in this table are Chat and Voice research records only. Image and Video use the six native HSG procedural engine identities (`klyvaron-lite/pro/max-image` and `klyvaron-lite/pro/max-video`); their historical trained-weight cards are `retired_legacy`, not backing artifacts. The Pro/Max trained artifacts in this table are Chat and Voice research records only. Image and Video use the six native HSG procedural engine identities (`klyvaron-lite/pro/max-image` and `klyvaron-lite/pro/max-video`); their historical trained-weight cards are `retired_legacy`, not backing artifacts.
+
+The status column is a value in `services/core/src/klyvaron/tiers.mjs`, not prose. Pro
 and Max are recorded as **unbuilt** rather than omitted, because an omitted capability
 and a capability that does not exist are indistinguishable in a listing — and a listing
 is exactly where overclaiming starts.
