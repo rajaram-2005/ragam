@@ -44,3 +44,18 @@ Archived Pro LM card: 27,559,946 parameters, CPU-only x86_64/AVX-512, ~1,564 MB 
 3. An installation procedure that keeps weights **outside Git** (the repository ignores `*.npz`, `*.safetensors`, etc.).
 4. Independently verify the downloaded bytes, then record real runtime load, inference, output validity, latency, resource use and error handling for the exact verified bytes.
 5. Only then may the tier be classified operational. Metadata, model names, placeholder files, random initialization and successful contract tests are explicitly insufficient.
+
+
+## Native HSG Image and Video qualification (non-weighted engines)
+
+Klyvaron Image and Video are not trained model releases. Their six identities are procedural HSG engine profiles, not checkpoint files. They must not be qualified using weight presence, model-card hashes or neural-model benchmarks.
+
+The six identities are Lite/Pro/Max Image and Lite/Pro/Max Video. Each engine must produce a valid PNG or MP4, deterministic output for a fixed prompt/seed, measured p50/p95 latency, output dimensions and byte length. Video benchmark timing uses a documented four-frame sample at each tier's native resolution and records the full native frame budget separately. The benchmark also records Node version, CPU model/count, platform and memory.
+
+Run locally with:
+
+```bash
+node services/core/scripts/benchmark-klyvaron-hsg.mjs
+```
+
+CI runs the same benchmark and uploads a 30-day JSON artifact. A benchmark pass establishes renderer correctness, determinism and the declared latency budget on the recorded CI host. It does not establish unrestricted photorealism, open-world semantic understanding, cinema-scale quality or a frontier text-to-video model. Image editing and media understanding remain unsupported.
