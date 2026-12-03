@@ -376,7 +376,7 @@ The active product separates trained model artifacts from procedural engines:
 - **Video:** `klyvaron-lite-video`, `klyvaron-pro-video` and `klyvaron-max-video` use the HSG temporal engine to sample deterministic motion from a shared scene and encode MP4 artifacts. They do not load learned weights.
 - **Voice:** the retained Fabric Voice trainer and worker compatibility code are separate research/compatibility infrastructure. Its historical Pro/Max model cards are not production release evidence; no online first-party Voice inference capability is claimed.
 
-The historical `klyvaron-{pro,max}-image` and `klyvaron-{pro,max}-video` trained-weight experiments are marked `retired_legacy`. Their model cards and experiment records are preserved only for audit history and are not HSG manifests or downloadable model packages.
+The architecture registry aliases are `aetheris-image-v1`, `aetheris-video-v1` and `aetheris-voice-v1`. The active HSG family aliases are `klyvaron-hsg-image` and `klyvaron-hsg-video`; the six tier-specific engine IDs are `klyvaron-lite-image`, `klyvaron-pro-image`, `klyvaron-max-image`, `klyvaron-lite-video`, `klyvaron-pro-video` and `klyvaron-max-video`. The historical `klyvaron-{pro,max}-image` and `klyvaron-{pro,max}-video` trained-weight experiments are marked `retired_legacy`. Their model cards and experiment records are preserved only for audit history and are not HSG manifests or downloadable model packages.
 
 HSG is an algorithmic procedural renderer with a bounded prompt vocabulary. It is not unrestricted photorealistic image synthesis or general-purpose cinematic text-to-video. Image editing, image understanding, video understanding and unified cross-modal fusion are not active capabilities.
 
