@@ -4,9 +4,9 @@ name: CI
 # integration job builds and exercises the Docker Compose stack; release and docs jobs
 # verify their own cross-component contracts. No job adds runtime dependencies to Core.
 #
-# Nothing here installs torch. services/fabric is NumPy-only by design, and on a
-# GPU-less runner pip resolves torch to the CUDA build and downloads gigabytes that
-# cannot be used. See docs/04-setup.md.
+# Nothing here installs torch. services/fabric retains NumPy/JAX only for Chat/Voice compatibility tests. Obsolete
+# image/video training dependencies (Pillow, PyAV, Diffusers) are not installed.
+# See docs/04-setup.md.
 
 on:
   push:
@@ -124,8 +124,9 @@ jobs:
           status=$?
           tail -n 10 /tmp/core.tap
           if [ "$status" -ne 0 ]; then
-            grep -E '^not ok ' /tmp/core.tap | head -n 5 |
+            grep -E '^not ok ' /tmp/core.tap |
               while IFS= read -r line; do echo "::error::$line"; done
+            grep -A 18 -E '^not ok ' /tmp/core.tap | tail -n 240
             awk '/^not ok /{remaining=25} remaining>0{print; remaining--}' /tmp/core.tap | head -n 100 |
               while IFS= read -r line; do echo "::error::$(printf '%s' "$line" | cut -c1-300)"; done
           fi
@@ -520,6 +521,38 @@ jobs:
           # rates belong to the runner. What must hold is that no benchmark failed and every
           # one produced a measurement.
           node services/core/scripts/benchmark-adaptive.mjs
+
+      - name: Benchmark six native Klyvaron HSG engines
+        run: |
+          set -euo pipefail
+          node services/core/scripts/benchmark-klyvaron-hsg.mjs > /tmp/klyvaron-hsg-benchmark.json
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const report = JSON.parse(readFileSync("/tmp/klyvaron-hsg-benchmark.json", "utf8"));
+            const rows = [...report.performance.image, ...report.performance.video];
+            console.log(JSON.stringify({
+              status: report.status,
+              digest: report.digest,
+              environment: report.environment,
+              engines: rows.map(({modelId, width, height, p50Ms, p95Ms, p95PerFrameMs, outputBytes, withinBudget}) =>
+                ({modelId, width, height, p50Ms, p95Ms, p95PerFrameMs, outputBytes, withinBudget}))
+            }, null, 2));
+          ' | tee /tmp/klyvaron-hsg-summary.json
+          {
+            echo "## Native Klyvaron HSG benchmark"
+            echo
+            echo '```json'
+            cat /tmp/klyvaron-hsg-summary.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: klyvaron-hsg-benchmark
+          path: /tmp/klyvaron-hsg-benchmark.json
+          if-no-files-found: ignore
+          retention-days: 30
 
   docs:
     name: Documentation matches implementation
