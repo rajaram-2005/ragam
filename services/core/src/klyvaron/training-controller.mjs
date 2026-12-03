@@ -1052,8 +1052,8 @@ export class UserTrainingController {
         baseModelId: tracked.modelId,
       })
       tracked.validationReport = validation
-      const isMultimodal = tracked.spec.modality === 'voice'
-      hist.evaluationPassed = isMultimodal
+      const isVoiceModel = tracked.spec.modality === 'voice'
+      hist.evaluationPassed = isVoiceModel
         ? Boolean(validation.valid && Number(live.result?.finalLoss) <= Number(live.result?.initialLoss))
         : Boolean(validation.valid && live.result?.metrics?.allRegressionsPassed === true)
 
@@ -1069,7 +1069,7 @@ export class UserTrainingController {
         maxNewTokens: 16,
       })
       tracked.postTrainingInference = inferResult
-      hist.nativeInferencePassed = isMultimodal
+      hist.nativeInferencePassed = isVoiceModel
         ? Boolean(inferResult.ok)
         : Boolean(inferResult.generatedTokens >= 1)
       this.modelGateHistory.set(tracked.modelId, hist)
