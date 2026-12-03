@@ -59,3 +59,6 @@ node services/core/scripts/benchmark-klyvaron-hsg.mjs
 ```
 
 CI runs the same benchmark and uploads a 30-day JSON artifact. A benchmark pass establishes renderer correctness, determinism and the declared latency budget on the recorded CI host. It does not establish unrestricted photorealism, open-world semantic understanding, cinema-scale quality or a frontier text-to-video model. Image editing and media understanding remain unsupported.
+
+
+Current branch gate status is recorded in [qualification-current.json](qualification-current.json). The historical `qualification.json` remains unchanged for audit history.
