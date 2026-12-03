@@ -85,3 +85,12 @@ Do not try to train a frontier foundation model from scratch as a prerequisite. 
 ## Definition of done
 
 A fresh install can start locally, install or connect to a user-chosen local model, complete streaming multi-turn conversation with no cloud credential, use local memory and document retrieval, request and approve local tools, cancel work, and retain data across restart. In strict offline mode external network calls are blocked and tests prove they never reach the network stack. All advertised modalities and tools have evidence. Full CI and security gates pass. No cloud request is made without a separate explicit user action.
+
+## First hardware target — Windows 11 / 16 GB RAM / NVIDIA 8 GB VRAM
+
+The first target profile is documented in [the Windows local hardware profile](local-hardware-profile-windows-16gb-8gb-vram.md). It uses native Windows Ollama on loopback, Qwen3.5 4B Q4_K_M for general chat and image input, optional Qwen2.5-Coder 7B Q4_K_M for coding, and optional BGE-M3 for multilingual embeddings. Models are loaded sequentially, with one request, 4K initial context and Q8_0 KV cache. This is a conservative unbenchmarked profile pending exact GPU/CPU inventory and on-device measurements.
+
+Windows setup helpers:
+- `scripts/Configure-Local-Ollama-Windows.ps1` writes bounded per-user runtime settings, disables Ollama cloud and preserves loopback binding.
+- `scripts/Install-Local-Models-Windows.ps1` explicitly confirms before model downloads and supports opt-in coder/embedding models.
+- Offline transfer uses the complete Ollama model store, including manifests and blobs. The first-time model pull is not an offline operation.
