@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Typed local-worker subcommand backend invoked strictly by `KlyvaronLocalWorkerServer`
-and `NativeMultimodalHost`.
+.
 
 Never executes shell commands or arbitrary Python strings: accepts only a JSON spec file
-for fixed typed operations (`inspect`, `validate`, `qualify`, `infer`, `train`) across all four
-Klyvaron worker modalities (`chat`/`text` and legacy voice). Image and Video use native HSG in Core.
+for fixed typed operations (`inspect`, `validate`, `qualify`, `infer`, `train`) across retained
+Chat/text and Voice compatibility modalities. Image and Video use native HSG in Core.
 """
 
 from __future__ import annotations
