@@ -2131,22 +2131,23 @@ test('docs/22 states the stance and the two differentiators the family record de
   }
 })
 
-test('docs/22 keeps image, video, and audio as separate models with dedicated artifacts where released', () => {
+test('docs/22 separates native HSG Image/Video engines from trained Voice artifacts', () => {
   const text = squash(doc.differentiation())
-  assert.ok(text.includes('Image and video are different models, not different prompts'))
-  assert.ok(text.includes('refuses rather than substituting a text answer'),
-    'the refusal that stands in for an unbacked modality must be stated')
+  assert.ok(text.includes('procedural HSG engines, not trained checkpoints'))
+  assert.ok(text.includes('retired_legacy'))
+  assert.ok(text.includes('no media provider, API key, model download or checkpoint'))
 
-  // Lite has no image/audio artifact; Pro and Max each own separate non-text artifacts per modality.
+  // Image/Video are active procedural engines, not trained model artifacts.
   const tiers = Object.fromEntries(familyReport().tiers.map((t) => [t.id, t]))
-  assert.equal(tiers.lite.modalityArtifacts.image.artifact, null)
+  for (const id of ['lite', 'pro', 'max']) {
+    assert.equal(tiers[id].modalityArtifacts.image.artifact, null)
+    assert.equal(tiers[id].modalityArtifacts.video.artifact, null)
+  }
   assert.equal(tiers.lite.modalityArtifacts.audio.artifact, null)
   for (const id of ['pro', 'max']) {
-    assert.equal(tiers[id].modalityArtifacts.image.artifact, `klyvaron-${id}-image-0.1.0`)
-    assert.equal(tiers[id].modalityArtifacts.video.artifact, `klyvaron-${id}-video-0.1.0`)
     assert.equal(tiers[id].modalityArtifacts.audio.artifact, `klyvaron-${id}-voice-0.1.0`)
   }
-  assert.ok(text.includes('no artifact'), 'docs/22 still records Lite empty modality cells as "no artifact"')
+  assert.ok(text.includes('klyvaron-lite-image') && text.includes('klyvaron-max-video'))
 })
 
 test('docs/23 keeps the composed path as a technique this family refused, and says why', () => {
@@ -2227,7 +2228,7 @@ test('docs/24 states what the own models of this family are, and quotes the prot
   assert.ok(text.includes('mechanism prototype'), 'the prototype must be labelled as one')
   assert.ok(text.includes('not a model artifact'))
 
-  // Image, video, and audio are separate first-party designs with dedicated trainers.
+  // The architecture aliases remain documented; HSG Image/Video are procedural and have no trainer.
   for (const modality of ['image', 'video', 'audio']) {
     assert.ok(text.includes(MODALITY_MODELS[modality].modelId), `docs/24 must name the ${modality} model`)
     assert.equal(MODALITY_MODELS[modality].implemented, true)
