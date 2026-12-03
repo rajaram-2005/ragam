@@ -1,6 +1,6 @@
 # The Klyvaron family, and the six levels of learning
 
-> **Model archive notice:** model-training, weight, evaluation and release statements below describe historical experiments or plans only. Matching payloads are absent from this checkout; these records do not establish any current model release. Active Klyvaron uses deterministic model-independent processing, with Lite/Pro/Max as resource/workflow profiles.
+> **Model archive notice:** model-training, weight, evaluation and release statements below describe historical experiments or plans only. Matching payloads are absent from this checkout; these records do not establish any current model release. Active Klyvaron Chat uses a deterministic model-independent processor; Image and Video use six native HSG procedural engine profiles. Pro/Max trained Chat/Voice records are historical research, not production releases.
 
 > **Active product: online-only (Phase 2).** [Current setup, features and limitations](19-online-only-phase-2.md) supersede the offline-first product instructions below. Legacy local/research code remains for reference and regression tests; it is not loaded by `npm run core`. Suite totals include retained legacy coverage.
 
@@ -27,7 +27,7 @@ is not automatically granted a family release label.
 | Tier | Hardware | Status | Capabilities available | Backing artifact |
 |---|---|---|---|---|
 | **Klyvaron Lite** | CPU-only computers and supported phones | **Partial** | 2 of 13 | `aetheris-lite-lm-0.1.1` |
-| **Klyvaron Pro** | GPU-qualified laptops and desktops (CPU execution supported) | **Partial** | 5 of 15 | `klyvaron-pro-lm-0.1.0`, `klyvaron-pro-voice-0.1.0` |
+| **Klyvaron Pro** | GPU-qualified laptops and desktops (CPU execution supported) | **Partial** | 10 of 15 | `klyvaron-pro-lm-0.1.0`, `klyvaron-pro-voice-0.1.0` |
 | **Klyvaron Max** | Qualified high-performance GPU computers (CPU execution supported) | **Partial** | 10 of 14 | `klyvaron-max-lm-0.1.0`, `klyvaron-max-voice-0.1.0` |
 
 The two differentiator capabilities that were added to each tier are the ones this family exists for: knowing what is current (`trend.awareness`) and understanding what the user expressed across a session (`affect.history`). They are defined, refused and gated — see [22 — The family's purpose](22-klyvaron-differentiation.md) — and they are `unavailable` on every tier, because a mechanism is not a model artifact. They are also **parts of the model** now: `age_buckets` and the `verdict_head` for the present, `state_emb` and the `state_head` for the person, trained in the same loss as next-token prediction ([24 §6](24-own-models.md)), with a measured prototype and no artifact yet.
