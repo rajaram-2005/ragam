@@ -24,13 +24,20 @@ import { wireFor } from '../providers/wires/index.mjs'
 // record `{ kind, baseUrl, key, models, selectedModel, verified, revision }`; supported connection
 // ids migrate to schema 3. The removed `litellm` id is discarded, including its sealed credential.
 
-export const STORE_SCHEMA = 4
+export const STORE_SCHEMA = 5
 
 /** Ids a connection may carry: a catalogue provider, or a named custom OpenAI-compatible endpoint. */
 export const CONNECTION_ID = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*)(?:--acct-[a-f0-9]{12})?$/
 
+// Retired media-provider connections are deleted during migration, including every saved
+// account variant. Their sealed credentials must not linger in a Chat-only provider store.
+export const RETIRED_MEDIA_PROVIDER_IDS = Object.freeze(new Set([
+  'comfyui', 'diffusers', 'openai-images', 'gemini-images', 'stability', 'recraft', 'ideogram',
+  'black-forest-labs', 'fal', 'replicate', 'firefly', 'veo', 'runway', 'luma', 'fal-video', 'replicate-video',
+]))
+
 /**
- * Migrate whatever was on disk into schema 3. LiteLLM records and legacy tier-to-model mappings
+ * Migrate whatever was on disk into schema 5. LiteLLM and retired media records, plus legacy tier-to-model mappings
  * are deliberately discarded; their saved provider credentials remain independent connections.
  *
  * Exported so the test can feed it a schema-1 record without writing a file first — and so the
@@ -46,27 +53,21 @@ export function migrateState(raw) {
   if (Number.isInteger(raw.schema) && raw.schema > STORE_SCHEMA) {
     throw failure('store_schema_unsupported', `The provider store uses schema ${raw.schema}; this build understands ${STORE_SCHEMA}.`, 500)
   }
-  if ([2, 3, STORE_SCHEMA].includes(raw.schema) && raw.connections && typeof raw.connections === 'object') {
+  if ([2, 3, 4, STORE_SCHEMA].includes(raw.schema) && raw.connections && typeof raw.connections === 'object') {
     // Only ids the store itself could have written are loaded. That also keeps a key named
     // `__proto__` in the file from reaching an assignment, where it would set a prototype.
     const connections = {}
     for (const [id, record] of Object.entries(raw.connections)) {
-      if (id !== 'litellm' && CONNECTION_ID.test(id)) connections[id] = normaliseRecord(id, record)
+      const providerId = id.split('--acct-')[0]
+      if (id !== 'litellm' && !RETIRED_MEDIA_PROVIDER_IDS.has(providerId) && CONNECTION_ID.test(id)) connections[id] = normaliseRecord(id, record)
     }
     const active = typeof raw.active === 'string' && Object.hasOwn(connections, raw.active)
       ? raw.active : raw.active === null ? null : (Object.keys(connections).find((id) => !id.includes('--acct-')) ?? Object.keys(connections)[0] ?? null)
-    const activeByModality = {}
-    for (const modality of ['image', 'video']) {
-      const id = raw.activeByModality?.[modality]
-      if (typeof id === 'string' && Object.hasOwn(connections, id)) {
-        try { if (wireFor(runtimeFor(id.split('--acct-')[0]).wire).modality === modality) activeByModality[modality] = id } catch {}
-      }
-    }
-    return { schema: STORE_SCHEMA, revision: Number.isInteger(raw.revision) ? raw.revision : 0, active, ...(Object.keys(activeByModality).length ? { activeByModality } : {}), connections }
+    return { schema: STORE_SCHEMA, revision: Number.isInteger(raw.revision) ? raw.revision : 0, active, connections }
   }
   // Schema 1: one connection, whose id was its `kind`.
   const legacyKind = typeof raw.kind === 'string' && CONNECTION_ID.test(raw.kind) ? raw.kind : null
-  const kind = legacyKind === 'litellm' ? null : legacyKind
+  const kind = legacyKind === 'litellm' || (legacyKind && RETIRED_MEDIA_PROVIDER_IDS.has(legacyKind.split('--acct-')[0])) ? null : legacyKind
   return {
     schema: STORE_SCHEMA,
     revision: Number.isInteger(raw.revision) ? raw.revision : 0,
@@ -289,7 +290,6 @@ export class OnlineStore {
   removeConnection(id) {
     if (!this.#record(id)) throw failure('provider_not_found', 'No such saved connection.', 404)
     delete this.data.connections[id]
-    for (const modality of ['image', 'video']) if (this.data.activeByModality?.[modality] === id) delete this.data.activeByModality[modality]
     if (this.data.active === id) this.data.active = Object.keys(this.data.connections)[0] ?? null
     this.data.revision += 1
     this.#persist()
@@ -318,9 +318,6 @@ export class OnlineStore {
             chatInputKinds: Array.isArray(wire.chatInputKinds) ? [...wire.chatInputKinds] : [],
             chatNativeSearch: wire.chatNativeSearch === true,
             chatTools: wire.chatTools === true,
-            sizes: Array.isArray(wire.SIZES) ? [...wire.SIZES] : [],
-            aspectRatios: Array.isArray(wire.ASPECT_RATIOS) ? [...wire.ASPECT_RATIOS] : [],
-            resolutions: Array.isArray(wire.RESOLUTIONS) ? [...wire.RESOLUTIONS] : [],
             curatedModels: Array.isArray(wire.MODELS),
           } : null,
         }
@@ -356,17 +353,6 @@ export class OnlineStore {
         ...(unsupported ? { unsupported } : {}),
       }
     })
-    // Which saved connection a media request will use, computed once here so the settings
-    // page and the Image/Video areas agree with the server rather than each implementing a
-    // preference rule that can drift. A configured connection is required; an unconfigured
-    // OpenAI Images record must not shadow a configured Gemini Images one.
-    const usable = records.filter((record) => record.configured)
-    const preferredImage = usable.find((record) => record.id === this.data.activeByModality?.image && record.modality === 'image')
-      ?? usable.find((record) => record.wire === 'openai_images' && record.modality === 'image')
-      ?? usable.find((record) => record.modality === 'image') ?? null
-    const preferredVideo = usable.find((record) => record.id === this.data.activeByModality?.video && record.modality === 'video')
-      ?? usable.find((record) => record.wire === 'gemini_veo' && record.modality === 'video')
-      ?? usable.find((record) => record.modality === 'video') ?? null
     const active = this.data.active
     const record = this.#record(active)
     const runtime = active ? describe(active).runtime : null
@@ -395,12 +381,6 @@ export class OnlineStore {
       verified: record?.verified ?? {},
       revision: this.data.revision,
       connections: records,
-      // The connection each media area will act on, and why it is not simply the active one:
-      // chat may be pointed at a text provider while images are rendered by another.
-      preferred: {
-        image: preferredImage?.id ?? null,
-        video: preferredVideo?.id ?? null,
-      },
     }
   }
 }
