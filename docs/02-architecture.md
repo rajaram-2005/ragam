@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 50,062 source lines, 33,696 test lines
+### `services/core` — 50,048 source lines, 33,696 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -265,7 +265,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/wires/bedrock.mjs` | 160 | Bedrock Converse: SigV4-signed requests, an IAM credential document, model-metadata filtering, and non-streaming by contract |
 | `klyvaron/hsg/qualification.mjs` | 519 | Native HSG Image/Video qualification, repeated latency samples, PNG/MP4 signatures, deterministic artifact digests and host metadata |
 | `klyvaron/tiers.mjs` | 998 | Chat resource profiles, six native HSG Image/Video engine identities and capability/release boundaries |
-| `klyvaron/training-controller.mjs` | 1,287 | Owner-consented training orchestration for retained Chat/Voice research; not used by HSG media engines |
+| `klyvaron/training-controller.mjs` | 1,273 | Owner-consented training orchestration for retained Chat/Voice research; not used by HSG media engines |
 | `online/app.mjs` | 1,689 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
 | `providers/auth-manifest.mjs` | 85 | Chat/local provider authentication and capability metadata; no media provider registrations |
 | `providers/catalog.mjs` | 328 | Curated Chat/local provider catalogue; status and capability claims backed by local contracts, not live vendor qualification |
