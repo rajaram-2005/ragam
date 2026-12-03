@@ -60,15 +60,17 @@ function safeEquals(a, b) {
 }
 
 const MULTIMODAL_MODEL_SPECS = Object.freeze({
-  'klyvaron-pro-image': { tier: 'pro', modality: 'image', parameterCount: 2_250_000, dModel: 128, nLayers: 6, seqLen: 64 },
-  'klyvaron-max-image': { tier: 'max', modality: 'image', parameterCount: 9_800_000, dModel: 256, nLayers: 10, seqLen: 64 },
-  'klyvaron-pro-video': { tier: 'pro', modality: 'video', parameterCount: 1_850_000, dModel: 128, nLayers: 6, seqLen: 64 },
-  'klyvaron-max-video': { tier: 'max', modality: 'video', parameterCount: 6_600_000, dModel: 224, nLayers: 9, seqLen: 64 },
   'klyvaron-pro-voice': { tier: 'pro', modality: 'voice', parameterCount: 1_150_000, dModel: 128, nLayers: 6, seqLen: 48 },
   'klyvaron-max-voice': { tier: 'max', modality: 'voice', parameterCount: 4_300_000, dModel: 224, nLayers: 8, seqLen: 48 },
 })
 
 function resolveModelSpec(modelId, inspectedModel = null) {
+  if (['klyvaron-pro-image', 'klyvaron-max-image', 'klyvaron-pro-video', 'klyvaron-max-video'].includes(modelId)) {
+    throw new UserTrainingControllerError(
+      'Image and Video model-weight training is retired; native HSG generation is procedural and does not train checkpoints.',
+      { code: 'modality_training_retired', status: 410 },
+    )
+  }
   if (MULTIMODAL_MODEL_SPECS[modelId]) {
     const mm = MULTIMODAL_MODEL_SPECS[modelId]
     return {
@@ -1052,7 +1054,7 @@ export class UserTrainingController {
         baseModelId: tracked.modelId,
       })
       tracked.validationReport = validation
-      const isMultimodal = ['image', 'video', 'voice'].includes(tracked.spec.modality)
+      const isMultimodal = tracked.spec.modality === 'voice'
       hist.evaluationPassed = isMultimodal
         ? Boolean(validation.valid && Number(live.result?.finalLoss) <= Number(live.result?.initialLoss))
         : Boolean(validation.valid && live.result?.metrics?.allRegressionsPassed === true)
@@ -1213,8 +1215,6 @@ export class UserTrainingController {
     const workerConnected = this.isLocalWorkerConnected()
 
     const chatRec = this.nativeKlyvaron?.records?.get(`klyvaron-${tierKey}-lm`) ?? null
-    const imgRec = this.multimodalHost?.records?.get(`klyvaron-${tierKey}-image`) ?? null
-    const vidRec = this.multimodalHost?.records?.get(`klyvaron-${tierKey}-video`) ?? null
     const vocRec = this.multimodalHost?.records?.get(`klyvaron-${tierKey}-voice`) ?? null
     const gpuQual = Boolean(
       this.qualificationRegistry
@@ -1243,8 +1243,8 @@ export class UserTrainingController {
         chat: Boolean(chatRec && chatRec.status === 'ready' && chatRec.selectorEnabled),
         groundingVerdict: Boolean(chatRec && chatRec.status === 'ready' && chatRec.selectorEnabled),
         expressedState: Boolean(chatRec && chatRec.status === 'ready' && chatRec.selectorEnabled),
-        image: Boolean(imgRec?.verified),
-        video: Boolean(vidRec?.verified),
+        image: false,
+        video: false,
         voice: Boolean(vocRec?.verified),
         gpuAcceleration: gpuQual,
       },
@@ -1278,10 +1278,6 @@ export class UserTrainingController {
       releaseGates: {
         'klyvaron-pro-lm': this.releaseGatesFor('klyvaron-pro-lm'),
         'klyvaron-max-lm': this.releaseGatesFor('klyvaron-max-lm'),
-        'klyvaron-pro-image': this.releaseGatesFor('klyvaron-pro-image'),
-        'klyvaron-max-image': this.releaseGatesFor('klyvaron-max-image'),
-        'klyvaron-pro-video': this.releaseGatesFor('klyvaron-pro-video'),
-        'klyvaron-max-video': this.releaseGatesFor('klyvaron-max-video'),
         'klyvaron-pro-voice': this.releaseGatesFor('klyvaron-pro-voice'),
         'klyvaron-max-voice': this.releaseGatesFor('klyvaron-max-voice'),
       },
