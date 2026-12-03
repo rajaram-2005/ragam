@@ -159,7 +159,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
     dialog.current?.showModal()
     api.provider().then((s) => {
       setProvider(s); setKind(safeConnectionId(s.kind)); setUrl(retiredConnection(s.kind) ? '' : s.baseUrl)
-      const activeConnection = s.connections?.find((connection) => connection.id === s.kind)
+      const activeConnection = (s.connections ?? []).filter((connection) => !retiredConnection(connection.providerId ?? connection.id)).find((connection) => connection.id === safeConnectionId(s.kind))
       setAddAccountId(activeConnection?.options?.accountId ?? s.options?.accountId ?? '')
     }).catch(setError)
     api.catalog().then(setCatalog).catch(() => setCatalog(null))
@@ -179,7 +179,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   const chooseRuntime = (id) => {
     setKind(id); setKey(''); setError(null); setNotice('')
     // A different runtime is a different recipient, so its endpoint is entered afresh, never copied from the old one.
-    const saved = provider?.connections?.find((connection) => connection.id === id)
+    const saved = connections.find((connection) => connection.id === id)
     setUrl(saved?.baseUrl ?? (provider && provider.kind === id ? provider.baseUrl : ''))
     setAddAccountId(saved?.options?.accountId ?? '')
   }
@@ -331,8 +331,8 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
       {selectedVerification ? ` A text inference succeeded at ${selectedVerification}; this does not qualify streaming or other capabilities.` : ' No successful text inference has been recorded for this model yet.'}
     </p> : null}
     <p className="small">Model selection and provider verification are for Chat only. Model-list success is not inference verification. No automatic fallback. Remote requests may incur provider charges; this catalogue does not certify free tiers or quotas. Self-hosted inference avoids a vendor API bill but still uses your hardware, electricity and appropriately licensed weights. Native HSG Image and Video do not use provider connections.</p>
-    {provider ? <details className="connections" style={{ marginTop: 20 }} open={(provider.connections?.length ?? 0) > 1}>
-      <summary>Saved connections ({provider.connections?.length ?? 0})</summary>
+    {provider ? <details className="connections" style={{ marginTop: 20 }} open={connections.length > 1}>
+      <summary>Saved connections ({connections.length})</summary>
       <p className="small">Each connection has its own encrypted credential. Activating one changes where the next request goes; it does not overwrite the others.</p>
       <ul className="small" aria-label="Saved connections">
         {connections.map((connection) => <li key={connection.id}>
