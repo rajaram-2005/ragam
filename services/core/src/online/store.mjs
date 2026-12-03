@@ -18,8 +18,8 @@ import { wireFor } from '../providers/wires/index.mjs'
 // connections are not multiple concurrent recipients — a request goes to the active one, and the
 // UI says which.
 //
-// Schema 3 is `{ schema, revision, active, connections: { [id]: record } }`. Legacy
-// Klyvaron tier-to-model mappings and native-model selections are discarded during migration; a
+// Schema 5 is `{ schema, revision, active, connections: { [id]: record } }`. Legacy
+// Klyvaron tier-to-model mappings, native-model selections and retired media-provider credentials are discarded; a
 // capability profile never selects an external or first-party model. A schema-1 file was a single
 // record `{ kind, baseUrl, key, models, selectedModel, verified, revision }`; supported connection
 // ids migrate to schema 3. The removed `litellm` id is discarded, including its sealed credential.
@@ -113,7 +113,8 @@ export class OnlineStore {
     // from a record that happens to look like both.
     const hasLegacyLiteConnection = Object.hasOwn(raw?.connections ?? {}, 'litellm') || raw?.kind === 'litellm' || raw?.active === 'litellm'
     const hasLegacyKlyvaronState = Object.hasOwn(raw ?? {}, 'klyvaron')
-    if (raw !== null && (raw.schema !== STORE_SCHEMA || hasLegacyLiteConnection || hasLegacyKlyvaronState)) this.#persist()
+    const hasRetiredMediaConnections = Object.keys(raw?.connections ?? {}).some((id) => RETIRED_MEDIA_PROVIDER_IDS.has(id.split('--acct-')[0]))
+    if (raw !== null && (raw.schema !== STORE_SCHEMA || hasLegacyLiteConnection || hasLegacyKlyvaronState || hasRetiredMediaConnections)) this.#persist()
     if (existsSync(this.file)) chmodSync(this.file, 0o600)
   }
 
