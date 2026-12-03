@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
-import { Banner, Button, CopyButton, EmptyState, ErrorNote, Panel, Progress, Stat, Stats } from '../components/ui.jsx'
+import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Progress, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
 import { buildMentionContext } from '../mention-context.js'
 import { parsePrompt } from '../mentions.js'
@@ -12,7 +12,7 @@ import { createDefaultTimeline } from '../timeline.js'
 //
 // A video is a local HSG render job: the POST returns a record, the area polls it, and
 // the bytes are served by the Core after it has checked the container. A failed or cancelled job
-// never becomes a <video>; there is no sample clip or Klyvaron renderer fallback.
+// never becomes a <video>; there is no sample clip or provider fallback.
 
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled', 'timed_out'])
 
@@ -176,9 +176,7 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
     try {
       const board = await api.renderStoryboard({
         shots: valid.map((shot) => ({ prompt: shot.prompt.trim(), durationMs: Number(shot.durationMs) })),
-        aspectRatio,
         model,
-        localOnly: localOnlyMode,
         ...(industryMode ? { industryMode: 'manufacturing' } : {}),
       })
       setJobs((current) => [board, ...current.filter((entry) => entry.id !== board.id)])
