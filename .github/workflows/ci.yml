@@ -55,48 +55,6 @@ jobs:
         # their digests. No Image/Video checkpoint payload is fetched or installed.
         run: bash services/core/scripts/provision-chat-voice-test-artifacts.sh
 
-      - name: Benchmark six native Klyvaron HSG engines
-        id: hsg-benchmark
-        continue-on-error: true
-        run: node services/core/scripts/benchmark-klyvaron-hsg.mjs > /tmp/klyvaron-hsg-benchmark.json
-
-      - name: Summarize native HSG measurements
-        if: always()
-        run: |
-          if [ ! -s /tmp/klyvaron-hsg-benchmark.json ]; then
-            echo "::error::HSG benchmark did not produce a report"
-            exit 1
-          fi
-          node --input-type=module -e '
-            import { readFileSync } from "node:fs";
-            const report = JSON.parse(readFileSync("/tmp/klyvaron-hsg-benchmark.json", "utf8"));
-            const rows = [...report.performance.image, ...report.performance.video];
-            console.log(JSON.stringify({
-              status: report.status,
-              digest: report.digest,
-              environment: report.environment,
-              security: report.security,
-              engines: rows.map(({modelId, width, height, p50Ms, p95Ms, p50PerFrameMs, p95PerFrameMs, outputBytes, withinBudget}) =>
-                ({modelId, width, height, p50Ms, p95Ms, p50PerFrameMs, p95PerFrameMs, outputBytes, withinBudget}))
-            }, null, 2));
-          ' | tee /tmp/klyvaron-hsg-summary.json
-          {
-            echo "## Native Klyvaron HSG benchmark"
-            echo
-            echo '\`\`\`json'
-            cat /tmp/klyvaron-hsg-summary.json
-            echo '\`\`\`'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
-        with:
-          name: klyvaron-hsg-benchmark
-          path: /tmp/klyvaron-hsg-benchmark.json
-          if-no-files-found: ignore
-          retention-days: 30
-
-
       - name: Verify the zero-dependency property
         run: |
           # This is a load-bearing property, not a stylistic one: it is what keeps the
@@ -427,6 +385,48 @@ jobs:
         # The script downloads only the still-used Chat/Voice fixture files and verifies
         # their digests. No Image/Video checkpoint payload is fetched or installed.
         run: bash services/core/scripts/provision-chat-voice-test-artifacts.sh
+
+      - name: Benchmark six native Klyvaron HSG engines
+        id: hsg-benchmark
+        continue-on-error: true
+        run: node services/core/scripts/benchmark-klyvaron-hsg.mjs > /tmp/klyvaron-hsg-benchmark.json
+
+      - name: Summarize native HSG measurements
+        if: always()
+        run: |
+          if [ ! -s /tmp/klyvaron-hsg-benchmark.json ]; then
+            echo "::error::HSG benchmark did not produce a report"
+            exit 1
+          fi
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const report = JSON.parse(readFileSync("/tmp/klyvaron-hsg-benchmark.json", "utf8"));
+            const rows = [...report.performance.image, ...report.performance.video];
+            console.log(JSON.stringify({
+              status: report.status,
+              digest: report.digest,
+              environment: report.environment,
+              security: report.security,
+              engines: rows.map(({modelId, width, height, p50Ms, p95Ms, p50PerFrameMs, p95PerFrameMs, outputBytes, withinBudget}) =>
+                ({modelId, width, height, p50Ms, p95Ms, p50PerFrameMs, p95PerFrameMs, outputBytes, withinBudget}))
+            }, null, 2));
+          ' | tee /tmp/klyvaron-hsg-summary.json
+          {
+            echo "## Native Klyvaron HSG benchmark"
+            echo
+            echo '```json'
+            cat /tmp/klyvaron-hsg-summary.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: klyvaron-hsg-benchmark
+          path: /tmp/klyvaron-hsg-benchmark.json
+          if-no-files-found: ignore
+          retention-days: 30
+
 
       - name: Core suite, counted
         working-directory: services/core
