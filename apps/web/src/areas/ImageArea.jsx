@@ -212,7 +212,8 @@ export default function ImageArea({ readiness, refreshReadiness, industryMode = 
           <p className="small"><strong>Prompt:</strong> {job.params?.prompt}</p>
           {job.params?.industryMode === 'manufacturing' ? <p className="small">Manufacturing prompt guidance applied · illustrative output only.</p> : null}
           <p className="small">
-            {job.params?.provider} · {job.result?.model ?? job.params?.model}
+            {job.result?.model ?? job.params?.model}
+            {job.result?.width && job.result?.height ? ` · ${job.result.width}×${job.result.height}` : ''}
             {job.artifact ? ` · ${job.artifact.format?.toUpperCase()} · ${bytesOf(job.artifact.byteLength)} · sha256 ${job.artifact.sha256?.slice(0, 12)}…` : ''}
           </p>
           {job.state === 'succeeded' && job.artifact
