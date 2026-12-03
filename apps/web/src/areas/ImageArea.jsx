@@ -17,7 +17,7 @@ import { parsePrompt } from '../mentions.js'
 // provider and model that answered, and the measured dimensions/digest are shown beside it, because
 // an image with no provenance is indistinguishable from a stock picture.
 
-const DEFAULT_SIZES = ['1024x1024', '1536x1024', '1024x1536', 'auto']
+const DEFAULT_SIZES = ['256x256', '512x512', '1024x1024']
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled', 'timed_out'])
 
 const bytesOf = (value) => {
@@ -67,8 +67,8 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     setHistory((h) => redo(h).history)
     setPreviewScene(null)
   }, [])
-  const [size, setSize] = useState('auto')
-  const [model, setModel] = useState('')
+  const [size, setSize] = useState('512x512')
+  const [model, setModel] = useState('klyvaron-pro-image')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -178,7 +178,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
       }
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
-      setNotice('Generation queued. The image appears here when the provider returns bytes this build can validate.')
+      setNotice('Klyvaron is constructing the scene. The image appears after its PNG artifact passes validation.')
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
 
@@ -195,10 +195,10 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   const succeeded = jobs.filter((job) => job.state === 'succeeded')
   const failed = jobs.filter((job) => job.state === 'failed' || job.state === 'cancelled' || job.state === 'timed_out')
 
-  return <><Panel title="Online image generation" actions={<Button onClick={onSettings}>Provider Settings</Button>}>
+  return <><Panel title="Klyvaron Image" actions={<Button onClick={onSettings}>Settings</Button>}>
     {!connection
-      ? <Banner tone="warn" title="No image provider is configured">
-          <p>Add an image-capable connection in Provider Settings (OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, FLUX, fal.ai, Replicate, Adobe Firefly or ComfyUI) and test it. A chat connection is not reused as an image provider: a model name in a chat list does not prove image generation.</p>
+      ? <Banner tone="warn" title="Native image engine unavailable">
+          <p>The native Klyvaron Image engine is not available in this build. Image generation does not require provider credentials.</p>
           <p>No simulated output or local fallback is ever shown here.</p>
         </Banner>
       : null}
@@ -268,7 +268,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
             ? <Banner tone="bad" title="No image was produced"><p>{job.error ?? 'The job ended without an artifact.'}</p></Banner>
             : null}
           {!TERMINAL.has(job.state)
-            ? <p className="small">Waiting for the provider… {job.stage ?? job.state}. The image is not shown until its bytes pass validation.</p>
+            ? <p className="small">Rendering… {job.stage ?? job.state}. The image is shown after its bytes pass validation.</p>
             : null}
           {analysisByJob[job.id]
             ? <p className="small"><strong>Vision analysis ({analysisByJob[job.id].modelId}):</strong> {analysisByJob[job.id].description ?? analysisByJob[job.id].summary}{analysisByJob[job.id].scene ? ` · scene: ${analysisByJob[job.id].scene} (${(Number(analysisByJob[job.id].confidence ?? 0) * 100).toFixed(1)}%) · layout: ${analysisByJob[job.id].layout}` : ''}</p>
@@ -316,7 +316,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
         </article>)}
       </div>
     ) : (
-      <EmptyState title="No image jobs yet">Generate an image to create the first job. A job that fails stays visible with its reason and never becomes a picture.</EmptyState>
+      <EmptyState title="No image jobs yet">Describe a scene to create your first image. Failed jobs remain visible with their reason and never become a picture.</EmptyState>
     )}
   </Panel>
   <Panel title="3D Scene" subtitle="Interactive viewport" actions={<>
