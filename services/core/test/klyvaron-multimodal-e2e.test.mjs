@@ -117,7 +117,7 @@ test('historical artifact records remain separate from active model-independent 
     assert.ok(spec.parameterCount > 0, `${id} must have positive parameter count`)
     digests.add(spec.artifactSha256)
   }
-  assert.equal(digests.size, 8, 'Pro and Max across all 4 modalities must have 8 distinct weight digests')
+  assert.equal(digests.size, 4, 'the four retained Pro/Max Chat and Voice artifacts must have distinct weight digests')
 
   assert.ok(KLYVARON_MODEL_IDENTITIES['klyvaron-max-lm'].parameterCount > KLYVARON_MODEL_IDENTITIES['klyvaron-pro-lm'].parameterCount)
   assert.ok(KLYVARON_MODEL_IDENTITIES['klyvaron-max-voice'].parameterCount > KLYVARON_MODEL_IDENTITIES['klyvaron-pro-voice'].parameterCount)
@@ -145,8 +145,8 @@ test('historical artifact records remain separate from active model-independent 
   assert.equal(KLYVARON.max.status, 'partial')
   assert.equal(byId.pro.status, 'partial')
   assert.equal(byId.max.status, 'partial')
-  assert.equal(ownedArtifacts('pro').length, 4)
-  assert.equal(ownedArtifacts('max').length, 4)
+  assert.equal(ownedArtifacts('pro').length, 2)
+  assert.equal(ownedArtifacts('max').length, 2)
   assert.equal(tierClaimFor('third-party/small-instruct'), null)
 
   const plan = developmentPlan()
@@ -179,7 +179,7 @@ test('active Klyvaron HTTP surface uses shared Chat profiles and native HSG medi
     assert.deepEqual(Object.keys(info.data.profiles), ['lite', 'pro', 'max'])
     assert.deepEqual((await call('GET', '/api/models')).data.models, [])
 
-    // Old model and modality-specific routes fail closed; no fallback or artifact scan occurs.
+    // Trained Chat/Voice model routes remain retired; native HSG media routes are exercised below.
     for (const path of ['/api/klyvaron/manifests', '/api/klyvaron/models', '/api/klyvaron/qualification', '/api/klyvaron/worker']) {
       const retired = await call('GET', path)
       assert.equal(retired.status, 410, path)
