@@ -43,7 +43,7 @@ import { RISK } from '../../mcp/layer.mjs'
 import { ELEVATED_SCOPES, FORBIDDEN_SCOPES, SCOPES } from '../../plugins/manifest.mjs'
 
 /** Qualification report schema version. */
-export const HSG_QUALIFICATION_VERSION = 1
+export const HSG_QUALIFICATION_VERSION = 2
 
 /** Generous performance budgets (local measurements, not vendor benchmarks). */
 export const PERFORMANCE_BUDGETS = Object.freeze({
@@ -473,6 +473,15 @@ export function qualifyHsgEngine(options = {}) {
   return {
     version: HSG_QUALIFICATION_VERSION,
     generatedAt: new Date().toISOString(),
+    environment: {
+      node: process.version,
+      platform: process.platform,
+      architecture: process.arch,
+      cpuModel: os.cpus()[0]?.model ?? 'unknown',
+      cpuCount: os.cpus().length,
+      totalMemoryBytes: os.totalmem(),
+    },
+    benchmarkProtocol: { warmupRuns, measuredRuns, videoSampleFrames: sampleFrames },
     status,
     performance,
     security,
