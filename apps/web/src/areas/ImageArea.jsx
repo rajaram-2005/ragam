@@ -99,7 +99,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
       ?? null
   }, [provider, readiness])
   const models = connection?.models ?? []
-  const localOnlyUnsupported = false
+  const localOnlyUnsupported = false // Native HSG runs on-device; no provider egress is involved.
   const SIZES = connection?.sizes?.length ? connection.sizes : (connection ? [] : DEFAULT_SIZES)
 
   // Referenceable documents become @ mention resources.
@@ -204,11 +204,11 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
       : null}
     {connection && !models.length
       ? <Banner tone="warn" title="This image connection has no models yet">
-          <p>Use <strong>Test connection</strong> in Provider Settings to read the image-model list. A generation without a listed model is refused rather than guessed.</p>
+          <p>Use <strong>Test connection</strong> in Settings to read the image-model list. A generation without a listed model is refused rather than guessed.</p>
         </Banner>
       : null}
     {localOnlyMode && !connection ? <Banner tone="warn" title="No local image model is available"><p>Local-only mode blocks remote image providers. Install or configure a verified Klyvaron image model or a self-hosted ComfyUI endpoint; no remote request will be sent.</p></Banner> : null}
-    {localOnlyUnsupported ? <Banner tone="warn" title="Remote image provider blocked"><p>Local-only mode prevents this request from reaching {connection?.label ?? 'the selected provider'}. Choose local Klyvaron/ComfyUI or explicitly turn Local-only off; remote APIs may bill.</p></Banner> : null}
+    {localOnlyUnsupported ? <Banner tone="warn" title="Remote image provider blocked"><p>Local-only mode prevents this request from reaching {connection?.label ?? 'the selected provider'}. Choose local Klyvaron or explicitly turn Local-only off; remote APIs may bill.</p></Banner> : null}
     {!localOnlyMode && connection && !['klyvaron-native', 'comfyui'].includes(connection.id) ? <Banner tone="warn" title="Remote image provider may bill"><p>Local-only is off. Requests go to {connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.</p></Banner> : null}
     {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><p>Guidance is appended to image prompts as advisory text. Generated images are illustrative, not evidence of actual equipment, safe operation or approved procedures.</p></Banner> : null}
 
