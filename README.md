@@ -305,7 +305,7 @@ Status of every acceptance criterion, with evidence:
 |---|---|---|---|---|---|
 | `services/core` | Node 22 ESM | 50,048 | 33,653 | **zero npm packages** | 1431 |
 | `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
-| `apps/web` | React 18 + Vite | 12,258 | 10,682 | pdfjs-dist, react, react-dom | 312 |
+| `apps/web` | React 18 + Vite | 12,261 | 10,682 | pdfjs-dist, react, react-dom | 312 |
 
 
 
