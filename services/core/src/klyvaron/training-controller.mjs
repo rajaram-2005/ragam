@@ -246,7 +246,6 @@ export class UserTrainingController {
   constructor({
     root,
     nativeKlyvaron = null,
-    multimodalHost = null,
     qualificationRegistry = null,
     ledger = null,
     contextFor = null,
@@ -255,7 +254,6 @@ export class UserTrainingController {
     this.stateDir = join(this.root, 'user-training-controller')
     this.statePath = join(this.stateDir, 'state.json')
     this.nativeKlyvaron = nativeKlyvaron
-    this.multimodalHost = multimodalHost
     this.qualificationRegistry = qualificationRegistry
     this.ledger = ledger
     this.contextFor = contextFor
@@ -1100,15 +1098,12 @@ export class UserTrainingController {
         },
       })
 
-      // Gate 3: Activate on `NativeKlyvaronHost` or `NativeMultimodalHost` ONLY when all gates succeeded!
-      if (hist.evaluationPassed && hist.nativeInferencePassed && tracked.mode === 'lightweight_adapter') {
-        if (this.nativeKlyvaron?.isKnownFirstPartyId(tracked.modelId)) {
-          this.nativeKlyvaron.activateAdapter(tracked.modelId, live.outputArtifactDir)
-          tracked.promotedToChat = true
-        } else if (this.multimodalHost?.isFirstPartyMultimodalModel(tracked.modelId)) {
-          this.multimodalHost.activateAdapter(tracked.modelId, live.outputArtifactDir)
-          tracked.promotedToMultimodal = true
-        }
+      // Gate 3: only the active Chat host can promote a verified adapter. Voice training
+      // remains an offline compatibility workflow and has no online model host in this build.
+      if (hist.evaluationPassed && hist.nativeInferencePassed && tracked.mode === 'lightweight_adapter'
+        && this.nativeKlyvaron?.isKnownFirstPartyId(tracked.modelId)) {
+        this.nativeKlyvaron.activateAdapter(tracked.modelId, live.outputArtifactDir)
+        tracked.promotedToChat = true
       }
       this.#saveState()
     }
@@ -1142,12 +1137,9 @@ export class UserTrainingController {
     const rb = await this.#workerRpc('checkpoint.manage', { action: 'rollback', jobId })
     if (this.nativeKlyvaron?.isKnownFirstPartyId(tracked.modelId)) {
       this.nativeKlyvaron.rollbackAdapter(tracked.modelId)
-    } else if (this.multimodalHost?.isFirstPartyMultimodalModel(tracked.modelId)) {
-      this.multimodalHost.rollbackAdapter(tracked.modelId)
     }
     tracked.state = 'rolled_back'
     tracked.promotedToChat = false
-    tracked.promotedToMultimodal = false
     tracked.rollbackReport = rb
     tracked.adaptiveEvaluation = evaluateAdaptiveTraining({
       mode: tracked.mode,
@@ -1206,16 +1198,11 @@ export class UserTrainingController {
   releaseGatesFor(modelId) {
     const tierKey = modelId.includes('-max-') ? 'max' : 'pro'
     const hostRecord = this.nativeKlyvaron?.records?.get(modelId) ?? null
-    const mmRecord = this.multimodalHost?.records?.get(modelId) ?? null
-    const ready = Boolean(
-      (hostRecord && hostRecord.status === 'ready' && hostRecord.selectorEnabled)
-      || (mmRecord && mmRecord.status === 'ready' && mmRecord.verified),
-    )
+    const ready = Boolean(hostRecord && hostRecord.status === 'ready' && hostRecord.selectorEnabled)
     const hist = this.modelGateHistory.get(modelId) ?? {}
     const workerConnected = this.isLocalWorkerConnected()
 
     const chatRec = this.nativeKlyvaron?.records?.get(`klyvaron-${tierKey}-lm`) ?? null
-    const vocRec = this.multimodalHost?.records?.get(`klyvaron-${tierKey}-voice`) ?? null
     const gpuQual = Boolean(
       this.qualificationRegistry
       && this.qualificationRegistry.list().some((q) => q.qualified && ['cuda', 'rocm', 'mps'].includes(q.backend)),
@@ -1224,14 +1211,13 @@ export class UserTrainingController {
     const gates = {
       architectureImplemented: true,
       localWorkerConnected: workerConnected,
-      baseWeightsVerified: Boolean(ready && (hostRecord?.weightsSha256 || mmRecord?.weightsSha256)),
+      baseWeightsVerified: Boolean(ready && hostRecord?.weightsSha256),
       trainingDataAuthorized: Boolean(hist.trainingDataAuthorized || ready),
       trainingExecuted: Boolean(hist.trainingExecuted || ready),
       adapterOrCheckpointProduced: Boolean(hist.adapterOrCheckpointProduced || ready),
       evaluationPassed: Boolean(ready),
       nativeInferencePassed: Boolean(
-        (hostRecord && hostRecord.inferenceVerification?.generatedTokens >= 1)
-        || (mmRecord && mmRecord.verified),
+        Boolean(hostRecord && hostRecord.inferenceVerification?.generatedTokens >= 1),
       ),
       availableInRagamChat: Boolean(chatRec && chatRec.status === 'ready' && chatRec.selectorEnabled),
     }
@@ -1245,10 +1231,10 @@ export class UserTrainingController {
         expressedState: Boolean(chatRec && chatRec.status === 'ready' && chatRec.selectorEnabled),
         image: false,
         video: false,
-        voice: Boolean(vocRec?.verified),
+        voice: false,
         gpuAcceleration: gpuQual,
       },
-      activeAdapter: hostRecord?.activeAdapter ?? this.multimodalHost?.activeAdapters?.get(modelId) ?? null,
+      activeAdapter: hostRecord?.activeAdapter ?? null,
     }
   }
 
