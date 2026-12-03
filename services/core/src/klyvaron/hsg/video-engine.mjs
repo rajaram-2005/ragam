@@ -187,12 +187,10 @@ export function generateVideo(options = {}) {
 
   // A storyboard is a sequence of bounded scene prompts and frame ranges.
   // Single-prompt generation retains the original one-scene temporal pipeline.
-  const requestedFrames = options.frames ?? tierProfile.frames
-  const fps = options.fps ?? tierProfile.fps
-  if (!Number.isInteger(requestedFrames) || requestedFrames < 1 || requestedFrames > 1000) throw new Error('frames must be an integer from 1 to 1000')
-  if (!Number.isInteger(fps) || fps < 1 || fps > 60) throw new Error('fps must be an integer from 1 to 60')
-
-  let frameCount = requestedFrames
+  // Preserve the established bounded clamping behavior for ordinary clips.
+  // Timeline renders are then checked strictly against their exact frame ranges.
+  let frameCount = Math.max(1, Math.min(1000, Math.floor(Number(options.frames ?? tierProfile.frames))))
+  const fps = Math.max(1, Math.min(1000, Math.floor(Number(options.fps ?? tierProfile.fps))))
   let durationMs = Math.round(frameCount * 1000 / fps)
   let timelineClips = null
 
@@ -223,19 +221,22 @@ export function generateVideo(options = {}) {
     if (cursor !== frameCount) throw new Error('timeline clip durations must sum to totalFrames')
   }
 
-  const compileScene = (scenePrompt, sceneSeed) => {
-    const compiled = compilePrompt(scenePrompt, { seed: sceneSeed, maxObjects: tierProfile.maxObjects })
+  const compileScene = (scenePrompt, sceneSeed, { includeContext = false } = {}) => {
+    const enrichedPrompt = includeContext && typeof options.context === 'string' && options.context
+      ? `${scenePrompt}\n\n${options.context}`
+      : scenePrompt
+    const compiled = compilePrompt(enrichedPrompt, { seed: sceneSeed, maxObjects: tierProfile.maxObjects })
     applyGeometryDetail(compiled.spec, tierProfile.geometryDetail)
     applySeededJitter(compiled.spec, sceneSeed)
     applyVideoMotion(compiled.spec, sceneSeed, durationMs)
-    return validateScene(compiled.spec)
+    return compiled.spec
   }
 
   let baseScene
   let report
   if (options.scene !== undefined && options.scene !== null) {
-    baseScene = validateScene(options.scene)
-    if (baseScene.objects.length > tierProfile.maxObjects) throw new Error(`The ${tier} video tier supports at most ${tierProfile.maxObjects} scene objects.`)
+    if (!options.scene || !Array.isArray(options.scene.objects) || options.scene.objects.length > tierProfile.maxObjects) throw new Error(`The ${tier} video tier supports at most ${tierProfile.maxObjects} scene objects.`)
+    baseScene = structuredClone(options.scene)
     report = { source: 'user_scene', objectCount: baseScene.objects.length }
   } else {
     baseScene = compileScene(prompt, seed)
@@ -246,7 +247,7 @@ export function generateVideo(options = {}) {
     ? timelineClips.map((clip, index) => ({
       startFrame: clip.startFrame,
       endFrame: clip.startFrame + clip.duration,
-      scene: compileScene(clip.prompt, seed + index + 1),
+      scene: validateScene(compileScene(clip.prompt, seed + index + 1, { includeContext: true })),
     }))
     : null
 

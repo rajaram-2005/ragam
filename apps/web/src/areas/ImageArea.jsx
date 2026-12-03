@@ -86,7 +86,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   const connection = useMemo(() => {
     const mediaImage = readiness?.media?.image
     if (route === 'klyvaron-native') return {
-      id:'klyvaron-native',label:'Klyvaron Native · Local HSG',firstParty:true,configured:true,
+      id:'klyvaron-native',label:'Klyvaron Native · Local procedural HSG',firstParty:true,configured:true,
       models:mediaImage?.models?.length ? mediaImage.models : ['klyvaron-lite-image','klyvaron-pro-image','klyvaron-max-image'],sizes:[],
     }
     const candidates = mediaImage?.externalConnections ?? provider?.connections ?? []
@@ -171,12 +171,11 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
       })
       const report = body._referenceReport
       const job = await api.generateImage(body)
-      if (report.count > 0) {
-        setNotice('Generation queued with ' + report.count + ' document reference(s) attached (' + report.attachedChars + ' characters of extracted context).' + (report.truncated.length ? ' Some references were truncated: ' + report.truncated.join(', ') + '.' : ''))
-      }
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
-      setNotice('Generation queued. The image appears when local HSG or the explicitly selected provider returns validated bytes.')
+      const attached = report.count ? ` Attached ${report.count} referenced document(s) (${report.attachedChars} characters).` : ''
+      const skipped = report.skipped?.length ? ` Not attached: ${report.skipped.map((item) => item.filename).join(', ')}.` : ''
+      setNotice(`Generation queued. The image appears after artifact validation.${attached}${skipped}`)
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
 

@@ -125,6 +125,29 @@ test('native storyboard renders submitted editable scene clips', async (t) => {
   assert.equal(job.params.storyboard.length, 2)
 })
 
+test('native media routes attach explicitly selected document references without persisting document text', async (t) => {
+  const f = await fixture(t)
+  const reference = { id: 'brief-001', filename: 'design-brief.txt', content: 'A red car in front of a coastal lighthouse.' }
+  const created = await f.request('POST', '/api/image/generate', {
+    prompt: 'A coastal scene', model: 'klyvaron-lite-image', seed: 9, references: [reference],
+  })
+  assert.equal(created.status, 202, JSON.stringify(created.data))
+  const job = await f.waitFor('image', created.data.id)
+  assert.equal(job.state, JOB_STATES.SUCCEEDED, JSON.stringify(job))
+  assert.equal(job.params.referenceCount, 1)
+  assert.equal(job.params.referenceChars, reference.content.length)
+  assert.deepEqual(job.params.referenceFilenames, ['design-brief.txt'])
+  assert.match(job.params.referenceDigest, /^[0-9a-f]{64}$/)
+  assert.match(job.params.appliedPromptDigest, /^[0-9a-f]{64}$/)
+  assert.equal(JSON.stringify(job.params).includes(reference.content), false)
+
+  const oversized = await f.request('POST', '/api/image/generate', {
+    prompt: 'A coastal scene', model: 'klyvaron-lite-image',
+    references: [{ id: 'large-001', filename: 'large.txt', content: 'x'.repeat(4001) }],
+  })
+  assert.equal(oversized.status, 400, JSON.stringify(oversized.data))
+})
+
 test('invalid scenes, invalid timelines and missing external consent fail closed', async (t) => {
   const f = await fixture(t)
   const invalidScene = await f.request('POST', '/api/image/generate', { prompt: 'a tree', model: 'klyvaron-lite-image', scene: { version: 7, objects: [] } })

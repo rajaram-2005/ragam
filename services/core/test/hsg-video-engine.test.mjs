@@ -206,8 +206,13 @@ test('storyboard timeline renders the active shot scene at exact clip boundaries
   }
   const first = generateVideo({ prompt: 'a two-shot storyboard', tier: 'lite', seed: 17, frames: 30, fps: 30, timeline })
   const second = generateVideo({ prompt: 'a two-shot storyboard', tier: 'lite', seed: 17, frames: 30, fps: 30, timeline })
+  const withReference = generateVideo({
+    prompt: 'a two-shot storyboard', tier: 'lite', seed: 17, frames: 30, fps: 30, timeline,
+    context: '\n\n[User-selected document reference: design-brief.txt]\nA red car on a city street at night.',
+  })
   assert.equal(first.frameCount, 30)
   assert.equal(first.durationMs, 1000)
   assert.notEqual(first.frames[14].digest, first.frames[15].digest, 'the frame at the clip boundary must render the second shot scene')
   assert.deepEqual(first.frames.map((frame) => frame.digest), second.frames.map((frame) => frame.digest), 'timeline rendering must be deterministic')
+  assert.notEqual(first.digest, withReference.digest, 'referenced document context must alter the shot scenes actually rendered')
 })

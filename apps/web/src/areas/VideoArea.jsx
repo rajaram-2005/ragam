@@ -60,7 +60,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const connection = useMemo(() => {
     const mediaVideo = readiness?.media?.video
     if (route === 'klyvaron-native') return {
-      id:'klyvaron-native',label:'Klyvaron Native · Local HSG',firstParty:true,configured:true,
+      id:'klyvaron-native',label:'Klyvaron Native · Local procedural HSG',firstParty:true,configured:true,
       models:mediaVideo?.models?.length ? mediaVideo.models : ['klyvaron-lite-video','klyvaron-pro-video','klyvaron-max-video'],
       aspectRatios:[],resolutions:[],
     }
@@ -144,12 +144,11 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       })
       const report = body._referenceReport
       const job = await api.generateVideo(body)
-      if (report.count > 0) {
-        setNotice('Generation queued with ' + report.count + ' document reference(s) attached (' + report.attachedChars + ' characters of extracted context).' + (report.truncated.length ? ' Some references were truncated: ' + report.truncated.join(', ') + '.' : ''))
-      }
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
-      setNotice('Generation queued. The local HSG engine or selected provider produces the clip; it appears after artifact validation.')
+      const attached = report.count ? ` Attached ${report.count} referenced document(s) (${report.attachedChars} characters).` : ''
+      const skipped = report.skipped?.length ? ` Not attached: ${report.skipped.map((item) => item.filename).join(', ')}.` : ''
+      setNotice(`Generation queued. The clip appears after artifact validation.${attached}${skipped}`)
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
 
@@ -212,24 +211,41 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     const valid = shots.filter((shot) => shot.prompt.trim())
     if (!valid.length) { setStoryboardError(Error('Add at least one shot with a prompt before rendering.')); return }
     if (!connection || !model) { setStoryboardError(Error('A video provider and model are required to render a storyboard.')); return }
+    if (route !== 'klyvaron-native') {
+      setStoryboardError(Error('Editable storyboard rendering currently supports local Klyvaron HSG only. External providers remain available for single-prompt video generation.'))
+      return
+    }
     if (route !== 'klyvaron-native' && localOnlyMode) { setStoryboardError(Error('Local-only mode blocks external video providers.')); return }
     if (route !== 'klyvaron-native' && !remoteConfirmed) { setStoryboardError(Error('Confirm external routing before sending storyboard context.')); return }
     setBusy(true)
     try {
-      const board = await api.renderStoryboard({
-        shots:valid.map((shot)=>({prompt:shot.prompt.trim(),durationMs:Number(shot.durationMs)})),
-        timeline:editTimeline,
-        fps:30,
-        provider:route,
-        model,
-        localOnly:route === 'klyvaron-native' ? true : localOnlyMode,
-        ...(route !== 'klyvaron-native' ? {authorization:{remoteMediaConfirmed}} : {}),
-        ...(route !== 'klyvaron-native' ? {aspectRatio,resolution} : {}),
-        ...(industryMode ? {industryMode:'manufacturing'} : {}),
+      const { referencedDocumentIds, buildGenerationRequest } = await import('../document-generation.js')
+      const segments = valid.flatMap((shot) => parsePrompt(shot.prompt))
+      const refIds = referencedDocumentIds(segments, docs)
+      const referenceRequest = buildGenerationRequest({
+        prompt: valid.map((shot) => shot.prompt.trim()).join(String.fromCharCode(10)),
+        docs,
+        referencedIds: refIds,
+        base: {
+          timeline: editTimeline,
+          fps: 30,
+          provider: route,
+          model,
+          localOnly: route === 'klyvaron-native' ? true : localOnlyMode,
+          ...(route !== 'klyvaron-native' ? { authorization: { remoteMediaConfirmed }, aspectRatio, resolution } : {}),
+          ...(industryMode ? { industryMode: 'manufacturing' } : {}),
+        },
       })
-      setJobs((current)=>[board,...current.filter((entry)=>entry.id!==board.id)])
-      setNotice('Storyboard render queued with the editable scene timeline submitted.')
-    } catch(e) { setStoryboardError(e) } finally { setBusy(false) }
+      const board = await api.renderStoryboard({
+        ...referenceRequest,
+        shots: valid.map((shot) => ({ prompt: shot.prompt.trim(), durationMs: Number(shot.durationMs) })),
+      })
+      setJobs((current) => [board, ...current.filter((entry) => entry.id !== board.id)])
+      const report = referenceRequest._referenceReport
+      const attached = report.count ? ` Attached ${report.count} referenced document(s) (${report.attachedChars} characters).` : ''
+      const skipped = report.skipped?.length ? ` Not attached: ${report.skipped.map((item) => item.filename).join(', ')}.` : ''
+      setNotice(`Storyboard render queued with the editable scene timeline submitted.${attached}${skipped}`)
+    } catch (e) { setStoryboardError(e) } finally { setBusy(false) }
   }
 
   return <div className="stack">
@@ -285,7 +301,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
 
     {connection && models.length
       ? <div className="stack" style={{ gap: 12 }}>
-          <Field label="Generation route" hint="Native local HSG is the default. External providers require selection and confirmation.">
+          <Field label="Generation route" hint="Native HSG is procedural scene rendering, not trained text-to-video weights. External providers require selection and confirmation.">
             <select className="select" value={route} onChange={(e)=>{setRoute(e.target.value);setRemoteConfirmed(false)}} disabled={busy}>
               <option value="klyvaron-native">Klyvaron Native · Local</option>
               {(readiness?.media?.video?.externalConnections ?? provider?.connections ?? []).filter((entry)=>entry.modality==='video'&&entry.configured).map((entry)=><option key={entry.id} value={entry.id}>{entry.label ?? entry.id} · External</option>)}

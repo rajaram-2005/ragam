@@ -3,7 +3,7 @@ import { isIP } from 'node:net'
 import { chmodSync, mkdirSync, existsSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { OnlineStore } from './store.mjs'
 import { OnlineGateway, gatewayUrl, failure, runtimeFor, privateAddress } from './gateway.mjs'
 import { readBody, sendJson } from './http.mjs'
@@ -304,11 +304,56 @@ function mediaPromptFor(body, modality, action, { allowEmpty = false } = {}) {
   if (userPrompt.length > MAX_MEDIA_PROMPT_INPUT) {
     throw failure('invalid_prompt', `This product caps ${modality} prompts at ${MAX_MEDIA_PROMPT_INPUT.toLocaleString()} characters.`, 400)
   }
-  const prompt = industryMediaPrompt(userPrompt, industryMode, modality, action)
-  if (prompt.length > MAX_MEDIA_PROMPT_WITH_GUIDANCE) {
-    throw failure('invalid_prompt', 'The prompt plus advisory guidance exceeds the supported limit.', 400)
+
+  // Only parsed documents explicitly selected by @-mention are attached.
+  // Validate them at the Core boundary, and never persist their contents in
+  // job metadata or audit events.
+  const suppliedReferences = body?.references ?? []
+  if (!Array.isArray(suppliedReferences) || suppliedReferences.length > 8) {
+    throw failure('invalid_references', 'A generation can attach at most 8 parsed document references.', 400)
   }
-  return { userPrompt, prompt, industryMode }
+  const seen = new Set()
+  const sections = []
+  const filenames = []
+  let referenceChars = 0
+  for (let index = 0; index < suppliedReferences.length; index += 1) {
+    const reference = suppliedReferences[index]
+    const id = typeof reference?.id === 'string' ? reference.id.trim() : ''
+    const filename = typeof reference?.filename === 'string'
+      ? reference.filename.replace(/[\\r\\n\\t<>]/g, ' ').trim().slice(0, 160)
+      : ''
+    const content = typeof reference?.content === 'string' ? reference.content : ''
+    if (!id || id.length > 256 || seen.has(id) || !filename || !content.trim() || content.length > 4000) {
+      throw failure('invalid_references', `Document reference ${index + 1} is malformed or exceeds the 4,000-character per-file limit.`, 400)
+    }
+    seen.add(id)
+    const section = `\n\n[User-selected document reference: ${filename}]\n${content.trim()}`
+    if (userPrompt.length + sections.join('').length + section.length > MAX_MEDIA_PROMPT_INPUT) {
+      throw failure('reference_context_too_large', `The prompt and selected document references must fit within ${MAX_MEDIA_PROMPT_INPUT.toLocaleString()} characters. Remove a reference or shorten the prompt.`, 413)
+    }
+    sections.push(section)
+    filenames.push(filename)
+    referenceChars += content.length
+  }
+  const promptInput = userPrompt + sections.join('')
+  const prompt = industryMediaPrompt(promptInput, industryMode, modality, action)
+  if (prompt.length > MAX_MEDIA_PROMPT_WITH_GUIDANCE) {
+    throw failure('invalid_prompt', 'The prompt plus document context and advisory guidance exceeds the supported limit.', 400)
+  }
+  const referenceDigest = sections.length
+    ? createHash('sha256').update(JSON.stringify(suppliedReferences.map(({ id, filename, content }) => ({ id, filename, content })))).digest('hex')
+    : null
+  const appliedPromptDigest = createHash('sha256').update(prompt).digest('hex')
+  return {
+    userPrompt, prompt, industryMode, referenceContext: sections.join(''),
+    referenceAudit: {
+      referenceCount: sections.length,
+      referenceChars,
+      referenceFilenames: filenames,
+      referenceDigest,
+      appliedPromptDigest,
+    },
+  }
 }
 
 export function listInstallationDocs() {
@@ -715,7 +760,7 @@ export class OnlineApp {
         liveQualification: { requested: false },
         routingRequest: null,
       }),
-      note: 'Klyvaron tiers use one shared model-independent processing engine. Separate local Pro/Max model artifacts are not loaded; optional provider routes are listed separately. Provider fabric metadata is contract-tested, not live-verified.'
+      note: 'Native image and video use deterministic procedural Hybrid Scene Generation, not trained diffusion or text-to-video checkpoints. Lite/Pro/Max are resource profiles over the shared renderer, not separate neural models. External provider adapters are listed separately and require explicit selection and consent.'
     }
   }
 
@@ -744,14 +789,14 @@ export class OnlineApp {
       const tier = body.tier ?? (suppliedModel ? tierByModel[suppliedModel] : 'pro')
       if (!Object.hasOwn(modelIds, tier)) throw failure('invalid_parameters', 'Image tier must be lite, pro or max.', 400)
       if (suppliedModel && suppliedModel !== modelIds[tier]) throw failure('model_unavailable', 'The selected image model does not match the requested tier.', 409)
-      const { userPrompt, prompt, industryMode } = mediaPromptFor(body, 'image', 'generate')
+      const { userPrompt, prompt, industryMode, referenceAudit } = mediaPromptFor(body, 'image', 'generate')
       const seed = body.seed === undefined ? 0 : body.seed
       if (!Number.isSafeInteger(seed) || seed < 0 || seed > 2 ** 31 - 1) throw failure('invalid_parameters', 'Image seed must be an integer from 0 to 2147483647.', 400)
       const scene = body.scene === undefined ? null : validateNativeScene(body.scene, failure)
       const context = await this.contextFor(session.accountId)
       const job = context.media.enqueue({
         kind: 'image',
-        params: { prompt: userPrompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, industryMode, provenance: 'first_party_hsg', sceneDigest: scene ? sceneDigest(scene) : null },
+        params: { prompt: userPrompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, industryMode, provenance: 'first_party_hsg', sceneDigest: scene ? sceneDigest(scene) : null, ...referenceAudit },
         subject: session.accountId,
         filenameHint: `klyvaron-${tier}-image`,
         timeoutMs: 120_000,
@@ -766,10 +811,11 @@ export class OnlineApp {
       this.ledger.record({ category: 'media', action: 'image_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: providerId, model: modelIds[tier], seed } })
       return job
     }
-    if (requestedLocalOnly(body)) throw failure('local_only_blocked', 'Local-only mode blocks external image providers. Explicitly turn Local-only off and confirm the external request.', 409)
     if (body.authorization?.remoteMediaConfirmed !== true) throw failure('consent_required', 'Confirm this external image request. It will send the prompt and attached context to the selected provider and may incur charges.', 403)
     const config = this.providerConfig(providerId)
-    const industryMode = requestedIndustryMode(body)
+    // Preserve the supported local ComfyUI route, but verify its endpoint is
+    // genuinely loopback/private using the same host policy as other media.
+    assertLocalOnlyProvider(body, config, 'image')
     const record = this.store.connections.find((connection) => connection.id === config.id)
     const models = record?.models ?? []
     const model = typeof body.model === 'string' && body.model ? body.model : (record?.selectedModel || models[0])
@@ -777,14 +823,14 @@ export class OnlineApp {
     if (models.length && !models.includes(model)) throw failure('model_unavailable', 'Choose a model listed by the selected connection. No substitution is performed.', 409)
     const wire = wireFor(config.wire)
     if (typeof wire.generate !== 'function') throw failure('capability_unavailable', 'The selected connection does not generate images.', 409)
-    const { userPrompt, prompt } = mediaPromptFor(body, 'image', 'generate')
+    const { userPrompt, prompt, industryMode, referenceAudit } = mediaPromptFor(body, 'image', 'generate')
     const sizes = wire.SIZES ?? []
     const size = sizes.length ? body.size : undefined
     if (size !== undefined && !sizes.includes(size)) throw failure('invalid_parameters', `Size must be one of ${sizes.join(', ')}.`, 400)
     const context = await this.contextFor(session.accountId)
     const job = context.media.enqueue({
       kind: 'image',
-      params: { prompt: userPrompt, appliedPrompt: prompt, industryMode, size: size ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: 'explicit_external_provider' },
+      params: { prompt: userPrompt, ...(referenceAudit.referenceCount ? { appliedPromptDigest: referenceAudit.appliedPromptDigest } : { appliedPrompt: prompt }), industryMode, size: size ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: 'explicit_external_provider', ...referenceAudit },
       subject: session.accountId,
       filenameHint: `${config.id}-image`,
       run: ({ signal }) => wire.generate(gatewayTransport(this.gateway, false), config, { model, prompt, size, signal, poll: this.mediaPoll ?? undefined, trustedOrigins: this.gateway.trustedOrigins }),
@@ -835,7 +881,7 @@ export class OnlineApp {
       const tier = body.tier ?? (suppliedModel ? tiersByModel[suppliedModel] : 'pro')
       if (!Object.hasOwn(modelIds, tier)) throw failure('invalid_parameters', 'Video tier must be lite, pro or max.', 400)
       if (suppliedModel && suppliedModel !== modelIds[tier]) throw failure('model_unavailable', 'Selected video model does not match the requested tier.', 409)
-      const { userPrompt, prompt, industryMode } = mediaPromptFor(body, 'video', 'generate')
+      const { userPrompt, prompt, industryMode, referenceAudit, referenceContext } = mediaPromptFor(body, 'video', 'generate')
       const seed = body.seed === undefined ? 0 : body.seed
       if (!Number.isSafeInteger(seed) || seed < 0 || seed > 2 ** 31 - 1) throw failure('invalid_parameters', 'Video seed must be an integer from 0 to 2147483647.', 400)
       const storyboard = Array.isArray(body.shots) ? validateStoryboardTimeline(body.shots, body.timeline, body.fps ?? VIDEO_TIERS[tier].fps) : null
@@ -848,7 +894,7 @@ export class OnlineApp {
         timeoutMs: 15 * 60 * 1000,
         params: {
           prompt: userPrompt, model: modelIds[tier], tier, provider: providerId, wire: 'hsg-native',
-          seed, industryMode, provenance: 'first_party_hsg', storyboard: storyboard?.shots ?? null,
+          seed, industryMode, provenance: 'first_party_hsg', storyboard: storyboard?.shots ?? null, ...referenceAudit,
           timelineDigest: storyboard?.digest ?? null, durationMs: storyboard?.durationMs ?? null,
         },
         subject: session.accountId,
@@ -858,7 +904,7 @@ export class OnlineApp {
           if (signal.aborted) throw signal.reason
           const result = this.videoStudio.generate({
             prompt, tier, seed, ...(frames !== undefined ? { frames } : {}), ...(fps !== undefined ? { fps } : {}),
-            ...(storyboard ? { timeline: storyboard.timeline } : {}),
+            ...(storyboard ? { timeline: storyboard.timeline, ...(referenceContext ? { context: referenceContext } : {}) } : {}),
           })
           progress(90, 'encoding_mp4')
           return {
@@ -891,7 +937,7 @@ export class OnlineApp {
     const context = await this.contextFor(session.accountId)
     const job = context.media.enqueue({
       kind: 'video', timeoutMs: 15 * 60 * 1000,
-      params: { prompt: userPrompt, appliedPrompt: prompt, industryMode, aspectRatio: aspectRatio ?? null, resolution: resolution ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: 'explicit_external_provider' },
+      params: { prompt: userPrompt, ...(referenceAudit.referenceCount ? { appliedPromptDigest: referenceAudit.appliedPromptDigest } : { appliedPrompt: prompt }), industryMode, aspectRatio: aspectRatio ?? null, resolution: resolution ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: 'explicit_external_provider', ...referenceAudit },
       subject: session.accountId, filenameHint: `${config.id}-video`,
       run: ({ signal, progress }) => wire.generate(gatewayTransport(this.gateway, false), config, {
         model, prompt, aspectRatio, resolution, signal, onProgress: progress,

@@ -12,6 +12,7 @@
 // procedural construction → rendering → quality evaluation → OUTPUT.
 
 import { compilePrompt } from './semantic-compiler.mjs'
+import { createHash } from 'node:crypto'
 import { createSceneRng } from './core.mjs'
 import { validateScene } from './schema.mjs'
 import { renderScene } from './render.mjs'
@@ -85,25 +86,55 @@ export function generateImage(options = {}) {
   }
   const tierProfile = imageTier(tier)
 
-  // PROMPT → SCENE SPECIFICATION
+  // PROMPT → SCENE SPECIFICATION, optionally composed with the edited workspace.
   let scene
   let report
   if (options.scene !== undefined && options.scene !== null) {
-    // A user-edited scene is the render input, not sidecar workspace state.
-    // Validate it again at the engine boundary and never silently replace it
-    // with a prompt-only scene.
-    scene = validateScene(options.scene)
-    if (scene.objects.length > tierProfile.maxObjects) {
-      throw new Error(`The ${tier} image tier supports at most ${tierProfile.maxObjects} scene objects.`)
+    const workspace = validateScene(options.scene)
+    if (workspace.objects.length >= tierProfile.maxObjects) {
+      throw new Error(`The ${tier} image tier needs at least one free scene slot to combine your edited workspace with the text prompt.`)
     }
-    report = { source: 'user_scene', objectCount: scene.objects.length }
+    const remaining = tierProfile.maxObjects - workspace.objects.length
+    const compiled = compilePrompt(prompt, { seed, maxObjects: remaining })
+    applyGeometryDetail(compiled.spec, tierProfile.geometryDetail)
+    applySeededJitter(compiled.spec, seed)
+    const occupiedIds = new Set(workspace.objects.map((object) => object.id))
+    const promptObjects = compiled.spec.objects.map((object, index) => {
+      let id = `prompt-${object.id}`
+      while (occupiedIds.has(id)) id = `prompt-${index}-${id}`
+      occupiedIds.add(id)
+      const transform = object.transform ?? {}
+      const position = Array.isArray(transform.position) ? transform.position : [0, 0, 0]
+      return {
+        ...object,
+        id,
+        transform: {
+          ...transform,
+          // Keep prompt-generated objects beside the user's edited objects so
+          // the workspace scene is retained without hiding the prompt result.
+          position: [position[0] + 2.5 + (index % 3) * 1.5, position[1], position[2]],
+        },
+      }
+    })
+    scene = validateScene({
+      ...compiled.spec,
+      ...workspace,
+      objects: [...workspace.objects, ...promptObjects],
+      camera: workspace.camera ?? compiled.spec.camera,
+    })
+    report = {
+      source: 'prompt_plus_workspace_scene',
+      workspaceObjectCount: workspace.objects.length,
+      promptObjectCount: promptObjects.length,
+      objectCount: scene.objects.length,
+      promptCompilation: compiled.report,
+    }
   } else {
     const compiled = compilePrompt(prompt, { seed, maxObjects: tierProfile.maxObjects })
-    const spec = compiled.spec
+    applyGeometryDetail(compiled.spec, tierProfile.geometryDetail)
+    applySeededJitter(compiled.spec, seed)
+    scene = validateScene(compiled.spec)
     report = compiled.report
-    applyGeometryDetail(spec, tierProfile.geometryDetail)
-    applySeededJitter(spec, seed)
-    scene = validateScene(spec)
   }
 
   // WORLD REPRESENTATION → PROCEDURAL CONSTRUCTION → RENDERING → OUTPUT
@@ -166,7 +197,7 @@ function applySeededJitter(spec, seed) {
 
 /** A digest over the validated scene for traceability. */
 function sceneDigest(scene) {
-  return JSON.stringify(scene)
+  return createHash('sha256').update(JSON.stringify(scene)).digest('hex')
 }
 
 /**
