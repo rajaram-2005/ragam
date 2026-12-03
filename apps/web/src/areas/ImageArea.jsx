@@ -6,6 +6,7 @@ import DocumentsPanel from '../components/DocumentsPanel.jsx'
 const LayersPanel = lazy(() => import('../components/LayersPanel.jsx').then((m) => ({ default: m.LayersPanel })))
 const Viewport3D = lazy(() => import('../components/Viewport3D.jsx'))
 import { boxGeometry } from '../geometry.js'
+import { sceneToHsgScene } from '../hsg-scene.js'
 import { createHistory, commit, undo, redo, canUndo, canRedo, current } from '../history.js'
 import { buildMentionContext } from '../mention-context.js'
 import { parsePrompt } from '../mentions.js'
@@ -68,7 +69,9 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     setPreviewScene(null)
   }, [])
   const [size, setSize] = useState('auto')
-  const [model, setModel] = useState('')
+  const [model, setModel] = useState('klyvaron-pro-image')
+  const [route, setRoute] = useState('klyvaron-native')
+  const [remoteConfirmed, setRemoteConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -82,22 +85,13 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
 
   const connection = useMemo(() => {
     const mediaImage = readiness?.media?.image
-    const preferred = mediaImage?.connectionId
-    if (preferred === 'klyvaron-native' && mediaImage?.models?.length) {
-      return {
-        id: 'klyvaron-native',
-        label: 'Klyvaron Native (first-party verified weights)',
-        firstParty: true,
-        configured: true,
-        models: mediaImage.models,
-        sizes: mediaImage.sizes ?? ['256x256', '512x512', '768x512', '512x768'],
-      }
+    if (route === 'klyvaron-native') return {
+      id:'klyvaron-native', label:'Klyvaron Native · Local HSG', firstParty:true, configured:true,
+      models:mediaImage?.models?.length ? mediaImage.models : ['klyvaron-lite-image','klyvaron-pro-image','klyvaron-max-image'], sizes:[],
     }
-    const candidates = provider?.connections ?? []
-    return candidates.find((entry) => entry.id === preferred)
-      ?? candidates.find((entry) => entry.modality === 'image' && entry.configured)
-      ?? null
-  }, [provider, readiness])
+    const candidates = mediaImage?.externalConnections ?? provider?.connections ?? []
+    return candidates.find((entry)=>entry.id===route && entry.modality==='image' && entry.configured) ?? null
+  }, [provider, readiness, route])
   const models = connection?.models ?? []
   const localOnlyUnsupported = Boolean(localOnlyMode && connection && !['klyvaron-native', 'comfyui'].includes(connection.id))
   const SIZES = connection?.sizes?.length ? connection.sizes : (connection ? [] : DEFAULT_SIZES)
@@ -169,7 +163,11 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
         prompt: text,
         docs,
         referencedIds: refIds,
-        base: { size: SIZES.length ? size : undefined, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
+        base: {
+          ...(route === 'klyvaron-native' ? { provider:'klyvaron-native', scene:sceneToHsgScene(scene) } : { provider:route, authorization:{remoteMediaConfirmed} }),
+          ...(SIZES.length ? {size} : {}), model, localOnly:route === 'klyvaron-native' ? true : localOnlyMode,
+          ...(industryMode ? {industryMode:'manufacturing'} : {}),
+        },
       })
       const report = body._referenceReport
       const job = await api.generateImage(body)
@@ -178,7 +176,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
       }
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
-      setNotice('Generation queued. The image appears here when the provider returns bytes this build can validate.')
+      setNotice('Generation queued. The image appears when local HSG or the explicitly selected provider returns validated bytes.')
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
 
@@ -214,6 +212,13 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
 
     {connection && models.length
       ? <div className="stack" style={{ gap: 12 }}>
+          <Field label="Generation route" hint="Klyvaron Native is local by default. External providers require selection and confirmation.">
+            <select className="select" value={route} onChange={(e)=>{setRoute(e.target.value);setRemoteConfirmed(false)}} disabled={busy}>
+              <option value="klyvaron-native">Klyvaron Native · Local</option>
+              {(readiness?.media?.image?.externalConnections ?? provider?.connections ?? []).filter((entry)=>entry.modality==='image'&&entry.configured).map((entry)=><option key={entry.id} value={entry.id}>{entry.label ?? entry.id} · External</option>)}
+            </select>
+          </Field>
+          {route!=='klyvaron-native' ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(e)=>setRemoteConfirmed(e.target.checked)} /> I confirm prompts and attached context may be sent to the external provider and incur charges.</label> : null}
           {SIZES.length
             ? <Field label="Size" hint="Requested dimensions; the stored artifact records what was actually returned.">
                 <select className="select" value={size} onChange={(e) => setSize(e.target.value)} disabled={busy} style={{ width: 200 }}>

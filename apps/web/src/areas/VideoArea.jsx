@@ -6,7 +6,7 @@ import { buildMentionContext } from '../mention-context.js'
 import { parsePrompt } from '../mentions.js'
 import DocumentsPanel from '../components/DocumentsPanel.jsx'
 const Timeline = lazy(() => import('../components/Timeline.jsx').then((m) => ({ default: m.Timeline })))
-import { createDefaultTimeline } from '../timeline.js'
+import { createDefaultTimeline, createTrack, createClip, buildTimeline } from '../timeline.js'
 
 // The Video area is a job surface, not a placeholder.
 //
@@ -37,7 +37,9 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const [promptHistory, setPromptHistory] = useState([])
   const [aspectRatio, setAspectRatio] = useState(ASPECT_RATIOS[0])
   const [resolution, setResolution] = useState(RESOLUTIONS[0])
-  const [model, setModel] = useState('')
+  const [model, setModel] = useState('klyvaron-pro-video')
+  const [route, setRoute] = useState('klyvaron-native')
+  const [remoteConfirmed, setRemoteConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -57,23 +59,14 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
 
   const connection = useMemo(() => {
     const mediaVideo = readiness?.media?.video
-    const preferred = mediaVideo?.connectionId
-    if (preferred === 'klyvaron-native' && mediaVideo?.models?.length) {
-      return {
-        id: 'klyvaron-native',
-        label: 'Klyvaron Native (first-party short-clip H.264 MP4)',
-        firstParty: true,
-        configured: true,
-        models: mediaVideo.models,
-        aspectRatios: mediaVideo.aspectRatios ?? ['16:9', '9:16', '1:1'],
-        resolutions: mediaVideo.resolutions ?? ['480p', '720p'],
-      }
+    if (route === 'klyvaron-native') return {
+      id:'klyvaron-native',label:'Klyvaron Native · Local HSG',firstParty:true,configured:true,
+      models:mediaVideo?.models?.length ? mediaVideo.models : ['klyvaron-lite-video','klyvaron-pro-video','klyvaron-max-video'],
+      aspectRatios:[],resolutions:[],
     }
-    const candidates = provider?.connections ?? []
-    return candidates.find((entry) => entry.id === preferred)
-      ?? candidates.find((entry) => entry.modality === 'video' && entry.configured)
-      ?? null
-  }, [provider, readiness])
+    const candidates = mediaVideo?.externalConnections ?? provider?.connections ?? []
+    return candidates.find((entry)=>entry.id===route && entry.modality==='video' && entry.configured) ?? null
+  }, [provider, readiness, route])
   const models = connection?.models ?? []
   const localOnlyUnsupported = Boolean(localOnlyMode && connection && connection.id !== 'klyvaron-native')
   const aspectOptions = connection?.aspectRatios ?? []
@@ -133,7 +126,8 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     if (event?.preventDefault) event.preventDefault()
     const text = (promptText ?? prompt).trim()
     if (!connection || !model || !text) return
-    if (localOnlyUnsupported) { setError(Error('Local-only mode blocked this remote video provider. Only verified native Klyvaron video runs without a vendor API call; turn Local-only off to use remote APIs that may bill.')); return }
+    if (localOnlyUnsupported) { setError(Error('Local-only mode blocks external video providers. Turn Local-only off and explicitly confirm this request.')); return }
+    if (route !== 'klyvaron-native' && !remoteConfirmed) { setError(Error('Confirm external routing before sending video prompts or documents.')); return }
     setBusy(true); setError(null); setNotice('')
     setPrompt(text)
     setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
@@ -146,7 +140,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
         prompt: text,
         docs,
         referencedIds: refIds,
-        base: { aspectRatio, resolution, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
+        base: { provider:route, ...(route === 'klyvaron-native' ? {} : {aspectRatio,resolution,authorization:{remoteMediaConfirmed}}), model, localOnly:route === 'klyvaron-native' ? true : localOnlyMode, ...(industryMode ? {industryMode:'manufacturing'} : {}) },
       })
       const report = body._referenceReport
       const job = await api.generateVideo(body)
@@ -155,7 +149,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       }
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
-      setNotice('Generation queued. A provider renders this for minutes; the clip appears here only when its bytes pass validation.')
+      setNotice('Generation queued. The local HSG engine or explicitly selected provider produces the clip; it appears after artifact validation.')
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
 
@@ -199,28 +193,47 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const updateShot = (index, key, value) => setShots((current) => current.map((shot, i) => (i === index ? { ...shot, [key]: value } : shot)))
   const removeShot = (index) => setShots((current) => current.filter((_, i) => i !== index))
 
+  const syncTimelineFromShots = (nextShots = shots) => {
+    const valid = nextShots.filter((shot) => shot.prompt.trim())
+    let cursor = 0
+    const track = createTrack({ kind:'scene', name:'Scene' })
+    for (const shot of valid) {
+      const duration = Math.max(1, Math.round(Number(shot.durationMs) * 30 / 1000))
+      track.clips.push(createClip({ kind:'scene', name:shot.prompt.slice(0,40), startFrame:cursor, duration, payload:{prompt:shot.prompt.trim(),durationMs:Number(shot.durationMs)} }))
+      cursor += duration
+    }
+    setEditTimeline(buildTimeline([track]))
+    setStoryboardError(null)
+  }
+
   const renderStoryboard = async () => {
     setError(null); setNotice(''); setStoryboardError(null)
     const valid = shots.filter((shot) => shot.prompt.trim())
     if (!valid.length) { setStoryboardError(Error('Add at least one shot with a prompt before rendering.')); return }
     if (!connection || !model) { setStoryboardError(Error('A video provider and model are required to render a storyboard.')); return }
+    if (route !== 'klyvaron-native' && localOnlyMode) { setStoryboardError(Error('Local-only mode blocks external video providers.')); return }
+    if (route !== 'klyvaron-native' && !remoteConfirmed) { setStoryboardError(Error('Confirm external routing before sending storyboard context.')); return }
     setBusy(true)
     try {
       const board = await api.renderStoryboard({
-        shots: valid.map((shot) => ({ prompt: shot.prompt.trim(), durationMs: Number(shot.durationMs) })),
-        aspectRatio,
+        shots:valid.map((shot)=>({prompt:shot.prompt.trim(),durationMs:Number(shot.durationMs)})),
+        timeline:editTimeline,
+        fps:30,
+        provider:route,
         model,
-        localOnly: localOnlyMode,
-        ...(industryMode ? { industryMode: 'manufacturing' } : {}),
+        localOnly:route === 'klyvaron-native' ? true : localOnlyMode,
+        ...(route !== 'klyvaron-native' ? {authorization:{remoteMediaConfirmed}} : {}),
+        ...(route !== 'klyvaron-native' ? {aspectRatio,resolution} : {}),
+        ...(industryMode ? {industryMode:'manufacturing'} : {}),
       })
-      setJobs((current) => [board, ...current.filter((entry) => entry.id !== board.id)])
-      setNotice('Storyboard render queued. The clip appears here only when its bytes pass validation.')
-    } catch (e) { setStoryboardError(e) } finally { setBusy(false) }
+      setJobs((current)=>[board,...current.filter((entry)=>entry.id!==board.id)])
+      setNotice('Storyboard render queued with the editable scene timeline submitted.')
+    } catch(e) { setStoryboardError(e) } finally { setBusy(false) }
   }
 
   return <div className="stack">
     <Panel title="Storyboard" actions={<Button onClick={addShot}>Add shot</Button>}>
-      <p>Compose a clip as an ordered list of shots. The Core validates the plan and builds the timeline when you render; nothing is sent until you do. A storyboard that fails validation is refused, never partially rendered.</p>
+      <p>Compose the shots, then sync them into the editable scene track. The submitted timeline positions and durations drive the local render; unsupported or mismatched edits are rejected before rendering.</p>
       {shots.map((shot, index) => <div className="row" key={index} style={{ gap: 8, marginBottom: 8, alignItems: 'flex-start' }}>
         <Field label={`Shot ${index + 1}`}>
           <input className="input" value={shot.prompt} placeholder="Describe this shot…" onChange={(e) => updateShot(index, 'prompt', e.target.value)} />
@@ -243,7 +256,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
         </div>
       </div> : <EmptyState title="No shots yet"><span className="small">Add a shot to build a timeline.</span></EmptyState>}
       {storyboardError ? <ErrorNote error={storyboardError} /> : null}
-      {connection && models.length ? <Button variant="primary" busy={busy} onClick={renderStoryboard} disabled={busy || !timeline}>Render storyboard</Button> : null}
+      <div className="row" style={{gap:8,flexWrap:"wrap"}}><Button onClick={()=>syncTimelineFromShots()} disabled={busy}>Sync scene track from shots</Button>{connection && models.length ? <Button variant="primary" busy={busy} onClick={renderStoryboard} disabled={busy || !timeline}>Render storyboard</Button> : null}</div>
     </Panel>
 
     <Panel title="Timeline" subtitle="Drag the ruler to scrub · drag clips to move them">
@@ -271,6 +284,13 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
 
     {connection && models.length
       ? <div className="stack" style={{ gap: 12 }}>
+          <Field label="Generation route" hint="Native local HSG is the default. External providers require selection and confirmation.">
+            <select className="select" value={route} onChange={(e)=>{setRoute(e.target.value);setRemoteConfirmed(false)}} disabled={busy}>
+              <option value="klyvaron-native">Klyvaron Native · Local</option>
+              {(readiness?.media?.video?.externalConnections ?? provider?.connections ?? []).filter((entry)=>entry.modality==='video'&&entry.configured).map((entry)=><option key={entry.id} value={entry.id}>{entry.label ?? entry.id} · External</option>)}
+            </select>
+          </Field>
+          {route!=='klyvaron-native' ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(e)=>setRemoteConfirmed(e.target.checked)} /> I confirm prompt, storyboard and attachments may be sent externally and incur charges.</label> : null}
           <div className="row" style={{ flexWrap: 'wrap' }}>
             {aspectOptions.length
               ? <Field label="Aspect ratio" hint="What the provider is asked for; the artifact records what arrived.">

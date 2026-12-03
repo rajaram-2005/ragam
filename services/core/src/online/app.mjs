@@ -244,44 +244,6 @@ function sceneDigest(scene) {
   return createHash('sha256').update(JSON.stringify(scene)).digest('hex')
 }
 
-function validateStoryboardTimeline(shots, timeline, fps) {
-  if (!Array.isArray(shots) || shots.length < 1 || shots.length > 32) throw failure('invalid_storyboard', 'A storyboard needs 1–32 shots.', 400)
-  if (!Number.isInteger(fps) || fps < 1 || fps > 60) throw failure('invalid_parameters', 'Native video frame rate must be from 1 to 60 fps.', 400)
-  const normalized = shots.map((shot, index) => {
-    if (!shot || typeof shot.prompt !== 'string' || !shot.prompt.trim() || shot.prompt.length > 2000) throw failure('invalid_storyboard', `Shot ${index + 1} needs a valid prompt.`, 400)
-    const durationMs = shot.durationMs ?? 3000
-    if (!Number.isInteger(durationMs) || durationMs < 250 || durationMs > 30_000) throw failure('invalid_storyboard', `Shot ${index + 1} duration must be 250–30000 ms.`, 400)
-    return { prompt: shot.prompt.trim(), durationMs }
-  })
-  if (!timeline || !Array.isArray(timeline.tracks) || timeline.tracks.length > 12) throw failure('invalid_timeline', 'An editable timeline with tracks is required.', 400)
-  const tracks = timeline.tracks.filter((track) => track?.kind === 'scene' && track.hidden !== true)
-  if (tracks.length !== 1 || tracks[0].locked || !Array.isArray(tracks[0].clips)) throw failure('invalid_timeline', 'Rendering requires exactly one visible, unlocked scene track.', 400)
-  const clips = [...tracks[0].clips].sort((a, b) => a.startFrame - b.startFrame)
-  if (clips.length !== normalized.length) throw failure('invalid_timeline', 'Every storyboard shot must be represented by one scene clip.', 400)
-  let cursor = 0
-  const mapped = normalized.map((shot, index) => {
-    const clip = clips[index]
-    const expectedDuration = Math.max(1, Math.round(shot.durationMs * fps / 1000))
-    if (clip?.kind !== 'scene' || !Number.isInteger(clip.startFrame) || !Number.isInteger(clip.duration) || clip.startFrame !== cursor || clip.duration !== expectedDuration || clip.payload?.prompt !== shot.prompt) {
-      throw failure('invalid_timeline', 'Scene clips must be contiguous, non-overlapping and exactly match shot prompts and durations.', 400)
-    }
-    const startFrame = cursor
-    cursor += expectedDuration
-    return { ...shot, startFrame, durationFrames: expectedDuration }
-  })
-  const durationMs = Math.round(cursor * 1000 / fps)
-  const normalizedTimeline = {
-    durationMs,
-    totalFrames: cursor,
-    tracks: [{ kind: 'scene', clips: mapped.map((shot, index) => ({
-      id: clips[index].id, kind: 'scene', startFrame: shot.startFrame, duration: shot.durationFrames,
-      prompt: shot.prompt,
-    })) }],
-  }
-  const digest = createHash('sha256').update(JSON.stringify(normalizedTimeline)).digest('hex')
-  return { fps, shots: mapped, totalFrames: cursor, durationMs, timeline: normalizedTimeline, digest }
-}
-
 function requestedIndustryMode(body) {
   const mode = body?.industryMode
   if (mode !== undefined && mode !== null && mode !== false && mode !== '' && mode !== MANUFACTURING_MODE) {
@@ -791,7 +753,7 @@ export class OnlineApp {
       if (error instanceof StoryboardError) throw failure('invalid_storyboard', error.message, error.status)
       throw error
     }
-    const timeline = validateStoryboardTimeline(board.shots, body.timeline, body.fps ?? 12)
+    const timeline = validateStoryboardTimeline(board.shots, body.timeline, body.fps ?? 30)
     this.ledger.record({
       category: 'media', action: 'storyboard_render', outcome: 'queued', subject: session.accountId,
       detail: { shotCount: board.shotCount, totalDurationMs: timeline.durationMs, timelineDigest: timeline.digest },
