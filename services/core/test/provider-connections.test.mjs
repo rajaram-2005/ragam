@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtempSync, readFileSync, rmSync, statSync, chmodSync, cpSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, statSync, chmodSync, cpSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PROVIDERS } from '../src/providers/catalog.mjs'
 import { wireFor } from '../src/providers/wires/index.mjs'
 import { authenticationManifest, validateAuthenticationManifests, AUTH_CLASSIFICATIONS } from '../src/providers/auth-manifest.mjs'
-import { OnlineStore } from '../src/online/store.mjs'
+import { OnlineStore, STORE_SCHEMA } from '../src/online/store.mjs'
 import { OnlineApp } from '../src/online/app.mjs'
 import { ProviderAuthorization, pkceChallenge } from '../src/online/provider-authorization.mjs'
 import { connectionHealth, normaliseConnectionCheck } from '../src/online/provider-verification.mjs'
@@ -383,12 +383,10 @@ test('native HSG Image and Video engines cannot be replaced by provider preferen
   assert.equal(store.active, 'openai')
   assert.throws(() => store.activate('openai', { modality: 'image' }), { code: 'invalid_modality' })
   assert.throws(() => store.activate('openai', { modality: 'video' }), { code: 'invalid_modality' })
-  assert.equal(Boolean(store.public().preferred.image), false)
-  assert.equal(Boolean(store.public().preferred.video), false)
+  assert.equal(Object.hasOwn(store.public(), 'preferred'), false)
   const restarted = new OnlineStore(dir)
   assert.equal(restarted.active, 'openai')
-  assert.equal(Boolean(restarted.public().preferred.image), false)
-  assert.equal(Boolean(restarted.public().preferred.video), false)
+  assert.equal(Object.hasOwn(restarted.public(), 'preferred'), false)
 })
 
 test('the real OAuth callback route accepts only its separate bound flow and never returns a key', async (t) => {
@@ -413,6 +411,34 @@ test('the real OAuth callback route accepts only its separate bound flow and nev
   assert.equal(JSON.stringify(await replay.json()).includes(SYNTHETIC_KEY), false)
 })
 
+
+test('schema 5 migration deletes retired media provider credentials but preserves Chat connections', (t) => {
+  const dir = temp(t)
+  const seed = new OnlineStore(dir)
+  const chatKey = seed.seal('synthetic-chat-secret')
+  const mediaKey = seed.seal('synthetic-retired-media-secret')
+  writeFileSync(join(dir, 'provider.json'), JSON.stringify({
+    schema: 4,
+    revision: 9,
+    active: 'comfyui',
+    activeByModality: { image: 'comfyui', video: 'runway' },
+    connections: {
+      openai: { baseUrl: 'https://api.openai.com/v1', key: chatKey },
+      comfyui: { baseUrl: 'http://127.0.0.1:8188', key: mediaKey },
+      'openai-images': { baseUrl: 'https://api.openai.com/v1', key: mediaKey },
+      'runway--acct-123456abcdef': { baseUrl: 'https://api.runwayml.com', key: mediaKey },
+    },
+  }))
+  const migrated = new OnlineStore(dir)
+  assert.equal(migrated.schema, STORE_SCHEMA)
+  assert.equal(migrated.active, 'openai')
+  assert.deepEqual(migrated.connections.map((entry) => entry.id), ['openai'])
+  assert.equal(migrated.config('openai').apiKey, 'synthetic-chat-secret')
+  const persisted = JSON.parse(readFileSync(join(dir, 'provider.json'), 'utf8'))
+  assert.deepEqual(Object.keys(persisted.connections), ['openai'])
+  assert.equal(Object.hasOwn(persisted, 'activeByModality'), false)
+  assert.equal(JSON.stringify(persisted).includes('synthetic-retired-media-secret'), false)
+})
 
 test('schema 4 assigns opaque identities to legacy credentials and preserves them after restart', (t) => {
   const dir = temp(t)
