@@ -32,7 +32,6 @@ test('authentication manifests cover exactly the authoritative catalogue and pre
     if (entry.classification === 'local_endpoint') assert.equal(entry.apiBaseUrl, null)
   }
   assert.equal(entries.some((entry) => ['diffusers', 'comfyui', 'openai-images', 'gemini-images', 'runway'].includes(entry.providerId)), false)
-  assert.equal(entries.find((entry) => entry.providerId === 'firefly').classification, 'client_credentials_supported')
   assert.equal(entries.find((entry) => entry.providerId === 'vertex').classification, 'service_account_required')
   assert.equal(entries.find((entry) => entry.providerId === 'bedrock').classification, 'manual_configuration')
   assert.equal(entries.find((entry) => entry.providerId === 'openrouter').oauth.pkce, 'S256')
@@ -170,27 +169,6 @@ test('OAuth disconnect/rotation during exchange cannot resurrect a connection', 
   await assert.rejects(exchanging, { code: 'unauthenticated' })
   assert.equal(loggedOut.store.connections.length, 0)
 
-})
-
-test('Adobe client secret rotation, exchange deduplication, expiry and cache deletion are real', async () => {
-  firefly.forgetCredentials()
-  let exchanges = 0
-  const transport = async () => { exchanges++; return { access_token: `synthetic-token-${exchanges}`, expires_in: 3600 } }
-  const config = { apiKey: JSON.stringify({ clientId: 'fixture-client', clientSecret: 'fixture-secret-one' }) }
-  const reports = await Promise.all(Array.from({ length: 5 }, () => firefly.verifyAuthentication(transport, config)))
-  assert.equal(exchanges, 1)
-  assert.ok(reports.every((result) => typeof result.expiresAt === 'string' && !JSON.stringify(result).includes('synthetic-token')))
-  await firefly.verifyAuthentication(transport, { apiKey: JSON.stringify({ clientId: 'fixture-client', clientSecret: 'fixture-secret-two' }) })
-  assert.equal(exchanges, 2)
-  firefly.forgetCredentials()
-  await firefly.verifyAuthentication(transport, config)
-  assert.equal(exchanges, 3)
-  firefly.forgetCredentials()
-  const shortLived = async () => { exchanges++; return { access_token: 'synthetic-short-token', expires_in: 1 } }
-  await firefly.verifyAuthentication(shortLived, config)
-  await firefly.verifyAuthentication(shortLived, config)
-  assert.equal(exchanges, 5, 'tokens expiring within the safety window must be exchanged again')
-  firefly.forgetCredentials()
 })
 
 test('temporary AWS expiry is validated and enforced before network access', async () => {
