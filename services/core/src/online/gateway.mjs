@@ -252,10 +252,4 @@ export class OnlineGateway {
     return ids.map((id) => ({ id, name: id, capabilities: { input: ['unknown'], output: ['unknown'], contextTokens: null, maxOutputTokens: null, streaming: 'unknown', tools: 'not_exposed_by_ragam', structuredOutput: 'not_exposed_by_ragam', imageInput: 'unknown', provenance: { source: 'unavailable', provider: config.id } } }))
   }
   async models(config) { return (await this.modelCatalogue(config)).map((record) => record.id) }
-  async systemInfo(config) {
-    const wireId = config.wire ?? runtimeFor(config.kind ?? config.id).wire
-    const wire = wireFor(wireId)
-    if (typeof wire.systemInfo !== 'function') throw failure('capability_unavailable', 'This provider does not report local hardware through its API.', 409)
-    return wire.systemInfo(this.request.bind(this), config)
-  }
 }
