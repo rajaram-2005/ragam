@@ -440,7 +440,7 @@ test('schema 5 migration deletes retired media provider credentials but preserve
   assert.equal(JSON.stringify(persisted).includes('synthetic-retired-media-secret'), false)
 })
 
-test('schema 4 assigns opaque identities to legacy credentials and preserves them after restart', (t) => {
+test('schema 5 assigns opaque identities to legacy credentials and preserves them after restart', (t) => {
   const dir = temp(t)
   const store = new OnlineStore(dir)
   store.saveConnection('openai', { baseUrl: 'https://api.openai.com/v1', key: store.seal('synthetic-account-secret') })
