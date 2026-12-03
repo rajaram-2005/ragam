@@ -1,0 +1,104 @@
+{
+  "schema": "ragam-current-release-qualification/1",
+  "generatedAt": "2026-12-03T00:00:00.000Z",
+  "branch": "feature/klyvaron-native-generative-core",
+  "pullRequest": 49,
+  "releaseReady": false,
+  "verdict": "NOT RELEASE READY — automated validation and six-engine benchmark pending",
+  "scope": {
+    "nativeImageVideo": "First-party HSG procedural engines; no pretrained generative weights or external generation providers.",
+    "capabilityBoundary": "Bounded scene vocabulary and procedural animation; not unrestricted photorealistic image synthesis or general-purpose cinematic text-to-video.",
+    "trainedMediaModels": "None. Historical trained-weight Image/Video cards and run records are retired_legacy."
+  },
+  "nativeHsgBenchmark": {
+    "status": "NOT TESTED",
+    "command": "node services/core/scripts/benchmark-klyvaron-hsg.mjs",
+    "ciArtifact": "klyvaron-hsg-benchmark",
+    "requiredEngineIds": [
+      "klyvaron-lite-image",
+      "klyvaron-pro-image",
+      "klyvaron-max-image",
+      "klyvaron-lite-video",
+      "klyvaron-pro-video",
+      "klyvaron-max-video"
+    ],
+    "requiredMetrics": [
+      "p50 and p95 latency",
+      "output dimensions",
+      "artifact byte length",
+      "PNG/MP4 signature",
+      "fixed-seed deterministic digest",
+      "CPU model/count and Node/platform metadata"
+    ],
+    "videoMethod": "Four-frame sample at each tier's native resolution; full native frame budget and FPS recorded separately."
+  },
+  "gates": [
+    {
+      "id": "HSG_NATIVE_ROUTE_TESTS",
+      "status": "NOT TESTED",
+      "evidence": "services/core/test/online-klyvaron-hsg.test.mjs; services/core/test/klyvaron-multimodal-e2e.test.mjs"
+    },
+    {
+      "id": "HSG_SIX_ENGINE_BENCHMARK",
+      "status": "NOT TESTED",
+      "evidence": "services/core/scripts/benchmark-klyvaron-hsg.mjs; CI artifact klyvaron-hsg-benchmark"
+    },
+    {
+      "id": "HSG_NO_EXTERNAL_MEDIA_DEPENDENCIES",
+      "status": "NOT TESTED",
+      "evidence": "docs/klyvaron-native-dependency-audit.md; source and dependency tests"
+    },
+    {
+      "id": "CORE_WEB_FABRIC_TESTS",
+      "status": "NOT TESTED",
+      "evidence": "GitHub Actions CI workflow"
+    },
+    {
+      "id": "DOCKER_COMPOSE_BUILD_AND_HEALTH",
+      "status": "NOT TESTED",
+      "evidence": "Docker/Compose CI and security workflow"
+    },
+    {
+      "id": "SECURITY_SCANNERS",
+      "status": "NOT TESTED",
+      "evidence": "open-source-security workflow"
+    },
+    {
+      "id": "DESKTOP_BUILD_AND_TESTS",
+      "status": "NOT TESTED",
+      "evidence": "desktop workflow"
+    },
+    {
+      "id": "HISTORICAL_RELEASE_ARTIFACT_PRESERVATION",
+      "status": "PASS",
+      "evidence": "docs/release/artifacts/README.md; .gitattributes export-ignore; immutable 0.2.0 checksums preserved"
+    },
+    {
+      "id": "LIVE_CHAT_PROVIDER_QUALIFICATION",
+      "status": "BLOCKED",
+      "evidence": "No authorized staging credentials or billable vendor request was supplied; provider fixtures are not live qualification."
+    },
+    {
+      "id": "UNRESTRICTED_PHOTOREALISTIC_IMAGE_QUALITY",
+      "status": "NOT APPLICABLE",
+      "evidence": "Not claimed by procedural HSG."
+    },
+    {
+      "id": "GENERAL_PURPOSE_CINEMATIC_TEXT_TO_VIDEO",
+      "status": "NOT APPLICABLE",
+      "evidence": "Not claimed by procedural HSG."
+    },
+    {
+      "id": "TRAINED_IMAGE_VIDEO_CHECKPOINT_RELEASE",
+      "status": "NOT APPLICABLE",
+      "evidence": "HSG does not use trained media checkpoints; legacy cards are retired_legacy."
+    }
+  ],
+  "counts": {
+    "PASS": 1,
+    "FAIL": 0,
+    "BLOCKED": 1,
+    "NOT TESTED": 7,
+    "NOT APPLICABLE": 3
+  }
+}
