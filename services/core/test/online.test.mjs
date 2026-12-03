@@ -498,28 +498,15 @@ test('a second provider connection is stored beside the first, with its own key'
   assert.equal(f.app.store.config().apiKey, 'synthetic-gateway-secret')
 })
 
-test('ComfyUI is an optional keyless catalogue connection while unknown ids still refuse', async (t) => {
+test('retired ComfyUI and hosted Image/Video provider IDs are refused', async (t) => {
   const f = await fixture(t)
-  assert.equal((await f.request('GET', '/api/providers/comfyui/hardware')).status, 401, 'hardware inspection requires sign-in')
   await f.login()
-  const saved = await f.request('PUT', '/api/providers/comfyui', { baseUrl: f.gatewayUrl })
-  assert.equal(saved.status, 200, JSON.stringify(saved.data))
-  assert.equal(saved.data.keyRequired, false)
-  assert.equal(saved.data.keyConfigured, false)
-  assert.equal(saved.data.connections.find((connection) => connection.id === 'comfyui').wire, 'comfyui_images')
-  assert.equal(f.app.store.config('comfyui').apiKey, null)
-  // Configuration only saves the user's endpoint. No model discovery or generation happens until
-  // the user presses Test or starts an image job.
-  assert.equal(f.calls.length, 0)
-
-  const hardware = await f.request('GET', '/api/providers/comfyui/hardware')
-  assert.equal(hardware.status, 200)
-  assert.equal(hardware.data.source, 'comfyui_system_stats')
-  assert.deepEqual(hardware.data.devices, [{ index: 0, name: 'fixture GPU', backend: 'cuda', vramTotalBytes: 8, vramFreeBytes: 4 }])
-  assert.equal(f.calls.at(-1).path, '/system_stats')
-  assert.equal(f.calls.at(-1).authorization, undefined, 'ComfyUI hardware inspection sends no credential')
-  assert.equal('system' in hardware.data, false, 'private OS and argv fields are not returned')
-
+  for (const id of ['comfyui', 'diffusers', 'openai-images', 'gemini-images', 'stability', 'runway', 'fal-video']) {
+    const response = await f.request('PUT', `/api/providers/${id}`, { baseUrl: f.gatewayUrl, apiKey: 'synthetic-retired-provider-key' })
+    assert.equal(response.status, 400, id)
+    assert.equal(response.data.error, 'invalid_runtime', id)
+  }
+  assert.equal(f.calls.length, 0, 'retired provider configuration must not contact an endpoint')
   const unknown = await f.request('PUT', '/api/providers/not-a-real-provider', { baseUrl: 'https://example.test', apiKey: 'x' })
   assert.equal(unknown.status, 400)
   assert.equal(unknown.data.error, 'invalid_runtime')
