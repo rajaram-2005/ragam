@@ -171,5 +171,5 @@
     "weightsRequired": false,
     "releaseNote": "Legacy trained-weight experiment. This record is not an active Klyvaron release, not a model manifest for the HSG runtime, and must not be used to locate/download weights or claim native generation capability. Active Klyvaron uses the model-independent HSG procedural engine."
   },
-  "archiveNotice": "Archived, unverified model-card metadata. The corresponding weight payload is absent from this checkout; this record is not release evidence or a currently supported model. The active Klyvaron processor is model-independent."
+  "archiveNotice": "Retired legacy trained-weight experiment; not release evidence, not an active HSG model manifest, and not to be loaded or downloaded by the native runtime."
 }
