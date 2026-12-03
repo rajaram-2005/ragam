@@ -694,7 +694,6 @@ export class OnlineApp {
       params: { prompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, provenance: 'first_party_hsg' },
       subject: session.accountId,
       filenameHint: `klyvaron-${tier}-image`,
-      signal: requestSignal,
       run: async () => {
         const result = this.imageStudio.execute({
           prompt, tier, seed
@@ -795,7 +794,6 @@ export class OnlineApp {
       params: { prompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, provenance: 'first_party_hsg' },
       subject: session.accountId,
       filenameHint: `klyvaron-${tier}-video`,
-      signal: requestSignal,
       run: async () => {
         const result = this.videoStudio.execute({
           prompt, tier, seed,
