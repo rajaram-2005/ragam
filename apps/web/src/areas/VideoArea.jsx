@@ -182,8 +182,9 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
       {connection && models.length ? <Button variant="primary" busy={busy} onClick={renderStoryboard} disabled={busy || !timeline}>Render storyboard</Button> : null}
     </Panel>
 
-    <Panel title="Timeline" subtitle="Drag the ruler to scrub · drag clips to move them">
-      <Suspense fallback={<div className="viewport3d-loading">Loading timeline…</div>}>
+    <Panel title="Timeline preview" subtitle="Local editor; storyboard render uses the shot list above">
+      <p className="small muted">Timeline edits are a local preview and are not currently submitted to the HSG render job.</p>
+    <Suspense fallback={<div className="viewport3d-loading">Loading timeline…</div>}>
         <Timeline timeline={editTimeline} onTimelineChange={setEditTimeline} shots={shots} onError={(message) => setStoryboardError(Error(message))} />
       </Suspense>
     </Panel>
