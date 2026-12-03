@@ -815,7 +815,7 @@ test('the setup guide describes built-in processing and optional provider paths'
     'built-in, model-independent deterministic text processor',
     'default **Klyvaron built-in** engine works without a model or provider',
     'Optional connected AI provider',
-    'AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11434 npm run core',
+    'AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11431 npm run core',
     '**exact origin**',
     'endpoint_blocked',
     'Aetheris online-only API listening',
