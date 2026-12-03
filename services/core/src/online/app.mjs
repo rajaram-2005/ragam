@@ -192,8 +192,7 @@ const MAX_DOC_CHARS = 20_000
 const MAX_MEDIA_PROMPT_INPUT = 4_000
 const MAX_MEDIA_PROMPT_WITH_GUIDANCE = 5_000
 const LOCAL_CHAT_CONNECTIONS = new Set(['ollama', 'llamacpp', 'vllm', 'localai'])
-const LOCAL_IMAGE_CONNECTIONS = new Set(['comfyui'])
-const LOCAL_ENDPOINT_HOSTS = new Set(['localhost', 'host.docker.internal', 'host.containers.internal', 'ollama', 'llamacpp', 'vllm', 'localai', 'comfyui'])
+const LOCAL_ENDPOINT_HOSTS = new Set(['localhost', 'host.docker.internal', 'host.containers.internal', 'ollama', 'llamacpp', 'vllm', 'localai'])
 
 function requestedLocalOnly(body) {
   if (body?.localOnly !== undefined && typeof body.localOnly !== 'boolean') {
@@ -203,7 +202,7 @@ function requestedLocalOnly(body) {
 }
 
 function localOnlyAllows(config, modality) {
-  const allowedIds = modality === 'chat' ? LOCAL_CHAT_CONNECTIONS : modality === 'image' ? LOCAL_IMAGE_CONNECTIONS : new Set()
+  const allowedIds = modality === 'chat' ? LOCAL_CHAT_CONNECTIONS : new Set()
   if (!allowedIds.has(config?.id)) return false
   try {
     const host = new URL(config.baseUrl).hostname.toLowerCase().replace(/^\[|\]$/g, '')
@@ -269,7 +268,7 @@ export function readInstallationDoc(name) {
 
 
 export class OnlineApp {
-  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, telemetry = null, apiKeyStore = null, automationStudio = null }) {
+  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, telemetry = null, apiKeyStore = null, automationStudio = null }) {
     // Checked before anything is created on disk: a configuration this service refuses
     // should refuse without leaving a half-written data directory behind.
     const sameSite = String(cookieSameSite ?? 'strict').trim().toLowerCase()
@@ -309,9 +308,6 @@ export class OnlineApp {
     this.oauthGrants = typeof this.store.seal === 'function' && typeof this.store.unseal === 'function'
       ? new OAuthGrantStore({ dir: this.dir, vault: this.store }) : null
     if (Object.keys(providerOAuthClients ?? {}).length && !this.oauthGrants) throw new TypeError('Configured OAuth providers require the encrypted provider vault.')
-    // The video wire polls a long-running operation. Tests shorten the interval; production uses
-    // the documented 10-second cadence. This is a timing seam, not a behaviour switch.
-    this.mediaPoll = mediaPoll
     this.secureCookie = secureCookie; this.sessions = new Map(); this.sessionStore = sessionStore; this.authAttempts = new Map()
     this.activeRequests = 0
     this.providerChecks = new Set()
@@ -656,20 +652,6 @@ export class OnlineApp {
    * preference (OpenAI Images first, then any other) is computed by the store and published in
    * `preferred`, so the settings page, the Image area and this method cannot disagree.
    */
-  imageConnection() {
-    const id = this.store.public().preferred.image
-    if (!id) throw failure('provider_not_configured', 'Add and test an image connection in Provider Settings (OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, FLUX, fal.ai, Replicate, Adobe Firefly or ComfyUI).', 503)
-    return this.providerConfig(id)
-  }
-
-  /** Whether an explicitly configured external image connection can generate an image now. */
-  imageAvailable() {
-    return true
-  }
-
-  /**
-   * Queue one image generation for this account and return immediately.
-   */
   async startImage(body, session, requestSignal = null) {
     const modelIds = {
       lite: 'klyvaron-lite-image',
@@ -717,24 +699,12 @@ export class OnlineApp {
     return job
   }
 
-  /** The saved connection a video request will use, or a refusal that names what is missing. */
-  videoConnection() {
-    const id = this.store.public().preferred.video
-    if (!id) throw failure('provider_not_configured', 'Add and test a video connection in Provider Settings (Google Veo, Runway, Luma, fal.ai video or Replicate video).', 503)
-    return this.providerConfig(id)
-  }
-
   async startImageEdit() {
-    throw failure('capability_unavailable', 'The shared Klyvaron processor is text-only and does not load separate image-editing weights. Configure an explicit external image provider for this task.', 410)
+    throw failure('capability_unavailable', 'Native HSG currently supports procedural image generation only; image editing is not implemented.', 410)
   }
 
   async understandImage() {
-    throw failure('capability_unavailable', 'The shared Klyvaron processor does not interpret image bytes. No separate image model weights are loaded.', 410)
-  }
-
-  /** Whether an explicitly configured external video connection can start a job now. */
-  videoAvailable() {
-    return true
+    throw failure('capability_unavailable', 'Native HSG does not currently support image understanding.', 410)
   }
 
   /**
@@ -820,7 +790,7 @@ export class OnlineApp {
   }
 
   async understandVideo() {
-    throw failure('capability_unavailable', 'The shared Klyvaron processor does not interpret video bytes. No separate video model weights are loaded.', 410)
+    throw failure('capability_unavailable', 'Native HSG does not currently support video understanding.', 410)
   }
 
   async startVoiceSynthesis() {
@@ -957,7 +927,7 @@ export class OnlineApp {
           credentialExpiresAt = typeof info.data.expires_at === 'string' && Number.isFinite(Date.parse(info.data.expires_at)) ? new Date(info.data.expires_at).toISOString() : null
           if (credentialExpiresAt && Date.parse(credentialExpiresAt) <= Date.now()) throw failure('credential_expired', 'OpenRouter reports that this credential expired. Reconnect or replace it.', 409)
           authentication = 'accepted'
-        } else if (['ollama', 'llamacpp', 'vllm', 'localai', 'comfyui'].includes(config.kind) && !config.apiKey) authentication = 'not_required'
+        } else if (['ollama', 'llamacpp', 'vllm', 'localai'].includes(config.kind) && !config.apiKey) authentication = 'not_required'
         const modelDetails = await this.gateway.modelCatalogue(config)
         if (['google_adc', 'entra_azure_cli'].includes(config.authMode)) authentication = 'accepted'
         if (!Array.isArray(modelDetails) || modelDetails.length > 500 || modelDetails.some((row) => typeof row?.id !== 'string' || !row.id || row.id.length > 240 || /[\x00-\x1f\x7f]/.test(row.id))) throw failure('invalid_model_list', 'Provider returned an invalid or oversized model list.', 502)
