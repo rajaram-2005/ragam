@@ -39,6 +39,7 @@ async function fixture(t) {
 }
 
 test('retired model, qualification and worker routes fail closed without training or fallback', async (t) => {
+  try {
   const { app, request } = await fixture(t)
   assert.equal(app.nativeKlyvaron.enableLegacyArtifacts, false)
   assert.equal(Object.hasOwn(app, 'multimodalHost'), false, 'the deleted checkpoint-backed media host must not be constructed')
@@ -66,14 +67,23 @@ test('retired model, qualification and worker routes fail closed without trainin
     assert.equal(result.status, 410, `${method} ${path}: ${JSON.stringify(result.body)}`)
     assert.equal(result.body.error, 'model_independent_architecture')
   }
+  } catch (error) {
+    console.error('[klyvaron-user-worker-e2e] retired-route test failed:', error?.stack ?? error)
+    throw error
+  }
 })
 
 test('voice routes fail closed without claiming separate voice model weights', async (t) => {
+  try {
   const { request } = await fixture(t)
   for (const path of ['/api/voice/synthesize', '/api/voice/transcribe']) {
     const result = await request('POST', path, { text: 'hello' })
     assert.equal(result.status, 410, `${path}: ${JSON.stringify(result.body)}`)
     assert.equal(result.body.error, 'capability_unavailable')
     assert.match(result.body.message, /No separate voice model weights are loaded/)
+  }
+  } catch (error) {
+    console.error('[klyvaron-user-worker-e2e] voice-route test failed:', error?.stack ?? error)
+    throw error
   }
 })
