@@ -621,7 +621,10 @@ export class OnlineApp {
       accounts: { total: accountTotal },
       telemetry: this.telemetry.snapshot(),
       klyvaron: {
-        engine: 'klyvaron-deterministic-v1',
+        engine: 'klyvaron-hsg-v1',
+        generationArchitecture: 'hybrid-scene-generation',
+        generationMode: 'native-procedural',
+        modelIdentities: ['klyvaron-lite-image', 'klyvaron-pro-image', 'klyvaron-max-image', 'klyvaron-lite-video', 'klyvaron-pro-video', 'klyvaron-max-video'],
         modelRequired: false,
         weightsRequired: false,
         networkRequired: false,
@@ -635,7 +638,7 @@ export class OnlineApp {
         liveQualification: { requested: false },
         routingRequest: null,
       }),
-      note: 'Native Klyvaron Image and Video use first-party procedural HSG engines. These engines do not use pretrained generative weights or external generation APIs. Their current prompt compiler is bounded and does not provide unrestricted photorealistic generation.'
+      note: 'Klyvaron Image and Video use first-party HSG procedural engines without pretrained generative weights or external generation APIs. Prompt interpretation is bounded and does not provide unrestricted photorealistic generation.'
     }
   }
 
@@ -673,26 +676,50 @@ export class OnlineApp {
    * Queue one image generation for this account and return immediately.
    */
   async startImage(body, session, requestSignal = null) {
-    const tier = body.tier ?? 'pro'
-    if (!['lite', 'pro', 'max'].includes(tier)) throw failure('invalid_parameters', 'tier must be lite, pro or max.', 400)
+    const modelIds = {
+      lite: 'klyvaron-lite-image',
+      pro: 'klyvaron-pro-image',
+      max: 'klyvaron-max-image',
+    }
+    const tierByModel = Object.fromEntries(Object.entries(modelIds).map(([tier, id]) => [id, tier]))
+    const suppliedModel = typeof body.model === 'string' ? body.model : null
+    const tier = body.tier ?? (suppliedModel ? tierByModel[suppliedModel] : 'pro')
+    if (!Object.hasOwn(modelIds, tier)) throw failure('invalid_parameters', 'tier must be lite, pro or max.', 400)
+    if (suppliedModel && suppliedModel !== modelIds[tier]) throw failure('model_unavailable', 'The selected model does not match the requested image tier.', 409)
     if (body.provider && body.provider !== 'klyvaron-native') {
-      throw failure('native_generation_only', 'Klyvaron Image Studio uses the native HSG engine. External generation providers are not used by this route.', 409)
+      throw failure('native_generation_only', 'Klyvaron Image uses its native HSG engine. External generation providers are not used by this route.', 409)
     }
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
-    if (!prompt) throw failure('invalid_parameters', 'A non-empty prompt is required.', 400)
+    if (!prompt || prompt.length > 2000) throw failure('invalid_prompt', 'A prompt between 1 and 2000 characters is required.', 400)
+    const seed = Number.isSafeInteger(body.seed) && body.seed >= 0 && body.seed <= 2 ** 31 - 1 ? body.seed : 0
     const context = await this.contextFor(session.accountId)
     const job = await context.media.enqueue({
       kind: 'image',
-      params: { prompt, model: `klyvaron-${tier}-image`, tier, provider: 'klyvaron-native', wire: 'hsg-native', seed: Number.isSafeInteger(body.seed) && body.seed >= 0 ? body.seed : 0, provenance: 'first_party_hsg' },
+      
+      params: { prompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, provenance: 'first_party_hsg' },
       subject: session.accountId,
       filenameHint: `klyvaron-${tier}-image`,
       signal: requestSignal,
       run: async () => {
-        const result = this.imageStudio.execute({ prompt, tier, seed: Number.isSafeInteger(body.seed) && body.seed >= 0 ? body.seed : 0 })
-        return { bytes: result.png, mimeType: 'image/png', format: 'png', model: result.modelId, width: result.width, height: result.height, durationMs: result.durationMs, provider: 'klyvaron-native' }
+        const result = this.imageStudio.execute({
+          prompt, tier, seed
+        })
+        return {
+          bytes: result.png,
+          contentType: 'image/png',
+          model: result.modelId,
+          
+          provider: 'klyvaron-native',
+        }
       },
     })
-    this.ledger.record({ category: 'media', action: 'image_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: 'klyvaron-native', model: `klyvaron-${tier}-image` } })
+    this.ledger.record({
+      category: 'media',
+      action: 'image_generate',
+      outcome: 'queued',
+      subject: session.accountId,
+      detail: { jobId: job.id, provider: 'klyvaron-native', model: modelIds[tier], seed },
+    })
     return job
   }
 
@@ -750,32 +777,52 @@ export class OnlineApp {
   }
 
   async startVideo(body, session, requestSignal = null) {
-    const tier = body.tier ?? 'pro'
-    if (!['lite', 'pro', 'max'].includes(tier)) throw failure('invalid_parameters', 'tier must be lite, pro or max.', 400)
+    const modelIds = {
+      lite: 'klyvaron-lite-video',
+      pro: 'klyvaron-pro-video',
+      max: 'klyvaron-max-video',
+    }
+    const tierByModel = Object.fromEntries(Object.entries(modelIds).map(([tier, id]) => [id, tier]))
+    const suppliedModel = typeof body.model === 'string' ? body.model : null
+    const tier = body.tier ?? (suppliedModel ? tierByModel[suppliedModel] : 'pro')
+    if (!Object.hasOwn(modelIds, tier)) throw failure('invalid_parameters', 'tier must be lite, pro or max.', 400)
+    if (suppliedModel && suppliedModel !== modelIds[tier]) throw failure('model_unavailable', 'The selected model does not match the requested video tier.', 409)
     if (body.provider && body.provider !== 'klyvaron-native') {
-      throw failure('native_generation_only', 'Klyvaron Video Studio uses the native HSG engine. External generation providers are not used by this route.', 409)
+      throw failure('native_generation_only', 'Klyvaron Video uses its native HSG engine. External generation providers are not used by this route.', 409)
     }
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
-    if (!prompt) throw failure('invalid_parameters', 'A non-empty prompt is required.', 400)
+    if (!prompt || prompt.length > 2000) throw failure('invalid_prompt', 'A prompt between 1 and 2000 characters is required.', 400)
+    const seed = Number.isSafeInteger(body.seed) && body.seed >= 0 && body.seed <= 2 ** 31 - 1 ? body.seed : 0
     const context = await this.contextFor(session.accountId)
     const job = await context.media.enqueue({
       kind: 'video',
       timeoutMs: 15 * 60 * 1000,
-      params: { prompt, model: `klyvaron-${tier}-video`, tier, provider: 'klyvaron-native', wire: 'hsg-native', seed: Number.isSafeInteger(body.seed) && body.seed >= 0 ? body.seed : 0, frames: body.frames, fps: body.fps, provenance: 'first_party_hsg' },
+      params: { prompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, provenance: 'first_party_hsg' },
       subject: session.accountId,
       filenameHint: `klyvaron-${tier}-video`,
       signal: requestSignal,
       run: async () => {
         const result = this.videoStudio.execute({
-          prompt, tier,
-          seed: Number.isSafeInteger(body.seed) && body.seed >= 0 ? body.seed : 0,
+          prompt, tier, seed,
           ...(body.frames !== undefined ? { frames: body.frames } : {}),
-          ...(body.fps !== undefined ? { fps: body.fps } : {}),
+          ...(body.fps !== undefined ? { fps: body.fps } : {})
         })
-        return { bytes: result.mp4, mimeType: 'video/mp4', format: 'mp4', model: result.modelId, width: result.width, height: result.height, durationSeconds: result.durationMs / 1000, fps: result.fps, frameCount: result.frameCount, provider: 'klyvaron-native' }
+        return {
+          bytes: result.mp4,
+          contentType: 'video/mp4',
+          model: result.modelId,
+          durationSeconds: result.durationMs / 1000,
+          provider: 'klyvaron-native',
+        }
       },
     })
-    this.ledger.record({ category: 'media', action: 'video_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: 'klyvaron-native', model: `klyvaron-${tier}-video` } })
+    this.ledger.record({
+      category: 'media',
+      action: 'video_generate',
+      outcome: 'queued',
+      subject: session.accountId,
+      detail: { jobId: job.id, provider: 'klyvaron-native', model: modelIds[tier], seed },
+    })
     return job
   }
 
