@@ -14,7 +14,7 @@ import { parsePrompt } from '../mentions.js'
 //
 // It can only render an `<img>` for a job whose artifact the Core validated and stored; a queued,
 // failed or deleted job has no image element at all. The prompt that produced each image, the
-// provider and model that answered, and the measured dimensions/digest are shown beside it, because
+// selected HSG tier and measured dimensions/digest are shown beside it, because
 // an image with no provenance is indistinguishable from a stock picture.
 
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled', 'timed_out'])
