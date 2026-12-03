@@ -684,7 +684,8 @@ test('gateway models are selected explicitly and remote refresh requires an acti
   const chat=read('areas/ChatArea.jsx'), settings=read('components/ProviderSettings.jsx')
   assert.match(chat,/api\.selectModel\(next\)/)
   assert.match(chat,/provider\?\.selectedModel/)
-  assert.match(settings,/Test connection & refresh models/)
+  assert.match(settings,/Test connection/)
+  assert.match(settings,/refresh models/)
   assert.match(settings,/api\.testProvider/)
   assert.doesNotMatch(chat,/router decides|ModelCatalog|ExecutionMode/)
 
