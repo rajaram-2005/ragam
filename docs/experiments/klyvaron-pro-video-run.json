@@ -53,12 +53,12 @@
     "sha256": "d304605de3be7945e0863d819e205b5f1acab7e5878ff0f45694b66b5b47e1ec"
   },
   "metrics": {
-    "validationMotionAccuracy": 1.0,
+    "validationMotionAccuracy": 1,
     "uniformMotionBaseline": 0.1667,
-    "validationEnvironmentAccuracy": 1.0,
+    "validationEnvironmentAccuracy": 1,
     "uniformEnvironmentBaseline": 0.25,
     "generationMotionAlignmentAccuracy": 0.1667,
-    "generationEnvironmentAlignmentAccuracy": 1.0,
+    "generationEnvironmentAlignmentAccuracy": 1,
     "validationFrameL1": 0.0908,
     "staticBaselineFrameL1": 0.1546,
     "initialLoss": 6.7421,
@@ -72,5 +72,11 @@
     "Trained on 6 physical motion trajectories x 4 visual environments (240 training clips, 96 held-out clips, 16 native frames).",
     "Long-form multi-minute cinema synthesis, synchronized audio-video foley tracks, and photorealistic human acting are not supported.",
     "Outputs are genuine H.264 ISO-BMFF MP4 clips verified for non-zero temporal motion and valid moov/mvhd duration."
-  ]
+  ],
+  "status": "archived_legacy",
+  "artifactStatus": "retired_legacy",
+  "reproducible": false,
+  "doNotLoad": true,
+  "activeGenerationEngine": "klyvaron-hsg-v1",
+  "notice": "Historical trained-weight experiment retained for audit history. Not an active release, not used by HSG, and not a supported artifact to download or load."
 }
