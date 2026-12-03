@@ -41,7 +41,7 @@ export const RUNTIMES = Object.freeze({
  * `keyRequired` is the only behavioural difference. Cloud vendors need a key; local servers
  * usually do not, and a key is sent only if one was stored.
  */
-const KEYLESS = Object.freeze(new Set(['ollama', 'llamacpp', 'vllm', 'localai', 'comfyui', 'custom']))
+const KEYLESS = Object.freeze(new Set(['ollama', 'llamacpp', 'vllm', 'localai', 'custom']))
 export function runtimeFor(kind) {
   if (typeof kind !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(kind)) {
     throw failure('invalid_runtime', 'Connection ids are lower-case words separated by single hyphens.', 400)
