@@ -275,7 +275,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/wires/index.mjs` | 110 | Chat-only wire registry; removed Image/Video generation wires are not selectable |
 | `server.mjs` | 180 | Active Core server entry point and lifecycle |
 
-### `services/fabric` — 17,382 source lines, 10,905 test lines
+### `services/fabric` — 17,386 source lines, 10,905 test lines
 
 Data validation → base selection → domain training → SFT → preference
 optimization → distillation → evaluation → release, as a single reproducible
