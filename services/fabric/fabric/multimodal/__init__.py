@@ -1,4 +1,4 @@
-"""First-party Klyvaron Multimodal Model Suite (`aetheris-image-v1`, `aetheris-video-v1`, `aetheris-voice-v1`)."""
+"""Retained Klyvaron Voice compatibility artifacts; Image and Video generation are native HSG engines in Core."""
 
 from fabric.multimodal.common import (
     MULTIMODAL_FORMAT,

@@ -1,4 +1,4 @@
-"""User-computer adaptation and fine-tuning engine for Klyvaron Image, Video, and Voice models.
+"""User-computer adaptation and fine-tuning engine for the retained Klyvaron Voice model. Image and Video use native HSG and have no trainable checkpoint.
 
 Enforces:
   - Hard 120,000 ms wall-clock ceiling INCLUDING finalization/checkpoint write when `mode == "lightweight_adapter"`.
