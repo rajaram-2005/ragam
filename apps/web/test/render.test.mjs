@@ -831,7 +831,7 @@ test('the retired training panel communicates that profiles need no weights or t
 })
 
 
-test('Provider Connection Center renders the actual catalogue with honest pending and verification states', async () => {
+test('Provider Connection Center renders the Chat/local catalogue without retired media adapters', async () => {
   const { PROVIDERS, describeProvider } = await import('../../../services/core/src/providers/catalog.mjs')
   const { authenticationManifest } = await import('../../../services/core/src/providers/auth-manifest.mjs')
   const catalog = { providers: PROVIDERS.map((entry) => ({ ...describeProvider(entry.id), authentication: authenticationManifest(entry), connection: null, health: { state: entry.status === 'pending' ? 'adapter_pending' : 'not_configured' } })) }
@@ -839,7 +839,8 @@ test('Provider Connection Center renders the actual catalogue with honest pendin
   assert.match(markup, /Provider Connection Center/)
   assert.equal((markup.match(/class="cc-row"/g) ?? []).length, PROVIDERS.length)
   for (const label of ['Search providers', 'Status']) assert.ok(markup.includes(label))
-  assert.match(markup, /adapter pending/)
+  assert.match(markup, /0<\/strong><span>pending<\/span>/)
+  assert.doesNotMatch(markup, /ComfyUI|Diffusers|Runway|Luma|Veo|Firefly/)
   assert.match(markup, /Opening a portal never connects a provider/)
   assert.match(markup, /Advanced/)
   assert.doesNotMatch(markup, /value="sk-|inference verified|live-connected/)
