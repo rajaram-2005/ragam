@@ -19,15 +19,14 @@ export const RUNTIME_OPTIONS = Object.freeze([
 // A connection may be one of the built-in local runtimes, a catalogue vendor whose wire this build speaks,
 // or a named custom endpoint. Pending adapters are never offered: the server refuses them, and an
 // option that the server refuses is a promise this dialog cannot keep.
-const RETIRED_MEDIA_PROVIDER_IDS = new Set([
-  'comfyui', 'diffusers', 'openai-images', 'gemini-images', 'stability', 'recraft', 'ideogram',
-  'black-forest-labs', 'fal', 'replicate', 'firefly', 'veo', 'runway', 'luma', 'fal-video', 'replicate-video',
-])
-const retiredConnection = (id) => {
-  const normalized = String(id ?? '').toLowerCase().split('--acct-')[0]
-  return RETIRED_MEDIA_PROVIDER_IDS.has(normalized) || normalized === 'comfyui_images'
+const isChatWire = (wire) => typeof wire === 'string'
+  && (wire === 'azure_openai' || /_(?:chat|messages|generate|responses|router|bedrock|vertex)$/.test(wire))
+const isChatConnection = (connection) => RUNTIME_OPTIONS.some((option) => option.id === connection.id) || isChatWire(connection.wire)
+const connectionRows = (connections) => Array.isArray(connections) ? connections : Object.values(connections ?? {})
+const safeConnectionId = (id, connections = []) => {
+  if (!id || RUNTIME_OPTIONS.some((option) => option.id === id)) return id ?? 'ollama'
+  return connectionRows(connections).some((connection) => connection.id === id && isChatConnection(connection)) ? id : 'ollama'
 }
-const safeConnectionId = (id) => retiredConnection(id) ? 'ollama' : (id ?? 'ollama')
 const CUSTOM_OPTION = { id: 'custom', label: 'Custom OpenAI-compatible endpoint', wire: 'openai_chat', credential: 'api_key' }
 // A wire decides what the base URL points at and what the credential is. The server returns both
 // on every catalogue entry and every saved connection; this table only supplies the sentence that
@@ -58,7 +57,9 @@ const connectionOption = (connection) => ({
 export default function ProviderSettings({ account, onClose, onChanged, provider: loaded = null }) {
   const owner = account?.role === 'owner'
   const dialog = useRef(null)
-  const [provider, setProvider] = useState(loaded), [kind, setKind] = useState(safeConnectionId(loaded?.kind)), [url, setUrl] = useState(retiredConnection(loaded?.kind) ? '' : (loaded?.baseUrl ?? '')), [key, setKey] = useState('')
+  const initialKind = safeConnectionId(loaded?.kind, loaded?.connections)
+  const initialConnection = connectionRows(loaded?.connections).find((connection) => connection.id === initialKind && isChatConnection(connection))
+  const [provider, setProvider] = useState(loaded), [kind, setKind] = useState(initialKind), [url, setUrl] = useState(initialConnection?.baseUrl ?? (initialKind === loaded?.kind ? (loaded?.baseUrl ?? '') : '')), [key, setKey] = useState('')
   const [busy, setBusy] = useState(false), [error, setError] = useState(null), [notice, setNotice] = useState('')
   // Non-fatal: the catalogue is information, and failing to load it must not stop somebody from
   // configuring or testing their connection.
@@ -74,9 +75,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   const [addUrl, setAddUrl] = useState(''), [addKey, setAddKey] = useState(''), [addAccountId, setAddAccountId] = useState('')
   const [addAccountLabel, setAddAccountLabel] = useState('Additional account')
   const [addScopes, setAddScopes] = useState('')
-  const connections = Object.values(provider?.connections ?? {}).filter((connection) => (
-    !retiredConnection(connection.providerId ?? connection.id) && !retiredConnection(connection.wire)
-  ))
+  const connections = connectionRows(provider?.connections).filter(isChatConnection)
   // The saved connection, when it is for the runtime on screen. Test and remove act on that.
   const saved = connections.find((connection) => connection.id === kind) ?? null
   const selectedEvidence = saved?.modelDetails?.find((entry) => entry.id === saved?.selectedModel) ?? null
@@ -163,8 +162,9 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   useEffect(() => {
     dialog.current?.showModal()
     api.provider().then((s) => {
-      setProvider(s); setKind(safeConnectionId(s.kind)); setUrl(retiredConnection(s.kind) ? '' : s.baseUrl)
-      const activeConnection = (s.connections ?? []).filter((connection) => !retiredConnection(connection.providerId ?? connection.id)).find((connection) => connection.id === safeConnectionId(s.kind))
+      const selectedId = safeConnectionId(s.kind, s.connections)
+      const activeConnection = connectionRows(s.connections).find((connection) => connection.id === selectedId && isChatConnection(connection))
+      setProvider(s); setKind(selectedId); setUrl(activeConnection?.baseUrl ?? (selectedId === s.kind ? (s.baseUrl ?? '') : ''))
       setAddAccountId(activeConnection?.options?.accountId ?? s.options?.accountId ?? '')
     }).catch(setError)
     api.catalog().then(setCatalog).catch(() => setCatalog(null))
@@ -177,7 +177,10 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   const act = async (action) => {
     setBusy(true); setError(null); setNotice('')
     try {
-      const result = await action(); setProvider(result); setKind(safeConnectionId(result.kind ?? kind)); setUrl(retiredConnection(result.kind) ? '' : result.baseUrl); setKey(''); await onChanged?.()
+      const result = await action()
+      const selectedId = safeConnectionId(result.kind ?? kind, result.connections)
+      const selectedConnection = connectionRows(result.connections).find((connection) => connection.id === selectedId && isChatConnection(connection))
+      setProvider(result); setKind(selectedId); setUrl(selectedConnection?.baseUrl ?? (selectedId === result.kind ? (result.baseUrl ?? '') : '')); setKey(''); await onChanged?.()
       return result
     } catch (e) { setError(e); return null } finally { setBusy(false) }
   }
