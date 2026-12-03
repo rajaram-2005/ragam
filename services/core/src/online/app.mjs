@@ -228,6 +228,22 @@ function gatewayTransport(gateway, localOnly) {
   return localOnly ? (config, path, options = {}) => request(config, path, { ...options, localOnly: true }) : request
 }
 
+
+function validateNativeScene(scene, failureFactory = failure) {
+  try {
+    if (!scene || typeof scene !== 'object' || Array.isArray(scene)) throw new Error('Scene must be an object.')
+    if (!Array.isArray(scene.objects) || scene.objects.length < 1 || scene.objects.length > 48) throw new Error('Scene must contain between 1 and 48 objects.')
+    return validateScene(scene)
+  } catch (error) {
+    throw failureFactory('invalid_scene', error.message || 'Scene is invalid.', 400)
+  }
+}
+
+function sceneDigest(scene) {
+  // Stable, bounded scene provenance. The validated schema contains only JSON-safe data.
+  return createHash('sha256').update(JSON.stringify(scene)).digest('hex')
+}
+
 function requestedIndustryMode(body) {
   const mode = body?.industryMode
   if (mode !== undefined && mode !== null && mode !== false && mode !== '' && mode !== MANUFACTURING_MODE) {
@@ -643,81 +659,65 @@ export class OnlineApp {
   }
 
   /**
-   * The saved connection an image request will use, or a refusal that names what is missing.
-   *
-   * Any configured connection whose wire generates images, not one hard-coded vendor. The
-   * preference (OpenAI Images first, then any other) is computed by the store and published in
-   * `preferred`, so the settings page, the Image area and this method cannot disagree.
-   */
-  imageConnection() {
-    const id = this.store.public().preferred.image
-    if (!id) throw failure('provider_not_configured', 'Add and test an image connection in Provider Settings (OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, FLUX, fal.ai, Replicate, Adobe Firefly or ComfyUI).', 503)
-    return this.providerConfig(id)
-  }
-
-  /** Whether an explicitly configured external image connection can generate an image now. */
-  imageAvailable() {
-    try {
-      const config = this.imageConnection()
-      const record = this.store.connections.find((connection) => connection.id === config.id)
-      return Boolean((record?.key || !runtimeFor(config.id).keyRequired) && (record.models ?? []).length)
-    } catch { return false }
-  }
-
-  /**
-   * Queue one image generation for this account and return immediately.
+   * Native Klyvaron image generation is the default local route. Remote provider
+   * routing is opt-in via an explicit provider id and one-request consent.
    */
   async startImage(body, session, requestSignal = null) {
-    const localOnly = requestedLocalOnly(body)
-    const industryMode = requestedIndustryMode(body)
-    if (body.tier !== undefined && body.tier !== null) throw failure('model_independent_tier', 'Lite/Pro/Max are processor resource profiles, not image-provider model mappings. Choose an image provider and model directly.', 410)
-    const explicitNativeModel = this.multimodalHost.isFirstPartyMultimodalModel(body.model) ? body.model : null
-
-    if (explicitNativeModel || body.provider === 'klyvaron-native') {
-      throw failure('model_independent_architecture', 'Klyvaron does not load separate image weights. Select an explicitly configured image provider.', 410)
+    const providerId = typeof body.provider === 'string' ? body.provider : 'klyvaron-native'
+    if (providerId === 'klyvaron-native') {
+      const modelIds = { lite: 'klyvaron-lite-image', pro: 'klyvaron-pro-image', max: 'klyvaron-max-image' }
+      const tierByModel = Object.fromEntries(Object.entries(modelIds).map(([tier, id]) => [id, tier]))
+      const suppliedModel = typeof body.model === 'string' ? body.model : null
+      const tier = body.tier ?? (suppliedModel ? tierByModel[suppliedModel] : 'pro')
+      if (!Object.hasOwn(modelIds, tier)) throw failure('invalid_parameters', 'Image tier must be lite, pro or max.', 400)
+      if (suppliedModel && suppliedModel !== modelIds[tier]) throw failure('model_unavailable', 'The selected image model does not match the requested tier.', 409)
+      const { userPrompt, prompt, industryMode } = mediaPromptFor(body, 'image', 'generate')
+      const seed = body.seed === undefined ? 0 : body.seed
+      if (!Number.isSafeInteger(seed) || seed < 0 || seed > 2 ** 31 - 1) throw failure('invalid_parameters', 'Image seed must be an integer from 0 to 2147483647.', 400)
+      const scene = body.scene === undefined ? null : validateNativeScene(body.scene, failure)
+      const context = await this.contextFor(session.accountId)
+      const job = context.media.enqueue({
+        kind: 'image',
+        params: { prompt: userPrompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, industryMode, provenance: 'first_party_hsg', sceneDigest: scene ? sceneDigest(scene) : null },
+        subject: session.accountId,
+        filenameHint: `klyvaron-${tier}-image`,
+        timeoutMs: 120_000,
+        run: async ({ signal, progress }) => {
+          progress(10, 'compiling_scene')
+          if (signal.aborted) throw signal.reason
+          const result = this.imageStudio.generate({ prompt, tier, seed, ...(scene ? { scene } : {}) })
+          progress(85, 'encoding_png')
+          return { bytes: (await import('../klyvaron/hsg/png.mjs')).encodePng(result.pixels, result.width, result.height), contentType: 'image/png', model: result.modelId, width: result.width, height: result.height, provider: 'klyvaron-native' }
+        },
+      })
+      this.ledger.record({ category: 'media', action: 'image_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: providerId, model: modelIds[tier], seed } })
+      return job
     }
-
-    const config = this.imageConnection()
-    if (localOnly) assertLocalOnlyProvider(body, config, 'image')
+    if (requestedLocalOnly(body)) throw failure('local_only_blocked', 'Local-only mode blocks external image providers. Explicitly turn Local-only off and confirm the external request.', 409)
+    if (body.authorization?.remoteMediaConfirmed !== true) throw failure('consent_required', 'Confirm this external image request. It will send the prompt and attached context to the selected provider and may incur charges.', 403)
+    const config = this.providerConfig(providerId)
+    const industryMode = requestedIndustryMode(body)
     const record = this.store.connections.find((connection) => connection.id === config.id)
     const models = record?.models ?? []
     const model = typeof body.model === 'string' && body.model ? body.model : (record?.selectedModel || models[0])
-    if (!model) throw failure('model_unavailable', 'Test the image connection to list its models, then choose one.', 409)
-    if (models.length && !models.includes(model)) throw failure('model_unavailable', 'Choose a model this connection listed. No substitution is performed.', 409)
+    if (!model) throw failure('model_unavailable', 'Test the selected image connection and choose one of its listed models.', 409)
+    if (models.length && !models.includes(model)) throw failure('model_unavailable', 'Choose a model listed by the selected connection. No substitution is performed.', 409)
     const wire = wireFor(config.wire)
-    if (typeof wire.generate !== 'function') throw failure('capability_unavailable', 'That connection does not generate images.', 409)
+    if (typeof wire.generate !== 'function') throw failure('capability_unavailable', 'The selected connection does not generate images.', 409)
     const { userPrompt, prompt } = mediaPromptFor(body, 'image', 'generate')
-    // Refused here rather than inside the asynchronous job: an unsupported size must be a 400 in
-    // front of the person who chose it, not a failed record they discover by polling. A wire with
-    // no size list deliberately offers no control (the model decides geometry); a supplied size
-    // is ignored rather than sent to a provider that never documented it.
     const sizes = wire.SIZES ?? []
     const size = sizes.length ? body.size : undefined
-    if (size !== undefined && !sizes.includes(size)) {
-      throw failure('invalid_parameters', `Size must be one of ${sizes.join(', ')}.`, 400)
-    }
+    if (size !== undefined && !sizes.includes(size)) throw failure('invalid_parameters', `Size must be one of ${sizes.join(', ')}.`, 400)
     const context = await this.contextFor(session.accountId)
-    const job = await context.media.enqueue({
+    const job = context.media.enqueue({
       kind: 'image',
-      params: { prompt: userPrompt, appliedPrompt: prompt, industryMode, size: size ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: null },
+      params: { prompt: userPrompt, appliedPrompt: prompt, industryMode, size: size ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: 'explicit_external_provider' },
       subject: session.accountId,
       filenameHint: `${config.id}-image`,
-      signal: requestSignal,
-      run: ({ signal }) => wire.generate(gatewayTransport(this.gateway, localOnly), config, {
-        model, prompt, size, signal,
-        poll: this.mediaPoll ?? undefined,
-        trustedOrigins: this.gateway.trustedOrigins,
-      }),
+      run: ({ signal }) => wire.generate(gatewayTransport(this.gateway, false), config, { model, prompt, size, signal, poll: this.mediaPoll ?? undefined, trustedOrigins: this.gateway.trustedOrigins }),
     })
     this.ledger.record({ category: 'media', action: 'image_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: config.id, model } })
     return job
-  }
-
-  /** The saved connection a video request will use, or a refusal that names what is missing. */
-  videoConnection() {
-    const id = this.store.public().preferred.video
-    if (!id) throw failure('provider_not_configured', 'Add and test a video connection in Provider Settings (Google Veo, Runway, Luma, fal.ai video or Replicate video).', 503)
-    return this.providerConfig(id)
   }
 
   async startImageEdit() {
