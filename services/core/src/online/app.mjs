@@ -978,13 +978,6 @@ export class OnlineApp {
       }
     })
   }
-  async providerHardware(kind) {
-    const revision = this.store.revision
-    const config = this.providerConfig(kind)
-    const report = await this.gateway.systemInfo(config)
-    if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed while reading hardware. Check it again.', 409)
-    return report
-  }
   async chat(body, options = {}) {
     // Installation-wide, not per account: the limit exists to bound concurrent
     // provider requests and open sockets from this host, and two people signed in do
@@ -1541,12 +1534,6 @@ export class OnlineApp {
         const connectionMatch = PROVIDER_CONNECTION.exec(path)
         const connectionId = connectionMatch?.[1] === 'catalog' || connectionMatch?.[1] === 'active' ? null : (connectionMatch?.[1] ?? null)
         const providerTest = connectionMatch?.[2] === '/test'
-        const providerHardware = connectionMatch?.[2] === '/hardware'
-        if (req.method === 'GET' && connectionId && providerHardware) {
-          requireOwner()
-          this.requireSavedConnection(connectionId)
-          return sendJson(res, 200, await this.providerHardware(connectionId))
-        }
         if (req.method === 'PUT' && path === '/api/providers/active') {
           requireOwner()
           const { id, modality } = await readBody(req, { principal: session.accountId })
