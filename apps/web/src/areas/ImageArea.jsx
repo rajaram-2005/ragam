@@ -202,10 +202,11 @@ export default function ImageArea({ readiness, refreshReadiness, industryMode = 
       <EmptyState title="No image jobs yet">Describe a scene to create your first image. Failed jobs remain visible with their reason and never become a picture.</EmptyState>
     )}
   </Panel>
-  <Panel title="3D Scene" subtitle="Interactive viewport" actions={<>
+  <Panel title="3D Scene sandbox" subtitle="Local editor; not yet connected to HSG image generation" actions={<>
       <Button onClick={doUndo} disabled={!canUndo(history)} title="Undo last edit">↶ Undo</Button>
       <Button onClick={doRedo} disabled={!canRedo(history)} title="Redo last edit">↷ Redo</Button>
     </>}>
+    <p className="small muted">Edits in this viewport and the Scene Hierarchy remain local to this workspace and are not submitted to the Image renderer.</p>
     <Suspense fallback={<div className="viewport3d-loading">Loading 3D viewport…</div>}>
         <Viewport3D scene={scene} onSceneChange={setPreviewScene} onCommit={commitScene} mode={gizmoMode} onModeChange={setGizmoMode} />
       </Suspense>
