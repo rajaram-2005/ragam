@@ -163,39 +163,47 @@ test('external Chat model selection stays direct; a Klyvaron tier cannot reroute
   assert.equal(provider.calls.filter((call) => call.path.endsWith('/chat/completions')).length, 1)
 })
 
-test('external image provider selection is direct and cannot be overridden by a Klyvaron tier', async (t) => {
-  const img = await imageServer(t)
-  const f = await fixture(t, [img.base])
-  await f.login()
-  const provider = await saveConnection(f, 'stability', img.base, 'synthetic-stability-key')
-  assert.ok(provider.connections.find((connection) => connection.id === 'stability').models.includes('core'))
-
-  const rejected = await f.owner('POST', '/api/image/generate', { prompt: 'a small red square', tier: 'pro' })
-  assert.equal(rejected.status, 410)
-  assert.equal(rejected.data.error, 'model_independent_tier')
-  assert.equal(img.calls.length, 0, 'tier rejection must happen before any image provider request')
-
-  const queued = await f.owner('POST', '/api/image/generate', { prompt: 'a small red square', size: '1024x1024', model: 'core' })
-  assert.equal(queued.status, 202, JSON.stringify(queued.data))
-  assert.equal(queued.data.params.tier, null)
-  assert.equal(queued.data.params.provider, 'stability')
-  assert.equal(queued.data.params.model, 'core')
-  let job
-  for (let attempt = 0; attempt < 50; attempt++) {
-    job = await f.owner('GET', `/api/image/jobs/${queued.data.id}`)
-    if (job.data.state === 'succeeded' || job.data.state === 'failed') break
-    await new Promise((done) => setTimeout(done, 50))
-  }
-  assert.equal(job.data.state, 'succeeded', JSON.stringify(job.data))
-  assert.equal(job.data.result.model, 'core')
-  assert.equal(img.calls.at(-1).authorization, 'Bearer synthetic-stability-key')
-  assert.equal(img.calls.at(-1).accept, 'image/*')
-})
-
-test('external video provider selection also refuses a Klyvaron tier argument', async (t) => {
+test('native HSG Image/Video routes do not consult external provider connections', async (t) => {
   const f = await fixture(t)
   await f.login()
-  const rejected = await f.owner('POST', '/api/video/generate', { prompt: 'a short clip', tier: 'max' })
+
+  const substituted = await f.owner('POST', '/api/image/generate', {
+    prompt: 'a small red square', model: 'klyvaron-lite-image', provider: 'comfyui',
+  })
+  assert.equal(substituted.status, 409)
+  assert.equal(substituted.data.error, 'native_generation_only')
+
+  const image = await f.owner('POST', '/api/image/generate', {
+    prompt: 'a small red square', model: 'klyvaron-lite-image', seed: 17,
+  })
+  assert.equal(image.status, 202, JSON.stringify(image.data))
+  let imageJob
+  for (let attempt = 0; attempt < 100; attempt++) {
+    imageJob = await f.owner('GET', `/api/image/jobs/${image.data.id}`)
+    if (imageJob.data.state === 'succeeded' || imageJob.data.state === 'failed') break
+    await new Promise((done) => setTimeout(done, 25))
+  }
+  assert.equal(imageJob.data.state, 'succeeded', JSON.stringify(imageJob.data))
+  assert.equal(imageJob.data.params.provider, 'klyvaron-native')
+  assert.equal(imageJob.data.params.model, 'klyvaron-lite-image')
+  assert.equal(imageJob.data.artifact.mime, 'image/png')
+
+  const video = await f.owner('POST', '/api/video/generate', {
+    prompt: 'a small red square moves left', model: 'klyvaron-lite-video', seed: 17, frames: 3, fps: 3,
+  })
+  assert.equal(video.status, 202, JSON.stringify(video.data))
+  let videoJob
+  for (let attempt = 0; attempt < 100; attempt++) {
+    videoJob = await f.owner('GET', `/api/video/jobs/${video.data.id}`)
+    if (videoJob.data.state === 'succeeded' || videoJob.data.state === 'failed') break
+    await new Promise((done) => setTimeout(done, 25))
+  }
+  assert.equal(videoJob.data.state, 'succeeded', JSON.stringify(videoJob.data))
+  assert.equal(videoJob.data.params.provider, 'klyvaron-native')
+  assert.equal(videoJob.data.params.model, 'klyvaron-lite-video')
+  assert.equal(videoJob.data.artifact.mime, 'video/mp4')
+})
+
   assert.equal(rejected.status, 410)
   assert.equal(rejected.data.error, 'model_independent_tier')
 })
