@@ -35,7 +35,7 @@ test('the report carries an honest scope statement and an explicit not-establish
   // The not-established list must not claim more than is measured.
   assert.match(report.notEstablished, /not a general-purpose/)
   assert.match(report.notEstablished, /local measurements/)
-  assert.match(report.notEstablished, /disabled/)
+  assert.match(report.notEstablished, /No third-party Image\/Video provider is present/)
 })
 
 test('the report includes a timestamp and a digest', () => {
