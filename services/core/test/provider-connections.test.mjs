@@ -31,7 +31,7 @@ test('authentication manifests cover exactly the authoritative catalogue and pre
     if (entry.classification !== 'adapter_pending') assert.ok(wireFor(entry.wire))
     if (entry.classification === 'local_endpoint') assert.equal(entry.apiBaseUrl, null)
   }
-  assert.equal(entries.find((entry) => entry.providerId === 'diffusers').classification, 'adapter_pending')
+  assert.equal(entries.some((entry) => ['diffusers', 'comfyui', 'openai-images', 'gemini-images', 'runway'].includes(entry.providerId)), false)
   assert.equal(entries.find((entry) => entry.providerId === 'firefly').classification, 'client_credentials_supported')
   assert.equal(entries.find((entry) => entry.providerId === 'vertex').classification, 'service_account_required')
   assert.equal(entries.find((entry) => entry.providerId === 'bedrock').classification, 'manual_configuration')
@@ -44,8 +44,7 @@ test('verification records are finite, redacted, and never infer authentication 
   assert.equal(safe.authentication, 'not_checked')
   assert.equal(safe.errorCategory, null)
   assert.equal(JSON.stringify(safe).includes(SYNTHETIC_KEY), false)
-  const pending = PROVIDERS.find((provider) => provider.id === 'diffusers')
-  assert.equal(connectionHealth(pending, { models: ['fake'] }).state, 'adapter_pending')
+  assert.equal(PROVIDERS.some((provider) => provider.id === 'diffusers'), false)
 })
 
 test('vault replacement, permissions, non-activating checks, deletion, restart and backup restoration', (t) => {
@@ -279,27 +278,25 @@ test('Google ADC and Entra Azure CLI probe routes are owner-authenticated and to
   assert.equal(revoked.data.revoked, 2)
 })
 
-test('Core exposes every provider with stages, pending entries cannot connect, and no vendor call happens on catalogue reads', async (t) => {
+test('Core exposes only retained Chat providers; retired media provider IDs cannot connect', async (t) => {
   const f = await apiFixture(t)
   const catalog = await f.request('GET', '/api/providers/catalog')
   assert.deepEqual(catalog.data.providers.map((entry) => entry.id), PROVIDERS.map((entry) => entry.id))
-  assert.ok(catalog.data.providers.every((entry) => ['adapter_pending', 'not_configured'].includes(entry.health.state)))
+  assert.ok(catalog.data.providers.every((entry) => ['not_configured', 'credential_saved'].includes(entry.health.state)))
   assert.equal(f.calls.length, 0)
-  assert.equal((await f.request('PUT', '/api/providers/diffusers', { baseUrl: f.peerUrl, apiKey: 'fixture' })).data.error, 'adapter_pending')
+  for (const id of ['comfyui', 'diffusers', 'openai-images', 'gemini-images', 'runway', 'fal-video', 'replicate-video']) {
+    const response = await f.request('PUT', `/api/providers/${id}`, { baseUrl: f.peerUrl, apiKey: 'fixture' })
+    assert.equal(response.status, 400, id)
+    assert.equal(response.data.error, 'invalid_runtime', id)
+  }
   assert.equal((await f.request('POST', '/api/provider-auth/openrouter/start', {})).data.error, 'oauth_not_configured')
 })
 
-test('static model enumeration does not authenticate, contact an endpoint or generate media', async (t) => {
+test('native HSG is the only Image/Video generation path and no external media providers remain', async (t) => {
   const f = await apiFixture(t)
-  await f.save('stability')
-  const response = await f.request('POST', '/api/providers/stability/test', {})
-  assert.equal(response.status, 200)
-  const record = response.data.connections.find((entry) => entry.id === 'stability')
-  assert.ok(record.models.length)
-  assert.equal(record.connectionCheck.state, 'credential_saved')
-  assert.equal(record.connectionCheck.discovery, 'adapter_catalogue')
-  assert.equal(record.connectionCheck.endpoint, 'not_checked')
-  assert.equal(record.checkedAt, null)
+  const catalog = await f.request('GET', '/api/providers/catalog')
+  const retired = ['comfyui', 'diffusers', 'openai-images', 'gemini-images', 'stability', 'recraft', 'ideogram', 'black-forest-labs', 'fal', 'replicate', 'firefly', 'veo', 'runway', 'luma', 'fal-video', 'replicate-video']
+  assert.equal(catalog.data.providers.some((entry) => retired.includes(entry.id)), false)
   assert.equal(f.calls.length, 0)
 })
 
@@ -401,21 +398,20 @@ test('provider-management rate limit is shared across routes and cannot be bypas
   assert.equal(f.calls.length, 0)
 })
 
-test('media selections are independent, validated and persist across restart without changing Chat', (t) => {
-  const dir = temp(t), store = new OnlineStore(dir)
-  for (const [id, baseUrl] of [['openai', 'https://api.openai.com/v1'], ['openai-images', 'https://api.openai.com/v1'], ['gemini-images', 'https://generativelanguage.googleapis.com/v1beta'], ['runway', 'https://api.dev.runwayml.com']]) {
-    store.saveConnection(id, { baseUrl, key: store.seal('synthetic-isolated-credential') }, { activate: false })
-  }
-  assert.equal(store.active, null)
+test('native HSG Image and Video engines cannot be replaced by provider preferences', (t) => {
+  const dir = temp(t)
+  const store = new OnlineStore(dir)
+  store.saveConnection('openai', { baseUrl: 'https://api.openai.com/v1', key: store.seal('synthetic-chat-credential') }, { activate: false })
   store.activate('openai', { modality: 'chat' })
-  store.activate('gemini-images', { modality: 'image' })
-  store.activate('runway', { modality: 'video' })
   assert.equal(store.active, 'openai')
-  assert.deepEqual(store.public().preferred, { image: 'gemini-images', video: 'runway' })
   assert.throws(() => store.activate('openai', { modality: 'image' }), { code: 'invalid_modality' })
+  assert.throws(() => store.activate('openai', { modality: 'video' }), { code: 'invalid_modality' })
+  assert.equal(Boolean(store.public().preferred.image), false)
+  assert.equal(Boolean(store.public().preferred.video), false)
   const restarted = new OnlineStore(dir)
-  assert.deepEqual(restarted.public().preferred, { image: 'gemini-images', video: 'runway' })
   assert.equal(restarted.active, 'openai')
+  assert.equal(Boolean(restarted.public().preferred.image), false)
+  assert.equal(Boolean(restarted.public().preferred.video), false)
 })
 
 test('the real OAuth callback route accepts only its separate bound flow and never returns a key', async (t) => {
