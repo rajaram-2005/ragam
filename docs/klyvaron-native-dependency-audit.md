@@ -14,11 +14,11 @@ Tracking issue: #48
 | Image/Video Studio | `services/core/src/klyvaron/hsg/image-studio.mjs`, `video-studio.mjs` | RETAIN | First-party application layer |
 | OnlineApp legacy multimodal checkpoint host | previously imported/constructed from `services/core/src/klyvaron/multimodal-host.mjs` | REMOVED FROM LIVE BOOTSTRAP | OnlineApp no longer imports or instantiates it; legacy module remains pending full consumer/test audit |
 | Legacy Python worker bootstrap | `services/core/src/klyvaron/python-executable.mjs`, `worker-exec.mjs` | INVESTIGATE | Worker utilities may serve training and unrelated Klyvaron workloads; not loaded by OnlineApp after this change |
-| Legacy trained image/video trainer code | `services/fabric/fabric/multimodal/image_model.py`, `video_model.py` | RETIRE / INVESTIGATE | Historical trained-from-scratch model code conflicts with no-weight KRVC/HSG active product direction; inspect all callers before deleting |
+| Legacy trained image/video trainer code | `services/fabric/fabric/multimodal/image_model.py`, `video_model.py` | REMOVED | The only Fabric multimodal trainer is retained Voice compatibility; Image/Video training branches are explicitly rejected. |
 | Legacy image/video model cards | `docs/model-cards/klyvaron-{pro,max}-{image,video}-0.1.0.*` | ARCHIVED | Marked retired legacy records; must not be treated as active HSG model manifests or release evidence |
 | Legacy training-run evidence | `docs/experiments/klyvaron-{pro,max}-{image,video}-run.json` | ARCHIVED / INVESTIGATE | Historical training evidence, not native HSG qualification |
-| External image/video provider wires | `services/core/src/providers/wires/*images*.mjs`, `*video*.mjs`, etc. | RETAIN AS OPTIONAL, DISCONNECTED FROM NATIVE PATH | Some are third-party API integrations and may be used by optional Provider Center functionality. They are not called by native HSG generation routes. |
-| Local ComfyUI adapter | `services/core/src/providers/wires/comfyui-images.mjs` | INVESTIGATE FOR REMOVAL | Optional external local-service adapter; remove only after verifying provider catalogue, setup UI and tests have no required consumers |
+| External image/video provider wires | `services/core/src/providers/wires/*images*.mjs`, `*video*.mjs`, `fal-queue.mjs` | REMOVED | All active image/video provider wires, shared polling helpers and catalogue entries were deleted after consumer tracing. Chat provider wires remain. |
+| Local ComfyUI adapter | `services/core/src/providers/wires/comfyui-images.mjs` | REMOVED | ComfyUI catalogue entry, local endpoint classification, hardware route coverage and provider tests were removed. |
 | General-purpose renderers/encoders | HSG PNG/MP4, media validation | RETAIN | Infrastructure, not generative model checkpoints |
 | Documents, project storage, plugins, MCP, authentication, chat | Existing RAGAM services | RETAIN | Unrelated product capabilities must remain operational |
 
