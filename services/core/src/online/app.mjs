@@ -686,14 +686,13 @@ export class OnlineApp {
     if (body.provider && body.provider !== 'klyvaron-native') {
       throw failure('native_generation_only', 'Klyvaron Image uses its native HSG engine. External generation providers are not used by this route.', 409)
     }
-    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
-    if (!prompt || prompt.length > 2000) throw failure('invalid_prompt', 'A prompt between 1 and 2000 characters is required.', 400)
+    const { userPrompt, prompt, industryMode } = mediaPromptFor(body, 'image', 'generate')
     const seed = Number.isSafeInteger(body.seed) && body.seed >= 0 && body.seed <= 2 ** 31 - 1 ? body.seed : 0
     const context = await this.contextFor(session.accountId)
     const job = await context.media.enqueue({
       kind: 'image',
       
-      params: { prompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, provenance: 'first_party_hsg' },
+      params: { prompt: userPrompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, industryMode, provenance: 'first_party_hsg' },
       subject: session.accountId,
       filenameHint: `klyvaron-${tier}-image`,
       run: async () => {
@@ -775,8 +774,7 @@ export class OnlineApp {
     if (body.provider && body.provider !== 'klyvaron-native') {
       throw failure('native_generation_only', 'Klyvaron Video uses its native HSG engine. External generation providers are not used by this route.', 409)
     }
-    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
-    if (!prompt || prompt.length > 2000) throw failure('invalid_prompt', 'A prompt between 1 and 2000 characters is required.', 400)
+    const { userPrompt, prompt, industryMode } = mediaPromptFor(body, 'video', 'generate')
     const seed = Number.isSafeInteger(body.seed) && body.seed >= 0 && body.seed <= 2 ** 31 - 1 ? body.seed : 0
     const context = await this.contextFor(session.accountId)
     const job = await context.media.enqueue({
