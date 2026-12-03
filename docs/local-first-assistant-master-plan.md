@@ -94,3 +94,7 @@ Windows setup helpers:
 - `scripts/Configure-Local-Ollama-Windows.ps1` writes bounded per-user runtime settings, disables Ollama cloud and preserves loopback binding.
 - `scripts/Install-Local-Models-Windows.ps1` explicitly confirms before model downloads and supports opt-in coder/embedding models.
 - Offline transfer uses the complete Ollama model store, including manifests and blobs. The first-time model pull is not an offline operation.
+
+## Klyvaron vNext adaptive multimodal family
+
+The Klyvaron major-update proposal is in [the vNext release plan](klyvaron-vnext-major-update.md) with its [capability matrix and acceptance tests](klyvaron-vnext-capability-matrix.md) and a machine-readable [qualification template](release/klyvaron-vnext-qualification-template.json). It unifies Chat, Image and Video under a shared adaptive runtime while keeping deterministic Chat, learned local Chat, procedural HSG Image/Video and future neural media backends as distinct capability identities. This is a proposal, not a released version; PR #49's HSG work remains unmerged and pending independent qualification.
