@@ -1,7 +1,7 @@
 {
   "format": "aetheris-model-card/v1",
   "generatedBy": "services/fabric/scripts/train_multimodal.py",
-  "reproduce": "python3 services/fabric/scripts/train_multimodal.py --modality video --preset max",
+  "reproduce": null,
   "runId": "229bbce13cf2",
   "runStatus": "archived_legacy",
   "card": {
@@ -169,7 +169,7 @@
     "activeArchitecture": "klyvaron-hsg-v1",
     "activeGenerationMode": "native-procedural",
     "weightsRequired": false,
-    "releaseNote": "Legacy trained-weight experiment. This record is not an active Klyvaron release, not a model manifest for the HSG runtime, and must not be used to locate/download weights or claim native generation capability. Active Klyvaron uses the model-independent HSG procedural engine."
+    "releaseNote": "Retired legacy trained-weight experiment; not release evidence, not an active HSG model manifest, and not to be loaded or downloaded by the native runtime."
   },
   "archiveNotice": "Retired legacy trained-weight experiment; not release evidence, not an active HSG model manifest, and not to be loaded or downloaded by the native runtime."
 }
