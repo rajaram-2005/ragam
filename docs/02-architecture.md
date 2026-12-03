@@ -266,7 +266,6 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/hsg/qualification.mjs` | 519 | Native HSG Image/Video qualification, repeated latency samples, PNG/MP4 signatures, deterministic artifact digests and host metadata |
 | `klyvaron/tiers.mjs` | 998 | Chat resource profiles, six native HSG Image/Video engine identities and capability/release boundaries |
 | `klyvaron/training-controller.mjs` | 1,287 | Owner-consented training orchestration for retained Chat/Voice research; not used by HSG media engines |
-| `klyvaron/worker-exec.mjs` | 105 | Bounded generic Python process execution for retained Chat/Voice training, with pre-abort refusal, timeout escalation and child cleanup |
 | `online/app.mjs` | 1702 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
 | `providers/auth-manifest.mjs` | 85 | Chat/local provider authentication and capability metadata; no media provider registrations |
 | `providers/catalog.mjs` | 328 | Curated Chat/local provider catalogue; status and capability claims backed by local contracts, not live vendor qualification |
