@@ -266,7 +266,7 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
           <p className="small"><strong>Prompt:</strong> {job.params?.prompt}</p>
           {job.params?.industryMode === 'manufacturing' ? <p className="small">Manufacturing prompt guidance applied · illustrative clip only.</p> : null}
           <p className="small">
-            {job.params?.provider} · {job.result?.model ?? job.params?.model}
+            {job.result?.model ?? job.params?.model}
             {job.result?.durationSeconds != null ? ` · ${seconds(job.result.durationSeconds)}` : ''}
             {job.result?.width && job.result?.height ? ` · ${job.result.width}×${job.result.height}` : ''}
             {job.result?.frameCount ? ` · ${job.result.frameCount} frames @ ${job.result.fps} fps` : ''}
