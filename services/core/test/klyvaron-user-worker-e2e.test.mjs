@@ -42,7 +42,7 @@ async function fixture(t) {
 test('retired model, qualification and worker routes fail closed without training or fallback', async (t) => {
   const { app, request } = await fixture(t)
   assert.equal(app.nativeKlyvaron.enableLegacyArtifacts, false)
-  assert.equal(app.multimodalHost.enableLegacyArtifacts, false)
+  assert.equal(Object.hasOwn(app, 'multimodalHost'), false, 'the deleted checkpoint-backed media host must not be constructed')
   assert.equal(app.nativeKlyvaron.providers.size, 0)
 
   const profile = await request('GET', '/api/klyvaron')
