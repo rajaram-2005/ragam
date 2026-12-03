@@ -48,6 +48,11 @@ import { NativeMultimodalHost } from '../klyvaron/multimodal-host.mjs'
 import { defaultPythonBinary } from '../klyvaron/python-executable.mjs'
 import { monitorFromEnv } from '../telemetry/monitor.mjs'
 import { KLYVARON_PROCESSOR_PROFILES, KLYVARON_PROCESSOR_TASKS } from '../klyvaron/processor.mjs'
+import { ImageStudio } from '../klyvaron/hsg/image-studio.mjs'
+import { VideoStudio } from '../klyvaron/hsg/video-studio.mjs'
+import { IMAGE_TIERS } from '../klyvaron/hsg/image-engine.mjs'
+import { VIDEO_TIERS } from '../klyvaron/hsg/video-engine.mjs'
+import { validateScene } from '../klyvaron/hsg/schema.mjs'
 
 /**
  * Session bounds.
