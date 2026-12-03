@@ -371,8 +371,7 @@ sit in.
 
 `MODALITY_MODELS` records four separate first-party architectures, never one text model wearing
 different prompts: `aetheris-core-v1` for text (`klyvaron-{pro,max}-lm`), `aetheris-image-v1` for
-image generation, editing, and vision understanding (`klyvaron-{pro,max}-image`),
-`aetheris-video-v1` for short-clip MP4 video generation and temporal video understanding
+native HSG Image and Video generation are procedural engines, not trained model checkpoints. The historical `klyvaron-{pro,max}-image` and `klyvaron-{pro,max}-video` weight experiments are marked `retired_legacy`; their model cards and run records are preserved only for audit history. Image editing, vision understanding and video understanding are not active capabilities.
 (`klyvaron-{pro,max}-video`), and `aetheris-voice-v1` for 16 kHz WAV speech transcription and
 synthesis (`klyvaron-{pro,max}-voice`). Each has its own trainer in `services/fabric/fabric/multimodal/`,
 its own released Pro and Max checkpoints trained from random initialisation, and its own committed
