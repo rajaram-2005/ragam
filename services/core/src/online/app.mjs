@@ -652,13 +652,7 @@ export class OnlineApp {
     }))
   }
 
-  /**
-   * The saved connection an image request will use, or a refusal that names what is missing.
-   *
-   * Any configured connection whose wire generates images, not one hard-coded vendor. The
-   * preference (OpenAI Images first, then any other) is computed by the store and published in
-   * `preferred`, so the settings page, the Image area and this method cannot disagree.
-   */
+  /** Queue a native HSG Image render; provider connections are not consulted. */
   async startImage(body, session, requestSignal = null) {
     const modelIds = {
       lite: 'klyvaron-lite-image',
@@ -714,10 +708,7 @@ export class OnlineApp {
     throw failure('capability_unavailable', 'Native HSG does not currently support image understanding.', 410)
   }
 
-  /**
-   * Queue one native HSG video render. The HTTP response is the durable job record;
-   * polling, cancellation and restart handling remain in the media queue.
-   */
+  /** Queue a native HSG Video render; provider connections are not consulted. */
   /**
    * Validate a video storyboard and render it as one clip. The plan is
    * validated and composed deterministically here (fail-closed); the composed
