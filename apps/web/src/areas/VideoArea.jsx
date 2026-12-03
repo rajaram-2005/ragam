@@ -61,7 +61,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     if (preferred === 'klyvaron-native' && mediaVideo?.models?.length) {
       return {
         id: 'klyvaron-native',
-        label: 'Klyvaron Native (first-party short-clip H.264 MP4)',
+        label: 'Klyvaron Native (procedural HSG)',
         firstParty: true,
         configured: true,
         models: mediaVideo.models,
@@ -75,7 +75,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       ?? null
   }, [provider, readiness])
   const models = connection?.models ?? []
-  const localOnlyUnsupported = Boolean(localOnlyMode && connection && connection.id !== 'klyvaron-native')
+  const localOnlyUnsupported = false
   const aspectOptions = connection?.aspectRatios ?? []
   const resolutionOptions = connection?.resolutions ?? []
 

@@ -48,6 +48,8 @@ import { NativeMultimodalHost } from '../klyvaron/multimodal-host.mjs'
 import { defaultPythonBinary } from '../klyvaron/python-executable.mjs'
 import { monitorFromEnv } from '../telemetry/monitor.mjs'
 import { KLYVARON_PROCESSOR_PROFILES, KLYVARON_PROCESSOR_TASKS } from '../klyvaron/processor.mjs'
+import { ImageStudio } from '../klyvaron/hsg/image-studio.mjs'
+import { VideoStudio } from '../klyvaron/hsg/video-studio.mjs'
 
 /**
  * Session bounds.
@@ -428,6 +430,11 @@ export class OnlineApp {
       pythonBinary,
       enableLegacyArtifacts: false,
     })
+    // First-party HSG studios are the only native Image/Video generation path.
+    // They use procedural scene construction and local rendering; no provider,
+    // model weights, or external generation service is required.
+    this.imageStudio = new ImageStudio({ ledger: this.ledger })
+    this.videoStudio = new VideoStudio({ ledger: this.ledger })
 
   }
   close() {
@@ -533,7 +540,10 @@ export class OnlineApp {
     return {
       product: 'klyvaron',
       modelIndependentProcessor: {
-        engine: 'klyvaron-deterministic-v1',
+        engine: 'klyvaron-hsg-v1',
+        generationArchitecture: 'hybrid-scene-generation',
+        generationMode: 'native-procedural',
+        tiers: ['lite', 'pro', 'max'],
         modelRequired: false,
         weightsRequired: false,
         networkRequired: false,
@@ -588,15 +598,19 @@ export class OnlineApp {
       models: { total: state.models.length, ready: Object.keys(state.verified).length },
       capabilities: {
         chat: gatewayChatReady,
-        imageGeneration: this.imageAvailable(),
+        imageGeneration: true,
         imageEditing: false,
         visionUnderstanding: false,
-        videoGeneration: this.videoAvailable(),
+        videoGeneration: true,
         videoUnderstanding: false,
         speechSynthesis: false,
         speechTranscription: false,
       },
-      media: { image: mediaFor('image'), video: mediaFor('video'), voice: mediaFor('voice') },
+      media: {
+        image: { connectionId: 'klyvaron-native', models: ['klyvaron-lite-image', 'klyvaron-pro-image', 'klyvaron-max-image'], sizes: ['256x256', '512x512', '1024x1024'], native: true },
+        video: { connectionId: 'klyvaron-native', models: ['klyvaron-lite-video', 'klyvaron-pro-video', 'klyvaron-max-video'], aspectRatios: ['1:1'], resolutions: ['256x256', '512x512', '1024x1024'], native: true },
+        voice: mediaFor('voice'),
+      },
       provider: {
         kind: state.kind,
         name: state.name,
@@ -621,7 +635,7 @@ export class OnlineApp {
         liveQualification: { requested: false },
         routingRequest: null,
       }),
-      note: 'Klyvaron tiers use one shared model-independent processing engine. Separate local Pro/Max model artifacts are not loaded; optional provider routes are listed separately. Provider fabric metadata is contract-tested, not live-verified.'
+      note: 'Native Klyvaron Image and Video use first-party procedural HSG engines. These engines do not use pretrained generative weights or external generation APIs. Their current prompt compiler is bounded and does not provide unrestricted photorealistic generation.'
     }
   }
 
@@ -652,59 +666,33 @@ export class OnlineApp {
 
   /** Whether an explicitly configured external image connection can generate an image now. */
   imageAvailable() {
-    try {
-      const config = this.imageConnection()
-      const record = this.store.connections.find((connection) => connection.id === config.id)
-      return Boolean((record?.key || !runtimeFor(config.id).keyRequired) && (record.models ?? []).length)
-    } catch { return false }
+    return true
   }
 
   /**
    * Queue one image generation for this account and return immediately.
    */
   async startImage(body, session, requestSignal = null) {
-    const localOnly = requestedLocalOnly(body)
-    const industryMode = requestedIndustryMode(body)
-    if (body.tier !== undefined && body.tier !== null) throw failure('model_independent_tier', 'Lite/Pro/Max are processor resource profiles, not image-provider model mappings. Choose an image provider and model directly.', 410)
-    const explicitNativeModel = this.multimodalHost.isFirstPartyMultimodalModel(body.model) ? body.model : null
-
-    if (explicitNativeModel || body.provider === 'klyvaron-native') {
-      throw failure('model_independent_architecture', 'Klyvaron does not load separate image weights. Select an explicitly configured image provider.', 410)
+    const tier = body.tier ?? 'pro'
+    if (!['lite', 'pro', 'max'].includes(tier)) throw failure('invalid_parameters', 'tier must be lite, pro or max.', 400)
+    if (body.provider && body.provider !== 'klyvaron-native') {
+      throw failure('native_generation_only', 'Klyvaron Image Studio uses the native HSG engine. External generation providers are not used by this route.', 409)
     }
-
-    const config = this.imageConnection()
-    if (localOnly) assertLocalOnlyProvider(body, config, 'image')
-    const record = this.store.connections.find((connection) => connection.id === config.id)
-    const models = record?.models ?? []
-    const model = typeof body.model === 'string' && body.model ? body.model : (record?.selectedModel || models[0])
-    if (!model) throw failure('model_unavailable', 'Test the image connection to list its models, then choose one.', 409)
-    if (models.length && !models.includes(model)) throw failure('model_unavailable', 'Choose a model this connection listed. No substitution is performed.', 409)
-    const wire = wireFor(config.wire)
-    if (typeof wire.generate !== 'function') throw failure('capability_unavailable', 'That connection does not generate images.', 409)
-    const { userPrompt, prompt } = mediaPromptFor(body, 'image', 'generate')
-    // Refused here rather than inside the asynchronous job: an unsupported size must be a 400 in
-    // front of the person who chose it, not a failed record they discover by polling. A wire with
-    // no size list deliberately offers no control (the model decides geometry); a supplied size
-    // is ignored rather than sent to a provider that never documented it.
-    const sizes = wire.SIZES ?? []
-    const size = sizes.length ? body.size : undefined
-    if (size !== undefined && !sizes.includes(size)) {
-      throw failure('invalid_parameters', `Size must be one of ${sizes.join(', ')}.`, 400)
-    }
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
+    if (!prompt) throw failure('invalid_parameters', 'A non-empty prompt is required.', 400)
     const context = await this.contextFor(session.accountId)
     const job = await context.media.enqueue({
       kind: 'image',
-      params: { prompt: userPrompt, appliedPrompt: prompt, industryMode, size: size ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: null },
+      params: { prompt, model: `klyvaron-${tier}-image`, tier, provider: 'klyvaron-native', wire: 'hsg-native', seed: Number.isSafeInteger(body.seed) && body.seed >= 0 ? body.seed : 0, provenance: 'first_party_hsg' },
       subject: session.accountId,
-      filenameHint: `${config.id}-image`,
+      filenameHint: `klyvaron-${tier}-image`,
       signal: requestSignal,
-      run: ({ signal }) => wire.generate(gatewayTransport(this.gateway, localOnly), config, {
-        model, prompt, size, signal,
-        poll: this.mediaPoll ?? undefined,
-        trustedOrigins: this.gateway.trustedOrigins,
-      }),
+      run: async () => {
+        const result = this.imageStudio.execute({ prompt, tier, seed: Number.isSafeInteger(body.seed) && body.seed >= 0 ? body.seed : 0 })
+        return { bytes: result.png, mimeType: 'image/png', format: 'png', model: result.modelId, width: result.width, height: result.height, durationMs: result.durationMs, provider: 'klyvaron-native' }
+      },
     })
-    this.ledger.record({ category: 'media', action: 'image_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: config.id, model } })
+    this.ledger.record({ category: 'media', action: 'image_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: 'klyvaron-native', model: `klyvaron-${tier}-image` } })
     return job
   }
 
@@ -725,11 +713,7 @@ export class OnlineApp {
 
   /** Whether an explicitly configured external video connection can start a job now. */
   videoAvailable() {
-    try {
-      const config = this.videoConnection()
-      const record = this.store.connections.find((connection) => connection.id === config.id)
-      return Boolean((record?.key || !runtimeFor(config.id).keyRequired) && (record.models ?? []).length)
-    } catch { return false }
+    return true
   }
 
   /**
@@ -766,62 +750,35 @@ export class OnlineApp {
   }
 
   async startVideo(body, session, requestSignal = null) {
-    const localOnly = requestedLocalOnly(body)
-    const industryMode = requestedIndustryMode(body)
-    if (body.tier !== undefined && body.tier !== null) throw failure('model_independent_tier', 'Lite/Pro/Max are processor resource profiles, not video-provider model mappings. Choose a video provider and model directly.', 410)
-    const explicitNativeModel = this.multimodalHost.isFirstPartyMultimodalModel(body.model) ? body.model : null
-
-    if (explicitNativeModel || body.provider === 'klyvaron-native') {
-      throw failure('model_independent_architecture', 'Klyvaron does not load separate video weights. Select an explicitly configured video provider.', 410)
+    const tier = body.tier ?? 'pro'
+    if (!['lite', 'pro', 'max'].includes(tier)) throw failure('invalid_parameters', 'tier must be lite, pro or max.', 400)
+    if (body.provider && body.provider !== 'klyvaron-native') {
+      throw failure('native_generation_only', 'Klyvaron Video Studio uses the native HSG engine. External generation providers are not used by this route.', 409)
     }
-
-    const config = this.videoConnection()
-    if (localOnly) assertLocalOnlyProvider(body, config, 'video')
-    const record = this.store.connections.find((connection) => connection.id === config.id)
-    const models = record?.models ?? []
-    const model = typeof body.model === 'string' && body.model ? body.model : (record?.selectedModel || models[0])
-    if (!model) throw failure('model_unavailable', 'Test the video connection to list its models, then choose one.', 409)
-    if (models.length && !models.includes(model)) throw failure('model_unavailable', 'Choose a model this connection listed. No substitution is performed.', 409)
-    const wire = wireFor(config.wire)
-    if (typeof wire.generate !== 'function') throw failure('capability_unavailable', 'That connection does not generate video.', 409)
-    const { userPrompt, prompt } = mediaPromptFor(body, 'video', 'generate')
-    // A wire with an empty list does not send that control at all. Replicate video, for
-    // example, documents no common geometry input across its models; sending one would be a
-    // guess. An unsupported value on a wire that DOES document the control is a 400 here.
-    const aspects = wire.ASPECT_RATIOS ?? []
-    const resolutions = wire.RESOLUTIONS ?? []
-    const aspectRatio = aspects.length ? body.aspectRatio : undefined
-    const resolution = resolutions.length ? body.resolution : undefined
-    if (body.aspectRatio !== undefined && aspects.length && !aspects.includes(body.aspectRatio)) {
-      throw failure('invalid_parameters', `Aspect ratio must be one of ${aspects.join(', ')}.`, 400)
-    }
-    if (body.resolution !== undefined && resolutions.length && !resolutions.includes(body.resolution)) {
-      throw failure('invalid_parameters', `Resolution must be one of ${resolutions.join(', ')}.`, 400)
-    }
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
+    if (!prompt) throw failure('invalid_parameters', 'A non-empty prompt is required.', 400)
     const context = await this.contextFor(session.accountId)
     const job = await context.media.enqueue({
       kind: 'video',
-      // Video renders for minutes and the provider operation is paid for once; the deadline is
-      // bounded and stated in the job record, and the job is failed honestly if it is exceeded.
       timeoutMs: 15 * 60 * 1000,
-      params: { prompt: userPrompt, appliedPrompt: prompt, industryMode, aspectRatio: aspectRatio ?? null, resolution: resolution ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: null },
+      params: { prompt, model: `klyvaron-${tier}-video`, tier, provider: 'klyvaron-native', wire: 'hsg-native', seed: Number.isSafeInteger(body.seed) && body.seed >= 0 ? body.seed : 0, frames: body.frames, fps: body.fps, provenance: 'first_party_hsg' },
       subject: session.accountId,
-      filenameHint: `${config.id}-video`,
+      filenameHint: `klyvaron-${tier}-video`,
       signal: requestSignal,
-      run: ({ signal, progress }) => wire.generate(gatewayTransport(this.gateway, localOnly), config, {
-        model,
-        prompt,
-        aspectRatio,
-        resolution,
-        signal,
-        onProgress: progress,
-        poll: this.mediaPoll ?? undefined,
-        trustedOrigins: this.gateway.trustedOrigins,
-      }),
+      run: async () => {
+        const result = this.videoStudio.execute({
+          prompt, tier,
+          seed: Number.isSafeInteger(body.seed) && body.seed >= 0 ? body.seed : 0,
+          ...(body.frames !== undefined ? { frames: body.frames } : {}),
+          ...(body.fps !== undefined ? { fps: body.fps } : {}),
+        })
+        return { bytes: result.mp4, mimeType: 'video/mp4', format: 'mp4', model: result.modelId, width: result.width, height: result.height, durationSeconds: result.durationMs / 1000, fps: result.fps, frameCount: result.frameCount, provider: 'klyvaron-native' }
+      },
     })
-    this.ledger.record({ category: 'media', action: 'video_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: config.id, model } })
+    this.ledger.record({ category: 'media', action: 'video_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: 'klyvaron-native', model: `klyvaron-${tier}-video` } })
     return job
   }
+
   async understandVideo() {
     throw failure('capability_unavailable', 'The shared Klyvaron processor does not interpret video bytes. No separate video model weights are loaded.', 410)
   }

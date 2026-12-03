@@ -86,7 +86,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     if (preferred === 'klyvaron-native' && mediaImage?.models?.length) {
       return {
         id: 'klyvaron-native',
-        label: 'Klyvaron Native (first-party verified weights)',
+        label: 'Klyvaron Native (procedural HSG)',
         firstParty: true,
         configured: true,
         models: mediaImage.models,
@@ -99,7 +99,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
       ?? null
   }, [provider, readiness])
   const models = connection?.models ?? []
-  const localOnlyUnsupported = Boolean(localOnlyMode && connection && !['klyvaron-native', 'comfyui'].includes(connection.id))
+  const localOnlyUnsupported = false
   const SIZES = connection?.sizes?.length ? connection.sizes : (connection ? [] : DEFAULT_SIZES)
 
   // Referenceable documents become @ mention resources.
@@ -231,7 +231,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
             model={model}
             onModelChange={setModel}
             history={promptHistory}
-            placeholder="Describe the image to generate… use @ to reference a model, tool or file"
+            placeholder="Describe a scene to construct… use @ to reference a model, tool or file"
             generateLabel="Generate image"
             busy={busy}
             onAttachFiles={() => { onSettings?.() }}
