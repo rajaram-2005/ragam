@@ -90,9 +90,6 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/provider-oauth-adapters.mjs` | 138 | Explicit OAuth/OIDC protocol and special-acquisition capability matrix for the eleven identity providers; fixture-only qualification claims |
 | `providers/google-adc.mjs` | 56 | Shell-free, bounded Google Application Default Credentials and workload-identity CLI bridge; returns no token to the browser |
 | `providers/entra-azure-cli.mjs` | 75 | Shell-free Azure CLI token acquisition for configured Entra user, service-principal, workload-identity and managed-identity sources; token redacted from metadata |
-| providers/auth-manifest.mjs | 85 | Authentication extension derived from catalogue/wire metadata, classified setup instructions and the specifically qualified browser contract |
-| providers/endpoint-instructions.mjs | 31 | Central API endpoint presentation hints migrated from advanced Provider Settings; not a provider catalogue |
-| online/app.mjs | 1721 | Online application with authenticated deterministic Klyvaron processing profiles, account-scoped memory and knowledge, optional BYOK providers, exact-model gateway routing, account-scoped usage metering, the plugin marketplace, developer API-key authentication, video storyboard rendering and the Automation Studio; legacy tier-specific model, qualification, media-weight and training routes are retired |
 | `online/native-klyvaron.mjs` | 506 | Legacy Pro/Max artifact verifier retained for isolated compatibility tests; artifact scanning and loading are disabled in the active app |
 | `online/context-routes.mjs` | 434 | Authenticated deterministic processor routes, account-scoped retrieval/session context, request-cancellation handling, reviewed read-only tool routes, owner-managed remote server routes, the plugin marketplace routes, API-key management, the versioned developer API and the Automation Studio routes |
 | `online/gateway.mjs` | 261 | Bounded transport for every saved connection: destination validation, deadline, size bounds, SSE, no redirects. Wire adapters supply the request shape; the resolver admits a catalogue id only when its wire is implemented and its status is not pending |
@@ -118,7 +115,6 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/python-executable.mjs` | 41 | One `AETHERIS_PYTHON` configuration surface for retained Python worker paths; an explicit interpreter is authoritative, and a clean checkout's repository-local `.venv` is the first fallback |
 | `telemetry/monitor.mjs` | 135 | Privacy-conscious in-memory operational counters: health, API failures, provider availability, model-load failures, inference latency, worker failures, job lifecycle, resources and deployment health; allowlisted fields, no transmission, `AETHERIS_TELEMETRY_ENABLED=false` disables it |
 | `klyvaron/training-worker.mjs` | 708 | Consent-gated local training worker setup and execution manager: hardware/software inspection, stable preflight snapshot with live-resource separation, compute/license/storage/energy pre-consent disclosure, expiry-bound consent, resource re-checks, atomic checkpointing, cancellation, and recovery |
-| klyvaron/training-controller.mjs | 1287 | User-computer-first training & adaptation controller: unpaired fail-closed default, Adaptive planning/evaluation, 5-mode resource-aware planner across all 8 models, non-silent downgrade approval gate, 7-field training specification + disclosure consent, 120s interactive deadline vs operator-budgeted foundation pretraining, and hot rollback |
 | `klyvaron/local-worker.mjs` | 1,193 | Authenticated cross-platform local worker HTTP RPC server: single-use pairing handshake, constant-time Bearer token verification, realpath directory confinement, zero shell execution, and 9 typed local inference/qualification/training operations |
 | `providers/local.mjs` | 329 | Ollama and OpenAI-compatible local providers |
 | `router/registry.mjs` | 356 | Model descriptors, capability matching, candidate scoring, tag exclusions |
@@ -145,7 +141,6 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `config.mjs` | 248 | Environment → config, secret loading, `publicConfig` redaction |
 | `policy/egress.mjs` | 253 | The egress guard, runtime policies, data classes, `*` allow-all, global fetch hook |
 | `providers/klyvaron.mjs` | 298 | The first-party provider adapter: `klyvaron-chat-v1` multi-turn rendering, freshness age conditioning, local worker execution, and explicit limitations carried into every response |
-| server.mjs | 180 | Entry point, direct-Core owner bootstrap or local single-user policy, startup banner and graceful shutdown |
 | `knowledge/text.mjs` | 163 | Tokeniser, stemmer, sentence splitter, chunker |
 | `media/validate.mjs` | 199 | Magic-byte sniffing, video genuineness check |
 | `media/workflow.mjs` | 487 | Durable media jobs, ownership checks, artifact validation and content delivery. Native Image/Video generation is executed by the HSG ImageStudio/VideoStudio engines; the provider fabric is reserved for Chat |
@@ -162,7 +157,6 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `skills/evaluation.mjs` | 274 | EVALUATE and DIAGNOSE: an append-only digest-chained verdict log, the incumbent's passing checks as the regression set, and a closed set of diagnoses (regression, regression_not_run, new_failure) so a rejection says which kind it was |
 | `storage/budget.mjs` | 429 | Managed-footprint accounting against the 5 GB mobile limit, integrity checks, regenerable-only cleanup |
 | `knowledge/pipeline-utils.mjs` | 68 | Pure file-validation and token-overlap helpers shared by the local SQLite knowledge pipeline without importing `node:sqlite` |
-| klyvaron/tiers.mjs | 998 | Separated subscription tiers, existing research model identities, programmatic runtime capability readiness, separate Pro/Max capability manifests, and the additive licensed-foundation assistant registry in `model-registry.mjs` |
 | `klyvaron/model-registry.mjs` | 430 | Planned Lite/Pro/Max lifecycle with separate production approval, mandatory signed evidence packages, no direct trained/candidate-to-release transition, publication binding, suspension and exact-artifact availability gates |
 | `klyvaron/training-evidence.mjs` | 243 | Canonical training-run and held-out evaluation reports; validates user consent, paired local execution, privacy/resource limits and reproducibility pins; Adaptive alone decides evaluation acceptance, and attestations remain unsigned until an operator signs them |
 | `klyvaron/qualification-evidence.mjs` | 179 | Tier-bound qualification reports require typed cold-start, inference and rollback records for Windows, Linux and macOS plus a digest-checked measured-hardware report; deployment availability must match a qualified target |
@@ -204,7 +198,6 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/hsg/orchestrator.mjs` | 267 | HSG job orchestrator (Phase 8): a managed job pipeline over the studios — a bounded queue with admission control, bounded concurrency, a queued→running→completed/failed lifecycle, a per-job time budget, and persistence of every transition through the JobStore |
 | `klyvaron/hsg/plugin.mjs` | 203 | Klyvaron HSG plugin (Phase 9): a Ragam plugin manifest (through the plugin SDK) exposing the native HSG Image and Video engines as local_tool capabilities — `klyvaron.generate_image`, `klyvaron.generate_video`, and two tier-listing capabilities — with a handler map that calls the engines directly; declares only the `media.write` scope, no elevated or forbidden scope, native with no weights or external provider |
 | `klyvaron/hsg/mcp.mjs` | 206 | Klyvaron HSG MCP integration (Phase 9): registers an in-process MCP server on an McpRegistry exposing the HSG engines as MCP tools (generate image/video, list tiers) with input/output schemas, risk tiers (write for generation, read_only for introspection) and in-process handlers that call the native engines; native Klyvaron, no external integration |
-| klyvaron/hsg/qualification.mjs | 519 | HSG performance, security and release qualification (Phase 10): the QUALITY EVALUATION stage — measures the real render cost of each Image and Video tier against a budget, runs a battery of security checks (no weights, no external calls, zero deps, determinism, temporal consistency, no hardcoded demo, bounded resources, fail-closed validation, plugin scopes, MCP risk tiers), and produces an honest release-qualification report with a scope statement and an explicit not-established list |
 | `klyvaron/composition.mjs` | 259 | The training-free path this family refused: the eight composition steps, the licence allowlist, and the rules that keep a composed tier from claiming a trained one or from wearing a tier label |
 | `hardware/accelerators.mjs` | 194 | The accelerator registry (CUDA, ROCm, Metal, Vulkan, OpenVINO GPU/NPU, CPU) and the weight plus KV-cache arithmetic that decides whether a model fits |
 | `skills/registry.mjs` | 425 | Skill states and the append-only version history; promotion requires recorded checks that all passed |
@@ -234,13 +227,10 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `packs/builtin.mjs` | 131 | Three shipped packs — engineering repo maintenance, legal document review (confidential, human review, "reading support, not legal advice"), grounded tutoring — each narrow, and each capability either evidenced by a file in this repository or marked unimplemented |
 | `benchmark/harness.mjs` | 254 | The measured benchmark of the adaptive core: every entry calls the real module, a failed entry is kept in the table with its error and fails the run, and a benchmark that measures nothing is refused rather than reported as zero |
 | `release/manifest.mjs` | 290 | Release verification: one version across `VERSION` and the three packages, a dated changelog entry, documented totals compared against supplied measurements (not against each other), retained historical model cards and run records verified as non-release evidence, and every shipped pack capability evidenced |
-| providers/catalog.mjs | 328 | The provider catalogue: wire format, auth kind, documentation URL, support status, and a curated `recommended` descriptor for major hosted APIs and selected Local-only runtimes. The label is not a live quality or price check; local runtimes remain available separately. A `ready` entry may only claim capabilities backed by a test in this repository; `gateway_only` may claim none; `pending` is refused by name. Validation is what keeps a credential field unrepresentable |
 | `providers/select.mjs` | 173 | Capability selection with reasons: strict offline refuses a remote request before candidates are considered, an unrecorded context limit does not satisfy a stated minimum, and every rejected candidate is returned with a code rather than silently dropped |
 | `providers/errors.mjs` | 228 | One failure shape for every provider: status→code mapping, retryability decided by code, bounded `Retry-After`, and messages redacted against six credential patterns before they can reach a log |
-| providers/fabric.mjs | 485 | Phase 2 provider fabric: versioned local-only snapshot, normalized error envelopes, model-discovery metadata, local/cloud and health/evidence states, cost/latency measurement scaffolding, explainable routing and a fail-closed live-qualification gate; no live call, credential value, endpoint or model weight |
 | `orchestration/full.mjs` | 723 | Phases 3–9: versioned task envelope, bounded DAG validation, local-only deterministic workflow execution, explicit refusals for live/model/sandbox/deployment capabilities, benchmark evidence validation and platform-readiness evidence; no provider call, credential, model weight or release publication |
 | `orchestration/automation-studio.mjs` | 212 | Automation Studio (Phase 8): a persisted, owner-scoped workspace for saved workflows that validates each definition fail-closed on save, plans and runs it through the deterministic engine, refuses external execution without explicit consent, and audits every create/update/delete/plan/run |
-| providers/wires/index.mjs | 110 | The wire registry: `IMPLEMENTED_WIRES` is derived from it, so a provider cannot be promoted onto a wire nothing implements |
 | `providers/wires/openai.mjs` | 87 | OpenAI-compatible chat: `{base}/models`, `{base}/chat/completions`, SSE with a `[DONE]` sentinel |
 | `providers/wires/openai-responses.mjs` | 116 | Shared OpenAI Responses API native web search, completion streaming, citations and proposal parsing for vendor and compatible wires |
 | `providers/wires/baidu-qianfan.mjs` | 21 | Baidu Qianfan Chat Completions and model discovery, filtered to chat models not explicitly marked offline |
@@ -273,15 +263,17 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/wires/sigv4.mjs` | 107 | AWS Signature Version 4 for Bedrock: canonical request, credential scope and derived signing key, checked against AWS's published worked example |
 | `providers/wires/vertex.mjs` | 232 | Vertex AI: a service-account JWT assertion exchanged for an OAuth token, the regional `generateContent` path, and v1beta1 publisher-model discovery |
 | `providers/wires/bedrock.mjs` | 160 | Bedrock Converse: SigV4-signed requests, an IAM credential document, model-metadata filtering, and non-streaming by contract |
-| `klyvaron/hsg/qualification.mjs` | 520 | Native HSG Image/Video qualification, repeated latency samples, PNG/MP4 signature checks and deterministic artifact digests |
-| `klyvaron/tiers.mjs` | 999 | Chat resource profiles, six native HSG Image/Video engine identities and capability/release boundaries |
+| `klyvaron/hsg/qualification.mjs` | 519 | Native HSG Image/Video qualification, repeated latency samples, PNG/MP4 signatures, deterministic artifact digests and host metadata |
+| `klyvaron/tiers.mjs` | 998 | Chat resource profiles, six native HSG Image/Video engine identities and capability/release boundaries |
 | `klyvaron/training-controller.mjs` | 1,287 | Owner-consented training orchestration for retained Chat/Voice research; not used by HSG media engines |
-| `online/app.mjs` | 1,721 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
+| `klyvaron/worker-exec.mjs` | 105 | Bounded generic Python process execution for retained Chat/Voice training, with pre-abort refusal, timeout escalation and child cleanup |
+| `online/app.mjs` | 1711 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
+| `online/store.mjs` | 437 | Encrypted Chat provider connections, schema migration, credential/account lifecycle and retirement cleanup |
 | `providers/auth-manifest.mjs` | 85 | Chat/local provider authentication and capability metadata; no media provider registrations |
 | `providers/catalog.mjs` | 328 | Curated Chat/local provider catalogue; status and capability claims backed by local contracts, not live vendor qualification |
 | `providers/endpoint-instructions.mjs` | 31 | Safe endpoint setup instructions for retained Chat/local provider connections |
 | `providers/fabric.mjs` | 485 | Chat/local provider fabric: capability metadata, health/evidence states, cost/latency scaffolding and fail-closed live qualification |
-| `providers/wires/index.mjs` | 110 | Chat-only wire registry; removed image/video generation wires are not selectable |
+| `providers/wires/index.mjs` | 110 | Chat-only wire registry; removed Image/Video generation wires are not selectable |
 | `server.mjs` | 180 | Active Core server entry point and lifecycle |
 
 ### `services/fabric` — 17,382 source lines, 10,905 test lines
@@ -643,9 +635,7 @@ Video areas (the web app enforces exactly five areas, so no sixth nav entry is
 added). External provider adapters are preserved and clearly distinguished from
 native Klyvaron generation.
 
-| `klyvaron/hsg/qualification.mjs` | 519 | Native HSG Image/Video qualification, repeated latency samples, PNG/MP4 signature checks and deterministic artifact digests |
 
-| `klyvaron/tiers.mjs` | 998 | Chat resource profiles, six native HSG Image/Video engine identities and capability/release boundaries |
 
 
 
