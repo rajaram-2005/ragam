@@ -86,8 +86,8 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   const connection = useMemo(() => {
     const mediaImage = readiness?.media?.image
     if (route === 'klyvaron-native') return {
-      id:'klyvaron-native', label:'Klyvaron Native · Local HSG', firstParty:true, configured:true,
-      models:mediaImage?.models?.length ? mediaImage.models : ['klyvaron-lite-image','klyvaron-pro-image','klyvaron-max-image'], sizes:[],
+      id:'klyvaron-native',label:'Klyvaron Native · Local HSG',firstParty:true,configured:true,
+      models:mediaImage?.models?.length ? mediaImage.models : ['klyvaron-lite-image','klyvaron-pro-image','klyvaron-max-image'],sizes:[],
     }
     const candidates = mediaImage?.externalConnections ?? provider?.connections ?? []
     return candidates.find((entry)=>entry.id===route && entry.modality==='image' && entry.configured) ?? null

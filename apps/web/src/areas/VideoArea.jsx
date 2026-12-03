@@ -149,7 +149,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       }
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
-      setNotice('Generation queued. The local HSG engine or explicitly selected provider produces the clip; it appears after artifact validation.')
+      setNotice('Generation queued. The local HSG engine or selected provider produces the clip; it appears after artifact validation.')
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
 
@@ -195,14 +195,15 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
 
   const syncTimelineFromShots = (nextShots = shots) => {
     const valid = nextShots.filter((shot) => shot.prompt.trim())
-    let cursor = 0
-    const track = createTrack({ kind:'scene', name:'Scene' })
+    let next = createDefaultTimeline()
+    let error = null
     for (const shot of valid) {
-      const duration = Math.max(1, Math.round(Number(shot.durationMs) * 30 / 1000))
-      track.clips.push(createClip({ kind:'scene', name:shot.prompt.slice(0,40), startFrame:cursor, duration, payload:{prompt:shot.prompt.trim(),durationMs:Number(shot.durationMs)} }))
-      cursor += duration
+      const result = addShotToTimeline(next, { prompt: shot.prompt.trim(), durationMs: Number(shot.durationMs) })
+      if (result.error) { error = result.error; break }
+      next = result.timeline
     }
-    setEditTimeline(buildTimeline([track]))
+    if (error) { setStoryboardError(Error(error)); return }
+    setEditTimeline(next)
     setStoryboardError(null)
   }
 
@@ -233,7 +234,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
 
   return <div className="stack">
     <Panel title="Storyboard" actions={<Button onClick={addShot}>Add shot</Button>}>
-      <p>Compose the shots, then sync them into the editable scene track. The submitted timeline positions and durations drive the local render; unsupported or mismatched edits are rejected before rendering.</p>
+      <p>Compose shots, then sync them into the editable scene track. Timeline positions and durations are submitted to Core; mismatched or unsupported edits are rejected before rendering.</p>
       {shots.map((shot, index) => <div className="row" key={index} style={{ gap: 8, marginBottom: 8, alignItems: 'flex-start' }}>
         <Field label={`Shot ${index + 1}`}>
           <input className="input" value={shot.prompt} placeholder="Describe this shot…" onChange={(e) => updateShot(index, 'prompt', e.target.value)} />
