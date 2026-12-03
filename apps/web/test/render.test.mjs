@@ -696,7 +696,7 @@ test('a saved catalogue connection keeps its own label rather than using a fallb
     kind: 'openai', active: 'openai', name: 'OpenAI', keyConfigured: true, configured: true,
     baseUrl: 'https://api.openai.com/v1', models: [], selectedModel: '', revision: 2,
     connections: [
-      { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', keyRequired: true, keyConfigured: true, configured: true, models: [], selectedModel: '' },
+      { id: 'openai', label: 'OpenAI', wire: 'openai_chat', baseUrl: 'https://api.openai.com/v1', keyRequired: true, keyConfigured: true, configured: true, models: [], selectedModel: '' },
     ],
   }
   const markup = render('ProviderSettings (catalogue connection)', React.createElement(components.ProviderSettings, {
@@ -713,7 +713,7 @@ test('saved connections are listed with a switch, and adding one offers no pendi
     baseUrl: 'http://ollama:11434/v1', models: ['model-a'], selectedModel: 'model-a', revision: 4,
     connections: [
       { id: 'ollama', label: 'Ollama', baseUrl: 'http://ollama:11434/v1', configured: true, keyConfigured: false, models: ['model-a'], selectedModel: 'model-a' },
-      { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', configured: true, keyConfigured: true, models: [], selectedModel: '' },
+      { id: 'openai', label: 'OpenAI', wire: 'openai_chat', baseUrl: 'https://api.openai.com/v1', configured: true, keyConfigured: true, models: [], selectedModel: '' },
     ],
   }
   const markup = render('ProviderSettings (connections)', React.createElement(components.ProviderSettings, {
