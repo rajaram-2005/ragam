@@ -1,37 +1,38 @@
-# Provider Connection Center — current repository audit
+# Provider Connection Audit
 
-Audit target: `feature/klyvaron-native-generative-core`  
-Scope: active provider registrations, provider wires, native Image/Video generation and repository cleanup.
+Date: 2026-12-03  
+Branch: `feature/klyvaron-native-generative-core`
 
-## Current architecture
+## Active catalogue scope
 
-- Provider catalogue: 30 retained Chat/local providers (8 ready, 22 gateway_only, 0 pending).
-- Native Image and Video: first-party HSG engines in `services/core/src/klyvaron/hsg/`.
-- HSG does not require OSS image/video model packages, checkpoints, ComfyUI, Diffusers, or hosted generation APIs.
-- Chat provider authentication, encrypted credential storage, provider fabric, plugins, MCP and unrelated services remain separate.
+The active provider catalogue is Chat/local only: 30 entries, 8 `ready`, 22 `gateway_only`, 0 `pending`. Provider status is based on adapter/fixture evidence; no live vendor was qualified.
 
-## Removed from the active codebase
+## Removed media integrations
 
-- ComfyUI image wire and hardware-provider registration.
-- External image wires for OpenAI Images, Gemini Images, Stability, Recraft, Ideogram, Black Forest Labs, fal.ai, Replicate and Adobe Firefly.
-- External video wires for Veo, Runway, Luma, fal.ai Video and Replicate Video.
-- Diffusers pending provider registration.
-- Shared media-provider polling helpers used only by the removed wires.
-- Legacy Fabric image/video model trainers, runtime modules and checkpoint worker branches.
-- Legacy Core multimodal checkpoint host and its dedicated worker-exec wrapper.
-- CI extraction/download of image/video checkpoint artifacts.
+The following media integrations are no longer active provider connections:
 
-## Retained intentionally
+- ComfyUI and its local hardware/checkpoint discovery adapter.
+- OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, Black Forest Labs/FLUX, fal.ai Image, Replicate Image and Adobe Firefly.
+- Google Veo, Runway, Luma, fal.ai Video and Replicate Video.
+- Diffusers pending provider registration and model-runtime setup.
 
-- Chat provider wires, provider auth, endpoint allowlists, credential vault and provider fabric.
-- Native media byte validation, asynchronous media job queue, HSG PNG/MP4 encoders.
-- Voice compatibility model training and Chat model training; these are separate from Image/Video.
-- Historical image/video model cards, experiment records and the old source archive are retained as **retired historical evidence**. They are not executable dependencies, active model manifests, or current release evidence. Published Git history and release archives were not rewritten or purged.
+Their provider wires, polling helpers, auth classifications, endpoint setup records, catalogue entries and media-specific tests were removed after consumer tracing. No remaining UI route can select them for native Klyvaron generation.
+
+## Native Image/Video path
+
+- Image requests route to the first-party HSG ImageStudio.
+- Video requests route to the first-party HSG VideoStudio.
+- Both create durable media jobs and store validated PNG/MP4 artifacts.
+- The native path requires no provider connection, API key, hosted endpoint, checkpoint or media-model downloader.
+- Provider substitution is rejected by the native route.
+
+## Retained non-media provider work
+
+Chat provider connections, encrypted credentials, OAuth/OIDC, local Chat runtime adapters, endpoint allowlists, capability discovery, audit events and explicit request consent remain unchanged in scope. The 22 gateway_only Chat contracts are not live vendor qualification.
 
 ## Validation requirements
 
-- All Core and Web tests.
-- Fabric voice-only training and worker tests.
+- Complete Core, Web and Fabric test suites.
 - Docker Compose build/startup/health/backup-restore.
 - Static security and release qualification workflows.
 - Six-engine HSG benchmark with measured latency, dimensions, output size, determinism and actual PNG/MP4 signatures.
