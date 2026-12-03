@@ -1,22 +1,20 @@
 {
-  "schema": "ragam-klyvaron-hsg-benchmark/1",
-  "generatedAt": "2026-12-03T11:09:12.600Z",
+  "schema": "ragam-hsg-benchmark-evidence/2",
+  "generatedAt": "2026-12-03T12:01:10.418Z",
   "source": {
-    "repository": "rajaram-2005/ragam",
-    "branch": "feature/klyvaron-native-generative-core",
-    "commit": "cda1f09faecfc3293fa82e70eaa1948ed7d01280",
-    "workflowRunId": 47092987519,
-    "artifactId": 15711931366,
-    "artifactSha256": "a119710a03355a1c7e27b144df3cbc2171306abcd566b1311682af7ca975caa7",
-    "reportDigest": "e901bf4eed532ca7c04c722dbab77e61cf667ce34766115573457c567b85206c"
+    "workflowRunId": 47100559334,
+    "artifactId": 15715652578,
+    "artifactName": "klyvaron-hsg-benchmark",
+    "artifactZipSha256": "9a9ae9cb9b0fa752442bdbab3794f6ac0cd729a7d67b05d86555b334c920427a",
+    "reportDigest": "4e35ed178bc70214c4d18a715c1205b9de19f75b26bcc53504faa6a3fae950fa"
   },
   "environment": {
     "node": "v22.23.5",
     "platform": "linux",
     "architecture": "x64",
-    "cpuModel": "AMD EPYC 7763 64-Core Processor",
+    "cpuModel": "INTEL(R) XEON(R) PLATINUM 8573C",
     "cpuCount": 4,
-    "totalMemoryBytes": 16759431168
+    "totalMemoryBytes": 16758394880
   },
   "protocol": {
     "warmupRuns": 1,
@@ -24,110 +22,120 @@
     "videoSampleFrames": 4
   },
   "status": "qualified",
-  "performance": [
-    {
-      "modelId": "klyvaron-lite-image",
-      "resolution": "256x256",
-      "p50Ms": 22.71,
-      "p95Ms": 51.46,
-      "outputBytes": 15983,
-      "deterministic": true,
-      "pngSignatureValid": true,
-      "budgetMs": 3000,
-      "withinBudget": true,
-      "outputSha256": "bf239c0dabcbbf06488dca34c4d146a39f3353c115d996a270fcf37f2763f861"
-    },
-    {
-      "modelId": "klyvaron-pro-image",
-      "resolution": "512x512",
-      "p50Ms": 80.88,
-      "p95Ms": 118.35,
-      "outputBytes": 48617,
-      "deterministic": true,
-      "pngSignatureValid": true,
-      "budgetMs": 6000,
-      "withinBudget": true,
-      "outputSha256": "1cc9441c3f4780467bf6e99fe042aff43669eb389132993fa151fc8b187da373"
-    },
-    {
-      "modelId": "klyvaron-max-image",
-      "resolution": "1024x1024",
-      "p50Ms": 311.09,
-      "p95Ms": 324.49,
-      "outputBytes": 154837,
-      "deterministic": true,
-      "pngSignatureValid": true,
-      "budgetMs": 12000,
-      "withinBudget": true,
-      "outputSha256": "01a24315e8ff0499517e0fa9aa9b25656a293939525d298b6447ba541f2a4cd5"
-    },
-    {
-      "modelId": "klyvaron-lite-video",
-      "resolution": "256x256",
-      "sampleFrames": 4,
-      "nativeFrameBudget": 12,
-      "nativeFps": 12,
-      "p50TotalMs": 103.35,
-      "p95TotalMs": 135.92,
-      "p50PerFrameMs": 25.84,
-      "p95PerFrameMs": 33.98,
-      "outputBytes": 18451,
-      "deterministic": true,
-      "mp4SignatureValid": true,
-      "budgetMsPerFrame": 3000,
-      "withinBudget": true,
-      "frameDigests": [
-        "bf239c0dabcbbf06488dca34c4d146a39f3353c115d996a270fcf37f2763f861",
-        "78de5520b3177edbe59314c791680ccb3ec89235a301d4f6155c3489d254dbc3",
-        "609d4da0a8e88c6311c2447335633411cd7589cab7a095192a213835a25b0ae2",
-        "2bfa9e7a53759a30e9767e6200dc47ba24f645b7d2722374946a9801da471898"
-      ]
-    },
-    {
-      "modelId": "klyvaron-pro-video",
-      "resolution": "512x512",
-      "sampleFrames": 4,
-      "nativeFrameBudget": 24,
-      "nativeFps": 24,
-      "p50TotalMs": 431.01,
-      "p95TotalMs": 441.25,
-      "p50PerFrameMs": 107.75,
-      "p95PerFrameMs": 110.31,
-      "outputBytes": 50740,
-      "deterministic": true,
-      "mp4SignatureValid": true,
-      "budgetMsPerFrame": 6000,
-      "withinBudget": true,
-      "frameDigests": [
-        "1cc9441c3f4780467bf6e99fe042aff43669eb389132993fa151fc8b187da373",
-        "5ff12a59e8e541d0386b226f7a663d30fee1fa4742bc9cbd5e6bd299a2d3038f",
-        "d8f81be34760450475b46a503b46ee20d062cd3d321f0a736276b45f790a501b",
-        "89a993ae3657dba9145a9d96d4baab7bfc940a957a75511c277e1246914e1cb1"
-      ]
-    },
-    {
-      "modelId": "klyvaron-max-video",
-      "resolution": "1024x1024",
-      "sampleFrames": 4,
-      "nativeFrameBudget": 30,
-      "nativeFps": 30,
-      "p50TotalMs": 1674.49,
-      "p95TotalMs": 1721.68,
-      "p50PerFrameMs": 418.62,
-      "p95PerFrameMs": 430.42,
-      "outputBytes": 154281,
-      "deterministic": true,
-      "mp4SignatureValid": true,
-      "budgetMsPerFrame": 12000,
-      "withinBudget": true,
-      "frameDigests": [
-        "01a24315e8ff0499517e0fa9aa9b25656a293939525d298b6447ba541f2a4cd5",
-        "80489d5220ee3ca392a5c469b8c27475ddf29bb99e8789a12c187b4b28403b31",
-        "741d2a43797eabe55bc58eb93b4a8277aa32b6e8a5485311293b29b2819ef649",
-        "3e0b99ce17ba05692f0f883acc005c8ef50b6cb4b4a75939c263c37f7d01ffde"
-      ]
-    }
-  ],
+  "performance": {
+    "image": [
+      {
+        "modelId": "klyvaron-lite-image",
+        "tier": "lite",
+        "resolution": "256x256",
+        "p50Ms": 28.97,
+        "p95Ms": 53.16,
+        "outputBytes": 15983,
+        "outputSha256": "bf239c0dabcbbf06488dca34c4d146a39f3353c115d996a270fcf37f2763f861",
+        "deterministic": true,
+        "pngSignatureValid": true,
+        "budgetMs": 3000,
+        "withinBudget": true
+      },
+      {
+        "modelId": "klyvaron-pro-image",
+        "tier": "pro",
+        "resolution": "512x512",
+        "p50Ms": 76.05,
+        "p95Ms": 117.06,
+        "outputBytes": 48617,
+        "outputSha256": "1cc9441c3f4780467bf6e99fe042aff43669eb389132993fa151fc8b187da373",
+        "deterministic": true,
+        "pngSignatureValid": true,
+        "budgetMs": 6000,
+        "withinBudget": true
+      },
+      {
+        "modelId": "klyvaron-max-image",
+        "tier": "max",
+        "resolution": "1024x1024",
+        "p50Ms": 275.26,
+        "p95Ms": 282.39,
+        "outputBytes": 154837,
+        "outputSha256": "01a24315e8ff0499517e0fa9aa9b25656a293939525d298b6447ba541f2a4cd5",
+        "deterministic": true,
+        "pngSignatureValid": true,
+        "budgetMs": 12000,
+        "withinBudget": true
+      }
+    ],
+    "video": [
+      {
+        "modelId": "klyvaron-lite-video",
+        "tier": "lite",
+        "resolution": "256x256",
+        "sampleFrames": 4,
+        "nativeFrameBudget": 12,
+        "nativeFps": 12,
+        "p50TotalMs": 100.61,
+        "p95TotalMs": 126.46,
+        "p50PerFrameMs": 25.15,
+        "p95PerFrameMs": 31.62,
+        "outputBytes": 18451,
+        "deterministic": true,
+        "mp4SignatureValid": true,
+        "budgetMsPerFrame": 3000,
+        "withinBudget": true,
+        "frameDigests": [
+          "bf239c0dabcbbf06488dca34c4d146a39f3353c115d996a270fcf37f2763f861",
+          "78de5520b3177edbe59314c791680ccb3ec89235a301d4f6155c3489d254dbc3",
+          "609d4da0a8e88c6311c2447335633411cd7589cab7a095192a213835a25b0ae2",
+          "2bfa9e7a53759a30e9767e6200dc47ba24f645b7d2722374946a9801da471898"
+        ]
+      },
+      {
+        "modelId": "klyvaron-pro-video",
+        "tier": "pro",
+        "resolution": "512x512",
+        "sampleFrames": 4,
+        "nativeFrameBudget": 24,
+        "nativeFps": 24,
+        "p50TotalMs": 424.74,
+        "p95TotalMs": 441.28,
+        "p50PerFrameMs": 106.19,
+        "p95PerFrameMs": 110.32,
+        "outputBytes": 50740,
+        "deterministic": true,
+        "mp4SignatureValid": true,
+        "budgetMsPerFrame": 6000,
+        "withinBudget": true,
+        "frameDigests": [
+          "1cc9441c3f4780467bf6e99fe042aff43669eb389132993fa151fc8b187da373",
+          "5ff12a59e8e541d0386b226f7a663d30fee1fa4742bc9cbd5e6bd299a2d3038f",
+          "d8f81be34760450475b46a503b46ee20d062cd3d321f0a736276b45f790a501b",
+          "89a993ae3657dba9145a9d96d4baab7bfc940a957a75511c277e1246914e1cb1"
+        ]
+      },
+      {
+        "modelId": "klyvaron-max-video",
+        "tier": "max",
+        "resolution": "1024x1024",
+        "sampleFrames": 4,
+        "nativeFrameBudget": 30,
+        "nativeFps": 30,
+        "p50TotalMs": 1692.18,
+        "p95TotalMs": 1715.88,
+        "p50PerFrameMs": 423.04,
+        "p95PerFrameMs": 428.97,
+        "outputBytes": 154281,
+        "deterministic": true,
+        "mp4SignatureValid": true,
+        "budgetMsPerFrame": 12000,
+        "withinBudget": true,
+        "frameDigests": [
+          "01a24315e8ff0499517e0fa9aa9b25656a293939525d298b6447ba541f2a4cd5",
+          "80489d5220ee3ca392a5c469b8c27475ddf29bb99e8789a12c187b4b28403b31",
+          "741d2a43797eabe55bc58eb93b4a8277aa32b6e8a5485311293b29b2819ef649",
+          "3e0b99ce17ba05692f0f883acc005c8ef50b6cb4b4a75939c263c37f7d01ffde"
+        ]
+      }
+    ]
+  },
   "security": {
     "passed": 10,
     "total": 10,
@@ -144,10 +152,6 @@
       "MCP security"
     ]
   },
-  "scopeLimitations": [
-    "Procedural scene rendering, not unrestricted photorealistic synthesis",
-    "Bounded prompt lexicon and deterministic motion engine",
-    "Video timings use four-frame samples, not full native-duration exports",
-    "Measurements are from the recorded GitHub CI host and are not vendor comparisons"
-  ]
+  "scope": "Klyvaron HSG is a deterministic, model-independent Hybrid Scene Generation engine. It produces images and video through a semantic compiler, procedural geometry, a software rasterizer and a temporal motion engine. No pretrained generative weights or external generation API is used.",
+  "notEstablished": "Not a general-purpose photorealistic image/video generator. Output is procedural and bounded by the engine lexicon and resource tiers. Video timing uses a four-frame sample and does not represent full-length export latency. These figures are local CI-host measurements, not vendor benchmarks."
 }
