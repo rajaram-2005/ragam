@@ -1559,7 +1559,7 @@ export class OnlineApp {
         if (req.method === 'PUT' && path === '/api/providers/active') {
           requireOwner()
           const { id, modality } = await readBody(req, { principal: session.accountId })
-          if (modality !== undefined && !['chat', 'image', 'video'].includes(modality)) throw failure('invalid_modality', 'Choose Chat, Image or Video.', 400)
+          if (modality !== undefined && modality !== 'chat') throw failure('invalid_modality', 'External provider connections are Chat-only; Image and Video use native HSG.', 400)
           const next = this.store.activate(id, { modality })
           this.ledger.record({ category: 'provider', action: 'activate', outcome: 'success', subject: session.accountId, detail: { kind: id, role: session.role, modality: modality ?? 'legacy_active' } })
           return sendJson(res, 200, next)
