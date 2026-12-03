@@ -12,6 +12,7 @@ import {
   TIERS, familyReport, modalityArtifacts, modalityOf, stanceViolations, validateFamily,
 } from '../src/klyvaron/tiers.mjs'
 import { developmentPlan, GATES, GATE_STATES } from '../src/klyvaron/plan.mjs'
+import { MODALITY_MODELS } from '../src/klyvaron/architecture.mjs'
 
 const byId = (plan) => Object.fromEntries(plan.tiers.map((t) => [t.id, t]))
 const gateOf = (tier, id) => tier.gates.find((g) => g.id === id)
