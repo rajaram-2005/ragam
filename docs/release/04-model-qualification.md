@@ -58,7 +58,7 @@ Run locally with:
 node services/core/scripts/benchmark-klyvaron-hsg.mjs
 ```
 
-CI runs the same benchmark and uploads a 30-day JSON artifact. A benchmark pass establishes renderer correctness, determinism and the declared latency budget on the recorded CI host. It does not establish unrestricted photorealism, open-world semantic understanding, cinema-scale quality or a frontier text-to-video model. Image editing and media understanding remain unsupported.
+CI run 47092987519 passed all six engines with one warmup and five measured runs per tier, plus a four-frame Video sample. The recorded AMD EPYC 7763 host measured p95 Image latency of 51.46/118.35/324.49 ms and p95 Video latency of 33.98/110.31/430.42 ms per frame for Lite/Pro/Max. All PNG/MP4 signatures and deterministic digests passed; the HSG security battery passed 10/10. Full measurements, output digests and host metadata are in [the committed benchmark evidence](evidence/klyvaron-hsg-benchmark-2026-12-03.json). A benchmark pass establishes renderer correctness, determinism and the declared latency budget on the recorded CI host. It does not establish unrestricted photorealism, open-world semantic understanding, cinema-scale quality or a frontier text-to-video model. Image editing and media understanding remain unsupported.
 
 
 Current branch gate status is recorded in [qualification-current.json](qualification-current.json). The historical `qualification.json` remains unchanged for audit history.
