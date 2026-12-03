@@ -33,8 +33,8 @@ import { dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
 import os from 'node:os'
 
-import { generateImage, IMAGE_TIERS, IMAGE_TIER_IDS } from './image-engine.mjs'
-import { generateVideo, VIDEO_TIERS, VIDEO_TIER_IDS } from './video-engine.mjs'
+import { generateImage, generateImagePng, IMAGE_TIERS, IMAGE_TIER_IDS } from './image-engine.mjs'
+import { generateVideo, generateVideoFile, VIDEO_TIERS, VIDEO_TIER_IDS } from './video-engine.mjs'
 import { validateScene, SceneSchemaError } from './schema.mjs'
 import { MAX_WIDTH, MAX_HEIGHT } from './render.mjs'
 import { defineHsgPlugin } from './plugin.mjs'
@@ -343,13 +343,13 @@ export function qualifyImagePerformance(options = {}) {
   const records = []
   for (const id of IMAGE_TIER_IDS) {
     const tier = IMAGE_TIERS[id]
-    for (let i = 0; i < warmupRuns; i++) generateImage({ prompt, tier: id, seed })
+    for (let i = 0; i < warmupRuns; i++) generateImagePng({ prompt, tier: id, seed })
     const durations = []
     const digests = []
     let last = null
     for (let i = 0; i < measuredRuns; i++) {
       const started = process.hrtime.bigint()
-      last = generateImage({ prompt, tier: id, seed })
+      last = generateImagePng({ prompt, tier: id, seed })
       durations.push(Number(process.hrtime.bigint() - started) / 1e6)
       digests.push(last.digest)
     }
@@ -392,7 +392,7 @@ export function qualifyVideoPerformance(options = {}) {
   for (const id of VIDEO_TIER_IDS) {
     const tier = VIDEO_TIERS[id]
     const frameCount = Math.min(sampleFrames, tier.frames)
-    for (let i = 0; i < warmupRuns; i++) generateVideo({ prompt, tier: id, seed, frames: frameCount, fps: tier.fps })
+    for (let i = 0; i < warmupRuns; i++) generateVideoFile({ prompt, tier: id, seed, frames: frameCount, fps: tier.fps })
     const durations = []
     const frameSequences = []
     let last = null
@@ -400,7 +400,7 @@ export function qualifyVideoPerformance(options = {}) {
       const started = process.hrtime.bigint()
       last = generateVideo({ prompt, tier: id, seed, frames: frameCount, fps: tier.fps })
       durations.push(Number(process.hrtime.bigint() - started) / 1e6)
-      frameSequences.push(last.frames.map((frame) => frame.digest).join(':'))
+      frameSequences.push(last.frameDigests.join(':'))
     }
     const p50TotalMs = percentile(durations, 0.50)
     const p95TotalMs = percentile(durations, 0.95)
