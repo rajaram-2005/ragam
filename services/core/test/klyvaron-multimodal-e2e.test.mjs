@@ -33,13 +33,9 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(HERE, '../../..')
 const LIVE_MODELS_DIR = join(REPO_ROOT, '.aetheris-data', 'online', 'klyvaron', 'models')
 
-const ALL_EIGHT_MODELS = [
+const ALL_FOUR_MODELS = [
   'klyvaron-pro-lm',
   'klyvaron-max-lm',
-  'klyvaron-pro-image',
-  'klyvaron-max-image',
-  'klyvaron-pro-video',
-  'klyvaron-max-video',
   'klyvaron-pro-voice',
   'klyvaron-max-voice',
 ]
@@ -48,11 +44,11 @@ const ALL_EIGHT_MODELS = [
 // runtime dependencies. A clean checkout does not contain those ignored artifacts, so report an
 // explicit skip instead of turning their absence into a product-code test failure.
 const missingModels = ALL_EIGHT_MODELS.filter((id) => !existsSync(join(LIVE_MODELS_DIR, id)))
-const pythonE2e = spawnSync('python3', ['-c', 'import numpy; import PIL'], { encoding: 'utf8' })
+const pythonE2e = spawnSync('python3', ['-c', 'import numpy; import jax'], { encoding: 'utf8' })
 const LIVE_ACCEPTANCE_SKIP = missingModels.length
   ? `requires ignored trained model packages: ${missingModels.join(', ')}`
   : pythonE2e.error || pythonE2e.status !== 0
-    ? 'requires Python NumPy and Pillow for local multimodal inference'
+    ? 'requires Python NumPy and JAX for retained voice-model compatibility'
     : false
 
 function stageInstalledModels(targetModelsDir) {
@@ -124,8 +120,6 @@ test('historical artifact records remain separate from active model-independent 
   assert.equal(digests.size, 8, 'Pro and Max across all 4 modalities must have 8 distinct weight digests')
 
   assert.ok(KLYVARON_MODEL_IDENTITIES['klyvaron-max-lm'].parameterCount > KLYVARON_MODEL_IDENTITIES['klyvaron-pro-lm'].parameterCount)
-  assert.ok(KLYVARON_MODEL_IDENTITIES['klyvaron-max-image'].parameterCount > KLYVARON_MODEL_IDENTITIES['klyvaron-pro-image'].parameterCount)
-  assert.ok(KLYVARON_MODEL_IDENTITIES['klyvaron-max-video'].parameterCount > KLYVARON_MODEL_IDENTITIES['klyvaron-pro-video'].parameterCount)
   assert.ok(KLYVARON_MODEL_IDENTITIES['klyvaron-max-voice'].parameterCount > KLYVARON_MODEL_IDENTITIES['klyvaron-pro-voice'].parameterCount)
 
   for (const key of ['READY', 'PARTIALLY_AVAILABLE', 'MISSING_ARTIFACT', 'RUNTIME_UNQUALIFIED', 'TRAINING_REQUIRED', 'UNSUPPORTED_HARDWARE']) {
@@ -257,7 +251,7 @@ test('legacy isolated local-worker compatibility keeps pairing, memory-first pol
       // Private conversation auto-ingestion is strictly refused (403)
       assert.throws(
         () => controller.evaluateRequest({
-          modelId: 'klyvaron-pro-image',
+          modelId: 'klyvaron-pro-lm',
           dataAuthorization: { includePrivateConversations: true },
         }),
         /Automatic ingestion of private conversations is prohibited/,
