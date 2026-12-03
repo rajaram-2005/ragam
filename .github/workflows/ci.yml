@@ -333,8 +333,9 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/klyvaron-')
     runs-on: ubuntu-latest
     env:
-      # Public trust anchors and model weights are provisioned by the protected release
-      # environment; neither is silently fetched or replaced by this workflow.
+      # This gate qualifies signed trained Chat/Voice tier packages only. Native HSG
+      # Image/Video are procedural engines and are qualified by the separate six-engine benchmark.
+      # Trust anchors and Chat/Voice artifacts are provisioned by the protected release environment.
       KLYVARON_ARTIFACT_ROOT: ${{ vars.KLYVARON_ARTIFACT_ROOT }}
       KLYVARON_TRUST_STORE: ${{ vars.KLYVARON_TRUST_STORE_PATH }}
       KLYVARON_REGISTRY_RECORD: ${{ vars.KLYVARON_REGISTRY_RECORD_PATH }}
