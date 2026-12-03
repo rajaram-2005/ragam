@@ -571,9 +571,6 @@ export class OnlineApp {
       return {
         connectionId,
         wire: connection?.wire ?? null,
-        sizes: connection?.sizes ?? [],
-        aspectRatios: connection?.aspectRatios ?? [],
-        resolutions: connection?.resolutions ?? [],
         models: connection?.models ?? [],
         keyConfigured: Boolean(connection?.keyConfigured),
       }
