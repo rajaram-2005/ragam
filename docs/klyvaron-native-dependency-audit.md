@@ -2,58 +2,61 @@
 
 Date: 2026-12-03  
 Branch: `feature/klyvaron-native-generative-core`  
-Tracking issue: #48
+Tracking issue: #48 · Draft PR #49
 
-## Verified classification
+## Result
 
-| Component | Current location | Classification | Reason / action |
-|---|---|---|---|
-| Native HSG Image engine | `services/core/src/klyvaron/hsg/image-engine.mjs` | RETAIN | First-party procedural scene renderer; no model weights or network calls |
-| Native HSG Video engine | `services/core/src/klyvaron/hsg/video-engine.mjs` | RETAIN | Persistent scene/time renderer and MP4 encoder; no model weights or network calls |
-| HSG geometry/materials/lighting/schema/temporal | `services/core/src/klyvaron/hsg/*.mjs` | RETAIN | Native computational generation foundation |
-| Image/Video Studio | `services/core/src/klyvaron/hsg/image-studio.mjs`, `video-studio.mjs` | RETAIN | First-party application layer |
-| OnlineApp legacy multimodal checkpoint host | previously imported/constructed from `services/core/src/klyvaron/multimodal-host.mjs` | REMOVED FROM LIVE BOOTSTRAP | OnlineApp no longer imports or instantiates it; legacy module remains pending full consumer/test audit |
-| Legacy Python worker bootstrap | `services/core/src/klyvaron/python-executable.mjs`, `worker-exec.mjs` | INVESTIGATE | Worker utilities may serve training and unrelated Klyvaron workloads; not loaded by OnlineApp after this change |
-| Legacy trained image/video trainer code | `services/fabric/fabric/multimodal/image_model.py`, `video_model.py` | REMOVED | The only Fabric multimodal trainer is retained Voice compatibility; Image/Video training branches are explicitly rejected. |
-| Legacy image/video model cards | `docs/model-cards/klyvaron-{pro,max}-{image,video}-0.1.0.*` | ARCHIVED | Marked retired legacy records; must not be treated as active HSG model manifests or release evidence |
-| Legacy training-run evidence | `docs/experiments/klyvaron-{pro,max}-{image,video}-run.json` | ARCHIVED / INVESTIGATE | Historical training evidence, not native HSG qualification |
-| External image/video provider wires | `services/core/src/providers/wires/*images*.mjs`, `*video*.mjs`, `fal-queue.mjs` | REMOVED | All active image/video provider wires, shared polling helpers and catalogue entries were deleted after consumer tracing. Chat provider wires remain. |
-| Local ComfyUI adapter | `services/core/src/providers/wires/comfyui-images.mjs` | REMOVED | ComfyUI catalogue entry, local endpoint classification, hardware route coverage and provider tests were removed. |
-| General-purpose renderers/encoders | HSG PNG/MP4, media validation | RETAIN | Infrastructure, not generative model checkpoints |
-| Documents, project storage, plugins, MCP, authentication, chat | Existing RAGAM services | RETAIN | Unrelated product capabilities must remain operational |
+The active Image/Video generation path is native HSG only. The obsolete image/video training code, checkpoint host, external media provider wires and their active catalogue registrations have been removed. Chat provider adapters and retained Voice compatibility code remain separate.
 
-## Native route changes on this branch
+## Verified removals
 
-- OnlineApp constructs first-party `ImageStudio` and `VideoStudio`.
-- Image and Video readiness no longer depends on saved image/video provider connections.
-- Readiness advertises exactly six HSG engine identities.
-- Native image/video routes enqueue actual PNG/MP4 bytes produced by HSG.
-- The selected model ID is mapped to Lite/Pro/Max and mismatched model/tier combinations are rejected.
-- A request that explicitly attempts provider substitution is refused.
-- The legacy checkpoint-backed multimodal host is no longer imported or instantiated in OnlineApp.
-- The Image UI no longer claims “first-party verified weights”.
+| Removed component | Previous location | Result |
+|---|---|---|
+| Image/Video trained model implementations | `services/fabric/fabric/multimodal/image_model.py`, `video_model.py` | Deleted |
+| Image/Video training CLI | `services/fabric/scripts/train_multimodal.py` | Deleted |
+| Image/Video training tests and dependencies | Fabric multimodal tests and `requirements.lock` | Image/Video trainer tests removed; PyAV and Pillow removed from lock |
+| Legacy checkpoint-backed multimodal host | `services/core/src/klyvaron/multimodal-host.mjs` | Deleted; OnlineApp no longer imports or constructs it |
+| Legacy Node worker launcher | `services/core/src/klyvaron/worker-exec.mjs` | Deleted; no remaining imports |
+| ComfyUI image adapter | `services/core/src/providers/wires/comfyui-images.mjs` | Deleted, including hardware probing and checkpoint discovery |
+| Hosted Image provider wires | OpenAI Images, Gemini Images, Stability, Recraft, Ideogram, Black Forest Labs, fal.ai, Replicate and Firefly | Deleted |
+| Hosted Video provider wires | Veo, Runway, Luma, fal.ai and Replicate | Deleted |
+| Shared media polling helpers | fal queue and Replicate prediction helpers | Deleted after consumer tracing |
+| Media provider auth and setup records | Provider catalogue, auth manifest, endpoint instructions, Provider Settings metadata | Removed; Chat provider auth remains |
+| Media provider route tests | Image/Video wire and ComfyUI tests | Deleted and replaced by native HSG route tests |
 
-## Important boundaries
+## Retained components and boundaries
 
-This audit does not claim every OSS-related file has been deleted. External provider connectors remain optional and are not native dependencies. General-purpose third-party infrastructure libraries may remain after license review.
+- Native HSG Image/Video engines, studios, scene compiler, geometry, materials, lighting, temporal engine, PNG/JPEG/MP4 encoders and media job queue are retained.
+- Six identities remain active: Lite/Pro/Max Image and Lite/Pro/Max Video. They are algorithmic resource profiles over shared HSG code, not trained neural networks.
+- `services/fabric/fabric/multimodal/voice_model.py`, Voice adapter/training and `services/fabric/scripts/worker_exec.py` remain for Voice compatibility. The worker explicitly refuses Image/Video modalities.
+- `services/core/src/klyvaron/python-executable.mjs` remains for the retained Chat/Voice worker path; it is not used by native HSG.
+- The active provider catalogue contains 30 Chat/local entries: 8 ready and 22 gateway_only. No external Image/Video generation provider remains selectable.
+- Dockerfiles and Compose files do not install media runtimes, checkpoints or hosted generation services; no Docker runtime change was required.
 
-The HSG semantic compiler currently recognizes a bounded visual vocabulary and deterministic prompt patterns. The current software renderer and animation engine are not unrestricted photorealistic text-to-image or text-to-video systems. Native route integration must not be marketed beyond demonstrated scope.
+## CI, installation and release artifact review
 
-## Remaining repository cleanup
+- CI now uses `services/core/scripts/provision-chat-voice-test-artifacts.sh`, which downloads only pinned Chat/Voice compatibility artifacts and verifies SHA-256 digests. It does not fetch Image/Video checkpoints.
+- The Fabric lock no longer installs PyAV, Pillow or Diffusers.
+- The setup guide no longer instructs users to install ComfyUI or a media model runtime.
+- Historical 0.2.0 source/web archives and their manifest, checksums, SBOM and provenance remain immutable in Git. They predate this migration and are explicitly marked superseded.
+- `.gitattributes` marks `docs/release/artifacts/**` as `export-ignore`, so future source bundles do not nest the old archives. Git history and published artifacts were not rewritten.
+- Historical trained-weight Image/Video cards and run records are marked `retired_legacy`; they are not active model manifests or release evidence.
 
-1. Trace all imports/callers of `NativeMultimodalHost`, `image_model.py` and `video_model.py`.
-2. Remove obsolete image/video training jobs, worker launchers, package extras and model-weight artifact manifests only after the consumer graph is complete.
-3. Audit all ComfyUI and image/video API routes and ensure no UI route can silently select them for native Klyvaron.
-4. Review old experiment JSON and generated release artefacts. Preserve audit history; never rewrite public Git history or purge published releases without separate explicit authorization.
-5. Audit Docker/Compose, CI workflows, env examples and install docs for old image/video OSS model setup or downloads.
-6. Keep document, chat, voice, provider authentication, plugins, MCP, and other non-generation functionality working.
+## Native route and qualification changes
 
-## Validation status
+- OnlineApp routes Image and Video generation through HSG ImageStudio and VideoStudio.
+- Readiness publishes exactly six native HSG engine IDs and tier-specific dimensions/frame budgets.
+- Native routes require no media provider credentials, no external egress and no weight downloads.
+- Model/tier mismatches and provider substitution are rejected.
+- API integration tests verify PNG/MP4 signatures, stored artifacts and no-provider operation.
+- A six-engine benchmark measures repeated p50/p95 latency, dimensions, byte lengths, deterministic digests, signatures and host metadata. CI uploads the JSON result as `klyvaron-hsg-benchmark`.
 
-- Code changes committed: yes.
-- HSG unit tests in repository: yes, existing suite.
-- New native online route integration tests added: yes.
-- Local test execution in this run: NOT TESTED.
-- GitHub Actions result for the branch: NOT TESTED / pending PR event.
-- Complete repository-wide OSS removal: BLOCKED pending remaining consumer and artifact inventory.
-- Native Image/Video broad prompt quality: NOT QUALIFIED.
+## Remaining release gates
+
+1. Run the complete Core, Web and Fabric suites and resolve every regression.
+2. Run Docker/Compose, desktop and security workflows.
+3. Execute the six-engine benchmark on CI and record its measured output. A passing benchmark qualifies deterministic renderer behavior and declared latency budgets on that host only.
+4. Do not claim unrestricted photorealistic image synthesis, general-purpose cinematic text-to-video, image editing or media understanding.
+5. Keep release status blocked until current qualification gates and owner authorization pass.
+
+No code or test result is described as passing until GitHub Actions reports it.
