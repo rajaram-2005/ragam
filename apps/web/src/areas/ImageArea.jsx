@@ -221,6 +221,5 @@ export default function ImageArea({ readiness, refreshReadiness, industryMode = 
       />
     </Suspense>
   </Panel>
-  <DocumentsPanel docs={docs} onDocsChange={setDocs} />
 </>
 }
