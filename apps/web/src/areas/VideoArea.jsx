@@ -274,6 +274,5 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
       <EmptyState title="No video jobs yet">Describe a scene and its motion to create your first clip. Failed jobs remain visible with their reason.</EmptyState>
     )}
   </Panel>
-  <DocumentsPanel docs={docs} onDocsChange={setDocs} />
   </div>
 }
