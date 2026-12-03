@@ -221,7 +221,7 @@ applies — and, for Fabric voice compatibility, **Python ≥ 3.11 + NumPy + JAX
 downloaded.
 
 ```bash
-npm test          # 2614 tests: core 1465, web 312, fabric 837
+npm test          # 2582 tests: core 1433, web 312, fabric 837
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -303,13 +303,13 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 50,186 | 33,694 | **zero npm packages** | 1465 |
+| `services/core` | Node 22 ESM | 50,186 | 33,694 | **zero npm packages** | 1433 |
 | `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
 | `apps/web` | React 18 + Vite | 12,276 | 10,676 | pdfjs-dist, react, react-dom | 312 |
 
 
 
-**Current suite inventory:** 2614 tests: core 1465, web 312, fabric 837.
+**Current suite inventory:** 2582 tests: core 1433, web 312, fabric 837.
 
 #### Historical CI context (pre-HSG migration)
 
