@@ -35,9 +35,9 @@ The two differentiator capabilities that were added to each tier are the ones th
 The Pro/Max trained artifacts in this table are Chat and Voice research records only. Image and Video use the six native HSG procedural engine identities (`klyvaron-lite/pro/max-image` and `klyvaron-lite/pro/max-video`); their historical trained-weight cards are `retired_legacy`, not backing artifacts. The Pro/Max trained artifacts in this table are Chat and Voice research records only. Image and Video use the six native HSG procedural engine identities (`klyvaron-lite/pro/max-image` and `klyvaron-lite/pro/max-video`); their historical trained-weight cards are `retired_legacy`, not backing artifacts.
 
 The status column is a value in `services/core/src/klyvaron/tiers.mjs`, not prose. Pro
-and Max are recorded as **unbuilt** rather than omitted, because an omitted capability
-and a capability that does not exist are indistinguishable in a listing — and a listing
-is exactly where overclaiming starts.
+and Max are **partial**: some Chat/Voice research capabilities have backing records, while
+the differentiator capabilities remain unavailable. Image/Video are separate native HSG
+procedural engines and do not change the trained-model status of those tiers.
 
 ### 1.1 What Klyvaron Lite actually is
 
