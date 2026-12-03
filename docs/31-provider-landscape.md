@@ -2,9 +2,11 @@
 
 RAGAM's built-in provider catalogue contains **30 Chat/local entries**: 8 ready, 22 gateway_only, and 0 pending. ready and gateway_only describe implemented Chat API contracts and fixture coverage; neither means that a vendor was contacted, the user has account access, or an account is free.
 
-The **Recommended** label in Provider Settings is a curated set of **30 Chat/local entries**. It is a navigation aid, not live verification, quality/reliability ranking, capability guarantee, or price endorsement. All 30 catalogue entries remain available according to their Chat adapter status.
+The **Recommended** label in Provider Settings is a curated set of **30 Chat/local entries**. It is a navigation aid, not a live verification, quality/reliability ranking, capability guarantee, or price endorsement. All 30 catalogue entries remain available according to their Chat adapter status.
 
 ### Recommended shortlist
+
+The curated set includes four selected self-hosted runtimes for Chat.
 
 - **Direct model and cloud APIs:** OpenAI, Anthropic Claude, Google Gemini, Azure OpenAI, Google Vertex AI, Amazon Bedrock, and Cohere.
 - **Chat API platforms and routers:** OpenRouter, Hugging Face Inference Providers, Baidu Qianfan, Alibaba Cloud Model Studio, Mistral AI, DeepSeek, Cerebras, DeepInfra, MiniMax, SiliconFlow, Moonshot AI (Kimi), Sarvam AI, Groq, Together AI, Fireworks AI, xAI, Perplexity Router, Novita AI, and SambaNova.
