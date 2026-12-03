@@ -335,7 +335,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
       <summary>Saved connections ({provider.connections?.length ?? 0})</summary>
       <p className="small">Each connection has its own encrypted credential. Activating one changes where the next request goes; it does not overwrite the others.</p>
       <ul className="small" aria-label="Saved connections">
-        {(provider.connections ?? []).map((connection) => <li key={connection.id}>
+        {connections.map((connection) => <li key={connection.id}>
           <strong>{connection.label}</strong>{connection.accountLabel && connection.accountLabel !== 'Default account' ? ` · ${connection.accountLabel}` : ''} — {connection.configured ? (connection.baseUrl || 'configured') : 'not configured'}
           {connection.id === provider.active
             ? <strong> · active</strong>
