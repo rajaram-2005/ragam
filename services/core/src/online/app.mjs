@@ -622,12 +622,15 @@ export class OnlineApp {
       telemetry: this.telemetry.snapshot(),
       klyvaron: {
         engine: 'klyvaron-hsg-v1',
+        architecture: 'Hybrid Scene Generation',
         generationArchitecture: 'hybrid-scene-generation',
         generationMode: 'native-procedural',
-        modelIdentities: ['klyvaron-lite-image', 'klyvaron-pro-image', 'klyvaron-max-image', 'klyvaron-lite-video', 'klyvaron-pro-video', 'klyvaron-max-video'],
-        modelRequired: false,
-        weightsRequired: false,
-        networkRequired: false,
+        modelIdentities: {
+          image: ['klyvaron-lite-image', 'klyvaron-pro-image', 'klyvaron-max-image'],
+          video: ['klyvaron-lite-video', 'klyvaron-pro-video', 'klyvaron-max-video'],
+        },
+        generativeWeightsRequired: false,
+        externalGenerationServicesRequired: false,
       },
       providerFabric: buildProviderFabricSnapshot({
         providers: PROVIDERS,
