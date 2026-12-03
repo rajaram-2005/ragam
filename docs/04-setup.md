@@ -16,7 +16,7 @@ Every command below was run on the host described in
 | `apps/web` | Node 22.x and npm. Vite 8 requires ≥ 20.19 or ≥ 22.12. 2 runtime packages, 23 installed in total | Vite 8.3.4, React 18.3.1 |
 | Tests | Core/Web tests need no model files. Retained Chat/Voice worker compatibility tests use Python, NumPy, JAX and pytest; Image/Video use native HSG in Core. | Python 3.11, NumPy, JAX, pytest. PyAV and Pillow are not required. |
 
-The built-in, model-independent deterministic text processor for Klyvaron Chat and the native HSG Image/Video engines run without model weights. No GPU or Image/Video model weights are required for Core/Web tests. The full worker compatibility suite retains Chat and Voice artifacts only; optional Python prerequisites are described in §4. Passing those tests is not evidence that a new model release has occurred.
+The built-in, model-independent deterministic text processor for Klyvaron Chat and the native HSG Image/Video engines run without model weights. The default **Klyvaron built-in** engine works without a model or provider. No GPU or Image/Video model weights are required for Core/Web tests. The full worker compatibility suite retains Chat and Voice artifacts only; optional Python prerequisites are described in §4. Passing those tests is not evidence that a new model release has occurred.
 
 > **Do not `pip install torch`.** Nothing here imports it. On a GPU-less host pip
 > resolves torch to the CUDA build and pulls several gigabytes of runtime that
