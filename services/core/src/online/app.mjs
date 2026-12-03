@@ -728,8 +728,8 @@ export class OnlineApp {
   }
 
   /**
-   * Queue one video generation. Video is a long-running provider operation, so the HTTP response is
-   * the job record and nothing else; polling, cancellation and the restart rule live in the queue.
+   * Queue one native HSG video render. The HTTP response is the durable job record;
+   * polling, cancellation and restart handling remain in the media queue.
    */
   /**
    * Validate a video storyboard and render it as one clip. The plan is
