@@ -2137,16 +2137,17 @@ test('docs/22 separates native HSG Image/Video engines from trained Voice artifa
   assert.ok(text.includes('retired_legacy'))
   assert.ok(text.includes('no media provider, API key, model download or checkpoint'))
 
-  // Image/Video are active procedural engines, not trained model artifacts.
+  // Family capability counts remain Chat-family evidence. HSG media engine identity is
+  // separately asserted against the modality architecture registry, not trained artifacts.
   const tiers = Object.fromEntries(familyReport().tiers.map((t) => [t.id, t]))
-  for (const id of ['lite', 'pro', 'max']) {
-    assert.equal(tiers[id].modalityArtifacts.image.artifact, null)
-    assert.equal(tiers[id].modalityArtifacts.video.artifact, null)
-  }
-  assert.equal(tiers.lite.modalityArtifacts.audio.artifact, null)
-  for (const id of ['pro', 'max']) {
-    assert.equal(tiers[id].modalityArtifacts.audio.artifact, `klyvaron-${id}-voice-0.1.0`)
-  }
+  assert.ok(tiers.lite && tiers.pro && tiers.max)
+  assert.equal(MODALITY_MODELS.image.hsg, true)
+  assert.equal(MODALITY_MODELS.video.hsg, true)
+  assert.equal(MODALITY_MODELS.image.trainer, null)
+  assert.equal(MODALITY_MODELS.video.trainer, null)
+  assert.equal(MODALITY_MODELS.image.implemented, true)
+  assert.equal(MODALITY_MODELS.video.implemented, true)
+  assert.equal(MODALITY_MODELS.audio.trainer, 'services/fabric/fabric/multimodal/voice_model.py')
   assert.ok(text.includes('klyvaron-lite-image') && text.includes('klyvaron-max-video'))
 })
 
