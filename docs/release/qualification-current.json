@@ -1,17 +1,17 @@
 {
   "schema": "ragam-current-release-qualification/1",
-  "generatedAt": "2026-12-03T00:00:00.000Z",
+  "generatedAt": "2026-12-03T11:09:12.600Z",
   "branch": "feature/klyvaron-native-generative-core",
   "pullRequest": 49,
   "releaseReady": false,
-  "verdict": "NOT RELEASE READY — automated validation and six-engine benchmark pending",
+  "verdict": "NOT RELEASE READY — HSG benchmark passed; full Core/Fabric, security and desktop gates remain pending",
   "scope": {
     "nativeImageVideo": "First-party HSG procedural engines; no pretrained generative weights or external generation providers.",
     "capabilityBoundary": "Bounded scene vocabulary and procedural animation; not unrestricted photorealistic image synthesis or general-purpose cinematic text-to-video.",
     "trainedMediaModels": "None. Historical trained-weight Image/Video cards and run records are retired_legacy."
   },
   "nativeHsgBenchmark": {
-    "status": "NOT TESTED",
+    "status": "PASS",
     "command": "node services/core/scripts/benchmark-klyvaron-hsg.mjs",
     "ciArtifact": "klyvaron-hsg-benchmark",
     "requiredEngineIds": [
@@ -30,7 +30,146 @@
       "fixed-seed deterministic digest",
       "CPU model/count and Node/platform metadata"
     ],
-    "videoMethod": "Four-frame sample at each tier's native resolution; full native frame budget and FPS recorded separately."
+    "videoMethod": "Four-frame sample at each tier's native resolution; full native frame budget and FPS recorded separately.",
+    "measuredAt": "2026-12-03T11:09:12.600Z",
+    "commit": "cda1f09faecfc3293fa82e70eaa1948ed7d01280",
+    "workflowRunId": 47092987519,
+    "artifactId": 15711931366,
+    "reportDigest": "e901bf4eed532ca7c04c722dbab77e61cf667ce34766115573457c567b85206c",
+    "artifactSha256": "a119710a03355a1c7e27b144df3cbc2171306abcd566b1311682af7ca975caa7",
+    "environment": {
+      "node": "v22.23.5",
+      "platform": "linux",
+      "architecture": "x64",
+      "cpuModel": "AMD EPYC 7763 64-Core Processor",
+      "cpuCount": 4,
+      "totalMemoryBytes": 16759431168
+    },
+    "protocol": {
+      "warmupRuns": 1,
+      "measuredRuns": 5,
+      "videoSampleFrames": 4
+    },
+    "engineResults": [
+      {
+        "modelId": "klyvaron-lite-image",
+        "resolution": "256x256",
+        "p50Ms": 22.71,
+        "p95Ms": 51.46,
+        "outputBytes": 15983,
+        "deterministic": true,
+        "pngSignatureValid": true,
+        "budgetMs": 3000,
+        "withinBudget": true,
+        "outputSha256": "bf239c0dabcbbf06488dca34c4d146a39f3353c115d996a270fcf37f2763f861"
+      },
+      {
+        "modelId": "klyvaron-pro-image",
+        "resolution": "512x512",
+        "p50Ms": 80.88,
+        "p95Ms": 118.35,
+        "outputBytes": 48617,
+        "deterministic": true,
+        "pngSignatureValid": true,
+        "budgetMs": 6000,
+        "withinBudget": true,
+        "outputSha256": "1cc9441c3f4780467bf6e99fe042aff43669eb389132993fa151fc8b187da373"
+      },
+      {
+        "modelId": "klyvaron-max-image",
+        "resolution": "1024x1024",
+        "p50Ms": 311.09,
+        "p95Ms": 324.49,
+        "outputBytes": 154837,
+        "deterministic": true,
+        "pngSignatureValid": true,
+        "budgetMs": 12000,
+        "withinBudget": true,
+        "outputSha256": "01a24315e8ff0499517e0fa9aa9b25656a293939525d298b6447ba541f2a4cd5"
+      },
+      {
+        "modelId": "klyvaron-lite-video",
+        "resolution": "256x256",
+        "sampleFrames": 4,
+        "nativeFrameBudget": 12,
+        "nativeFps": 12,
+        "p50TotalMs": 103.35,
+        "p95TotalMs": 135.92,
+        "p50PerFrameMs": 25.84,
+        "p95PerFrameMs": 33.98,
+        "outputBytes": 18451,
+        "deterministic": true,
+        "mp4SignatureValid": true,
+        "budgetMsPerFrame": 3000,
+        "withinBudget": true,
+        "frameDigests": [
+          "bf239c0dabcbbf06488dca34c4d146a39f3353c115d996a270fcf37f2763f861",
+          "78de5520b3177edbe59314c791680ccb3ec89235a301d4f6155c3489d254dbc3",
+          "609d4da0a8e88c6311c2447335633411cd7589cab7a095192a213835a25b0ae2",
+          "2bfa9e7a53759a30e9767e6200dc47ba24f645b7d2722374946a9801da471898"
+        ]
+      },
+      {
+        "modelId": "klyvaron-pro-video",
+        "resolution": "512x512",
+        "sampleFrames": 4,
+        "nativeFrameBudget": 24,
+        "nativeFps": 24,
+        "p50TotalMs": 431.01,
+        "p95TotalMs": 441.25,
+        "p50PerFrameMs": 107.75,
+        "p95PerFrameMs": 110.31,
+        "outputBytes": 50740,
+        "deterministic": true,
+        "mp4SignatureValid": true,
+        "budgetMsPerFrame": 6000,
+        "withinBudget": true,
+        "frameDigests": [
+          "1cc9441c3f4780467bf6e99fe042aff43669eb389132993fa151fc8b187da373",
+          "5ff12a59e8e541d0386b226f7a663d30fee1fa4742bc9cbd5e6bd299a2d3038f",
+          "d8f81be34760450475b46a503b46ee20d062cd3d321f0a736276b45f790a501b",
+          "89a993ae3657dba9145a9d96d4baab7bfc940a957a75511c277e1246914e1cb1"
+        ]
+      },
+      {
+        "modelId": "klyvaron-max-video",
+        "resolution": "1024x1024",
+        "sampleFrames": 4,
+        "nativeFrameBudget": 30,
+        "nativeFps": 30,
+        "p50TotalMs": 1674.49,
+        "p95TotalMs": 1721.68,
+        "p50PerFrameMs": 418.62,
+        "p95PerFrameMs": 430.42,
+        "outputBytes": 154281,
+        "deterministic": true,
+        "mp4SignatureValid": true,
+        "budgetMsPerFrame": 12000,
+        "withinBudget": true,
+        "frameDigests": [
+          "01a24315e8ff0499517e0fa9aa9b25656a293939525d298b6447ba541f2a4cd5",
+          "80489d5220ee3ca392a5c469b8c27475ddf29bb99e8789a12c187b4b28403b31",
+          "741d2a43797eabe55bc58eb93b4a8277aa32b6e8a5485311293b29b2819ef649",
+          "3e0b99ce17ba05692f0f883acc005c8ef50b6cb4b4a75939c263c37f7d01ffde"
+        ]
+      }
+    ],
+    "security": {
+      "passed": 10,
+      "total": 10,
+      "checks": [
+        "no pretrained generative weights",
+        "no external generation API or network call",
+        "core declares zero npm dependencies",
+        "deterministic fixed-seed output",
+        "temporal consistency",
+        "no hardcoded demo output",
+        "bounded resources",
+        "fail-closed validation",
+        "plugin security",
+        "MCP security"
+      ]
+    }
   },
   "gates": [
     {
@@ -40,8 +179,8 @@
     },
     {
       "id": "HSG_SIX_ENGINE_BENCHMARK",
-      "status": "NOT TESTED",
-      "evidence": "services/core/scripts/benchmark-klyvaron-hsg.mjs; CI artifact klyvaron-hsg-benchmark"
+      "status": "PASS",
+      "evidence": "CI run 47092987519; report digest e901bf4eed532ca7c04c722dbab77e61cf667ce34766115573457c567b85206c; six engine results recorded in docs/release/evidence/klyvaron-hsg-benchmark-2026-12-03.json."
     },
     {
       "id": "HSG_NO_EXTERNAL_MEDIA_DEPENDENCIES",
@@ -55,8 +194,8 @@
     },
     {
       "id": "DOCKER_COMPOSE_BUILD_AND_HEALTH",
-      "status": "NOT TESTED",
-      "evidence": "Docker/Compose CI and security workflow"
+      "status": "PASS",
+      "evidence": "CI run 47092987519, Docker Compose build, health, persistence and restore smoke job completed successfully."
     },
     {
       "id": "SECURITY_SCANNERS",
@@ -95,10 +234,10 @@
     }
   ],
   "counts": {
-    "PASS": 1,
+    "PASS": 3,
     "FAIL": 0,
     "BLOCKED": 1,
-    "NOT TESTED": 7,
+    "NOT TESTED": 5,
     "NOT APPLICABLE": 3
   }
 }
