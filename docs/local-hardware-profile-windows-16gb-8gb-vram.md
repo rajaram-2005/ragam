@@ -22,7 +22,7 @@ Use separate models **sequentially**, not concurrently. The general model is the
 
 | Role | Model ID | Registry size / capability evidence | Profile decision |
 |---|---|---|---|
-| General assistant + vision | `qwen3.5:4b-q4_K_M` | About 3.3 GB; text, image input, tool and thinking tags in Ollama Library; Apache-2.0 shown on the model page | **Default.** Best balance of memory headroom and broad interaction for this GPU. |
+| General assistant + vision | `qwen3.5:4b-q4_K_M` | About 3.3 GB Q4_K_M model plus a 334 MB BF16 vision projector; text, image input, tool and thinking tags in Ollama Library; Apache-2.0 shown on the model page | **Default.** Best balance of memory headroom and broad interaction for this GPU. |
 | Coding specialist | `qwen2.5-coder:7b` | About 4.7 GB; 32K catalog context, text, tool support | Optional, on-demand model. Start at 4K context; only use after `ollama ps` confirms an acceptable GPU/CPU split and memory headroom. |
 | Multilingual embeddings | `bge-m3` | About 1.2 GB; embedding-only, 8K context, 100+ languages documented by its library card | Optional, on-demand RAG indexer. Do not keep it resident alongside the chat model. |
 
@@ -137,9 +137,9 @@ The model store will need approximately 3.3 GB for the default assistant, anothe
 The first installation and model provisioning may use a separate internet-connected staging computer. The actual target can remain disconnected:
 
 1. On the staging computer, download the official Ollama Windows installer, a supported NVIDIA driver installer, the Aetheris Desktop package/source build inputs, and the chosen models. Record installer publishers/versions and model manifest digests.
-2. Pull the selected models with the supplied model-install script. Run `ollama list` and `ollama show <model>` to record installed identifiers and metadata.
+2. Pull the selected models with the supplied model-install script. Run `ollama list` and `ollama show <model>` to record installed identifiers and metadata. Save the complete output and compute SHA-256 hashes of the model-store manifest files for the installation receipt.
 3. Fully exit Ollama. Copy the **entire model store directory**, including its manifests and blobs, to encrypted removable media. Do not copy only individual blob files.
-4. On the Windows 11 target, install the already-downloaded NVIDIA driver and Ollama installer. Install Aetheris Desktop using a locally verified package.
+4. On the Windows 11 target, install the already-downloaded NVIDIA driver and the same Ollama installer version used on the staging computer. Install Aetheris Desktop from a locally verified package. The repository's current desktop workflow artifacts are unsigned CI previews, not signed public releases; do not treat them as production-signed installers.
 5. Copy the complete model store to the target SSD. Configure `OLLAMA_MODELS` to that directory using the supplied configuration script.
 6. Restart Ollama. Run `ollama list`, `ollama ps`, and a local chat smoke test while the network is disconnected.
 7. Set Aetheris Local-only mode, select the local Ollama connection and the exact installed model ID. Leave cloud/provider connections disabled. Verify the Aetheris strict-offline egress test and Windows Firewall outbound policy before calling the installation air-gapped.
