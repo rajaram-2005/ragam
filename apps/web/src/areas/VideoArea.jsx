@@ -37,7 +37,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const [promptHistory, setPromptHistory] = useState([])
   const [aspectRatio, setAspectRatio] = useState(ASPECT_RATIOS[0])
   const [resolution, setResolution] = useState(RESOLUTIONS[0])
-  const [model, setModel] = useState('')
+  const [model, setModel] = useState('klyvaron-pro-video')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -155,7 +155,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       }
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
-      setNotice('Generation queued. A provider renders this for minutes; the clip appears here only when its bytes pass validation.')
+      setNotice('Klyvaron is constructing and animating the world. The clip appears after its MP4 artifact passes validation.')
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
 
@@ -165,7 +165,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       await api.cancelVideoJob(id)
       const job = await api.videoJob(id)
       setJobs((current) => current.map((entry) => (entry.id === id ? job : entry)))
-      setNotice('Cancellation requested. A running provider request is aborted; no partial clip is shown.')
+      setNotice('Cancellation requested. A running render is cancelled; no partial clip is shown.')
     } catch (e) { setError(e) }
   }
 
@@ -254,8 +254,8 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
 
     <Panel title="Online video generation" actions={<Button onClick={onSettings}>Provider Settings</Button>}>
     {!connection
-      ? <Banner tone="warn" title="No video provider is configured">
-          <p>Add a video-capable connection in Provider Settings (Google Veo, Runway, Luma, fal.ai video or Replicate video) and test it. A chat or image connection is not reused for video: a model name in another list does not prove video generation.</p>
+      ? <Banner tone="warn" title="Native video engine unavailable">
+          <p>The native Klyvaron Video engine is unavailable (Google Veo, Runway, Luma, fal.ai video or Replicate video) and test it. A chat or image connection is not reused for video: a model name in another list does not prove video generation.</p>
           <p>No simulated output or local fallback is ever shown here.</p>
         </Banner>
       : null}
@@ -343,7 +343,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
           {!TERMINAL.has(job.state)
             ? <div className="job-progress">
                 <div className="job-progress-header">
-                  <span className="small">Provider rendering… {job.stage ?? job.state}</span>
+                  <span className="small">Rendering frames… {job.stage ?? job.state}</span>
                   <span className="small">{job.progress ?? 0}%</span>
                 </div>
                 <Progress value={(job.progress ?? 0) / 100} />
@@ -376,7 +376,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
         </article>)}
       </div>
     ) : (
-      <EmptyState title="No video jobs yet">Generate a clip to create the first job. A job that fails stays visible with its reason and never becomes a video element.</EmptyState>
+      <EmptyState title="No video jobs yet">Describe a scene and its motion to create your first clip. Failed jobs remain visible with their reason.</EmptyState>
     )}
   </Panel>
   <DocumentsPanel docs={docs} onDocsChange={setDocs} />
