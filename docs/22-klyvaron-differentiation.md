@@ -1,6 +1,6 @@
 # 22 — What the Klyvaron family is for: the present, and the person
 
-> **Model archive notice:** model-training, weight, evaluation and release statements below describe historical experiments or plans only. Matching payloads are absent from this checkout; these records do not establish any current model release. Active Klyvaron uses deterministic model-independent processing, with Lite/Pro/Max as resource/workflow profiles.
+> **Model archive notice:** model-training, weight, evaluation and release statements below describe historical experiments or plans only. Matching payloads are absent from this checkout; these records do not establish any current model release. Active Klyvaron Chat uses a deterministic model-independent processor; Image and Video use six native HSG procedural engine profiles. Pro/Max trained Chat/Voice records are historical research, not production releases.
 
 **Status, stated first.** Lite exists and is released ([11 — Klyvaron family](11-klyvaron-family.md)).
 **Pro and Max have no artifacts and no model has been trained for them.** The two capabilities that
@@ -144,8 +144,8 @@ The architecture aliases above are design identifiers only. The six `klyvaron-*-
 | Tier | Hardware | Status | Backed capabilities | What it would take to move |
 | --- | --- | --- | --- | --- |
 | **Klyvaron Lite** | CPU-only computers and supported phones | **Partial** | 2 of 13 | An instruction-tuned artifact (chat), a vision or speech artifact where it claims one, and an artifact behind each differentiator |
-| **Klyvaron Pro** | GPU-qualified laptops and desktops | **Partial** | 5 of 15 | Full real-world differentiator benchmarks (`trend.awareness`, `affect.history`), GPU accelerator runtime qualification, and open workflow/multilingual capabilities |
-| **Klyvaron Max** | Qualified high-performance GPU computers | **Partial** | 10 of 14 | Full real-world differentiator benchmarks (`trend.awareness`, `affect.history`), GPU accelerator runtime qualification, and open workflow/long-horizon capabilities |
+| **Klyvaron Pro** | GPU-qualified laptops and desktops | **Partial** | 10 of 15 | Full real-world differentiator benchmarks (`trend.awareness`, `affect.history`), GPU accelerator runtime qualification, and open workflow/multilingual capabilities |
+| **Klyvaron Max** | Qualified high-performance GPU computers | **Partial** | 5 of 14 | Full real-world differentiator benchmarks (`trend.awareness`, `affect.history`), GPU accelerator runtime qualification, and open workflow/long-horizon capabilities |
 
 Nothing in this repository trains Pro or Max. The path recorded for them needs **no training at
 all**: an unmodified, licence-checked third-party base, running on the user's own accelerator
