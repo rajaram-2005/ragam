@@ -10,12 +10,12 @@ import { createDefaultTimeline } from '../timeline.js'
 
 // The Video area is a job surface, not a placeholder.
 //
-// A video is a long-running provider operation: the POST returns a record, the area polls it, and
+// A video is a local HSG render job: the POST returns a record, the area polls it, and
 // the bytes are served by the Core after it has checked the container. A failed or cancelled job
-// never becomes a <video>; there is no sample clip and no simulated output.
+// never becomes a <video>; there is no sample clip or Klyvaron renderer fallback.
 
 const ASPECT_RATIOS = ['16:9', '9:16']
-const RESOLUTIONS = ['720p', '1080p']
+const RESOLUTIONS = ['256x256', '512x512', '1024x1024']
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled', 'timed_out'])
 
 const bytesOf = (value) => {
@@ -36,7 +36,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const [prompt, setPrompt] = useState('')
   const [promptHistory, setPromptHistory] = useState([])
   const [aspectRatio, setAspectRatio] = useState(ASPECT_RATIOS[0])
-  const [resolution, setResolution] = useState(RESOLUTIONS[0])
+  const [resolution, setResolution] = useState('512x512')
   const [model, setModel] = useState('klyvaron-pro-video')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -260,11 +260,11 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
         </Banner>
       : null}
     {connection && !models.length
-      ? <Banner tone="warn" title="This video connection has no models yet">
-          <p>Use <strong>Test connection</strong> in Provider Settings to read the video-model list. A generation without a listed model is refused rather than guessed.</p>
+      ? <Banner tone="warn" title="Native Video tiers unavailable">
+          <p>The three native Klyvaron Video tiers are registered by the application. Refresh the workspace if they are missing.</p>
         </Banner>
       : null}
-    {localOnlyMode && !connection ? <Banner tone="warn" title="No local video model is available"><p>Local-only mode blocks remote video providers. Install a verified Klyvaron video model; no remote request will be sent.</p></Banner> : null}
+    {localOnlyMode && !connection ? <Banner tone="warn" title="Native Video unavailable"><p>Local-only mode blocks remote video providers. Install a verified Klyvaron video model; no remote request will be sent.</p></Banner> : null}
     {localOnlyUnsupported ? <Banner tone="warn" title="Remote video provider blocked"><p>Local-only mode prevents this request from reaching {connection?.label ?? 'the selected provider'}. Choose verified native Klyvaron or explicitly turn Local-only off; remote APIs may bill.</p></Banner> : null}
     {!localOnlyMode && connection && connection.id !== 'klyvaron-native' ? <Banner tone="warn" title="Remote video provider may bill"><p>Local-only is off. Requests go to {connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.</p></Banner> : null}
     {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><p>Guidance is appended to video prompts as advisory text. Generated clips are illustrative, not evidence of actual equipment, safe operation or approved procedures.</p></Banner> : null}
