@@ -237,7 +237,8 @@ test('[Pro + Max] 8-10: real artifacts stay isolated from the active model-indep
   const ready = await (await authed('GET', '/api/ready')).json()
   assert.equal(ready.status, 'setup_required')
   assert.equal(ready.capabilities.chat, false)
-  assert.equal(ready.klyvaron.weightsRequired, false)
+  assert.equal(ready.klyvaron.generativeWeightsRequired, false)
+  assert.equal(ready.klyvaron.externalGenerationServicesRequired, false)
   assert.equal((await app.nativeKlyvaron.summary()).models.every((model) => model.status === 'legacy_artifacts_disabled'), true)
 
   const processor = await (await authed('GET', '/api/klyvaron/processor')).json()
