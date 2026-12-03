@@ -88,15 +88,14 @@ test('the runtime family is closed: unknown ids and pending adapters are refused
   assert.equal(runtimeFor('bedrock').wire, 'aws_bedrock')
   assert.equal(runtimeFor('bedrock').credential, 'aws_credentials')
 
-  // ComfyUI is an optional keyless image connection; no local service is installed by the app.
-  assert.equal(runtimeFor('comfyui').wire, 'comfyui_images')
-  assert.equal(runtimeFor('comfyui').keyRequired, false)
-  assert.equal(runtimeFor('comfyui').credential, 'none')
-  // Diffusers remains pending until a concrete service/model integration is selected.
-  assert.throws(() => runtimeFor('diffusers'), (e) => e.code === 'adapter_pending')
-  // Media vendors use their own independently tested wires.
-  assert.equal(runtimeFor('stability').wire, 'stability_images')
-  assert.equal(runtimeFor('runway').wire, 'runway_video')
+  // Image/Video generation is native HSG. No external media provider runtime remains.
+  for (const retired of [
+    'comfyui', 'diffusers', 'openai-images', 'gemini-images', 'stability', 'recraft',
+    'ideogram', 'black-forest-labs', 'fal', 'replicate', 'firefly', 'veo', 'runway',
+    'luma', 'fal-video', 'replicate-video',
+  ]) {
+    assert.throws(() => runtimeFor(retired), (error) => error.code === 'invalid_runtime', retired)
+  }
   // And anything the catalogue does not know is still refused rather than defaulted.
   assert.throws(() => runtimeFor('not-a-provider'), (e) => e.code === 'invalid_runtime')
   assert.throws(() => runtimeFor('__proto__'), (e) => e.code === 'invalid_runtime')
