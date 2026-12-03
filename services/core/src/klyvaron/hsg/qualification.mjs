@@ -398,7 +398,7 @@ export function qualifyVideoPerformance(options = {}) {
     let last = null
     for (let i = 0; i < measuredRuns; i++) {
       const started = process.hrtime.bigint()
-      last = generateVideo({ prompt, tier: id, seed, frames: frameCount, fps: tier.fps })
+      last = generateVideoFile({ prompt, tier: id, seed, frames: frameCount, fps: tier.fps })
       durations.push(Number(process.hrtime.bigint() - started) / 1e6)
       frameSequences.push(last.frameDigests.join(':'))
     }
@@ -427,7 +427,7 @@ export function qualifyVideoPerformance(options = {}) {
       p50PerFrameMs: +p50PerFrameMs.toFixed(2),
       p95PerFrameMs: +p95PerFrameMs.toFixed(2),
       outputBytes: mp4.byteLength,
-      frameDigests: last.frames.map((frame) => frame.digest),
+      frameDigests: last.frameDigests,
       deterministic,
       mp4SignatureValid,
       budgetMsPerFrame: budget,
