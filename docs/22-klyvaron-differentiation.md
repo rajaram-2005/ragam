@@ -144,7 +144,7 @@ The architecture aliases above are design identifiers only. The six `klyvaron-*-
 | Tier | Hardware | Status | Backed capabilities | What it would take to move |
 | --- | --- | --- | --- | --- |
 | **Klyvaron Lite** | CPU-only computers and supported phones | **Partial** | 2 of 13 | An instruction-tuned artifact (chat), a vision or speech artifact where it claims one, and an artifact behind each differentiator |
-| **Klyvaron Pro** | GPU-qualified laptops and desktops | **Partial** | 5 of 15 | Full real-world differentiator benchmarks (`trend.awareness`, `affect.history`), GPU accelerator runtime qualification, and open workflow/multilingual capabilities |
+| **Klyvaron Pro** | GPU-qualified laptops and desktops | **Partial** | 10 of 15 | Full real-world differentiator benchmarks (`trend.awareness`, `affect.history`), GPU accelerator runtime qualification, and open workflow/multilingual capabilities |
 | **Klyvaron Max** | Qualified high-performance GPU computers | **Partial** | 5 of 14 | Full real-world differentiator benchmarks (`trend.awareness`, `affect.history`), GPU accelerator runtime qualification, and open workflow/long-horizon capabilities |
 
 Nothing in this repository trains Pro or Max. The path recorded for them needs **no training at
