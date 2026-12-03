@@ -3,6 +3,9 @@
 // knowledge and memory. This integration guard prevents legacy worker routes from being revived.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { OnlineApp } from '../src/online/app.mjs'
 
 async function fixture(t) {
