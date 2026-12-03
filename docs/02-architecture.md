@@ -268,7 +268,6 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/training-controller.mjs` | 1,287 | Owner-consented training orchestration for retained Chat/Voice research; not used by HSG media engines |
 | `klyvaron/worker-exec.mjs` | 105 | Bounded generic Python process execution for retained Chat/Voice training, with pre-abort refusal, timeout escalation and child cleanup |
 | `online/app.mjs` | 1711 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
-| `online/store.mjs` | 437 | Encrypted Chat provider connections, schema migration, credential/account lifecycle and retirement cleanup |
 | `providers/auth-manifest.mjs` | 85 | Chat/local provider authentication and capability metadata; no media provider registrations |
 | `providers/catalog.mjs` | 328 | Curated Chat/local provider catalogue; status and capability claims backed by local contracts, not live vendor qualification |
 | `providers/endpoint-instructions.mjs` | 31 | Safe endpoint setup instructions for retained Chat/local provider connections |
