@@ -109,7 +109,7 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install pinned NumPy, multimodal packages, and pytest (never torch)
+      - name: Install pinned NumPy, retained Voice compatibility packages, and pytest (never torch)
         run: python -m pip install --upgrade pip && pip install -r services/fabric/requirements.lock
 
       - name: Confirm no GPU is assumed
