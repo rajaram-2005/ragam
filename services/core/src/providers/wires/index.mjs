@@ -10,7 +10,12 @@ import * as baiduQianfan from './baidu-qianfan.mjs'
 import * as alibaba from './alibaba.mjs'
 import * as azure from './azure.mjs'
 import * as bedrock from './bedrock.mjs'
+import * as bflImages from './bfl-images.mjs'
 import * as cohere from './cohere.mjs'
+import * as comfyuiImages from './comfyui-images.mjs'
+import * as falImages from './fal-images.mjs'
+import * as falVideo from './fal-video.mjs'
+import * as fireflyImages from './firefly-images.mjs'
 import * as gemini from './gemini.mjs'
 import * as deepseek from './deepseek.mjs'
 import * as cerebras from './cerebras.mjs'
@@ -31,7 +36,17 @@ import * as sambanova from './sambanova.mjs'
 import * as together from './together.mjs'
 import * as vllm from './vllm.mjs'
 import * as xai from './xai.mjs'
+import * as geminiImages from './gemini-images.mjs'
+import * as ideogramImages from './ideogram-images.mjs'
+import * as images from './images.mjs'
+import * as lumaVideo from './luma-video.mjs'
 import * as openai from './openai.mjs'
+import * as recraftImages from './recraft-images.mjs'
+import * as replicateImages from './replicate-images.mjs'
+import * as replicateVideo from './replicate-video.mjs'
+import * as runwayVideo from './runway-video.mjs'
+import * as stabilityImages from './stability-images.mjs'
+import * as veo from './veo.mjs'
 import * as vertex from './vertex.mjs'
 
 const WIRES = Object.freeze({
@@ -59,10 +74,25 @@ const WIRES = Object.freeze({
   [localai.wire]: localai,
   [anthropic.wire]: anthropic,
   [cohere.wire]: cohere,
+  [comfyuiImages.wire]: comfyuiImages,
   [gemini.wire]: gemini,
   [azure.wire]: azure,
   [bedrock.wire]: bedrock,
   [vertex.wire]: vertex,
+  [images.wire]: images,
+  [geminiImages.wire]: geminiImages,
+  [veo.wire]: veo,
+  [stabilityImages.wire]: stabilityImages,
+  [recraftImages.wire]: recraftImages,
+  [ideogramImages.wire]: ideogramImages,
+  [bflImages.wire]: bflImages,
+  [falImages.wire]: falImages,
+  [falVideo.wire]: falVideo,
+  [replicateImages.wire]: replicateImages,
+  [replicateVideo.wire]: replicateVideo,
+  [runwayVideo.wire]: runwayVideo,
+  [lumaVideo.wire]: lumaVideo,
+  [fireflyImages.wire]: fireflyImages,
 })
 
 /**
@@ -77,6 +107,9 @@ export const CREDENTIAL_KINDS = Object.freeze({
   NONE: 'none',
   SERVICE_ACCOUNT: 'service_account',
   AWS_CREDENTIALS: 'aws_credentials',
+  // A two-part OAuth client: public client id plus the secret. Used by Adobe Firefly, whose
+  // API has no single API key. Still one encrypted string per connection.
+  CLIENT_CREDENTIALS: 'client_credentials',
 })
 
 /** The credential kind a wire expects, defaulting to an API key. */
@@ -94,7 +127,7 @@ export function normaliseCredential(wire, value) {
   }
   if ((found.credential ?? CREDENTIAL_KINDS.API_KEY) === CREDENTIAL_KINDS.API_KEY) return value
   const normalised = found.readCredential(value)
-  // A wire may return its compacted document as an object (service account, AWS)
+  // A wire may return its compacted document as an object (service account, AWS, Firefly)
   // or as a string; the store seals one string either way. JSON.stringify() of an already
   // serialised string would seal a quoted document and fail later, at token exchange.
   return typeof normalised === 'string' ? normalised : JSON.stringify(normalised)
