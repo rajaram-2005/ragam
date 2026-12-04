@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createAetherisApi, AetherisApiError, AETHERIS_API_VERSION } from '../src/online/aetheris-api.mjs'
 import { PROVIDERS } from '../src/providers/catalog.mjs'
 import { AuditLedger } from '../src/audit/ledger.mjs'
+import { ApiKeyStore } from '../src/online/api-keys.mjs'
 import { mkdtempSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -67,3 +68,18 @@ test('HTTP mounts Aetheris provider discovery behind the existing authenticated 
   assert.equal(payload.api, 'aetheris')
   assert.ok(payload.providers.length > 0)
 })
+
+
+test('universal Ragam API key grants supported Aetheris-compatible scopes', () => {
+  const store = new (requireApiKeyStore())()
+  const issued = store.issue({ scopes: ['universal'] })
+  const record = store.verify(issued.secret)
+  for (const scope of ['chat', 'image', 'video', 'audio', 'usage.read', 'provider.read', 'model.read']) {
+    assert.equal(store.allows(record, scope), true, `universal scope should grant ${scope}`)
+  }
+})
+
+function requireApiKeyStore() {
+  // Static import-free helper keeps this test file's existing API tests grouped.
+  return class extends ApiKeyStore {}
+}
