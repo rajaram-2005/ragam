@@ -1,35 +1,35 @@
-# Provider landscape and cost boundary
+# 31 — Provider landscape and cost boundary
 
-RAGAM's built-in provider catalogue contains **30 Chat/local entries**: 8 ready, 22 gateway_only, and 0 pending. ready and gateway_only describe implemented Chat API contracts and fixture coverage; neither means that a vendor was contacted, the user has account access, or an account is free.
+RAGAM's catalogue contains **46 entries**: **23 ready adapters**, **22 gateway-only Chat adapters**, and **1 pending entry**. The ready set is 8 Chat providers/local runtimes, 10 Image adapters and 5 Video adapters. Contract/fixture status does not mean the vendor was contacted, the user has account access, or an account is free.
 
-The **Recommended** label in Provider Settings is a curated set of 30 Chat/local entries. It is a navigation aid, not a live verification, quality/reliability ranking, capability guarantee, or price endorsement. All 30 catalogue entries remain available according to their Chat adapter status.
+The Recommended label in Provider Settings is a curated navigation aid, not a live verification, model-quality ranking, capability guarantee or price endorsement. Providers remain visible according to the authoritative catalogue status and modality.
 
-### Recommended shortlist
+## Chat
 
-The curated set includes four selected self-hosted runtimes for Chat.
+Eight direct/local Chat routes are marked ready: Ollama, llama.cpp, Anthropic, Gemini, Cohere, Azure OpenAI, Vertex AI and Bedrock. Twenty-two additional providers use individually adapted gateway-only Chat API contracts. Chat model selection is separate from Image and Video model selection.
 
-- **Direct model and cloud APIs:** OpenAI, Anthropic Claude, Google Gemini, Azure OpenAI, Google Vertex AI, Amazon Bedrock, and Cohere.
-- **Chat API platforms and routers:** OpenRouter, Hugging Face Inference Providers, Baidu Qianfan, Alibaba Cloud Model Studio, Mistral AI, DeepSeek, Cerebras, DeepInfra, MiniMax, SiliconFlow, Moonshot AI (Kimi), Sarvam AI, Groq, Together AI, Fireworks AI, xAI, Perplexity Router, Novita AI, and SambaNova.
-- **Self-hosted runtimes for Chat:** Ollama, llama.cpp, vLLM, and LocalAI.
+## Image
 
-## Provider entries
+The catalogue retains these generation adapters: OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, Black Forest Labs/FLUX, fal.ai, Replicate, Adobe Firefly and local ComfyUI. ComfyUI is an optional operator-configured local endpoint; Ragam does not install ComfyUI or download checkpoints.
 
-### Direct Chat and cloud-runtime adapters (ready)
+## Video
 
-Ollama, llama.cpp, Anthropic Claude, Google Gemini, Cohere, Azure OpenAI, Google Vertex AI, and Amazon Bedrock.
+The catalogue retains Google Veo, Runway, Luma AI, fal.ai Video and Replicate Video adapters. These are long-running model-specific task contracts; supported controls are shown only when a particular adapter documents them.
 
-### Chat APIs routed through the tested gateway (gateway_only)
+## Native Klyvaron media and route choice
 
-OpenAI, Baidu Qianfan, Alibaba Cloud Model Studio, OpenRouter, Mistral AI, DeepSeek, Cerebras, DeepInfra, MiniMax, SiliconFlow, Moonshot AI (Kimi), Sarvam AI, Groq, Together AI, Fireworks AI, xAI, Perplexity Router, Novita AI, SambaNova, Hugging Face Inference Providers, vLLM, and LocalAI.
+Klyvaron Image and Video use first-party procedural HSG engines in Core as the default route. HSG has six Lite/Pro/Max resource-profile identities, uses bounded prompt-to-scene compilation and procedural rendering, and does not require pretrained generative weights. It is not an unrestricted photorealistic image model or general cinematic text-to-video model.
 
-## Image and Video are native products, not provider catalogue entries
+The user can explicitly select a configured Image or Video provider in that area's route selector. The selected connection ID, wire and model are sent to Core. Local-only mode blocks remote media providers. No Chat connection is reused for Image or Video, and no provider/model is substituted automatically. Media jobs record the exact route and output provenance.
 
-Klyvaron Image and Klyvaron Video use the first-party procedural HSG engines in Core. They do not connect to ComfyUI, Diffusers, OpenAI Images, Gemini Images, Stability, Recraft, Ideogram, FLUX, fal.ai, Replicate, Firefly, Veo, Runway or Luma. Those generation adapters and provider registrations have been removed from the active code path and catalogue.
+Image editing, image understanding and video understanding are not currently qualified capabilities. The UI and backend must continue to report them as unavailable until real modality-specific adapters, validation and end-to-end tests exist.
 
-HSG currently builds bounded procedural scenes and animated clips. It is not unrestricted photorealistic generation. The six engine IDs are Lite/Pro/Max Image and Lite/Pro/Max Video; tier-specific benchmarks are recorded separately.
+## Pending adapters
 
-## Free-use limitation
+Diffusers remains a pending catalogue entry because no selectable adapter is implemented in this build. It is not configured, downloaded or used as a fallback.
 
-RAGAM does not charge for the open-source application, but it cannot make a remote Chat API free. Vendor pricing, free credits, rate limits and eligibility change and may depend on model, region, account and date. Confirm the provider's current terms before sending a billable Chat request.
+## Cost and verification
 
-The catalogue is not an exhaustive inventory of every provider worldwide. New Chat adapters require a public documented API, a provider-specific wire implementation, mocked contract tests, safe endpoint/credential handling, and an explicit capability statement. No API keys are committed or requested by this document; tests use local fixtures and make no vendor calls.
+Remote API usage can incur provider charges, rate limits, data retention and account eligibility rules. A consumer subscription does not imply API access or a free API tier. Check each provider's current official pricing, terms, data controls and quotas before connecting it.
+
+Fixture tests prove the repository's request/response contracts only. They do not prove live authentication, provider uptime, quality, pricing, quota, billing or production performance. No live vendor call is claimed by this catalogue.
