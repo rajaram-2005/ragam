@@ -352,6 +352,20 @@ test('failed tests persist only normalized errors, reject credential echoes and 
   assert.ok(recovered.data.health.lastFailureAt, 'retain historical failure time')
 })
 
+test('empty model discovery fails and records a sanitized unusable-connection state', async (t) => {
+  const f = await apiFixture(t)
+  await f.save()
+  f.mode('empty')
+  const result = await f.request('POST', '/api/providers/openai/test', {})
+  assert.equal(result.status, 409)
+  assert.equal(result.data.error, 'no_models_available')
+  const health = await f.request('GET', '/api/providers/openai/health')
+  assert.equal(health.data.health.state, 'connection_failed')
+  assert.equal(health.data.health.errorCategory, 'invalid_response')
+  assert.ok(health.data.health.lastFailureAt)
+  assert.equal(JSON.stringify([result.data, health.data, f.logs]).includes(SYNTHETIC_KEY), false)
+})
+
 test('connection management stays owner-only, authenticated, CSRF-protected and SSRF-guarded', async (t) => {
   const f = await apiFixture(t)
   await f.save()
