@@ -80,7 +80,7 @@ export function createAetherisApi({ catalogue = PROVIDERS, connections = [], rea
       audit('provider_read', 'success', session.accountId, { provider: segments[1] })
       return result
     }
-    if (segments[0] === 'providers' && segments[2] === 'wire' && segments.length === 3) {
+    if (segments[0] === 'providers' && segments[1] && segments[2] === 'wire' && segments.length === 3) {
       const result = inspectWire(segments[1])
       audit('provider_wire_read', 'success', session.accountId, { provider: segments[1] })
       return result
