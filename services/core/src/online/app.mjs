@@ -1482,9 +1482,9 @@ export class OnlineApp {
           const issued = this.apiKeys.issue({ label: body.label ?? '', scopes, accountId: session.accountId })
           return sendJson(res, 201, issued)
         }
-        requireOwner()
         const apiKeyRoute = /^\/api\/api-keys\/([0-9a-f-]{36})$/.exec(path)
         if (apiKeyRoute && req.method === 'DELETE') {
+          requireOwner()
           const key = this.apiKeys.get(apiKeyRoute[1], session.accountId)
           if (!key || !this.apiKeys.revoke(apiKeyRoute[1])) throw failure('api_key_not_found', 'API key was not found for this account.', 404)
           return sendJson(res, 200, { revoked: true, id: apiKeyRoute[1] })
