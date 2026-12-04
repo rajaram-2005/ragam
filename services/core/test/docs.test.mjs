@@ -2363,11 +2363,11 @@ test('the provider matrix in docs/27 is the catalogue, not a retyped copy', () =
   assert.ok(text.includes('No live provider call was made'), 'the absence of live verification must be stated')
 
   const landscape = read('docs/31-provider-landscape.md')
-  assert.equal(RECOMMENDED_PROVIDER_IDS.length, 30)
+  assert.equal(RECOMMENDED_PROVIDER_IDS.length, 45)
   assert.match(landscape, /curated set of 30 Chat\/local entries/)
-  assert.match(landscape, /four selected self-hosted runtimes for Chat/)
+  assert.match(landscape, /Self-hosted runtimes for Chat:\\*\\* Ollama, llama\\.cpp, vLLM, and LocalAI/)
   assert.match(landscape, /not a live verification, quality\/reliability ranking, capability guarantee, or price endorsement/)
-  assert.match(landscape, /All 30 catalogue entries remain available/)
+  assert.match(landscape, /All 46 catalogue entries remain available/)
   assert.match(landscape, /Self-hosted runtimes for Chat:\*\* Ollama, llama\.cpp, vLLM, and LocalAI/)
   for (const label of ['OpenAI', 'Anthropic Claude', 'OpenRouter', 'Hugging Face Inference Providers', 'Baidu Qianfan', 'Alibaba Cloud Model Studio', 'Sarvam AI', 'SiliconFlow', 'SambaNova', 'Ollama', 'llama.cpp', 'vLLM', 'LocalAI']) {
     assert.ok(landscape.includes(label), `docs/31 must include recommended ${label}`)
