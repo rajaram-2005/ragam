@@ -105,9 +105,10 @@ export const api = {
   githubAppProbe: (installationId) => request('POST', `/api/provider-auth/github-app/installations/${encodeURIComponent(installationId)}/probe`, {}),
   githubAppRevokeTokens: (installationId) => request('POST', `/api/provider-auth/github-app/installations/${encodeURIComponent(installationId)}/revoke-tokens`, { confirmInstallationTokenRevocation: true }),
   verifyProviderInference: (kind, body) => request('POST', `/api/providers/${encodeURIComponent(kind)}/verify-inference`, body),
+  providerHardware: (kind) => request('GET', `/api/providers/${encodeURIComponent(kind)}/hardware`),
   removeProvider: (kind) => request('DELETE', `/api/providers/${encodeURIComponent(kind)}`, {}),
   activateProvider: (id, modality) => request('PUT', '/api/providers/active', { id, ...(modality ? { modality } : {}) }),
-  // Klyvaron Chat tiers are model-independent resource profiles. Image and Video use native HSG engines; the provider catalogue is Chat-only.
+  // Chat uses the selected Chat connection. Image and Video default to native HSG and support an explicitly selected, separately configured modality adapter.
   klyvaron: () => request('GET', '/api/klyvaron'),
   klyvaronProcessor: () => request('GET', '/api/klyvaron/processor'),
   processKlyvaron: (body, options) => request('POST', '/api/klyvaron/process', body, options),
@@ -193,10 +194,13 @@ export const api = {
   // Generation is a job: the POST returns a record (202) and the area polls it. The bytes are
   // fetched from the job the Core validated, never from a provider-supplied URL.
   generateImage: (body) => request('POST', '/api/image/generate', body),
+  editImage: (body) => request('POST', '/api/image/edit', body),
+  understandImage: (body) => request('POST', '/api/image/understand', body),
   imageJobs: () => request('GET', '/api/image/jobs'),
   imageJob: (id) => request('GET', `/api/image/jobs/${encodeURIComponent(id)}`),
   deleteImageJob: (id) => request('DELETE', `/api/image/jobs/${encodeURIComponent(id)}`, {}),
   generateVideo: (body) => request('POST', '/api/video/generate', body),
+  understandVideo: (body) => request('POST', '/api/video/understand', body),
   videoJobs: () => request('GET', '/api/video/jobs'),
   videoJob: (id) => request('GET', `/api/video/jobs/${encodeURIComponent(id)}`),
   deleteVideoJob: (id) => request('DELETE', `/api/video/jobs/${encodeURIComponent(id)}`, {}),
