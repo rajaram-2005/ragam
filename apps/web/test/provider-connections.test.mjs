@@ -5,29 +5,45 @@ import { filterConnections, officialLink, readableState } from '../src/provider-
 import { PROVIDERS, describeProvider } from '../../../services/core/src/providers/catalog.mjs'
 import { authenticationManifest } from '../../../services/core/src/providers/auth-manifest.mjs'
 
-const providers = PROVIDERS.map((provider) => ({ ...describeProvider(provider.id), authentication: authenticationManifest(provider), health: { state: provider.status === 'pending' ? 'adapter_pending' : 'not_configured' } }))
+const providers = PROVIDERS.map((provider) => ({
+  ...describeProvider(provider.id),
+  authentication: authenticationManifest(provider),
+  health: { state: provider.status === 'pending' ? 'adapter_pending' : 'not_configured' },
+}))
+const modality = (kind) => providers.filter((provider) => provider.authentication.modality === kind)
 
-test('provider search covers the complete Core catalogue without a frontend list', () => {
-  assert.equal(filterConnections(providers).length, PROVIDERS.length)
+test('provider search is driven by the complete 46-entry Core catalogue', () => {
+  assert.equal(PROVIDERS.length, 46)
+  assert.equal(filterConnections(providers).length, 46)
   assert.ok(filterConnections(providers, { search: '  OPENAI ' }).every((provider) => provider.label.includes('OpenAI')))
-  assert.deepEqual(filterConnections(providers, { search: 'diffusers' }).map((provider) => provider.id), [])
+  assert.deepEqual(filterConnections(providers, { search: 'diffusers' }).map((provider) => provider.id), ['diffusers'])
   assert.deepEqual(filterConnections(providers, { search: 'not-a-real-provider' }), [])
 })
-test('Chat and Local filters compose with authentication and status after media-provider retirement', () => {
-  for (const category of ['chat', 'local']) {
+
+test('Chat, local, Image and Video filters preserve separate provider modalities', () => {
+  for (const category of ['chat', 'local', 'image', 'video']) {
     const actual = filterConnections(providers, { category })
-    assert.ok(actual.length > 0)
+    assert.ok(actual.length > 0, `expected providers for ${category}`)
     assert.ok(actual.every((entry) => entry.authentication.category === category || entry.authentication.modality === category))
   }
-  assert.deepEqual(filterConnections(providers, { category: 'local', authentication: 'adapter_pending', status: 'adapter_pending' }).map((provider) => provider.id), [])
-  assert.ok(!PROVIDERS.some((provider) => ['image', 'video'].includes(authenticationManifest(provider).modality)), 'media generation providers must not remain in the active catalogue')
+  assert.equal(modality('image').length, 10)
+  assert.equal(modality('video').length, 5)
+  assert.ok(modality('image').some((entry) => entry.id === 'comfyui'))
+  assert.ok(modality('video').some((entry) => entry.id === 'veo'))
+  assert.deepEqual(filterConnections(providers, { authentication: 'adapter_pending', status: 'adapter_pending' }).map((provider) => provider.id), ['diffusers'])
+  const diffusers = providers.find((provider) => provider.id === 'diffusers')
+  assert.equal(diffusers.authentication.modality, null)
+  assert.equal(diffusers.authentication.classification, 'adapter_pending')
+
   const settings = readFileSync(new URL('../src/components/ProviderSettings.jsx', import.meta.url), 'utf8')
-  assert.match(settings, /External provider connections are Chat-only/)
-  assert.doesNotMatch(settings, /ComfyUI|comfyui_images|providerHardware|Adobe client JSON|Firefly/,
-    'Provider Settings must not retain retired media-provider or checkpoint controls')
+  assert.match(settings, /Chat, Image and Video use separate provider connections/)
+  assert.match(settings, /ComfyUI/)
+  assert.match(settings, /providerHardware/)
+  assert.doesNotMatch(settings, /External provider connections are Chat-only/)
   const oauth = filterConnections(providers, { authentication: 'oauth_supported' })
   assert.deepEqual(oauth.map((provider) => provider.id), ['openrouter'])
 })
+
 test('official link rendering refuses script, relative, HTTP and credential-bearing links', () => {
   for (const value of ['javascript:alert(1)', '/relative', 'http://insecure.example.test', 'https://user:password@example.test/', null, undefined]) assert.equal(officialLink(value), null)
   assert.equal(officialLink('https://developer.example.test/docs'), 'https://developer.example.test/docs')
