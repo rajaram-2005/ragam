@@ -263,6 +263,19 @@ test('native HSG is the default and explicit Image/Video providers dispatch to t
   const videoModels = await f.owner('POST', '/api/providers/runway/test', {})
   assert.equal(videoModels.status, 200, JSON.stringify(videoModels.data))
   assert.ok(videoModels.data.models.includes('gen4.5'))
+  const selectedImage = await f.owner('PUT', '/api/providers/active', { id: 'openai-images', modality: 'image' })
+  assert.equal(selectedImage.status, 200, JSON.stringify(selectedImage.data))
+  assert.deepEqual(selectedImage.data.activeByModality, { image: 'openai-images' })
+  assert.equal(selectedImage.data.active, null, 'selecting an Image provider never changes the Chat destination')
+  const selectedVideo = await f.owner('PUT', '/api/providers/active', { id: 'runway', modality: 'video' })
+  assert.equal(selectedVideo.status, 200, JSON.stringify(selectedVideo.data))
+  assert.deepEqual(selectedVideo.data.activeByModality, { image: 'openai-images', video: 'runway' })
+  const mediaReadiness = await f.owner('GET', '/api/ready')
+  assert.equal(mediaReadiness.data.media.image.connectionId, 'openai-images')
+  assert.deepEqual(mediaReadiness.data.media.image.models, ['gpt-image-1'])
+  assert.equal(mediaReadiness.data.media.video.connectionId, 'runway')
+  assert.ok(mediaReadiness.data.media.video.models.includes('gen4.5'))
+
 
   const beforeNative = upstream.calls.filter((call) => /images\/generations|text_to_video/.test(call.path)).length
   const native = await f.owner('POST', '/api/image/generate', {
