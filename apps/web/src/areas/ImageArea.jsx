@@ -86,7 +86,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     if (preferred === 'klyvaron-native' && mediaImage?.models?.length) {
       return {
         id: 'klyvaron-native',
-        label: 'Klyvaron Native (first-party verified weights)',
+        label: 'Klyvaron Native (procedural HSG; no neural weights)',
         firstParty: true,
         configured: true,
         models: mediaImage.models,
@@ -169,7 +169,23 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
         prompt: text,
         docs,
         referencedIds: refIds,
-        base: { size: SIZES.length ? size : undefined, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
+        base: {
+          size: SIZES.length ? size : undefined,
+          model,
+          localOnly: localOnlyMode,
+          scene: {
+            version: 1,
+            world: { name: 'Image Studio scene', seed: 0 },
+            objects: scene.filter((object) => object.visible !== false).map((object) => ({
+              id: object.id, kind: 'primitive', name: object.name,
+              geometry: object.geometry, material: object.material ?? {},
+              transform: object.transform, visible: true,
+            })),
+            lighting: {}, camera: null,
+            timeline: { durationMs: 0, tracks: [] }, render: {},
+          },
+          ...(industryMode ? { industryMode: 'manufacturing' } : {}),
+        },
       })
       const report = body._referenceReport
       const job = await api.generateImage(body)
