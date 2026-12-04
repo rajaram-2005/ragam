@@ -1412,53 +1412,19 @@ export class OnlineApp {
         if (req.method === 'GET' && path === '/api/usage') return sendJson(res, 200, this.usage.summary({ accountId: session.accountId }))
         if (req.method === 'GET' && path === '/api/usage/events') return sendJson(res, 200, { events: this.usage.list({ accountId: session.accountId, limit: 100 }) })
         if (req.method === 'GET' && path === '/api/providers') return sendJson(res, 200, this.store.public())
-        // Versioned Aetheris API: one discovery facade over the same provider catalogue and wires.
-        if (path.startsWith('/api/aetheris/')) {
-          const apiPath = path.slice('/api/aetheris/'.length)
-          const versionMatch = /^v1(?:\/(.*))?$/.exec(apiPath)
-          if (!versionMatch) throw failure('unsupported_api_version', 'Use the supported Aetheris API version v1.', 404)
-          const aetherisApi = createAetherisApi({
+        // Unified Aetheris/Ragam API: a single scoped Ragam bearer key for the whole platform.
+        if (path.startsWith('/api/v1/')) {
+          const versionPath = path.slice('/api/v1/'.length)
+          const providersApi = createAetherisApi({
             catalogue: PROVIDERS,
             connections: this.store.public().connections,
             readiness: () => this.readiness(),
             ledger: this.ledger,
           })
-          try {
-            return sendJson(res, 200, aetherisApi.dispatch({ method: req.method, path: versionMatch[1] ?? '', session }))
-          } catch (error) {
-            if (error instanceof Error && error.name === 'AetherisApiError') throw failure(error.code, error.message, error.status)
-            throw error
-          }
-        }
-        // Read-only meta-information about providers, separate from the installation's connection.
-        if (req.method === 'GET' && path === '/api/providers/catalog') return sendJson(res, 200, this.providerCatalogue())
-        // Klyvaron profiles are read-only capability descriptions; provider/model selection is separate.
-        if (req.method === 'GET' && path === '/api/klyvaron') return sendJson(res, 200, this.klyvaronView())
-        if (path === '/api/klyvaron/manifests' || path.startsWith('/api/klyvaron/manifests/') || path === '/api/klyvaron/qualification'
-          || path.startsWith('/api/klyvaron/qualification/')
-          || path === '/api/klyvaron/models' || path.startsWith('/api/klyvaron/models/')
-          || path === '/api/klyvaron/worker' || path.startsWith('/api/klyvaron/worker/')) {
-          throw failure(
-            'model_independent_architecture',
-            'Tier-specific model artifacts, hardware qualification and training-worker routes have been retired. Use the shared Lite/Pro/Max processing profiles; user-authorized information belongs in knowledge and memory.',
-            410,
-          )
-        }
-        if (/^\/api\/klyvaron\/(lite|pro|max)(?:\/(chat|image|video|voice))?$/.test(path)) {
-          throw failure('model_independent_tier', 'Klyvaron tiers are processing/resource profiles and cannot be mapped to separate provider models.', 410)
-        }
-        // Unified v1 API: one Ragam key grants scoped access to provider discovery and existing platform resources.
-        if (path.startsWith('/api/v1/')) {
-          const versionPath = path.slice('/api/v1/'.length)
           const apiVersion = createApiVersion({
             usage: this.usage,
             readiness: () => this.readiness(),
-            providers: createAetherisApi({
-              catalogue: PROVIDERS,
-              connections: this.store.public().connections,
-              readiness: () => this.readiness(),
-              ledger: this.ledger,
-            }),
+            providers: providersApi,
             apiKeys: this.apiKeys,
             ledger: this.ledger,
           })
