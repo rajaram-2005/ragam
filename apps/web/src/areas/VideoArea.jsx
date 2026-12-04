@@ -61,12 +61,12 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     if (preferred === 'klyvaron-native' && mediaVideo?.models?.length) {
       return {
         id: 'klyvaron-native',
-        label: 'Klyvaron Native (first-party short-clip H.264 MP4)',
+        label: 'Klyvaron Native (procedural HSG MP4)',
         firstParty: true,
         configured: true,
         models: mediaVideo.models,
-        aspectRatios: mediaVideo.aspectRatios ?? ['16:9', '9:16', '1:1'],
-        resolutions: mediaVideo.resolutions ?? ['480p', '720p'],
+        aspectRatios: mediaVideo.aspectRatios ?? [],
+        resolutions: mediaVideo.resolutions ?? [],
       }
     }
     const candidates = provider?.connections ?? []
@@ -207,6 +207,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     setBusy(true)
     try {
       const board = await api.renderStoryboard({
+        timeline: editTimeline,
         shots: valid.map((shot) => ({ prompt: shot.prompt.trim(), durationMs: Number(shot.durationMs) })),
         aspectRatio,
         model,
