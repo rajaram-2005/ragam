@@ -1300,7 +1300,8 @@ export class OnlineApp {
       res.on('close', () => { if (!res.writableEnded) controller.abort() })
       try {
         if (typeof this.store.refresh === 'function') await this.store.refresh()
-        const url = new URL(req.url, 'http://core.invalid'), path = url.pathname
+        const url = new URL(req.url, 'http://core.invalid'), originalPath = url.pathname
+        let path = originalPath
         if (this.localSingleUser && !isLoopbackWebHost(req.headers.host)) {
           throw failure('local_only', 'This single-user workspace is restricted to localhost.', 403)
         }
@@ -1398,6 +1399,43 @@ export class OnlineApp {
         }
         const session = await this.sessionFor(req)
         if (!session) throw failure('unauthenticated', 'Sign in to this Aetheris installation.', 401)
+        // Aetheris-compatible paths reuse Ragam's existing handlers and the same Ragam API key.
+        // Only routes that Ragam actually implements are aliased; unsupported Aetheris runtime
+        // features are not reported as successful placeholder operations.
+        if (originalPath.startsWith('/api/aetheris/v1/')) {
+          const suffix = originalPath.slice('/api/aetheris/v1/'.length)
+          const aliases = {
+            status: ['/api/ready', 'GET', null],
+            ready: ['/api/ready', 'GET', null],
+            usage: ['/api/usage', 'GET', 'usage.read'],
+            models: ['/api/models', 'GET', 'model.read'],
+            chat: ['/api/chat', 'POST', 'chat'],
+            'chat/stream': ['/api/chat/stream', 'POST', 'chat'],
+            'image/generate': ['/api/image/generate', 'POST', 'image'],
+            'image/edit': ['/api/image/edit', 'POST', 'image'],
+            'image/understand': ['/api/image/understand', 'POST', 'image'],
+            'image/jobs': ['/api/image/jobs', 'GET', 'image'],
+            'video/generate': ['/api/video/generate', 'POST', 'video'],
+            'video/storyboard': ['/api/video/storyboard', 'POST', 'video'],
+            'video/understand': ['/api/video/understand', 'POST', 'video'],
+            'video/jobs': ['/api/video/jobs', 'GET', 'video'],
+            'voice/synthesize': ['/api/voice/synthesize', 'POST', 'audio'],
+            'voice/transcribe': ['/api/voice/transcribe', 'POST', 'audio'],
+            'media/jobs': ['/api/media/jobs', 'GET', 'image'],
+            'klyvaron': ['/api/klyvaron', 'GET', 'model.read'],
+          }
+          const alias = aliases[suffix]
+          if (alias) {
+            const [target, expectedMethod, scope] = alias
+            if (req.method !== expectedMethod) throw failure('method_not_allowed', `Use ${expectedMethod} for this Aetheris API operation.`, 405)
+            if (session.mode === 'api_key' && scope && !this.apiKeys.allows(session, scope)) {
+              this.ledger.record({ category: 'aetheris_api', action: 'alias_denied', outcome: 'denied', subject: session.accountId, detail: { route: suffix, scope } })
+              throw failure('scope_denied', `This API key does not hold the '${scope}' scope.`, 403)
+            }
+            path = target
+            this.ledger.record({ category: 'aetheris_api', action: 'alias_dispatch', outcome: 'success', subject: session.accountId, detail: { route: suffix, target } })
+          }
+        }
         if (path.startsWith('/api/providers') || path.startsWith('/api/provider-auth') || path === '/api/models/probe') await this.throttleAuth('provider_management', session.accountId, req.socket.remoteAddress, { perAddress: 120, perSource: 180, perInstallation: 240 })
         if (req.method === 'POST' && path === '/api/auth/logout') { await this.revokeSession(session.token); res.setHeader('set-cookie', this.cookie('', 0)); return sendJson(res, 200, { authenticated: false }) }
         if (req.method === 'POST' && path === '/api/auth/password') {
