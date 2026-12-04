@@ -43,7 +43,7 @@ export const LIVE_QUALIFICATION_STATES = Object.freeze({
 
 /** Explicit local runtime ids. Locality is never inferred from a provider brand or model name. */
 export const LOCAL_RUNTIME_IDS = Object.freeze([
-  'ollama', 'llamacpp', 'vllm', 'localai',
+  'ollama', 'llamacpp', 'vllm', 'localai', 'comfyui', 'diffusers',
 ])
 const LOCAL_RUNTIME_SET = new Set(LOCAL_RUNTIME_IDS)
 
