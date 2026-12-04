@@ -39,6 +39,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const [resolution, setResolution] = useState(RESOLUTIONS[0])
   const [model, setModel] = useState('')
   const [selectedConnectionId, setSelectedConnectionId] = useState(readiness?.media?.video?.connectionId ?? 'klyvaron-native')
+  useEffect(() => { setSelectedConnectionId(readiness?.media?.video?.connectionId ?? 'klyvaron-native') }, [readiness?.media?.video?.connectionId])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -296,7 +297,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
               } catch (e) { setError(e) }
             }} disabled={busy}>
               <option value="klyvaron-native">Klyvaron Native (default)</option>
-              {(provider?.connections ?? []).filter((entry) => entry.modality === 'video' && entry.configured).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+              {(provider?.connections ?? []).filter((entry) => entry.modality === 'video' && entry.configured && !localOnlyMode).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
             </select>
           </Field>
           <PromptComposer
