@@ -1454,6 +1454,7 @@ export class OnlineApp {
           const apiPath = path.slice('/api/aetheris/'.length)
           const versionMatch = /^v1(?:\/(.*))?$/.exec(apiPath)
           if (!versionMatch) throw failure('unsupported_api_version', 'Use the supported Aetheris API version v1.', 404)
+          if (session.mode === 'api_key' && !this.apiKeys.allows(session, 'provider.read')) throw failure('scope_denied', "This API key does not hold the 'provider.read' scope.", 403)
           const aetherisApi = createAetherisApi({
             catalogue: PROVIDERS,
             connections: this.store.public().connections,
