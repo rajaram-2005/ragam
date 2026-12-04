@@ -722,9 +722,40 @@ export class OnlineApp {
    * request uses, so a storyboard is never a separate, unvalidated render.
    */
   async startStoryboard(body, session, requestSignal = null) {
+    // The editable timeline is the source of truth when it contains clips.
+    // HSG currently renders one sequential scene track; unsupported track types,
+    // hidden scene tracks, gaps and overlaps are rejected rather than ignored.
+    let shots = body.shots
+    if (body.timeline !== undefined) {
+      const timeline = body.timeline
+      if (!timeline || !Array.isArray(timeline.tracks) || timeline.tracks.length > 8) {
+        throw failure('invalid_timeline', 'Timeline must contain a bounded tracks array.', 400)
+      }
+      const sceneTracks = timeline.tracks.filter((track) => track?.kind === 'scene')
+      const unsupported = timeline.tracks.filter((track) => track?.kind !== 'scene' && (track?.clips?.length ?? 0) > 0)
+      if (unsupported.length) throw failure('unsupported_timeline', 'Native HSG video currently supports scene clips only. Remove or disable audio, caption, object, animation and camera clips before rendering.', 409)
+      if (sceneTracks.length > 1) throw failure('unsupported_timeline', 'Native HSG video accepts one scene track per render.', 409)
+      const sceneTrack = sceneTracks[0]
+      if (sceneTrack?.hidden) throw failure('invalid_timeline', 'The scene track is hidden; make it visible before rendering.', 400)
+      if (sceneTrack && Array.isArray(sceneTrack.clips) && sceneTrack.clips.length) {
+        if (sceneTrack.clips.length > 24) throw failure('invalid_timeline', 'A native HSG timeline supports at most 24 scene clips.', 400)
+        const clips = [...sceneTrack.clips].sort((a, b) => Number(a.startFrame) - Number(b.startFrame))
+        let expectedStart = 0
+        shots = clips.map((clip, index) => {
+          const startFrame = Number(clip.startFrame)
+          const duration = Number(clip.duration)
+          const prompt = String(clip.payload?.prompt ?? '').trim()
+          if (!Number.isSafeInteger(startFrame) || !Number.isSafeInteger(duration) || startFrame !== expectedStart || duration < 1 || duration > 1800 || !prompt || prompt.length > 4000) {
+            throw failure('invalid_timeline', `Scene clip ${index + 1} is invalid or creates a gap/overlap. Use contiguous clips with prompts and bounded durations.`, 400)
+          }
+          expectedStart += duration
+          return { prompt, durationMs: Math.round(duration * 1000 / 30) }
+        })
+      }
+    }
     let board
     try {
-      board = createStoryboard({ shots: body.shots, aspectRatio: body.aspectRatio })
+      board = createStoryboard({ shots, aspectRatio: body.aspectRatio })
     } catch (error) {
       if (error instanceof StoryboardError) {
         throw failure('invalid_storyboard', error.message, error.status)
@@ -764,7 +795,7 @@ export class OnlineApp {
     const job = await context.media.enqueue({
       kind: 'video',
       timeoutMs: 15 * 60 * 1000,
-      params: { prompt: userPrompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, industryMode, provenance: 'first_party_hsg' },
+      params: { prompt: userPrompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, industryMode, provenance: 'first_party_hsg', timeline: body.timeline ?? null },
       subject: session.accountId,
       filenameHint: `klyvaron-${tier}-video`,
       run: async () => {
