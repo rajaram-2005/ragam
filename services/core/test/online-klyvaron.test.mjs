@@ -61,7 +61,7 @@ async function mediaProviderServer(t, videoBytes) {
     }
     if (req.method === 'GET' && req.url === '/v1/tasks/fixture-runway-task') {
       res.writeHead(200, { 'content-type': 'application/json' })
-      return res.end(JSON.stringify({ status: 'SUCCEEDED', output: [`http://127.0.0.1:${server.address().port}/video.mp4'] }))
+      return res.end(JSON.stringify({ status: 'SUCCEEDED', output: [`http://127.0.0.1:${server.address().port}/video.mp4`] }))
     }
     if (req.method === 'GET' && req.url === '/video.mp4') {
       res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': videoBytes.length })
