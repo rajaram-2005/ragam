@@ -1503,7 +1503,7 @@ export class OnlineApp {
           const issued = this.apiKeys.issue({ label: body.label ?? '', scopes: body.scopes, accountId: session.accountId })
           return sendJson(res, 201, issued)
         }
-        const apiKeyRevoke = /^\\/api\\/api-keys\\/([0-9a-f-]{36})$/.exec(path)
+        const apiKeyRevoke = /^\/api\/api-keys\/([0-9a-f-]{36})$/.exec(path)
         if (req.method === 'DELETE' && apiKeyRevoke) {
           requireInteractiveOwner()
           const key = this.apiKeys.list().find((item) => item.id === apiKeyRevoke[1] && item.accountId === session.accountId)
