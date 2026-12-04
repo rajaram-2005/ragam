@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — source and test inventory is verified from the current checkout; see the exact module table below
+### `services/core` — 52,302 source lines, test inventory is verified in CI
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -98,12 +98,12 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/industry-operations.mjs` | 40 | Supplies opt-in advisory guidance for text Chat and bounded safety-first additions to manufacturing image/video prompts |
 | `online/http.mjs` | 33 | Bounded streamed JSON requests and no-store responses |
 | `online/klyvaron.mjs` | 25 | Read-only Klyvaron tier labels and architecture note; external provider/model selection is deliberately not tier-bound |
-| `online/store.mjs` | 437 | Multi-connection encrypted local store (schema 5): isolated provider credentials and model discovery per connection, one active Chat id, a store-wide revision, and safe schema migration |
+| `online/store.mjs` | 438 | Multi-connection encrypted local store (schema 5): isolated provider credentials and model discovery per connection, one active Chat id, a store-wide revision, and safe schema migration |
 | `online/usage-meter.mjs` | 131 | Usage metering and billing-readiness foundation: records account-scoped inference/generation events in the shared append-only audit ledger under a `usage` category, aggregates them by provider/model/modality, and exposes cost estimates for readiness — never a charge or credential |
 | `online/api-keys.mjs` | 153 | Developer-platform API key store: issues scoped keys shown once and stored only as a salted hash, verifies them exact-match fail-closed, enforces scope gating, supports revocation, and audits every issue/verify/revoke — a program credential separate from an interactive session |
 | `online/api-version.mjs` | 100 | Versioned developer API surface (`/api/v1`): a stable, version-pinned GET-only HTTP surface whose endpoints are scope-gated and audited, so programmatic clients can pin a version while the API evolves |
 | `online/remote-servers.mjs` | 299 | Owner-managed MCP Streamable HTTP and Ragam plugin endpoints, encrypted credentials, schema-checked discovery, per-call consent, bounded transport and persisted enable state |
-| `app.mjs` | 1,837 | Online composition root, authenticated routes, native HSG media jobs, explicit modality-specific Image/Video provider dispatch, Chat dispatch and readiness |
+| `app.mjs` | 1,953 | Online composition root, authenticated routes, native HSG media jobs, explicit modality-specific Image/Video provider dispatch, Chat dispatch and readiness |
 | `godcore/lifecycle.mjs` | 738 | The eight-phase lifecycle, budgets, retries, checkpoints, pause/resume/cancel/approve, verification |
 | `klyvaron/format.mjs` | 721 | The Klyvaron artifact format: manifest validation, character and learned Byte-BPE vocabulary digests, differentiator head metadata, and a ZIP/`.npy` reader that refuses a mismatched checkpoint |
 | `builtins.mjs` | 378 | Two built-in plugins and the in-process MCP server |
@@ -185,7 +185,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/hsg/materials.mjs` | 149 | HSG materials (Phase 3): the material model (colour, roughness, metalness, emissive, shading model) and a deterministic Lambert/Phong shading function with fog |
 | `klyvaron/hsg/lighting.mjs` | 172 | HSG lighting (Phase 3): the lighting model (ambient + directional lights), light evaluation, a Möller–Trumbore ray-triangle intersection and sampled shadow testing |
 | `klyvaron/hsg/render.mjs` | 358 | HSG renderer (Phase 3, camera motion fixed in Phase 10): a deterministic software rasterizer — perspective camera (honouring the camera's rotation so seeded motion changes the view), triangle rasterization with a z-buffer, Lambert/Phong shading and shadow maps — producing a real RGBA pixel buffer |
-| `klyvaron/hsg/image-engine.mjs` | 186 | Klyvaron Image Lite/Pro/Max (Phase 4): the three algorithmic image-engine tiers as bounded resource profiles (resolution, geometry detail, shadows) over the shared renderer; `generateImage` compiles a prompt to a scene, applies the tier budget and a seeded layout jitter, renders, and returns real RGBA pixels with a reproducibility digest; PNG encoding is shared from `png.mjs` (`generateImagePng`) |
+| `klyvaron/hsg/image-engine.mjs` | 196 | Klyvaron Image Lite/Pro/Max (Phase 4): the three algorithmic image-engine tiers as bounded resource profiles (resolution, geometry detail, shadows) over the shared renderer; `generateImage` compiles a prompt to a scene, applies the tier budget and a seeded layout jitter, renders, and returns real RGBA pixels with a reproducibility digest; PNG encoding is shared from `png.mjs` (`generateImagePng`) |
 | `klyvaron/hsg/temporal.mjs` | 349 | HSG temporal world + motion engine (Phase 5): deterministic motion primitives (static, rotate, oscillate, linear, keyframe) that change an object's or camera's transform over time; `evaluateScene` resolves a whole scene to any instant as a frame-ready snapshot, `buildTemporalWorld` builds the time-indexed world representation, and `sampleFrames` produces a deterministic frame sequence — the foundation for temporal-consistent video |
 | `klyvaron/hsg/png.mjs` | 166 | HSG shared PNG encoding (Phase 4/6): dependency-free PNG utilities (CRC32, chunks, raw scanlines) shared by the Image and Video engines — `encodePng` for a still image and `encodeApng` for a single-file Animated PNG (APNG) video, both pure Node zlib with no image library |
 | `klyvaron/hsg/jpeg.mjs` | 358 | HSG baseline JPEG encoder (Phase 6): a dependency-free baseline JPEG encoder (4:4:4) — RGB→YCbCr, separable forward DCT, Annex-K quantization and Huffman tables, ZigZag scan — producing one complete JPEG picture per frame for the video codec |
@@ -284,13 +284,15 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/hsg/qualification.mjs` | 519 | Native HSG Image/Video qualification, repeated latency samples, PNG/MP4 signatures, deterministic artifact digests and host metadata |
 | `klyvaron/tiers.mjs` | 998 | Chat resource profiles, six native HSG Image/Video engine identities and capability/release boundaries |
 | `klyvaron/training-controller.mjs` | 1,273 | Owner-consented training orchestration for retained Chat/Voice research; not used by HSG media engines |
-| `online/app.mjs` | 1,689 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
+| `online/app.mjs` | 1,841 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
 | `providers/auth-manifest.mjs` | 85 | Catalogue-derived authentication, modality and capability metadata for Chat, Image and Video adapters; no independent provider list |
 | `providers/catalog.mjs` | 435 | Curated 46-entry Chat/Image/Video/local provider catalogue; 23 ready, 22 gateway-only Chat and one pending Diffusers entry; fixture evidence is not live vendor qualification |
 | `providers/endpoint-instructions.mjs` | 31 | Safe endpoint setup instructions for retained Chat/local provider connections |
 | `providers/fabric.mjs` | 485 | Chat/local provider fabric: capability metadata, health/evidence states, cost/latency scaffolding and fail-closed live qualification |
 | `providers/wires/index.mjs` | 143 | Modality-aware registry for Chat, Image and Video wires; adapters share guarded transport while retaining separate request/response contracts |
 | `server.mjs` | 180 | Active Core server entry point and lifecycle |
+
+| **Source module total** | **52,302 total** | Counted from all 216 source-module rows above |
 
 ### `services/fabric` — 15,757 source lines, 10,880 test lines
 
