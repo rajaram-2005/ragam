@@ -6,7 +6,7 @@ Tracking issue: #48
 
 ## Scope
 
-Klyvaron Image and Klyvaron Video are to use the first-party Hybrid Scene Generation (HSG) engines. Their native generation path must not depend on pretrained generative model weights, OSS image/video model runtimes, model downloaders, hosted generation APIs, or silent fallbacks.
+Klyvaron Image and Klyvaron Video use the first-party Hybrid Scene Generation (HSG) engines by default. Their native generation path must not depend on pretrained generative model weights, OSS image/video model runtimes, model downloaders, hosted generation APIs, or silent fallbacks. Existing provider-backed Image/Video adapters remain a separate compatibility path and may be used only when a user explicitly selects the configured adapter in the relevant Studio.
 
 This is a targeted migration. General-purpose libraries and unrelated RAGAM capabilities remain unless a dependency audit proves they exist solely for retired model integrations.
 
@@ -28,10 +28,10 @@ This is a targeted migration. General-purpose libraries and unrelated RAGAM capa
 2. Do not route native Klyvaron jobs through provider connections.
 3. Remove the false verified-weights statement and any claim that HSG uses neural checkpoints.
 4. Ensure model registry metadata accurately says algorithmic procedural engine, no generative weights.
-5. Audit generation-specific OSS adapters and provider wires; remove only those proven unused by chat, image understanding, editing, other products or shared infrastructure.
+5. Audit generation-specific OSS training/model runtimes and provider wires independently. Retire obsolete Image/Video training and weight-serving code that belongs only to the legacy model path; preserve the provider-specific Image/Video API adapters unless their own consumers, compatibility behavior and migration path prove removal is safe.
 6. Retain general-purpose renderers, encoders, document parsers, geometry and physics utilities when useful and license-compatible.
 7. Keep chat, provider authentication, project storage, documents, plugins, MCP, security and unrelated modalities operational.
-8. No model artifacts, model-weight downloaders or third-party generation fallback may be used by the native path.
+8. No model artifacts, model-weight downloaders or third-party generation fallback may be used by the native path. Explicit external generation remains a separately selected, consented route.
 
 ## Known capability boundary
 
@@ -66,3 +66,10 @@ The current HSG compiler recognizes a finite scene vocabulary and builds determi
 ## Status
 
 This document records verified baseline observations. It does not mark repository-wide OSS removal or product release as complete.
+
+
+## External provider compatibility boundary
+
+- Chat, Image and Video provider connections are stored independently by modality. Activating an Image or Video connection must never alter the active Chat destination.
+- Native HSG remains the default. The selected external media adapter is used only when explicitly selected in its Studio; no automatic provider fallback or silent model substitution occurs.
+- Provider catalogue and wire modules are retained as separate compatibility integrations. Contract fixtures are not live vendor authentication or inference evidence.
