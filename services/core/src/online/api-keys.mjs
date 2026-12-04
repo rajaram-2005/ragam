@@ -186,7 +186,7 @@ export class ApiKeyStore {
     if (record.revokedAt) return false
     const previousRevokedAt = record.revokedAt
     record.revokedAt = Date.now()
-    try { this.#persist() } catch { record.revokedAt = previousRevokedAt; return false }
+    try { this.#persist() } catch { record.revokedAt = previousRevokedAt; throw new ApiKeyError('Could not persist API-key revocation securely.', { code: 'api_key_persist_failed', status: 503 }) }
     this.#audit('api_key_revoke', 'success', { keyId: id }, record.accountId)
     return true
   }
