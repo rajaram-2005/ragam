@@ -840,7 +840,7 @@ test('Provider Connection Center renders the complete multimodal catalogue with 
   assert.match(markup, /Provider Connection Center/)
   assert.equal((markup.match(/class="cc-row"/g) ?? []).length, PROVIDERS.length)
   for (const label of ['Search providers', 'Status']) assert.ok(markup.includes(label))
-  assert.match(markup, /0<\/strong><span>pending<\/span>/)
+  assert.match(markup, /1<\/strong><span>pending<\/span>/)
   for (const label of ['ComfyUI (local)', 'Diffusers (local)', 'Runway', 'Luma AI', 'Google Veo', 'Adobe Firefly']) assert.ok(markup.includes(label), label)
   assert.match(markup, /Opening a portal never connects a provider/)
   assert.match(markup, /Advanced/)
