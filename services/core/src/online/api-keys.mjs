@@ -165,6 +165,14 @@ export class ApiKeyStore {
     return true
   }
 
+  /** Retrieve an account-owned record without its hash or secret. */
+  get(id, accountId) {
+    const record = this.keys.get(id)
+    if (!record || record.accountId !== accountId) return null
+    const { hash, ...publicRecord } = record
+    return { ...publicRecord }
+  }
+
   count() {
     return this.keys.size
   }
