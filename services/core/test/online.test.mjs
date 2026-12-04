@@ -227,7 +227,8 @@ test('model discovery remains unverified and provider readiness reports exact ev
  const openai = catalogue.data.providers.find((entry) => entry.id === 'openai')
  assert.equal(openai.implementation.modelDiscovery, 'provider_endpoint')
  assert.equal(openai.readiness.inferenceVerifiedModelCount, 0)
- assert.equal(openai.readiness.state, 'configured_unverified')
+ assert.equal(openai.readiness.state, 'models_discovered')
+ assert.equal(openai.readiness.discoveredModelCount, 2)
 })
 test('explicit model selection and encrypted connection survive recreation', async (t) => {
  const f = await fixture(t); await f.configure(); assert.equal((await f.request('PUT','/api/models/selection',{model:'model-b'})).status,200)
