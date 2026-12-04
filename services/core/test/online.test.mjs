@@ -509,21 +509,24 @@ test('separate Image and Video adapters can be configured without replacing Chat
   assert.equal(chat.status, 200)
 
   const image = await f.request('PUT', '/api/providers/openai-images', {
-    baseUrl: f.gatewayUrl + '/v1', apiKey: 'synthetic-image-key', activate: false,
+    baseUrl: f.gatewayUrl + '/v1', apiKey: 'synthetic-image-key',
   })
   assert.equal(image.status, 200, JSON.stringify(image.data))
   const video = await f.request('PUT', '/api/providers/runway', {
-    baseUrl: f.gatewayUrl, apiKey: 'synthetic-video-key', activate: false,
+    baseUrl: f.gatewayUrl, apiKey: 'synthetic-video-key',
   })
   assert.equal(video.status, 200, JSON.stringify(video.data))
   const localImage = await f.request('PUT', '/api/providers/comfyui', {
-    baseUrl: f.gatewayUrl, activate: false,
+    baseUrl: f.gatewayUrl,
   })
   assert.equal(localImage.status, 200, JSON.stringify(localImage.data))
 
   const settings = await f.request('GET', '/api/providers')
   assert.equal(settings.status, 200)
   assert.equal(settings.data.active, 'openai', 'media setup must not replace the active Chat connection')
+  const invalidActivation = await f.request('PUT', '/api/providers/active', { id: 'openai-images' })
+  assert.equal(invalidActivation.status, 409)
+  assert.equal(invalidActivation.data.error, 'invalid_modality')
   const byId = new Map(settings.data.connections.map((entry) => [entry.id, entry]))
   assert.equal(byId.get('openai-images').wire, 'openai_images')
   assert.equal(byId.get('runway').wire, 'runway_video')
