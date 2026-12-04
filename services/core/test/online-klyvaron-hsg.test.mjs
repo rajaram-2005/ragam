@@ -104,6 +104,69 @@ test('native video route generates, validates, stores and serves MP4 without pro
   assert.equal(content.bytes.subarray(4, 8).toString('ascii'), 'ftyp')
 })
 
+
+test('committed 3D scene graph is the image render source and is recorded in provenance', async (t) => {
+  const f = await fixture(t)
+  const scene = {
+    version: 1,
+    world: { name: 'edited cube scene', seed: 7 },
+    objects: [{
+      id: 'user-cube',
+      kind: 'primitive',
+      name: 'User Cube',
+      geometry: { type: 'box', params: {} },
+      material: { color: '#4f83cc' },
+      transform: { position: [2, 1, 0], rotation: [0, 25, 0], scale: [1, 1, 1] },
+      visible: true,
+    }],
+    lighting: {},
+    camera: null,
+    timeline: { durationMs: 0, tracks: [] },
+    render: {},
+  }
+  const created = await f.request('POST', '/api/image/generate', {
+    prompt: 'a tree on a coast', model: 'klyvaron-lite-image', seed: 7, scene,
+  })
+  assert.equal(created.status, 202, JSON.stringify(created.data))
+  const job = await f.waitFor('image', created.data.id)
+  assert.equal(job.state, JOB_STATES.SUCCEEDED, JSON.stringify(job))
+  assert.equal(job.params.sceneSource, 'committed_3d_scene')
+  assert.equal(job.params.sceneObjectCount, 1)
+  assert.deepEqual(job.params.scene.objects[0].transform.position, [2, 1, 0])
+  assert.equal(job.result.model, 'klyvaron-lite-image')
+})
+
+test('editable scene timeline clips are validated and retained in video render provenance', async (t) => {
+  const f = await fixture(t)
+  const timeline = {
+    totalFrames: 90,
+    durationMs: 3000,
+    tracks: [{
+      id: 'scene-track',
+      kind: 'scene',
+      name: 'Scene',
+      hidden: false,
+      locked: false,
+      clips: [
+        { id: 'clip-a', kind: 'scene', startFrame: 0, duration: 45, payload: { prompt: 'a house on a coast', durationMs: 1500 } },
+        { id: 'clip-b', kind: 'scene', startFrame: 45, duration: 45, payload: { prompt: 'a boat at sunset', durationMs: 1500 } },
+      ],
+      keyframes: [],
+    }],
+  }
+  const created = await f.request('POST', '/api/video/storyboard', {
+    model: 'klyvaron-lite-video',
+    shots: [{ prompt: 'fallback shot', durationMs: 3000 }],
+    timeline,
+  })
+  assert.equal(created.status, 202, JSON.stringify(created.data))
+  const job = await f.waitFor('video', created.data.id)
+  assert.equal(job.state, JOB_STATES.SUCCEEDED, JSON.stringify(job))
+  assert.deepEqual(job.params.timeline, timeline)
+  assert.match(job.params.prompt, /a house on a coast/)
+  assert.match(job.params.prompt, /a boat at sunset/)
+})
+
 test('native model and tier mismatches fail closed without creating jobs', async (t) => {
   const f = await fixture(t)
   const image = await f.request('POST', '/api/image/generate', { prompt: 'a tree', model: 'klyvaron-max-image', tier: 'lite' })
