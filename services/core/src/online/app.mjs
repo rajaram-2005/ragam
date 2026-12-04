@@ -327,7 +327,7 @@ export class OnlineApp {
     this.ledger = auditLedger ?? new AuditLedger(join(this.dir, 'audit.sqlite'))
     this.usage = new UsageMeter({ ledger: this.ledger })
     // Developer platform credentials: API keys authenticate programmatic access.
-    this.apiKeys = apiKeyStore ?? new ApiKeyStore({ ledger: this.ledger })
+    this.apiKeys = apiKeyStore ?? new ApiKeyStore({ ledger: this.ledger, filePath: join(this.dir, 'api-keys.json') })
     // Automation Studio: a persisted workspace for owner-defined workflows.
     this.automation = automationStudio ?? new AutomationStudio({ ledger: this.ledger })
     if (auditLedger && (typeof auditLedger.record !== 'function' || typeof auditLedger.flush !== 'function')) {
