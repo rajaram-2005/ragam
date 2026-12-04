@@ -1767,6 +1767,25 @@ export class OnlineApp {
           this.ledger.record({ category: 'media', action: 'media_delete', outcome: 'success', subject: session.accountId, detail: { jobId: mediaJob[1] } })
           return sendJson(res, 200, removed)
         }
+        const contextRouteScope = (route) => {
+          if (session.mode !== 'api_key') return null
+          const rules = [
+            [/^\/api\/(memory|knowledge|history|sessions)(\/|$)/, API_KEY_SCOPES.MEMORY_READ],
+            [/^\/api\/knowledge\/(ingest|reindex)/, API_KEY_SCOPES.KNOWLEDGE_READ],
+            [/^\/api\/(files)(\/|$)/, API_KEY_SCOPES.FILE_READ],
+            [/^\/api\/(plugins)(\/|$)/, API_KEY_SCOPES.PLUGIN_READ],
+            [/^\/api\/mcp\/(servers|tools|resources|prompts)/, API_KEY_SCOPES.MCP_READ],
+            [/^\/api\/mcp\/(call|preflight)/, API_KEY_SCOPES.MCP_EXECUTE],
+            [/^\/api\/orchestration\/(plan|execute)/, API_KEY_SCOPES.WORKFLOW_WRITE],
+          ]
+          for (const [pattern, scope] of rules) if (pattern.test(route)) return scope
+          return null
+        }
+        const contextScope = contextRouteScope(path)
+        if (contextScope && session.mode === 'api_key' && !this.apiKeys.allows({ scopes: session.scopes }, contextScope)) {
+          this.ledger.record({ category: 'api_scope', action: 'deny', outcome: 'denied', subject: session.accountId, detail: { scope: contextScope, path } })
+          throw failure('scope_denied', `This API key requires the '${contextScope}' scope.`, 403)
+        }
         if (await contextRoutes(req, res, this, session)) return
         throw failure('not_found', 'This route is not part of the online product.', 404)
       } catch (error) {
