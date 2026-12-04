@@ -1651,7 +1651,8 @@ export class OnlineApp {
           requireScope(API_KEY_SCOPES.MODEL_READ)
           return sendJson(res, 200, { models: this.models(), selectedModel: this.defaultSelectedModel() })
         }
-        if (req.method === 'PUT' && path === '/api/models/selection') { requireOwner() } {
+        if (req.method === 'PUT' && path === '/api/models/selection') {
+          requireOwner()
           requireScope(API_KEY_SCOPES.MODEL_READ)
           const { model } = await readBody(req, { principal: session.accountId })
           if (this.nativeKlyvaron.isKnownFirstPartyId(model)) {
@@ -1690,35 +1691,43 @@ export class OnlineApp {
           requireScope(API_KEY_SCOPES.IMAGE)
           return sendJson(res, 200, { jobs: await mediaStore.list({ limit: 50 }) })
         }
-        if (req.method === 'POST' && path === '/api/image/generate') { requireScope(API_KEY_SCOPES.IMAGE_WRITE) } {
+        if (req.method === 'POST' && path === '/api/image/generate') {
+          requireScope(API_KEY_SCOPES.IMAGE_WRITE)
           const job = await this.startImage(await readBody(req, { principal: session.accountId }), session, controller.signal)
           return sendJson(res, 202, job)
         }
-        if (req.method === 'POST' && path === '/api/image/edit') { requireScope(API_KEY_SCOPES.IMAGE_WRITE) } {
+        if (req.method === 'POST' && path === '/api/image/edit') {
+          requireScope(API_KEY_SCOPES.IMAGE_WRITE)
           const job = await this.startImageEdit(await readBody(req, { principal: session.accountId }), session, controller.signal)
           return sendJson(res, 202, job)
         }
-        if (req.method === 'POST' && path === '/api/image/understand') { requireScope(API_KEY_SCOPES.IMAGE) } {
+        if (req.method === 'POST' && path === '/api/image/understand') {
+          requireScope(API_KEY_SCOPES.IMAGE)
           const analysis = await this.understandImage(await readBody(req, { principal: session.accountId }), session)
           return sendJson(res, 200, analysis)
         }
-        if (req.method === 'POST' && path === '/api/video/generate') { requireScope(API_KEY_SCOPES.VIDEO_WRITE) } {
+        if (req.method === 'POST' && path === '/api/video/generate') {
+          requireScope(API_KEY_SCOPES.VIDEO_WRITE)
           const job = await this.startVideo(await readBody(req, { principal: session.accountId }), session, controller.signal)
           return sendJson(res, 202, job)
         }
-        if (req.method === 'POST' && path === '/api/video/storyboard') { requireScope(API_KEY_SCOPES.VIDEO_WRITE) } {
+        if (req.method === 'POST' && path === '/api/video/storyboard') {
+          requireScope(API_KEY_SCOPES.VIDEO_WRITE)
           const job = await this.startStoryboard(await readBody(req, { principal: session.accountId }), session, controller.signal)
           return sendJson(res, 202, job)
         }
-        if (req.method === 'POST' && path === '/api/video/understand') { requireScope(API_KEY_SCOPES.VIDEO) } {
+        if (req.method === 'POST' && path === '/api/video/understand') {
+          requireScope(API_KEY_SCOPES.VIDEO)
           const analysis = await this.understandVideo(await readBody(req, { principal: session.accountId }), session)
           return sendJson(res, 200, analysis)
         }
-        if (req.method === 'POST' && path === '/api/voice/synthesize') { requireScope(API_KEY_SCOPES.AUDIO_WRITE) } {
+        if (req.method === 'POST' && path === '/api/voice/synthesize') {
+          requireScope(API_KEY_SCOPES.AUDIO_WRITE)
           const synth = await this.startVoiceSynthesis(await readBody(req, { principal: session.accountId }), session)
           return sendJson(res, 202, synth)
         }
-        if (req.method === 'POST' && path === '/api/voice/transcribe') { requireScope(API_KEY_SCOPES.AUDIO_WRITE) } {
+        if (req.method === 'POST' && path === '/api/voice/transcribe') {
+          requireScope(API_KEY_SCOPES.AUDIO_WRITE)
           const transcript = await this.transcribeVoice(await readBody(req, { principal: session.accountId }), session)
           return sendJson(res, 200, transcript)
         }
