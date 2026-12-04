@@ -30,6 +30,7 @@ import { PluginRegistry } from '../plugins/registry.mjs'
 import { McpRegistry, RISK, SERVER_KINDS } from '../mcp/layer.mjs'
 import { RemoteServerManager } from './remote-servers.mjs'
 import { PROVIDERS, catalogueReport, describeProvider } from '../providers/catalog.mjs'
+import { createAetherisApi } from './aetheris-api.mjs'
 import { buildProviderFabricSnapshot } from '../providers/fabric.mjs'
 import { authenticationManifest, validateAuthenticationManifests } from '../providers/auth-manifest.mjs'
 import { ProviderAuthorization } from './provider-authorization.mjs'
@@ -370,7 +371,7 @@ export class OnlineApp {
     this.ledger = auditLedger ?? new AuditLedger(join(this.dir, 'audit.sqlite'))
     this.usage = new UsageMeter({ ledger: this.ledger })
     // Developer platform credentials: API keys authenticate programmatic access.
-    this.apiKeys = apiKeyStore ?? new ApiKeyStore({ ledger: this.ledger })
+    this.apiKeys = apiKeyStore ?? new ApiKeyStore({ ledger: this.ledger, filePath: join(this.dir, 'api-keys.json') })
     // Automation Studio: a persisted workspace for owner-defined workflows.
     this.automation = automationStudio ?? new AutomationStudio({ ledger: this.ledger })
     if (auditLedger && (typeof auditLedger.record !== 'function' || typeof auditLedger.flush !== 'function')) {
@@ -1500,7 +1501,8 @@ export class OnlineApp {
       res.on('close', () => { if (!res.writableEnded) controller.abort() })
       try {
         if (typeof this.store.refresh === 'function') await this.store.refresh()
-        const url = new URL(req.url, 'http://core.invalid'), path = url.pathname
+        const url = new URL(req.url, 'http://core.invalid'), originalPath = url.pathname
+        let path = originalPath
         if (this.localSingleUser && !isLoopbackWebHost(req.headers.host)) {
           throw failure('local_only', 'This single-user workspace is restricted to localhost.', 403)
         }
@@ -1598,7 +1600,44 @@ export class OnlineApp {
         }
         const session = await this.sessionFor(req)
         if (!session) throw failure('unauthenticated', 'Sign in to this Aetheris installation.', 401)
-        if (path.startsWith('/api/providers') || path.startsWith('/api/provider-auth') || path === '/api/models/probe') await this.throttleAuth('provider_management', session.accountId, req.socket.remoteAddress, { perAddress: 120, perSource: 180, perInstallation: 240 })
+        // Aetheris-compatible paths reuse Ragam's existing handlers and the same Ragam API key.
+        // Only routes that Ragam actually implements are aliased; unsupported Aetheris runtime
+        // features are not reported as successful placeholder operations.
+        if (originalPath.startsWith('/api/aetheris/v1/')) {
+          const suffix = originalPath.slice('/api/aetheris/v1/'.length)
+          const aliases = {
+            status: ['/api/ready', 'GET', null],
+            ready: ['/api/ready', 'GET', null],
+            usage: ['/api/usage', 'GET', 'usage.read'],
+            models: ['/api/models', 'GET', 'model.read'],
+            chat: ['/api/chat', 'POST', 'chat'],
+            'chat/stream': ['/api/chat/stream', 'POST', 'chat'],
+            'image/generate': ['/api/image/generate', 'POST', 'image'],
+            'image/edit': ['/api/image/edit', 'POST', 'image'],
+            'image/understand': ['/api/image/understand', 'POST', 'image'],
+            'image/jobs': ['/api/image/jobs', 'GET', 'image'],
+            'video/generate': ['/api/video/generate', 'POST', 'video'],
+            'video/storyboard': ['/api/video/storyboard', 'POST', 'video'],
+            'video/understand': ['/api/video/understand', 'POST', 'video'],
+            'video/jobs': ['/api/video/jobs', 'GET', 'video'],
+            'voice/synthesize': ['/api/voice/synthesize', 'POST', 'audio'],
+            'voice/transcribe': ['/api/voice/transcribe', 'POST', 'audio'],
+            'media/jobs': ['/api/media/jobs', 'GET', 'image'],
+            'klyvaron': ['/api/klyvaron', 'GET', 'model.read'],
+          }
+          const alias = aliases[suffix]
+          if (alias) {
+            const [target, expectedMethod, scope] = alias
+            if (req.method !== expectedMethod) throw failure('method_not_allowed', `Use ${expectedMethod} for this Aetheris API operation.`, 405)
+            if (session.mode === 'api_key' && scope && !this.apiKeys.allows(session, scope)) {
+              this.ledger.record({ category: 'aetheris_api', action: 'alias_denied', outcome: 'denied', subject: session.accountId, detail: { route: suffix, scope } })
+              throw failure('scope_denied', `This API key does not hold the '${scope}' scope.`, 403)
+            }
+            path = target
+            this.ledger.record({ category: 'aetheris_api', action: 'alias_dispatch', outcome: 'success', subject: session.accountId, detail: { route: suffix, target } })
+          }
+        }
+        if (path.startsWith('/api/providers') || originalPath.startsWith('/api/aetheris/v1/providers') || path.startsWith('/api/provider-auth') || path === '/api/models/probe') await this.throttleAuth('provider_management', session.accountId, req.socket.remoteAddress, { perAddress: 120, perSource: 180, perInstallation: 240 })
         if (req.method === 'POST' && path === '/api/auth/logout') { await this.revokeSession(session.token); res.setHeader('set-cookie', this.cookie('', 0)); return sendJson(res, 200, { authenticated: false }) }
         if (req.method === 'POST' && path === '/api/auth/password') {
           const body = await readBody(req, { principal: session.accountId })
@@ -1611,6 +1650,25 @@ export class OnlineApp {
         if (req.method === 'GET' && path === '/api/usage') return sendJson(res, 200, this.usage.summary({ accountId: session.accountId }))
         if (req.method === 'GET' && path === '/api/usage/events') return sendJson(res, 200, { events: this.usage.list({ accountId: session.accountId, limit: 100 }) })
         if (req.method === 'GET' && path === '/api/providers') return sendJson(res, 200, this.store.public())
+        // Versioned Aetheris API: one discovery facade over the same provider catalogue and wires.
+        if (path.startsWith('/api/aetheris/')) {
+          const apiPath = path.slice('/api/aetheris/'.length)
+          const versionMatch = /^v1(?:\/(.*))?$/.exec(apiPath)
+          if (!versionMatch) throw failure('unsupported_api_version', 'Use the supported Aetheris API version v1.', 404)
+          if (session.mode === 'api_key' && !this.apiKeys.allows(session, 'provider.read')) throw failure('scope_denied', "This API key does not hold the 'provider.read' scope.", 403)
+          const aetherisApi = createAetherisApi({
+            catalogue: PROVIDERS,
+            connections: this.store.public().connections,
+            readiness: () => this.readiness(),
+            ledger: this.ledger,
+          })
+          try {
+            return sendJson(res, 200, aetherisApi.dispatch({ method: req.method, path: versionMatch[1] ?? '', session }))
+          } catch (error) {
+            if (error instanceof Error && error.name === 'AetherisApiError') throw failure(error.code, error.message, error.status)
+            throw error
+          }
+        }
         // Read-only meta-information about providers, separate from the installation's connection.
         if (req.method === 'GET' && path === '/api/providers/catalog') return sendJson(res, 200, this.providerCatalogue())
         // Klyvaron profiles are read-only capability descriptions; provider/model selection is separate.
@@ -1630,6 +1688,29 @@ export class OnlineApp {
         }
         // The installation owner controls its gateway connection.
         const requireOwner = () => { if (session.role !== ROLES.OWNER) throw failure('owner_required', 'Only the owner account of this installation can change its gateway connection.', 403) }
+        // API keys are managed only by an interactive owner session. A bearer key,
+        // including a universal key, can never mint or revoke other credentials.
+        const requireInteractiveOwner = () => {
+          requireOwner()
+          if (session.mode === 'api_key') throw failure('interactive_owner_required', 'Manage API keys from the signed-in owner session.', 403)
+        }
+        if (req.method === 'GET' && path === '/api/api-keys') {
+          requireInteractiveOwner()
+          return sendJson(res, 200, { keys: this.apiKeys.list().filter((key) => key.accountId === session.accountId) })
+        }
+        if (req.method === 'POST' && path === '/api/api-keys') {
+          requireInteractiveOwner()
+          const body = await readBody(req, { principal: session.accountId })
+          const issued = this.apiKeys.issue({ label: body.label ?? '', scopes: body.scopes, accountId: session.accountId })
+          return sendJson(res, 201, issued)
+        }
+        const apiKeyRevoke = /^\/api\/api-keys\/([0-9a-f-]{36})$/.exec(path)
+        if (req.method === 'DELETE' && apiKeyRevoke) {
+          requireInteractiveOwner()
+          const key = this.apiKeys.list().find((item) => item.id === apiKeyRevoke[1] && item.accountId === session.accountId)
+          if (!key || !this.apiKeys.revoke(apiKeyRevoke[1])) throw failure('api_key_not_found', 'No active API key exists for this account.', 404)
+          return sendJson(res, 200, { revoked: true, id: apiKeyRevoke[1] })
+        }
         if (req.method === 'GET' && path === '/api/provider-auth/catalog') {
           requireOwner()
           return sendJson(res, 200, {
