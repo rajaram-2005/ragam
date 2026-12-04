@@ -296,7 +296,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
       </div>
     </section> : null}
     <form onSubmit={async (e) => { e.preventDefault(); if (await act(() => api.saveProvider(kind, { baseUrl: url, ...(key ? { apiKey: key } : {}), ...(kind === 'fireworks' ? { options: { accountId: addAccountId } } : {}) }))) setNotice('Connection saved. Test it to fetch models; no prompt is sent by that test.') }}>
-      <Field label="Connection" hint="Which saved connection this form edits. Saving activates it; the other connections and their keys are kept.">
+      <Field label="Connection" hint="Which saved connection this form edits. Saving a Chat connection activates it; Image and Video connections remain separate and are selected in their own Studio areas.">
         <select aria-label="Connection" className="select" value={kind} onChange={(e) => chooseRuntime(e.target.value)} disabled={busy || !provider || !owner}>
           {runtimeOptions.map((r) => <option key={r.id} value={r.id}>{r.recommended ? `${r.label} · Recommended` : r.label}</option>)}
         </select>
@@ -352,16 +352,20 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
       Streaming: {selectedEvidence.capabilities.streaming}; tools and structured output: not exposed by RAGAM Chat.
       {selectedVerification ? ` A text inference succeeded at ${selectedVerification}; this does not qualify streaming or other capabilities.` : ' No successful text inference has been recorded for this model yet.'}
     </p> : null}
-    <p className="small">Model selection lives in Chat. Model-list success is not inference verification. No automatic fallback. Remote requests may incur provider charges; this catalogue does not certify free tiers or quotas. Self-hosted inference avoids a vendor API bill but still uses your hardware, electricity and appropriately licensed weights. Image and Video require separate qualified adapters.</p>
+    <p className="small">Model selection lives in Chat. Model-list success is not inference verification. No automatic fallback. Remote requests may incur provider charges; this catalogue does not certify free tiers or quotas. Self-hosted inference avoids a vendor API bill but still uses your hardware, electricity and appropriately licensed weights. Image and Video default to native Klyvaron; optional adapters are selected separately in each Studio and are never used as automatic fallbacks.</p>
     {provider ? <details className="connections" style={{ marginTop: 20 }} open={(provider.connections?.length ?? 0) > 1}>
       <summary>Saved connections ({provider.connections?.length ?? 0})</summary>
-      <p className="small">Each connection has its own encrypted credential. Activating one changes where the next request goes; it does not overwrite the others.</p>
+      <p className="small">Each connection has its own encrypted credential. Only Chat connections can become the active Chat destination. Image and Video connections are selected separately in their Studio areas.</p>
       <ul className="small" aria-label="Saved connections">
         {(provider.connections ?? []).map((connection) => <li key={connection.id}>
           <strong>{connection.label}</strong>{connection.accountLabel && connection.accountLabel !== 'Default account' ? ` · ${connection.accountLabel}` : ''} — {connection.configured ? (connection.baseUrl || 'configured') : 'not configured'}
-          {connection.id === provider.active
-            ? <strong> · active</strong>
-            : <Button disabled={busy || !owner} onClick={async () => { if (await act(() => api.activateProvider(connection.id))) setNotice(`${connection.label} is now the active connection.`) }}>Use</Button>}
+          {connection.modality === 'image'
+            ? <span> · Image Studio</span>
+            : connection.modality === 'video'
+              ? <span> · Video Studio</span>
+              : connection.id === provider.active
+                ? <strong> · active Chat</strong>
+                : <Button disabled={busy || !owner} onClick={async () => { if (await act(() => api.activateProvider(connection.id, 'chat'))) setNotice(`${connection.label} is now the active Chat connection.`) }}>Use for Chat</Button>}
           <Button variant="danger" disabled={busy || !owner} onClick={async () => {
             if (window.confirm(`Remove the ${connection.label} connection and its stored key? Other connections are kept.`)) {
               if (await act(() => api.removeProvider(connection.id))) setNotice(`${connection.label} removed.`)
@@ -393,7 +397,11 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
           setAddAccountLabel('Additional account'); setAddScopes('')
           setNotice(nextAddHasAccounts
             ? `Additional ${nextAddKind} account saved as ${created?.accountLabel ?? addAccountLabel}. It was not made the active request destination.`
-            : 'Connection saved and made active. Test it to fetch models; no prompt is sent by that test.')
+            : created?.modality === 'image'
+              ? 'Image connection saved. Select it from the Generation route in Image Studio and test it to fetch models.'
+              : created?.modality === 'video'
+                ? 'Video connection saved. Select it from the Generation route in Video Studio and test it to fetch models.'
+                : 'Chat connection saved and made active. Test it to fetch models; no prompt is sent by that test.')
         }
       }}>
         <Field label="Add a connection" hint="A catalogue provider whose wire format this build implements, or a custom endpoint. Providers with pending adapters are not listed.">
