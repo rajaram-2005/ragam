@@ -91,10 +91,13 @@ test('the provider catalogue is authenticated, read-only and carries no secrets'
   const r = await f.request('GET', '/api/providers/catalog')
   assert.equal(r.status, 200)
   assert.equal(r.data.valid, true)
-  assert.equal(r.data.counts.ready, 8, 'the active catalogue contains only the eight ready Chat/local integrations')
-  assert.equal(r.data.counts.pending, 0, 'no retired Image/Video adapters remain in the active catalogue')
-  assert.equal(r.data.counts.gateway_only, 22, 'the remaining Chat/local entries are explicitly gateway-only')
-  assert.match(r.data.summary, /^8 ready/)
+  assert.equal(r.data.counts.ready, 23, '8 Chat plus 15 modality-specific media adapters have contract-tested wires')
+  assert.equal(r.data.counts.pending, 1, 'Diffusers remains catalogued but not selectable without an adapter')
+  assert.equal(r.data.counts.gateway_only, 22, 'the remaining Chat entries are explicitly gateway-only')
+  assert.equal(r.data.providers.length, 46)
+  assert.equal(r.data.providers.filter((entry) => entry.authentication.modality === 'image').length, 10)
+  assert.equal(r.data.providers.filter((entry) => entry.authentication.modality === 'video').length, 5)
+  assert.match(r.data.summary, /^23 ready/)
   for (const provider of r.data.providers) {
     assert.ok(provider.docsUrl.startsWith('https://'), `${provider.id} must cite documentation`)
     // A descriptor has no credential field, so there is nothing to redact — but assert it anyway,
@@ -499,15 +502,40 @@ test('a second provider connection is stored beside the first, with its own key'
   assert.equal(f.app.store.config().apiKey, 'synthetic-gateway-secret')
 })
 
-test('retired ComfyUI and hosted Image/Video provider IDs are refused', async (t) => {
+test('separate Image and Video adapters can be configured without replacing Chat or silently invoking them', async (t) => {
   const f = await fixture(t)
   await f.login()
-  for (const id of ['comfyui', 'diffusers', 'openai-images', 'gemini-images', 'stability', 'runway', 'fal-video']) {
-    const response = await f.request('PUT', `/api/providers/${id}`, { baseUrl: f.gatewayUrl, apiKey: 'synthetic-retired-provider-key' })
-    assert.equal(response.status, 400, id)
-    assert.equal(response.data.error, 'invalid_runtime', id)
+  const chat = await f.request('PUT', '/api/providers/openai', { baseUrl: f.gatewayUrl + '/v1', apiKey: 'synthetic-chat-key', activate: true })
+  assert.equal(chat.status, 200)
+
+  const image = await f.request('PUT', '/api/providers/openai-images', {
+    baseUrl: f.gatewayUrl + '/v1', apiKey: 'synthetic-image-key', activate: false,
+  })
+  assert.equal(image.status, 200, JSON.stringify(image.data))
+  const video = await f.request('PUT', '/api/providers/runway', {
+    baseUrl: f.gatewayUrl, apiKey: 'synthetic-video-key', activate: false,
+  })
+  assert.equal(video.status, 200, JSON.stringify(video.data))
+  const localImage = await f.request('PUT', '/api/providers/comfyui', {
+    baseUrl: f.gatewayUrl, activate: false,
+  })
+  assert.equal(localImage.status, 200, JSON.stringify(localImage.data))
+
+  const settings = await f.request('GET', '/api/providers')
+  assert.equal(settings.status, 200)
+  assert.equal(settings.data.active, 'openai', 'media setup must not replace the active Chat connection')
+  const byId = new Map(settings.data.connections.map((entry) => [entry.id, entry]))
+  assert.equal(byId.get('openai-images').wire, 'openai_images')
+  assert.equal(byId.get('runway').wire, 'runway_video')
+  assert.equal(byId.get('comfyui').wire, 'comfyui_images')
+  for (const connection of byId.values()) {
+    assert.equal('apiKey' in connection, false)
+    assert.equal('key' in connection, false)
   }
-  assert.equal(f.calls.length, 0, 'retired provider configuration must not contact an endpoint')
+  assert.equal(f.calls.length, 0, 'saving a connection must not probe, infer or generate')
+  const pending = await f.request('PUT', '/api/providers/diffusers', { baseUrl: f.gatewayUrl, activate: false })
+  assert.equal(pending.status, 400)
+  assert.equal(pending.data.error, 'adapter_pending')
   const unknown = await f.request('PUT', '/api/providers/not-a-real-provider', { baseUrl: 'https://example.test', apiKey: 'x' })
   assert.equal(unknown.status, 400)
   assert.equal(unknown.data.error, 'invalid_runtime')
