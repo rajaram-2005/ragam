@@ -213,10 +213,13 @@ async function apiFixture(t, options = {}) {
     const res = await fetch(url + path, { method, redirect: 'manual', headers: { cookie, ...(body ? { 'content-type': 'application/json', 'x-aetheris-request': '1' } : {}), ...extra }, ...(body ? { body: JSON.stringify(body) } : {}) })
     return { status: res.status, data: await res.json(), headers: res.headers }
   }
-  const owner = await request('POST', '/api/auth/register', { email: 'owner@example.test', password: 'fixture-password-long-enough' })
-  cookie = owner.headers.get('set-cookie').split(';')[0]
-  const ownerCookie = cookie
   t.after(async () => { release?.(); await close(server); await close(peer); app.close() })
+  if (!options.localSingleUser) {
+    const owner = await request('POST', '/api/auth/register', { email: 'owner@example.test', password: 'fixture-password-long-enough' })
+    assert.equal(owner.status, 201, JSON.stringify(owner.data))
+    cookie = owner.headers.get('set-cookie').split(';')[0]
+  }
+  const ownerCookie = cookie
   return { app, dir, calls, logs, peerUrl, url, ownerCookie, request, mode: (next) => { mode = next }, cookie: (next) => { cookie = next }, release: () => release?.(), save: (id = 'openai') => request('PUT', `/api/providers/${id}`, { baseUrl: `${peerUrl}/v1`, apiKey: SYNTHETIC_KEY }) }
 }
 
@@ -460,7 +463,7 @@ test('the real OAuth callback route accepts only its separate bound flow and nev
 })
 
 
-test('schema 5 migration deletes retired media provider credentials but preserves Chat connections', (t) => {
+test('schema 5 migration preserves supported media credentials without changing the Chat recipient', (t) => {
   const dir = temp(t)
   const seed = new OnlineStore(dir)
   const chatKey = seed.seal('synthetic-chat-secret')
@@ -480,11 +483,13 @@ test('schema 5 migration deletes retired media provider credentials but preserve
   const migrated = new OnlineStore(dir)
   assert.equal(migrated.schema, STORE_SCHEMA)
   assert.equal(migrated.active, 'openai')
-  assert.deepEqual(migrated.connections.map((entry) => entry.id), ['openai'])
+  assert.deepEqual(migrated.connections.map((entry) => entry.id), ['openai', 'comfyui', 'openai-images', 'runway--acct-123456abcdef'])
+  assert.equal(migrated.config('openai-images').apiKey, 'synthetic-retired-media-secret')
+  assert.equal(migrated.config('runway--acct-123456abcdef').apiKey, 'synthetic-retired-media-secret')
   assert.equal(migrated.config('openai').apiKey, 'synthetic-chat-secret')
   const persisted = JSON.parse(readFileSync(join(dir, 'provider.json'), 'utf8'))
-  assert.deepEqual(Object.keys(persisted.connections), ['openai'])
-  assert.equal(Object.hasOwn(persisted, 'activeByModality'), false)
+  assert.deepEqual(Object.keys(persisted.connections), ['openai', 'comfyui', 'openai-images', 'runway--acct-123456abcdef'])
+  assert.deepEqual(persisted.activeByModality, { image: 'comfyui' })
   assert.equal(JSON.stringify(persisted).includes('synthetic-retired-media-secret'), false)
 })
 

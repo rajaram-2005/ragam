@@ -1351,7 +1351,7 @@ test('the documented fabric line counts match the filesystem', () => {
       for (const entry of readdirSync(current, { withFileTypes: true })) {
         const full = resolve(current, entry.name)
         if (entry.isDirectory()) {
-          if (entry.name !== '.render-build' && entry.name !== 'node_modules') walk(full)
+          if (!['.render-build', '.a11y-build', 'node_modules'].includes(entry.name)) walk(full)
         } else if (extensions.some((e) => entry.name.endsWith(e))) {
           total += readFileSync(full, 'utf8').split('\n').length - 1
         }
@@ -1382,7 +1382,7 @@ test('the README component table matches the filesystem and docs/02', () => {
       for (const entry of readdirSync(current, { withFileTypes: true })) {
         const full = resolve(current, entry.name)
         if (entry.isDirectory()) {
-          if (!['node_modules', '__pycache__', '.render-build'].includes(entry.name)) walk(full)
+          if (!['node_modules', '__pycache__', '.render-build', '.a11y-build'].includes(entry.name)) walk(full)
         } else if (extensions.some((e) => entry.name.endsWith(e))) {
           total += readFileSync(full, 'utf8').split('\n').length - 1
         }
@@ -2365,7 +2365,6 @@ test('the provider matrix in docs/27 is the catalogue, not a retyped copy', () =
   const landscape = read('docs/31-provider-landscape.md')
   assert.equal(RECOMMENDED_PROVIDER_IDS.length, 45)
   assert.match(landscape, /curated set of 45 Chat\/Image\/Video\/local entries/)
-  assert.match(landscape, /Self-hosted runtimes for Chat:\\*\\* Ollama, llama\\.cpp, vLLM, and LocalAI/)
   assert.match(landscape, /not a live verification, quality\/reliability ranking, capability guarantee, or price endorsement/)
   assert.match(landscape, /All 46 catalogue entries remain available/)
   assert.match(landscape, /Self-hosted runtimes for Chat:\*\* Ollama, llama\.cpp, vLLM, and LocalAI/)

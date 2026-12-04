@@ -41,7 +41,7 @@ import { EntraAzureCLIAdapter } from '../providers/entra-azure-cli.mjs'
 import { GitHubAppAdapter } from './github-app-auth.mjs'
 import { providerOAuthCatalog } from '../providers/provider-oauth-adapters.mjs'
 import { connectionHealth, normaliseConnectionCheck, errorCategory } from './provider-verification.mjs'
-import { normaliseCredential, wireFor } from '../providers/wires/index.mjs'
+import { normaliseCredential, wireFor, wireCapabilities } from '../providers/wires/index.mjs'
 import { KLYVARON_TIERS, KLYVARON_NOTE } from './klyvaron.mjs'
 import { NativeKlyvaronHost } from './native-klyvaron.mjs'
 import { monitorFromEnv } from '../telemetry/monitor.mjs'
@@ -521,7 +521,7 @@ export class OnlineApp {
       counts: report.counts,
       providers: PROVIDERS.map((provider) => {
         const connection = connections.find((entry) => entry.id === provider.id) ?? null
-        const implementation = provider.wire ? wireCapabilities(provider.wire) : null
+        const implementation = provider.status !== 'pending' && provider.wire ? wireCapabilities(provider.wire) : null
         const discoveredModelCount = Array.isArray(connection?.models) ? connection.models.length : 0
         const inferenceVerifiedModelCount = connection?.verified && typeof connection.verified === 'object' ? Object.keys(connection.verified).length : 0
         return {

@@ -254,7 +254,8 @@ test('native HSG is the default and explicit Image/Video providers dispatch to t
   assert.equal(imageConnection.status, 200, JSON.stringify(imageConnection.data))
   const imageModels = await f.owner('POST', '/api/providers/openai-images/test', {})
   assert.equal(imageModels.status, 200, JSON.stringify(imageModels.data))
-  assert.deepEqual(imageModels.data.models, ['gpt-image-1'])
+  assert.deepEqual(imageModels.data.connections.find((entry) => entry.id === 'openai-images').models, ['gpt-image-1'])
+  assert.deepEqual(imageModels.data.models, [], 'checking an Image connection must not populate the active Chat model list')
 
   const videoConnection = await f.owner('PUT', '/api/providers/runway', {
     baseUrl: upstream.base, apiKey: 'synthetic-video-key', activate: false,
@@ -262,7 +263,8 @@ test('native HSG is the default and explicit Image/Video providers dispatch to t
   assert.equal(videoConnection.status, 200, JSON.stringify(videoConnection.data))
   const videoModels = await f.owner('POST', '/api/providers/runway/test', {})
   assert.equal(videoModels.status, 200, JSON.stringify(videoModels.data))
-  assert.ok(videoModels.data.models.includes('gen4.5'))
+  assert.ok(videoModels.data.connections.find((entry) => entry.id === 'runway').models.includes('gen4.5'))
+  assert.deepEqual(videoModels.data.models, [], 'checking a Video connection must not populate the active Chat model list')
   const selectedImage = await f.owner('PUT', '/api/providers/active', { id: 'openai-images', modality: 'image' })
   assert.equal(selectedImage.status, 200, JSON.stringify(selectedImage.data))
   assert.deepEqual(selectedImage.data.activeByModality, { image: 'openai-images' })
