@@ -1,6 +1,6 @@
 # The Klyvaron family, and the six levels of learning
 
-> **Model archive notice:** model-training, weight, evaluation and release statements below describe historical experiments or plans only. Matching payloads are absent from this checkout; these records do not establish any current model release. Active Klyvaron uses deterministic model-independent processing, with Lite/Pro/Max as resource/workflow profiles.
+> **Model archive notice:** model-training, weight, evaluation and release statements below describe historical experiments or plans only. Matching payloads are absent from this checkout; these records do not establish any current model release. Active Klyvaron Chat uses a deterministic model-independent processor; Image and Video use six native HSG procedural engine profiles. Pro/Max trained Chat/Voice records are historical research, not production releases.
 
 > **Active product: online-only (Phase 2).** [Current setup, features and limitations](19-online-only-phase-2.md) supersede the offline-first product instructions below. Legacy local/research code remains for reference and regression tests; it is not loaded by `npm run core`. Suite totals include retained legacy coverage.
 
@@ -27,15 +27,17 @@ is not automatically granted a family release label.
 | Tier | Hardware | Status | Capabilities available | Backing artifact |
 |---|---|---|---|---|
 | **Klyvaron Lite** | CPU-only computers and supported phones | **Partial** | 2 of 13 | `aetheris-lite-lm-0.1.1` |
-| **Klyvaron Pro** | GPU-qualified laptops and desktops (CPU execution supported) | **Partial** | 10 of 15 | `klyvaron-pro-lm-0.1.0`, `klyvaron-pro-image-0.1.0`, `klyvaron-pro-video-0.1.0`, `klyvaron-pro-voice-0.1.0` |
-| **Klyvaron Max** | Qualified high-performance GPU computers (CPU execution supported) | **Partial** | 10 of 14 | `klyvaron-max-lm-0.1.0`, `klyvaron-max-image-0.1.0`, `klyvaron-max-video-0.1.0`, `klyvaron-max-voice-0.1.0` |
+| **Klyvaron Pro** | GPU-qualified laptops and desktops (CPU execution supported) | **Partial** | 5 of 15 | `klyvaron-pro-lm-0.1.0`, `klyvaron-pro-voice-0.1.0` |
+| **Klyvaron Max** | Qualified high-performance GPU computers (CPU execution supported) | **Partial** | 5 of 14 | `klyvaron-max-lm-0.1.0`, `klyvaron-max-voice-0.1.0` |
 
-The two capabilities that were added to each tier are the ones this family exists for: knowing what is current (`trend.awareness`) and understanding what the user expressed across a session (`affect.history`). They are defined, refused and gated — see [22 — The family's purpose](22-klyvaron-differentiation.md) — and they are `unavailable` on every tier, because a mechanism is not a model artifact. They are also **parts of the model** now: `age_buckets` and the `verdict_head` for the present, `state_emb` and the `state_head` for the person, trained in the same loss as next-token prediction ([24 §6](24-own-models.md)), with a measured prototype and no artifact yet.
+The two differentiator capabilities that were added to each tier are the ones this family exists for: knowing what is current (`trend.awareness`) and understanding what the user expressed across a session (`affect.history`). They are defined, refused and gated — see [22 — The family's purpose](22-klyvaron-differentiation.md) — and they are `unavailable` on every tier, because a mechanism is not a model artifact. They are also **parts of the model** now: `age_buckets` and the `verdict_head` for the present, `state_emb` and the `state_head` for the person, trained in the same loss as next-token prediction ([24 §6](24-own-models.md)), with a measured prototype and no artifact yet.
+
+The Pro/Max trained artifacts in this table are Chat and Voice research records only. Image and Video use the six native HSG procedural engine identities (`klyvaron-lite/pro/max-image` and `klyvaron-lite/pro/max-video`); their historical trained-weight cards are `retired_legacy`, not backing artifacts. The Pro/Max trained artifacts in this table are Chat and Voice research records only. Image and Video use the six native HSG procedural engine identities (`klyvaron-lite/pro/max-image` and `klyvaron-lite/pro/max-video`); their historical trained-weight cards are `retired_legacy`, not backing artifacts.
 
 The status column is a value in `services/core/src/klyvaron/tiers.mjs`, not prose. Pro
-and Max are recorded as **unbuilt** rather than omitted, because an omitted capability
-and a capability that does not exist are indistinguishable in a listing — and a listing
-is exactly where overclaiming starts.
+and Max are **partial**: some Chat/Voice research capabilities have backing records, while
+the differentiator capabilities remain unavailable. Image/Video are separate native HSG
+procedural engines and do not change the trained-model status of those tiers.
 
 ### 1.1 What Klyvaron Lite actually is
 
@@ -207,7 +209,7 @@ each tier from its record in `tiers.mjs`. It asks the same seven questions of ev
 | Differentiation stance | the family records that it does not compete, and what comparisons it allows instead |
 | Trend awareness | an artifact backs `trend.awareness`, with dated-and-sourced held-out scores |
 | Affect history | an artifact backs `affect.history`, evaluated on abstention and consent as well as accuracy |
-| Modality separation | image and video each have an artifact of their own; a text artifact is never relabelled |
+| Modality separation | native HSG Image and Video have separate engine identities; neither is represented as a trained checkpoint |
 | Own weights | an artifact of this family was trained from random initialisation here and released with a model card; a composed tier can never satisfy it |
 | Accelerated runtime | a confirmed accelerator has been measured running the tier |
 
@@ -425,9 +427,10 @@ artifact that gets committed.
 Stated plainly, because §7 of the directive asks for it and because a list of what exists
 without a list of what does not is a sales document:
 
-- **Klyvaron Pro and Max do not exist.** No artifact, no measurements, no plan that has
-  produced a file. On this host no route to a model registry exists and there is no GPU,
-  so obtaining base weights is not possible; the tiers are unbuilt rather than pending.
+- **No production trained Pro/Max Chat or Voice release is claimed.** The model-card and
+  experiment records are historical research evidence, not installed production weights.
+  Pro/Max still exist as subscription tiers; Image/Video generation is provided by the six
+  native HSG procedural engines, not by trained media checkpoints.
 - **Lite does not chat, translate, summarise or reason.** Only `text.completion` and
   `text.extract` are backed.
 - **L2's user interface does not cover superseding.** The panel lists, adds, edits,

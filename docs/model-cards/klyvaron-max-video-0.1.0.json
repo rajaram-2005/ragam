@@ -1,9 +1,9 @@
 {
   "format": "aetheris-model-card/v1",
   "generatedBy": "services/fabric/scripts/train_multimodal.py",
-  "reproduce": "python3 services/fabric/scripts/train_multimodal.py --modality video --preset max",
+  "reproduce": null,
   "runId": "229bbce13cf2",
-  "runStatus": "released",
+  "runStatus": "archived_legacy",
   "card": {
     "name": "klyvaron-max-video",
     "version": "0.1.0",
@@ -15,7 +15,7 @@
     "configDigest": "42009f8fa6a78c26270728067cee63742059737bf7e0bb3e3646c6e6fa167596",
     "datasetDigest": "78d53968ccda73c670cfc272341aa44a835e17dda894fab4976605af7c55b1f3",
     "parameterCount": 8134602,
-    "status": "not_released",
+    "status": "retired_legacy",
     "metrics": {
       "validationMotionAccuracy": 0.8229,
       "uniformMotionBaseline": 0.1667,
@@ -28,9 +28,9 @@
       "initialLoss": 7.604,
       "finalLoss": 2.3111,
       "lossImprovement": 5.2928,
-      "steps": 160.0,
+      "steps": 160,
       "wallSeconds": 261.992,
-      "parameterCount": 8134602.0
+      "parameterCount": 8134602
     },
     "provenance": {
       "subject": "klyvaron-max-video (from-scratch first-party aetheris-video-v1)",
@@ -117,9 +117,9 @@
         "initialLoss": 7.604,
         "finalLoss": 2.3111,
         "lossImprovement": 5.2928,
-        "steps": 160.0,
+        "steps": 160,
         "wallSeconds": 261.992,
-        "parameterCount": 8134602.0
+        "parameterCount": 8134602
       }
     },
     "artifacts": {
@@ -165,7 +165,11 @@
         "event": "historical_release_claim_archived",
         "notes": "An older record claimed release; the corresponding weight payload is absent from this checkout. This is not current release evidence."
       }
-    ]
+    ],
+    "activeArchitecture": "klyvaron-hsg-v1",
+    "activeGenerationMode": "native-procedural",
+    "weightsRequired": false,
+    "releaseNote": "Retired legacy trained-weight experiment; not release evidence, not an active HSG model manifest, and not to be loaded or downloaded by the native runtime."
   },
-  "archiveNotice": "Archived, unverified model-card metadata. The corresponding weight payload is absent from this checkout; this record is not release evidence or a currently supported model. The active Klyvaron processor is model-independent."
+  "archiveNotice": "Retired legacy trained-weight experiment; not release evidence, not an active HSG model manifest, and not to be loaded or downloaded by the native runtime."
 }

@@ -68,9 +68,11 @@ test('the shipped catalogue validates, with unique ids', () => {
   assert.ok(RECOMMENDED_PROVIDER_IDS.every((id) => PROVIDERS.some((provider) => provider.id === id)))
   assert.equal(describeProvider('openai').recommended, true)
   assert.equal(describeProvider('openrouter').recommended, true)
-  for (const id of ['ollama', 'llamacpp', 'vllm', 'localai', 'comfyui']) assert.equal(describeProvider(id).recommended, true)
+  for (const id of ['ollama', 'llamacpp', 'vllm', 'localai']) assert.equal(describeProvider(id).recommended, true)
   assert.throws(() => providerById('litellm'), (error) => error.code === 'unknown_provider')
-  assert.equal(describeProvider('diffusers').recommended, false)
+  const pending = describeProvider('diffusers')
+  assert.equal(pending.status, PROVIDER_STATUS.PENDING)
+  assert.equal(pending.wire, null)
 })
 
 test('acceptance: a provider cannot claim a capability this build does not implement', () => {
@@ -210,16 +212,11 @@ test('the report states the three counts and the honest headline', () => {
   assert.equal(report.counts.ready, 23)
   assert.equal(report.counts.gateway_only, 22)
   assert.equal(report.counts.pending, 1)
-  assert.match(report.summary, /^23 ready/)
+  assert.match(report.summary, /^23 ready, 22 individually adapted Chat providers .* 1 pending$/)
   const matrix = capabilityMatrix()
   assert.equal(matrix.valid, true)
   // Catalogue order, not alphabetical: the matrix is a table a reader compares row by row.
-  assert.deepEqual(matrix.tested, [
-    'ollama', 'llamacpp', 'anthropic', 'gemini',
-    'cohere', 'azure-openai', 'vertex', 'bedrock', 'openai-images', 'gemini-images',
-    'stability', 'recraft', 'ideogram', 'black-forest-labs', 'fal', 'replicate', 'firefly', 'comfyui',
-    'veo', 'runway', 'luma', 'fal-video', 'replicate-video',
-  ])
+  assert.deepEqual(matrix.tested, PROVIDERS.filter((provider) => provider.status === PROVIDER_STATUS.READY).map((provider) => provider.id))
   assert.ok(matrix.rows.every((row) => row.status !== PROVIDER_STATUS.READY || row.tested.length > 0))
 })
 

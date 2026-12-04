@@ -41,13 +41,15 @@ import { EntraAzureCLIAdapter } from '../providers/entra-azure-cli.mjs'
 import { GitHubAppAdapter } from './github-app-auth.mjs'
 import { providerOAuthCatalog } from '../providers/provider-oauth-adapters.mjs'
 import { connectionHealth, normaliseConnectionCheck, errorCategory } from './provider-verification.mjs'
-import { normaliseCredential, wireFor } from '../providers/wires/index.mjs'
+import { normaliseCredential, wireFor, wireCapabilities } from '../providers/wires/index.mjs'
 import { KLYVARON_TIERS, KLYVARON_NOTE } from './klyvaron.mjs'
 import { NativeKlyvaronHost } from './native-klyvaron.mjs'
-import { NativeMultimodalHost } from '../klyvaron/multimodal-host.mjs'
-import { defaultPythonBinary } from '../klyvaron/python-executable.mjs'
 import { monitorFromEnv } from '../telemetry/monitor.mjs'
 import { KLYVARON_PROCESSOR_PROFILES, KLYVARON_PROCESSOR_TASKS } from '../klyvaron/processor.mjs'
+import { ImageStudio } from '../klyvaron/hsg/image-studio.mjs'
+import { VideoStudio } from '../klyvaron/hsg/video-studio.mjs'
+import { IMAGE_TIERS } from '../klyvaron/hsg/image-engine.mjs'
+import { VIDEO_TIERS } from '../klyvaron/hsg/video-engine.mjs'
 
 /**
  * Session bounds.
@@ -159,7 +161,7 @@ export const PROVIDER_ROUTES = Object.freeze({
  * only calls routes the router serves — can see the family in the source.
  */
 export const PROVIDER_CONNECTION_PREFIX = '/api/providers/'
-const PROVIDER_CONNECTION = new RegExp(`^${PROVIDER_CONNECTION_PREFIX}([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)(/test|/hardware)?$`)
+const PROVIDER_CONNECTION = new RegExp(`^${PROVIDER_CONNECTION_PREFIX}([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)(/test)?$`)
 
 /** Answered identically for a known and an unknown address, on purpose. */
 export const RESET_REQUESTED_MESSAGE = 'If an account on this installation uses that email address, a single-use reset code is available through its configured recovery method. It expires in 15 minutes.'
@@ -192,8 +194,7 @@ const MAX_DOC_CHARS = 20_000
 const MAX_MEDIA_PROMPT_INPUT = 4_000
 const MAX_MEDIA_PROMPT_WITH_GUIDANCE = 5_000
 const LOCAL_CHAT_CONNECTIONS = new Set(['ollama', 'llamacpp', 'vllm', 'localai'])
-const LOCAL_IMAGE_CONNECTIONS = new Set(['comfyui'])
-const LOCAL_ENDPOINT_HOSTS = new Set(['localhost', 'host.docker.internal', 'host.containers.internal', 'ollama', 'llamacpp', 'vllm', 'localai', 'comfyui'])
+const LOCAL_ENDPOINT_HOSTS = new Set(['localhost', 'host.docker.internal', 'host.containers.internal', 'ollama', 'llamacpp', 'vllm', 'localai'])
 
 function requestedLocalOnly(body) {
   if (body?.localOnly !== undefined && typeof body.localOnly !== 'boolean') {
@@ -203,7 +204,7 @@ function requestedLocalOnly(body) {
 }
 
 function localOnlyAllows(config, modality) {
-  const allowedIds = modality === 'chat' ? LOCAL_CHAT_CONNECTIONS : modality === 'image' ? LOCAL_IMAGE_CONNECTIONS : new Set()
+  const allowedIds = modality === 'chat' ? LOCAL_CHAT_CONNECTIONS : new Set()
   if (!allowedIds.has(config?.id)) return false
   try {
     const host = new URL(config.baseUrl).hostname.toLowerCase().replace(/^\[|\]$/g, '')
@@ -269,7 +270,7 @@ export function readInstallationDoc(name) {
 
 
 export class OnlineApp {
-  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, mediaPoll = null, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, pythonBinary = defaultPythonBinary(), telemetry = null, apiKeyStore = null, automationStudio = null }) {
+  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, telemetry = null, apiKeyStore = null, automationStudio = null }) {
     // Checked before anything is created on disk: a configuration this service refuses
     // should refuse without leaving a half-written data directory behind.
     const sameSite = String(cookieSameSite ?? 'strict').trim().toLowerCase()
@@ -309,9 +310,6 @@ export class OnlineApp {
     this.oauthGrants = typeof this.store.seal === 'function' && typeof this.store.unseal === 'function'
       ? new OAuthGrantStore({ dir: this.dir, vault: this.store }) : null
     if (Object.keys(providerOAuthClients ?? {}).length && !this.oauthGrants) throw new TypeError('Configured OAuth providers require the encrypted provider vault.')
-    // The video wire polls a long-running operation. Tests shorten the interval; production uses
-    // the documented 10-second cadence. This is a timing seam, not a behaviour switch.
-    this.mediaPoll = mediaPoll
     this.secureCookie = secureCookie; this.sessions = new Map(); this.sessionStore = sessionStore; this.authAttempts = new Map()
     this.activeRequests = 0
     this.providerChecks = new Set()
@@ -422,12 +420,11 @@ export class OnlineApp {
     this.plugins.enable('aetheris.installation-guides')
     this.remoteServers = new RemoteServerManager({ dir: this.dir, gateway: this.gateway, credentialStore: this.store, mcp: this.mcp, plugins: this.plugins, ledger: this.ledger })
     this.nativeKlyvaron = new NativeKlyvaronHost({ root: join(this.dir, 'klyvaron'), dataDir: this.dir, ledger: this.ledger, enableLegacyArtifacts: false })
-    this.multimodalHost = new NativeMultimodalHost({
-      modelsRoot: join(this.dir, 'klyvaron', 'models'),
-      nativeKlyvaron: this.nativeKlyvaron,
-      pythonBinary,
-      enableLegacyArtifacts: false,
-    })
+    // First-party HSG studios are the only native Image/Video generation path.
+    // They use procedural scene construction and local rendering; no provider,
+    // model weights, or external generation service is required.
+    this.imageStudio = new ImageStudio({ ledger: this.ledger })
+    this.videoStudio = new VideoStudio({ ledger: this.ledger })
 
   }
   close() {
@@ -524,7 +521,24 @@ export class OnlineApp {
       counts: report.counts,
       providers: PROVIDERS.map((provider) => {
         const connection = connections.find((entry) => entry.id === provider.id) ?? null
-        return { ...describeProvider(provider.id), authentication: { ...authenticationManifest(provider), browserAuthorizationEnabled: provider.id === 'openrouter' && this.providerAuthorization.enabled }, connection, health: connectionHealth(provider, connection, { testing: this.providerChecks.has(provider.id), authorizationPending: provider.id === 'openrouter' && this.providerAuthorization.pending.size > 0 }) }
+        const implementation = provider.status !== 'pending' && provider.wire ? wireCapabilities(provider.wire) : null
+        const discoveredModelCount = Array.isArray(connection?.models) ? connection.models.length : 0
+        const inferenceVerifiedModelCount = connection?.verified && typeof connection.verified === 'object' ? Object.keys(connection.verified).length : 0
+        return {
+          ...describeProvider(provider.id),
+          authentication: { ...authenticationManifest(provider), browserAuthorizationEnabled: provider.id === 'openrouter' && this.providerAuthorization.enabled },
+          implementation,
+          readiness: {
+            configured: Boolean(connection?.configured || connection?.keyConfigured || (connection?.authMode && connection.authMode !== 'credential')),
+            endpoint: connection?.connectionCheck?.endpoint ?? 'not_checked',
+            authentication: connection?.connectionCheck?.authentication ?? 'not_checked',
+            discoveredModelCount,
+            inferenceVerifiedModelCount,
+            state: inferenceVerifiedModelCount > 0 ? 'inference_verified' : discoveredModelCount > 0 ? 'models_discovered' : connection ? 'configured_unverified' : 'not_configured',
+          },
+          connection,
+          health: connectionHealth(provider, connection, { testing: this.providerChecks.has(provider.id), authorizationPending: provider.id === 'openrouter' && this.providerAuthorization.pending.size > 0 }),
+        }
       }),
     }
   }
@@ -533,7 +547,10 @@ export class OnlineApp {
     return {
       product: 'klyvaron',
       modelIndependentProcessor: {
-        engine: 'klyvaron-deterministic-v1',
+        engine: 'klyvaron-hsg-v1',
+        generationArchitecture: 'hybrid-scene-generation',
+        generationMode: 'native-procedural',
+        tiers: ['lite', 'pro', 'max'],
         modelRequired: false,
         weightsRequired: false,
         networkRequired: false,
@@ -565,19 +582,6 @@ export class OnlineApp {
     let chatWire = null
     try { chatWire = state.kind ? wireFor(runtimeFor(state.kind).wire) : null } catch { chatWire = null }
     const gatewayChatReady = state.configured && state.models.length > 0 && typeof chatWire?.chat === 'function'
-    const mediaFor = (kind) => {
-      const connectionId = state.preferred?.[kind] ?? null
-      const connection = connectionId ? (state.connections ?? []).find((entry) => entry.id === connectionId) : null
-      return {
-        connectionId,
-        wire: connection?.wire ?? null,
-        sizes: connection?.sizes ?? [],
-        aspectRatios: connection?.aspectRatios ?? [],
-        resolutions: connection?.resolutions ?? [],
-        models: connection?.models ?? [],
-        keyConfigured: Boolean(connection?.keyConfigured),
-      }
-    }
     const accountTotal = typeof this.accounts.countForReadiness === 'function'
       ? this.accounts.countForReadiness()
       : this.accounts.count()
@@ -588,15 +592,52 @@ export class OnlineApp {
       models: { total: state.models.length, ready: Object.keys(state.verified).length },
       capabilities: {
         chat: gatewayChatReady,
-        imageGeneration: this.imageAvailable(),
+        imageGeneration: true,
         imageEditing: false,
         visionUnderstanding: false,
-        videoGeneration: this.videoAvailable(),
+        videoGeneration: true,
         videoUnderstanding: false,
         speechSynthesis: false,
         speechTranscription: false,
       },
-      media: { image: mediaFor('image'), video: mediaFor('video'), voice: mediaFor('voice') },
+      media: {
+        image: (() => {
+          const selectedId = state.activeByModality?.image
+          const selected = selectedId ? state.connections.find((entry) => entry.id === selectedId && entry.modality === 'image' && entry.configured) : null
+          return selected ? {
+            connectionId: selected.id, externalConnectionId: selected.id, wire: selected.wire,
+            models: [...(selected.models ?? [])], sizes: wireFor(selected.wire).SIZES ?? [],
+            native: false, configured: true, keyConfigured: selected.keyConfigured,
+          } : {
+            connectionId: 'klyvaron-native',
+            models: Object.values(IMAGE_TIERS).map((profile) => profile.modelId),
+            sizes: [],
+            tierProfiles: Object.fromEntries(Object.entries(IMAGE_TIERS).map(([tier, profile]) => [tier, {
+              width: profile.resolution.width, height: profile.resolution.height,
+            }])),
+            native: true,
+          }
+        })(),
+        video: (() => {
+          const selectedId = state.activeByModality?.video
+          const selected = selectedId ? state.connections.find((entry) => entry.id === selectedId && entry.modality === 'video' && entry.configured) : null
+          return selected ? {
+            connectionId: selected.id, externalConnectionId: selected.id, wire: selected.wire,
+            models: [...(selected.models ?? [])], aspectRatios: wireFor(selected.wire).ASPECT_RATIOS ?? [],
+            resolutions: wireFor(selected.wire).RESOLUTIONS ?? [], native: false, configured: true,
+            keyConfigured: selected.keyConfigured,
+          } : {
+            connectionId: 'klyvaron-native',
+            models: Object.values(VIDEO_TIERS).map((profile) => profile.modelId),
+            tierProfiles: Object.fromEntries(Object.entries(VIDEO_TIERS).map(([tier, profile]) => [tier, {
+              width: profile.resolution.width, height: profile.resolution.height,
+              frames: profile.frames, fps: profile.fps,
+            }])),
+            native: true,
+          }
+        })(),
+        voice: { connectionId: null, wire: null, models: [], keyConfigured: false },
+      },
       provider: {
         kind: state.kind,
         name: state.name,
@@ -607,10 +648,16 @@ export class OnlineApp {
       accounts: { total: accountTotal },
       telemetry: this.telemetry.snapshot(),
       klyvaron: {
-        engine: 'klyvaron-deterministic-v1',
-        modelRequired: false,
-        weightsRequired: false,
-        networkRequired: false,
+        engine: 'klyvaron-hsg-v1',
+        architecture: 'Hybrid Scene Generation',
+        generationArchitecture: 'hybrid-scene-generation',
+        generationMode: 'native-procedural',
+        modelIdentities: {
+          image: ['klyvaron-lite-image', 'klyvaron-pro-image', 'klyvaron-max-image'],
+          video: ['klyvaron-lite-video', 'klyvaron-pro-video', 'klyvaron-max-video'],
+        },
+        generativeWeightsRequired: false,
+        externalGenerationServicesRequired: false,
       },
       providerFabric: buildProviderFabricSnapshot({
         providers: PROVIDERS,
@@ -621,7 +668,7 @@ export class OnlineApp {
         liveQualification: { requested: false },
         routingRequest: null,
       }),
-      note: 'Klyvaron tiers use one shared model-independent processing engine. Separate local Pro/Max model artifacts are not loaded; optional provider routes are listed separately. Provider fabric metadata is contract-tested, not live-verified.'
+      note: 'Klyvaron Image and Video use first-party HSG procedural engines without pretrained generative weights or external generation APIs. Prompt interpretation is bounded and does not provide unrestricted photorealistic generation.'
     }
   }
 
@@ -637,42 +684,69 @@ export class OnlineApp {
     }))
   }
 
-  /**
-   * The saved connection an image request will use, or a refusal that names what is missing.
-   *
-   * Any configured connection whose wire generates images, not one hard-coded vendor. The
-   * preference (OpenAI Images first, then any other) is computed by the store and published in
-   * `preferred`, so the settings page, the Image area and this method cannot disagree.
-   */
-  imageConnection() {
-    const id = this.store.public().preferred.image
-    if (!id) throw failure('provider_not_configured', 'Add and test an image connection in Provider Settings (OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, FLUX, fal.ai, Replicate, Adobe Firefly or ComfyUI).', 503)
-    return this.providerConfig(id)
-  }
-
-  /** Whether an explicitly configured external image connection can generate an image now. */
-  imageAvailable() {
-    try {
-      const config = this.imageConnection()
-      const record = this.store.connections.find((connection) => connection.id === config.id)
-      return Boolean((record?.key || !runtimeFor(config.id).keyRequired) && (record.models ?? []).length)
-    } catch { return false }
-  }
-
-  /**
-   * Queue one image generation for this account and return immediately.
-   */
+  /** Use an explicitly selected Image adapter, otherwise queue native HSG. */
   async startImage(body, session, requestSignal = null) {
+    const modelIds = {
+      lite: 'klyvaron-lite-image',
+      pro: 'klyvaron-pro-image',
+      max: 'klyvaron-max-image',
+    }
+    const tierByModel = Object.fromEntries(Object.entries(modelIds).map(([tier, id]) => [id, tier]))
+    const suppliedModel = typeof body.model === 'string' ? body.model : null
+    const nativeModel = suppliedModel && Object.values(modelIds).includes(suppliedModel)
+    if (body.provider && body.provider !== 'klyvaron-native') {
+      if (body.tier !== undefined || nativeModel || suppliedModel?.startsWith('klyvaron-')) {
+        throw failure('native_generation_only', 'A Klyvaron Image model cannot be sent to an external provider. Select that provider’s discovered image model or choose Klyvaron Native.', 409)
+      }
+      return this.startExternalImage(body, session, requestSignal)
+    }
+    const tier = body.tier ?? (suppliedModel ? tierByModel[suppliedModel] : 'pro')
+    if (!Object.hasOwn(modelIds, tier)) throw failure('invalid_parameters', 'tier must be lite, pro or max.', 400)
+    if (suppliedModel && suppliedModel !== modelIds[tier]) throw failure('model_unavailable', 'The selected model does not match the requested image tier.', 409)
+    const { userPrompt, prompt, industryMode } = mediaPromptFor(body, 'image', 'generate')
+    const seed = Number.isSafeInteger(body.seed) && body.seed >= 0 && body.seed <= 2 ** 31 - 1 ? body.seed : 0
+    const context = await this.contextFor(session.accountId)
+    const job = await context.media.enqueue({
+      kind: 'image',
+      
+      params: {
+        prompt: userPrompt, model: modelIds[tier], tier, provider: 'klyvaron-native',
+        wire: 'hsg-native', seed, industryMode, provenance: 'first_party_hsg',
+        sceneSource: body.scene ? 'committed_3d_scene' : 'prompt_compiler',
+        sceneObjectCount: Array.isArray(body.scene?.objects) ? body.scene.objects.length : 0,
+        scene: body.scene ?? null,
+      },
+      subject: session.accountId,
+      filenameHint: `klyvaron-${tier}-image`,
+      run: async () => {
+        const result = this.imageStudio.execute({
+          prompt, tier, seed, ...(body.scene ? { scene: body.scene } : {})
+        })
+        return {
+          bytes: result.png,
+          contentType: 'image/png',
+          model: result.modelId,
+          width: result.width,
+          height: result.height,
+          provider: 'klyvaron-native',
+        }
+      },
+    })
+    this.ledger.record({
+      category: 'media',
+      action: 'image_generate',
+      outcome: 'queued',
+      subject: session.accountId,
+      detail: { jobId: job.id, provider: 'klyvaron-native', model: modelIds[tier], seed },
+    })
+    return job
+  }
+
+  async startExternalImage(body, session, requestSignal = null) {
     const localOnly = requestedLocalOnly(body)
     const industryMode = requestedIndustryMode(body)
-    if (body.tier !== undefined && body.tier !== null) throw failure('model_independent_tier', 'Lite/Pro/Max are processor resource profiles, not image-provider model mappings. Choose an image provider and model directly.', 410)
-    const explicitNativeModel = this.multimodalHost.isFirstPartyMultimodalModel(body.model) ? body.model : null
-
-    if (explicitNativeModel || body.provider === 'klyvaron-native') {
-      throw failure('model_independent_architecture', 'Klyvaron does not load separate image weights. Select an explicitly configured image provider.', 410)
-    }
-
-    const config = this.imageConnection()
+    if (!body.provider || body.provider === 'klyvaron-native') throw failure('provider_not_configured', 'Select a configured external image provider.', 409)
+    const config = this.providerConfig(body.provider)
     if (localOnly) assertLocalOnlyProvider(body, config, 'image')
     const record = this.store.connections.find((connection) => connection.id === config.id)
     const models = record?.models ?? []
@@ -708,34 +782,15 @@ export class OnlineApp {
     return job
   }
 
-  /** The saved connection a video request will use, or a refusal that names what is missing. */
-  videoConnection() {
-    const id = this.store.public().preferred.video
-    if (!id) throw failure('provider_not_configured', 'Add and test a video connection in Provider Settings (Google Veo, Runway, Luma, fal.ai video or Replicate video).', 503)
-    return this.providerConfig(id)
-  }
-
   async startImageEdit() {
-    throw failure('capability_unavailable', 'The shared Klyvaron processor is text-only and does not load separate image-editing weights. Configure an explicit external image provider for this task.', 410)
+    throw failure('capability_unavailable', 'Native HSG currently supports procedural image generation only; image editing is not implemented.', 410)
   }
 
   async understandImage() {
-    throw failure('capability_unavailable', 'The shared Klyvaron processor does not interpret image bytes. No separate image model weights are loaded.', 410)
+    throw failure('capability_unavailable', 'Native HSG does not currently support image understanding.', 410)
   }
 
-  /** Whether an explicitly configured external video connection can start a job now. */
-  videoAvailable() {
-    try {
-      const config = this.videoConnection()
-      const record = this.store.connections.find((connection) => connection.id === config.id)
-      return Boolean((record?.key || !runtimeFor(config.id).keyRequired) && (record.models ?? []).length)
-    } catch { return false }
-  }
-
-  /**
-   * Queue one video generation. Video is a long-running provider operation, so the HTTP response is
-   * the job record and nothing else; polling, cancellation and the restart rule live in the queue.
-   */
+  /** Use an explicitly selected Video adapter, otherwise queue native HSG. */
   /**
    * Validate a video storyboard and render it as one clip. The plan is
    * validated and composed deterministically here (fail-closed); the composed
@@ -743,9 +798,40 @@ export class OnlineApp {
    * request uses, so a storyboard is never a separate, unvalidated render.
    */
   async startStoryboard(body, session, requestSignal = null) {
+    // The editable timeline is the source of truth when it contains clips.
+    // HSG currently renders one sequential scene track; unsupported track types,
+    // hidden scene tracks, gaps and overlaps are rejected rather than ignored.
+    let shots = body.shots
+    if (body.timeline !== undefined) {
+      const timeline = body.timeline
+      if (!timeline || !Array.isArray(timeline.tracks) || timeline.tracks.length > 8) {
+        throw failure('invalid_timeline', 'Timeline must contain a bounded tracks array.', 400)
+      }
+      const sceneTracks = timeline.tracks.filter((track) => track?.kind === 'scene')
+      const unsupported = timeline.tracks.filter((track) => track?.kind !== 'scene' && (track?.clips?.length ?? 0) > 0)
+      if (unsupported.length) throw failure('unsupported_timeline', 'Native HSG video currently supports scene clips only. Remove or disable audio, caption, object, animation and camera clips before rendering.', 409)
+      if (sceneTracks.length > 1) throw failure('unsupported_timeline', 'Native HSG video accepts one scene track per render.', 409)
+      const sceneTrack = sceneTracks[0]
+      if (sceneTrack?.hidden) throw failure('invalid_timeline', 'The scene track is hidden; make it visible before rendering.', 400)
+      if (sceneTrack && Array.isArray(sceneTrack.clips) && sceneTrack.clips.length) {
+        if (sceneTrack.clips.length > 24) throw failure('invalid_timeline', 'A native HSG timeline supports at most 24 scene clips.', 400)
+        const clips = [...sceneTrack.clips].sort((a, b) => Number(a.startFrame) - Number(b.startFrame))
+        let expectedStart = 0
+        shots = clips.map((clip, index) => {
+          const startFrame = Number(clip.startFrame)
+          const duration = Number(clip.duration)
+          const prompt = String(clip.payload?.prompt ?? '').trim()
+          if (!Number.isSafeInteger(startFrame) || !Number.isSafeInteger(duration) || startFrame !== expectedStart || duration < 1 || duration > 1800 || !prompt || prompt.length > 4000) {
+            throw failure('invalid_timeline', `Scene clip ${index + 1} is invalid or creates a gap/overlap. Use contiguous clips with prompts and bounded durations.`, 400)
+          }
+          expectedStart += duration
+          return { prompt, durationMs: Math.round(duration * 1000 / 30) }
+        })
+      }
+    }
     let board
     try {
-      board = createStoryboard({ shots: body.shots, aspectRatio: body.aspectRatio })
+      board = createStoryboard({ shots, aspectRatio: body.aspectRatio })
     } catch (error) {
       if (error instanceof StoryboardError) {
         throw failure('invalid_storyboard', error.message, error.status)
@@ -766,16 +852,66 @@ export class OnlineApp {
   }
 
   async startVideo(body, session, requestSignal = null) {
+    const modelIds = {
+      lite: 'klyvaron-lite-video',
+      pro: 'klyvaron-pro-video',
+      max: 'klyvaron-max-video',
+    }
+    const tierByModel = Object.fromEntries(Object.entries(modelIds).map(([tier, id]) => [id, tier]))
+    const suppliedModel = typeof body.model === 'string' ? body.model : null
+    const nativeModel = suppliedModel && Object.values(modelIds).includes(suppliedModel)
+    if (body.provider && body.provider !== 'klyvaron-native') {
+      if (body.tier !== undefined || nativeModel || suppliedModel?.startsWith('klyvaron-')) {
+        throw failure('native_generation_only', 'A Klyvaron Video model cannot be sent to an external provider. Select that provider’s discovered video model or choose Klyvaron Native.', 409)
+      }
+      return this.startExternalVideo(body, session, requestSignal)
+    }
+    const tier = body.tier ?? (suppliedModel ? tierByModel[suppliedModel] : 'pro')
+    if (!Object.hasOwn(modelIds, tier)) throw failure('invalid_parameters', 'tier must be lite, pro or max.', 400)
+    if (suppliedModel && suppliedModel !== modelIds[tier]) throw failure('model_unavailable', 'The selected model does not match the requested video tier.', 409)
+    const { userPrompt, prompt, industryMode } = mediaPromptFor(body, 'video', 'generate')
+    const seed = Number.isSafeInteger(body.seed) && body.seed >= 0 && body.seed <= 2 ** 31 - 1 ? body.seed : 0
+    const context = await this.contextFor(session.accountId)
+    const job = await context.media.enqueue({
+      kind: 'video',
+      timeoutMs: 15 * 60 * 1000,
+      params: { prompt: userPrompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, industryMode, provenance: 'first_party_hsg', timeline: body.timeline ?? null },
+      subject: session.accountId,
+      filenameHint: `klyvaron-${tier}-video`,
+      run: async () => {
+        const result = this.videoStudio.execute({
+          prompt, tier, seed,
+          ...(body.frames !== undefined ? { frames: body.frames } : {}),
+          ...(body.fps !== undefined ? { fps: body.fps } : {})
+        })
+        return {
+          bytes: result.mp4,
+          contentType: 'video/mp4',
+          model: result.modelId,
+          durationSeconds: result.durationMs / 1000,
+          width: result.width,
+          height: result.height,
+          frameCount: result.frameCount,
+          fps: result.fps,
+          provider: 'klyvaron-native',
+        }
+      },
+    })
+    this.ledger.record({
+      category: 'media',
+      action: 'video_generate',
+      outcome: 'queued',
+      subject: session.accountId,
+      detail: { jobId: job.id, provider: 'klyvaron-native', model: modelIds[tier], seed },
+    })
+    return job
+  }
+
+  async startExternalVideo(body, session, requestSignal = null) {
     const localOnly = requestedLocalOnly(body)
     const industryMode = requestedIndustryMode(body)
-    if (body.tier !== undefined && body.tier !== null) throw failure('model_independent_tier', 'Lite/Pro/Max are processor resource profiles, not video-provider model mappings. Choose a video provider and model directly.', 410)
-    const explicitNativeModel = this.multimodalHost.isFirstPartyMultimodalModel(body.model) ? body.model : null
-
-    if (explicitNativeModel || body.provider === 'klyvaron-native') {
-      throw failure('model_independent_architecture', 'Klyvaron does not load separate video weights. Select an explicitly configured video provider.', 410)
-    }
-
-    const config = this.videoConnection()
+    if (!body.provider || body.provider === 'klyvaron-native') throw failure('provider_not_configured', 'Select a configured external video provider.', 409)
+    const config = this.providerConfig(body.provider)
     if (localOnly) assertLocalOnlyProvider(body, config, 'video')
     const record = this.store.connections.find((connection) => connection.id === config.id)
     const models = record?.models ?? []
@@ -804,7 +940,7 @@ export class OnlineApp {
       // Video renders for minutes and the provider operation is paid for once; the deadline is
       // bounded and stated in the job record, and the job is failed honestly if it is exceeded.
       timeoutMs: 15 * 60 * 1000,
-      params: { prompt: userPrompt, appliedPrompt: prompt, industryMode, aspectRatio: aspectRatio ?? null, resolution: resolution ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: null },
+      params: { prompt: userPrompt, appliedPrompt: prompt, industryMode, aspectRatio: aspectRatio ?? null, resolution: resolution ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: null, timeline: body.timeline ?? null },
       subject: session.accountId,
       filenameHint: `${config.id}-video`,
       signal: requestSignal,
@@ -822,8 +958,9 @@ export class OnlineApp {
     this.ledger.record({ category: 'media', action: 'video_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: config.id, model } })
     return job
   }
+
   async understandVideo() {
-    throw failure('capability_unavailable', 'The shared Klyvaron processor does not interpret video bytes. No separate video model weights are loaded.', 410)
+    throw failure('capability_unavailable', 'Native HSG does not currently support video understanding.', 410)
   }
 
   async startVoiceSynthesis() {
@@ -870,13 +1007,17 @@ export class OnlineApp {
     const stored = authMode !== 'credential' ? null : key ? this.store.seal(key) : (sameDestination ? existing.key : null)
     wireFor(runtime.wire).forgetCredentials?.()
     const patch = { baseUrl, options, authMode, key: stored, providerUsage: null, models: [], modelDetails: [], selectedModel: '', verified: {}, checkedAt: null, connectionCheck: normaliseConnectionCheck(), timeoutMs: body.timeoutMs ?? existing?.timeoutMs ?? 120_000, credentialExpiresAt: runtime.credential === 'aws_credentials' && key ? JSON.parse(key).expiration ?? null : sameDestination && !key ? existing?.credentialExpiresAt ?? null : null }
+    // Only Chat connections can become the installation-wide active Chat destination.
+    // Image and Video connections are selected explicitly from their own Studio areas.
+    const modality = wireFor(runtime.wire).modality ?? 'chat'
+    const activate = modality === 'chat' && (createAccount ? body.activate === true : body.activate !== false)
     let result
     if (createAccount) {
-      result = this.store.saveProviderAccount(providerId, { ...patch, accountLabel: body.accountLabel, scopes: body.scopes }, { activate: body.activate === true })
+      result = this.store.saveProviderAccount(providerId, { ...patch, accountLabel: body.accountLabel, scopes: body.scopes }, { activate })
     } else if (kind.includes('--acct-')) {
-      result = this.store.updateProviderAccount(kind, patch, { activate: body.activate !== false })
+      result = this.store.updateProviderAccount(kind, patch, { activate })
     } else {
-      result = this.store.saveConnection(kind, patch, { activate: body.activate !== false })
+      result = this.store.saveConnection(kind, patch, { activate })
     }
     this.ledger.record({ category: 'provider', action: createAccount ? 'account_create' : 'configure', outcome: 'success', subject: session?.accountId ?? 'owner', detail: { kind: providerId, role: session?.role ?? null, keyStored: Boolean(stored), accountId: createAccount ? result.createdConnectionId : kind } })
     return result
@@ -960,7 +1101,7 @@ export class OnlineApp {
           credentialExpiresAt = typeof info.data.expires_at === 'string' && Number.isFinite(Date.parse(info.data.expires_at)) ? new Date(info.data.expires_at).toISOString() : null
           if (credentialExpiresAt && Date.parse(credentialExpiresAt) <= Date.now()) throw failure('credential_expired', 'OpenRouter reports that this credential expired. Reconnect or replace it.', 409)
           authentication = 'accepted'
-        } else if (['ollama', 'llamacpp', 'vllm', 'localai', 'comfyui'].includes(config.kind) && !config.apiKey) authentication = 'not_required'
+        } else if (['ollama', 'llamacpp', 'vllm', 'localai'].includes(config.kind) && !config.apiKey) authentication = 'not_required'
         const modelDetails = await this.gateway.modelCatalogue(config)
         if (['google_adc', 'entra_azure_cli'].includes(config.authMode)) authentication = 'accepted'
         if (!Array.isArray(modelDetails) || modelDetails.length > 500 || modelDetails.some((row) => typeof row?.id !== 'string' || !row.id || row.id.length > 240 || /[\x00-\x1f\x7f]/.test(row.id))) throw failure('invalid_model_list', 'Provider returned an invalid or oversized model list.', 502)
@@ -969,6 +1110,7 @@ export class OnlineApp {
         if (config.apiKey?.startsWith('{')) { try { secrets.push(...Object.values(JSON.parse(config.apiKey)).filter((value) => typeof value === 'string' && value.length >= 8)) } catch {} }
         if (secrets.some((secret) => serialized.includes(secret) || serialized.includes(JSON.stringify(secret).slice(1, -1)))) throw failure('invalid_model_list', 'Provider returned unsafe model metadata.', 502)
         const models = [...new Set(modelDetails.map((entry) => entry.id))]
+        if (models.length === 0) throw failure('no_models_available', 'The provider endpoint responded but returned no usable models. Check account access, region, deployment name and API permissions.', 409)
         if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed while checking models. Check it again.', 409)
         const contacted = source === 'provider_endpoint' || authentication === 'accepted'
         return this.updateConnectionReport(kind, {
@@ -1009,13 +1151,6 @@ export class OnlineApp {
         throw error
       }
     })
-  }
-  async providerHardware(kind) {
-    const revision = this.store.revision
-    const config = this.providerConfig(kind)
-    const report = await this.gateway.systemInfo(config)
-    if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed while reading hardware. Check it again.', 409)
-    return report
   }
   async chat(body, options = {}) {
     // Installation-wide, not per account: the limit exists to bound concurrent
@@ -1543,6 +1678,17 @@ export class OnlineApp {
           if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
           return sendJson(res, 200, await this.genericProviderOAuth.revoke(oauthRevoke[1], oauthRevoke[2], session.accountId))
         }
+        const hardwareMatch = new RegExp('^/api/providers/([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)/hardware$').exec(path)
+        if (req.method === 'GET' && hardwareMatch) {
+          const connectionId = hardwareMatch[1]
+          this.requireSavedConnection(connectionId)
+          const config = this.providerConfig(connectionId)
+          const wire = wireFor(config.wire)
+          if (config.kind !== 'comfyui' || wire.modality !== 'image' || typeof wire.systemInfo !== 'function') {
+            throw failure('capability_unavailable', 'This connection does not expose a local ComfyUI hardware report.', 409)
+          }
+          return sendJson(res, 200, await wire.systemInfo(gatewayTransport(this.gateway, true), config))
+        }
         const healthMatch = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)\/health$/.exec(path)
         if (req.method === 'GET' && healthMatch) {
           const connectionId = healthMatch[1]
@@ -1573,12 +1719,6 @@ export class OnlineApp {
         const connectionMatch = PROVIDER_CONNECTION.exec(path)
         const connectionId = connectionMatch?.[1] === 'catalog' || connectionMatch?.[1] === 'active' ? null : (connectionMatch?.[1] ?? null)
         const providerTest = connectionMatch?.[2] === '/test'
-        const providerHardware = connectionMatch?.[2] === '/hardware'
-        if (req.method === 'GET' && connectionId && providerHardware) {
-          requireOwner()
-          this.requireSavedConnection(connectionId)
-          return sendJson(res, 200, await this.providerHardware(connectionId))
-        }
         if (req.method === 'PUT' && path === '/api/providers/active') {
           requireOwner()
           const { id, modality } = await readBody(req, { principal: session.accountId })
@@ -1713,6 +1853,8 @@ export class OnlineApp {
           ? (Number.isInteger(error.status) && error.status >= 400 && error.status <= 599 ? error.status : 400)
           : 500
         const errorCode = safeApplicationFailure ? error.code : 'internal_error'
+        const internalErrorKind = safeApplicationFailure ? null
+          : typeof error?.name === 'string' && /^[A-Za-z]{1,40}$/.test(error.name) ? error.name : 'UnknownError'
         try {
           this.logger({
             event: ['invalid_credentials', 'account_locked'].includes(errorCode) ? 'authentication_failed' : 'http_request_failed',
@@ -1720,6 +1862,7 @@ export class OnlineApp {
             method: req.method ?? 'UNKNOWN',
             status,
             errorCode,
+            ...(internalErrorKind ? { internalErrorKind } : {}),
           })
         } catch { /* logging must not change the API result */ }
         try { this.recordOperationalEvent('api_failure', { outcome: 'failure', component: status >= 500 ? 'core' : 'client' }) } catch { /* telemetry must not change the API result */ }

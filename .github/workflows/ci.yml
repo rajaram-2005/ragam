@@ -4,9 +4,9 @@ name: CI
 # integration job builds and exercises the Docker Compose stack; release and docs jobs
 # verify their own cross-component contracts. No job adds runtime dependencies to Core.
 #
-# Nothing here installs torch. services/fabric is NumPy-only by design, and on a
-# GPU-less runner pip resolves torch to the CUDA build and downloads gigabytes that
-# cannot be used. See docs/04-setup.md.
+# Nothing here installs torch. services/fabric retains NumPy/JAX only for Chat/Voice compatibility tests. Obsolete
+# image/video training dependencies (Pillow, PyAV, Diffusers) are not installed.
+# See docs/04-setup.md.
 
 on:
   push:
@@ -50,20 +50,13 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Provision legacy Pro/Max artifacts for acceptance tests only
-        # These artifacts are isolated test inputs, never app startup or desktop dependencies.
-        run: |
-          python -m pip install --upgrade pip && pip install -r services/fabric/requirements.lock
-          mkdir -p .aetheris-data/online/klyvaron/models
-          curl -fsSL https://codeload.github.com/rajaram-2005/ragam/tar.gz/c9f6aa2f5e31ed462caae1f94395ba46ea808a40 \
-            | tar -xz --strip-components=1 -C .aetheris-data/online/klyvaron/models
-          (
-            cd .aetheris-data/online/klyvaron/models
-            cat klyvaron-max-lm/klyvaron-max-lm-0.1.0.npz.part* > klyvaron-max-lm/klyvaron-max-lm-0.1.0.npz
-            rm -f klyvaron-max-lm/klyvaron-max-lm-0.1.0.npz.part*
-            sha256sum -c SHA256SUMS
-            rm -f SHA256SUMS
-          )
+      - name: Install pinned NumPy for retained Chat/Voice worker tests
+        run: python -m pip install --no-cache-dir numpy==2.4.6
+
+      - name: Provision retained Chat and Voice compatibility artifacts
+        # The script downloads only the still-used Chat/Voice fixture files and verifies
+        # their digests. No Image/Video checkpoint payload is fetched or installed.
+        run: bash services/core/scripts/provision-chat-voice-test-artifacts.sh
 
       - name: Verify the zero-dependency property
         run: |
@@ -98,8 +91,9 @@ jobs:
           status=$?
           tail -n 10 /tmp/core.tap
           if [ "$status" -ne 0 ]; then
-            grep -E '^not ok ' /tmp/core.tap | head -n 5 |
+            grep -E '^not ok ' /tmp/core.tap |
               while IFS= read -r line; do echo "::error::$line"; done
+            grep -A 18 -E '^not ok ' /tmp/core.tap | tail -n 240
             awk '/^not ok /{remaining=25} remaining>0{print; remaining--}' /tmp/core.tap | head -n 100 |
               while IFS= read -r line; do echo "::error::$(printf '%s' "$line" | cut -c1-300)"; done
           fi
@@ -115,7 +109,7 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install pinned NumPy, multimodal packages, and pytest (never torch)
+      - name: Install pinned NumPy, retained Voice compatibility packages, and pytest (never torch)
         run: python -m pip install --upgrade pip && pip install -r services/fabric/requirements.lock
 
       - name: Confirm no GPU is assumed
@@ -342,8 +336,9 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/klyvaron-')
     runs-on: ubuntu-latest
     env:
-      # Public trust anchors and model weights are provisioned by the protected release
-      # environment; neither is silently fetched or replaced by this workflow.
+      # This gate qualifies signed trained Chat/Voice tier packages only. Native HSG
+      # Image/Video are procedural engines and are qualified by the separate six-engine benchmark.
+      # Trust anchors and Chat/Voice artifacts are provisioned by the protected release environment.
       KLYVARON_ARTIFACT_ROOT: ${{ vars.KLYVARON_ARTIFACT_ROOT }}
       KLYVARON_TRUST_STORE: ${{ vars.KLYVARON_TRUST_STORE_PATH }}
       KLYVARON_REGISTRY_RECORD: ${{ vars.KLYVARON_REGISTRY_RECORD_PATH }}
@@ -386,27 +381,59 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Install pinned Fabric dependencies for retained Chat/Voice worker tests
+        run: python -m pip install --upgrade pip && pip install -r services/fabric/requirements.lock
+
       - name: Enforce the no-direct-release registry policy
         run: node services/core/scripts/verify-klyvaron-release.mjs --policy-check
 
-      - name: Provision legacy Pro/Max artifacts for acceptance tests only
-        # These artifacts are isolated test inputs, never app startup or desktop dependencies.
-        run: |
-          python -m pip install --upgrade pip > /dev/null && pip install -r services/fabric/requirements.lock
-          mkdir -p .aetheris-data/online/klyvaron/models
-          curl -fsSL https://codeload.github.com/rajaram-2005/ragam/tar.gz/c9f6aa2f5e31ed462caae1f94395ba46ea808a40 \
-            | tar -xz --strip-components=1 -C .aetheris-data/online/klyvaron/models
-          (
-            cd .aetheris-data/online/klyvaron/models
-            cat klyvaron-max-lm/klyvaron-max-lm-0.1.0.npz.part* > klyvaron-max-lm/klyvaron-max-lm-0.1.0.npz
-            rm -f klyvaron-max-lm/klyvaron-max-lm-0.1.0.npz.part*
-            sha256sum -c SHA256SUMS
-            rm -f SHA256SUMS
-          )
+      - name: Provision retained Chat and Voice compatibility artifacts
+        # The script downloads only the still-used Chat/Voice fixture files and verifies
+        # their digests. No Image/Video checkpoint payload is fetched or installed.
+        run: bash services/core/scripts/provision-chat-voice-test-artifacts.sh
 
-      # The release check compares the totals the documentation states with the totals the
-      # suites produced, so the suites have to run here. Reading the numbers out of docs/03 and
-      # then checking docs/03 against them would verify nothing.
+      - name: Benchmark six native Klyvaron HSG engines
+        id: hsg-benchmark
+        continue-on-error: true
+        run: node services/core/scripts/benchmark-klyvaron-hsg.mjs > /tmp/klyvaron-hsg-benchmark.json
+
+      - name: Summarize native HSG measurements
+        if: always()
+        run: |
+          if [ ! -s /tmp/klyvaron-hsg-benchmark.json ]; then
+            echo "::error::HSG benchmark did not produce a report"
+            exit 1
+          fi
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const report = JSON.parse(readFileSync("/tmp/klyvaron-hsg-benchmark.json", "utf8"));
+            const rows = [...report.performance.image, ...report.performance.video];
+            console.log(JSON.stringify({
+              status: report.status,
+              digest: report.digest,
+              environment: report.environment,
+              security: report.security,
+              engines: rows.map(({modelId, width, height, p50Ms, p95Ms, p50PerFrameMs, p95PerFrameMs, outputBytes, withinBudget}) =>
+                ({modelId, width, height, p50Ms, p95Ms, p50PerFrameMs, p95PerFrameMs, outputBytes, withinBudget}))
+            }, null, 2));
+          ' | tee /tmp/klyvaron-hsg-summary.json
+          {
+            echo "## Native Klyvaron HSG benchmark"
+            echo
+            echo '```json'
+            cat /tmp/klyvaron-hsg-summary.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: klyvaron-hsg-benchmark
+          path: /tmp/klyvaron-hsg-benchmark.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+
       - name: Core suite, counted
         working-directory: services/core
         run: |
@@ -465,12 +492,27 @@ jobs:
           node services/core/scripts/release-check.mjs \
             --core "$CORE_TESTS" --web "$WEB_TESTS" --fabric "$FABRIC_TESTS"
 
+      - name: Enforce six-engine HSG qualification
+        if: always()
+        run: |
+          test -s /tmp/klyvaron-hsg-benchmark.json || { echo "::error::HSG benchmark report missing"; exit 1; }
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const report = JSON.parse(readFileSync("/tmp/klyvaron-hsg-benchmark.json", "utf8"));
+            const rows = [...report.performance.image, ...report.performance.video];
+            if (report.status !== "qualified" || rows.length !== 6 || rows.some((row) => row.withinBudget !== true)) {
+              console.error(JSON.stringify(report, null, 2));
+              process.exit(1);
+            }
+          '
+
       - name: Benchmark the adaptive core
         run: |
           # The benchmark is checked for *shape*, not for matching the committed artefact:
           # rates belong to the runner. What must hold is that no benchmark failed and every
           # one produced a measurement.
           node services/core/scripts/benchmark-adaptive.mjs
+
 
   docs:
     name: Documentation matches implementation

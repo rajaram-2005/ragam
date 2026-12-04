@@ -267,6 +267,7 @@ export function generateVideoFile(options = {}) {
     fps: video.fps,
     durationMs: video.durationMs,
     mp4,
+    frameDigests: video.frames.map((frame) => frame.digest),
     format: 'mp4',
     mimeType: 'video/mp4',
     digest: video.digest,

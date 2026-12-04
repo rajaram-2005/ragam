@@ -81,5 +81,7 @@
   "liveAuthenticationProviders": 0,
   "liveInferenceProviders": 0,
   "knownDependencyWarning": "The committed Fabric lock pins yanked PyAV 18.1.0 (audio-decoding memory-corruption advisory; 18.1.1 recommended). This verification run installed the locked set with PyAV 18.1.1 substituted; the 832-test Fabric suite passed. The lock itself was left unchanged as it is outside provider-work scope.",
-  "note": "Deterministic fixture and loopback evidence only. No real vendor API, credential or billable request was made. The Provider Connection Center is implemented and integration-tested; live vendor qualification, Docker runtime execution and external scanner qualification remain unestablished."
+  "note": "Historical evidence from 2026-11-28 for the former 46-entry catalogue, including media provider adapters and PyAV. It is preserved for audit history only and is not current provider qualification.",
+  "status": "historical_superseded",
+  "supersededBy": "docs/release/provider-register.json"
 }

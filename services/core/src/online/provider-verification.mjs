@@ -24,7 +24,7 @@ export function errorCategory(error) {
   if (/rate_limit/.test(code)) return 'rate_limit'
   if (/timeout/.test(code)) return 'timeout'
   if (/endpoint|network|ECONN|ENOTFOUND/.test(code)) return 'endpoint'
-  if (/invalid_model|invalid_completion|response|model_list/.test(code)) return 'invalid_response'
+  if (/invalid_model|invalid_completion|response|model_list|no_models_available/.test(code)) return 'invalid_response'
   if (/cancel/.test(code)) return 'cancelled'
   if (/config|provider_changed/.test(code)) return 'configuration'
   return 'provider'

@@ -1,7 +1,7 @@
 {
   "schema": "ragam-provider-qualification/1",
-  "generatedAt": "2026-11-08T07:27:13.003Z",
-  "source": "services/core/src/providers/catalog.mjs (46 entries) and services/core/src/providers/wires/index.mjs",
+  "generatedAt": "2026-12-03T00:00:00.000Z",
+  "source": "services/core/src/providers/catalog.mjs (46 Chat/Image/Video/local entries) and services/core/src/providers/wires/index.mjs",
   "catalogue": {
     "valid": true,
     "problems": [],
@@ -22,7 +22,7 @@
     "NOT TESTED": 0,
     "NOT APPLICABLE": 1
   },
-  "note": "No provider was live-tested. Every supported provider is BLOCKED pending an explicitly authorized test/staging credential and owner approval for a real call. Contract-tested adapters and isolated-service E2E results are not live vendor evidence.",
+  "note": "No live provider call was made. All 45 wired catalogue entries are BLOCKED pending an explicitly authorized live test/staging credential and owner approval. Diffusers is NOT APPLICABLE because no adapter exists. Native HSG Image/Video is a separate procedural engine and is not represented as a provider.",
   "providers": [
     {
       "id": "ollama",
@@ -1384,19 +1384,12 @@
       "credentialKind": "api_key",
       "keyRequired": true,
       "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
+      "endpointSource": "services/core/src/providers/wires/openai_images.mjs",
       "officialDocumentation": "https://developers.openai.com/api/reference/resources/images/methods/generate",
       "configField": "PUT /api/providers/openai-images body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"openai-images\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "hostedConfigField": "PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)",
-      "hostedEnvironmentVariables": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "AETHERIS_PROVIDER_ENCRYPTION_KEY",
-        "AETHERIS_HOSTED_ORIGINS",
-        "AETHERIS_HOSTED_SITE_URL"
-      ],
+      "storedField": ".aetheris-data/online/provider.json → connections[\"openai-images\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
       "status": "BLOCKED",
       "justification": null,
       "liveCredentialEvidence": {
@@ -1410,14 +1403,14 @@
       "evidence": [
         {
           "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
+          "note": "catalogue descriptor; fixture contracts only"
         },
         {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
         }
       ],
-      "unblock": "An explicitly authorized test/staging credential for OpenAI Images (never a production key) entered via PUT /api/providers/openai-images body fields: baseUrl, apiKey. For self-hosted Core: .aetheris-data/online/provider.json → connections[\"openai-images\"].key (AES-256-GCM sealed; master.key in the same 0700 directory). For hosted BYOK: PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY); required env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, AETHERIS_PROVIDER_ENCRYPTION_KEY, AETHERIS_HOSTED_ORIGINS, AETHERIS_HOSTED_SITE_URL. Owner authorization to make one real request to the operator-configured endpoint (https://developers.openai.com/api/reference/resources/images/methods/generate), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
+      "unblock": "An explicitly authorized test/staging credential for OpenAI Images (never a production key), configure through PUT /api/providers/openai-images body fields: baseUrl, apiKey, approve one real request to https://developers.openai.com/api/reference/resources/images/methods/generate, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
     },
     {
       "id": "gemini-images",
@@ -1429,19 +1422,12 @@
       "credentialKind": "api_key",
       "keyRequired": true,
       "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
+      "endpointSource": "services/core/src/providers/wires/gemini_images.mjs",
       "officialDocumentation": "https://ai.google.dev/gemini-api/docs/image-generation",
       "configField": "PUT /api/providers/gemini-images body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"gemini-images\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "hostedConfigField": "PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)",
-      "hostedEnvironmentVariables": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "AETHERIS_PROVIDER_ENCRYPTION_KEY",
-        "AETHERIS_HOSTED_ORIGINS",
-        "AETHERIS_HOSTED_SITE_URL"
-      ],
+      "storedField": ".aetheris-data/online/provider.json → connections[\"gemini-images\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
       "status": "BLOCKED",
       "justification": null,
       "liveCredentialEvidence": {
@@ -1455,14 +1441,14 @@
       "evidence": [
         {
           "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
+          "note": "catalogue descriptor; fixture contracts only"
         },
         {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
         }
       ],
-      "unblock": "An explicitly authorized test/staging credential for Google Gemini Images (never a production key) entered via PUT /api/providers/gemini-images body fields: baseUrl, apiKey. For self-hosted Core: .aetheris-data/online/provider.json → connections[\"gemini-images\"].key (AES-256-GCM sealed; master.key in the same 0700 directory). For hosted BYOK: PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY); required env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, AETHERIS_PROVIDER_ENCRYPTION_KEY, AETHERIS_HOSTED_ORIGINS, AETHERIS_HOSTED_SITE_URL. Owner authorization to make one real request to the operator-configured endpoint (https://ai.google.dev/gemini-api/docs/image-generation), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
+      "unblock": "An explicitly authorized test/staging credential for Google Gemini Images (never a production key), configure through PUT /api/providers/gemini-images body fields: baseUrl, apiKey, approve one real request to https://ai.google.dev/gemini-api/docs/image-generation, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
     },
     {
       "id": "stability",
@@ -1474,19 +1460,12 @@
       "credentialKind": "api_key",
       "keyRequired": true,
       "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
+      "endpointSource": "services/core/src/providers/wires/stability_images.mjs",
       "officialDocumentation": "https://platform.stability.ai/docs/api-reference",
       "configField": "PUT /api/providers/stability body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"stability\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "hostedConfigField": "PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)",
-      "hostedEnvironmentVariables": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "AETHERIS_PROVIDER_ENCRYPTION_KEY",
-        "AETHERIS_HOSTED_ORIGINS",
-        "AETHERIS_HOSTED_SITE_URL"
-      ],
+      "storedField": ".aetheris-data/online/provider.json → connections[\"stability\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
       "status": "BLOCKED",
       "justification": null,
       "liveCredentialEvidence": {
@@ -1500,14 +1479,14 @@
       "evidence": [
         {
           "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
+          "note": "catalogue descriptor; fixture contracts only"
         },
         {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
         }
       ],
-      "unblock": "An explicitly authorized test/staging credential for Stability AI (never a production key) entered via PUT /api/providers/stability body fields: baseUrl, apiKey. For self-hosted Core: .aetheris-data/online/provider.json → connections[\"stability\"].key (AES-256-GCM sealed; master.key in the same 0700 directory). For hosted BYOK: PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY); required env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, AETHERIS_PROVIDER_ENCRYPTION_KEY, AETHERIS_HOSTED_ORIGINS, AETHERIS_HOSTED_SITE_URL. Owner authorization to make one real request to the operator-configured endpoint (https://platform.stability.ai/docs/api-reference), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
+      "unblock": "An explicitly authorized test/staging credential for Stability AI (never a production key), configure through PUT /api/providers/stability body fields: baseUrl, apiKey, approve one real request to https://platform.stability.ai/docs/api-reference, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
     },
     {
       "id": "recraft",
@@ -1519,19 +1498,12 @@
       "credentialKind": "api_key",
       "keyRequired": true,
       "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
+      "endpointSource": "services/core/src/providers/wires/recraft_images.mjs",
       "officialDocumentation": "https://www.recraft.ai/docs/api-reference/endpoints",
       "configField": "PUT /api/providers/recraft body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"recraft\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "hostedConfigField": "PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)",
-      "hostedEnvironmentVariables": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "AETHERIS_PROVIDER_ENCRYPTION_KEY",
-        "AETHERIS_HOSTED_ORIGINS",
-        "AETHERIS_HOSTED_SITE_URL"
-      ],
+      "storedField": ".aetheris-data/online/provider.json → connections[\"recraft\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
       "status": "BLOCKED",
       "justification": null,
       "liveCredentialEvidence": {
@@ -1545,14 +1517,14 @@
       "evidence": [
         {
           "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
+          "note": "catalogue descriptor; fixture contracts only"
         },
         {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
         }
       ],
-      "unblock": "An explicitly authorized test/staging credential for Recraft (never a production key) entered via PUT /api/providers/recraft body fields: baseUrl, apiKey. For self-hosted Core: .aetheris-data/online/provider.json → connections[\"recraft\"].key (AES-256-GCM sealed; master.key in the same 0700 directory). For hosted BYOK: PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY); required env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, AETHERIS_PROVIDER_ENCRYPTION_KEY, AETHERIS_HOSTED_ORIGINS, AETHERIS_HOSTED_SITE_URL. Owner authorization to make one real request to the operator-configured endpoint (https://www.recraft.ai/docs/api-reference/endpoints), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
+      "unblock": "An explicitly authorized test/staging credential for Recraft (never a production key), configure through PUT /api/providers/recraft body fields: baseUrl, apiKey, approve one real request to https://www.recraft.ai/docs/api-reference/endpoints, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
     },
     {
       "id": "ideogram",
@@ -1564,19 +1536,12 @@
       "credentialKind": "api_key",
       "keyRequired": true,
       "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
+      "endpointSource": "services/core/src/providers/wires/ideogram_images.mjs",
       "officialDocumentation": "https://developer.ideogram.ai/ideogram-api/api-overview",
       "configField": "PUT /api/providers/ideogram body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"ideogram\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "hostedConfigField": "PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)",
-      "hostedEnvironmentVariables": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "AETHERIS_PROVIDER_ENCRYPTION_KEY",
-        "AETHERIS_HOSTED_ORIGINS",
-        "AETHERIS_HOSTED_SITE_URL"
-      ],
+      "storedField": ".aetheris-data/online/provider.json → connections[\"ideogram\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
       "status": "BLOCKED",
       "justification": null,
       "liveCredentialEvidence": {
@@ -1590,14 +1555,14 @@
       "evidence": [
         {
           "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
+          "note": "catalogue descriptor; fixture contracts only"
         },
         {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
         }
       ],
-      "unblock": "An explicitly authorized test/staging credential for Ideogram (never a production key) entered via PUT /api/providers/ideogram body fields: baseUrl, apiKey. For self-hosted Core: .aetheris-data/online/provider.json → connections[\"ideogram\"].key (AES-256-GCM sealed; master.key in the same 0700 directory). For hosted BYOK: PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY); required env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, AETHERIS_PROVIDER_ENCRYPTION_KEY, AETHERIS_HOSTED_ORIGINS, AETHERIS_HOSTED_SITE_URL. Owner authorization to make one real request to the operator-configured endpoint (https://developer.ideogram.ai/ideogram-api/api-overview), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
+      "unblock": "An explicitly authorized test/staging credential for Ideogram (never a production key), configure through PUT /api/providers/ideogram body fields: baseUrl, apiKey, approve one real request to https://developer.ideogram.ai/ideogram-api/api-overview, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
     },
     {
       "id": "black-forest-labs",
@@ -1609,19 +1574,12 @@
       "credentialKind": "api_key",
       "keyRequired": true,
       "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
+      "endpointSource": "services/core/src/providers/wires/bfl_images.mjs",
       "officialDocumentation": "https://docs.bfl.ai/quick_start/generating_images",
       "configField": "PUT /api/providers/black-forest-labs body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"black-forest-labs\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "hostedConfigField": "PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)",
-      "hostedEnvironmentVariables": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "AETHERIS_PROVIDER_ENCRYPTION_KEY",
-        "AETHERIS_HOSTED_ORIGINS",
-        "AETHERIS_HOSTED_SITE_URL"
-      ],
+      "storedField": ".aetheris-data/online/provider.json → connections[\"black-forest-labs\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
       "status": "BLOCKED",
       "justification": null,
       "liveCredentialEvidence": {
@@ -1635,14 +1593,14 @@
       "evidence": [
         {
           "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
+          "note": "catalogue descriptor; fixture contracts only"
         },
         {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
         }
       ],
-      "unblock": "An explicitly authorized test/staging credential for Black Forest Labs (FLUX) (never a production key) entered via PUT /api/providers/black-forest-labs body fields: baseUrl, apiKey. For self-hosted Core: .aetheris-data/online/provider.json → connections[\"black-forest-labs\"].key (AES-256-GCM sealed; master.key in the same 0700 directory). For hosted BYOK: PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY); required env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, AETHERIS_PROVIDER_ENCRYPTION_KEY, AETHERIS_HOSTED_ORIGINS, AETHERIS_HOSTED_SITE_URL. Owner authorization to make one real request to the operator-configured endpoint (https://docs.bfl.ai/quick_start/generating_images), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
+      "unblock": "An explicitly authorized test/staging credential for Black Forest Labs (FLUX) (never a production key), configure through PUT /api/providers/black-forest-labs body fields: baseUrl, apiKey, approve one real request to https://docs.bfl.ai/quick_start/generating_images, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
     },
     {
       "id": "fal",
@@ -1654,19 +1612,12 @@
       "credentialKind": "api_key",
       "keyRequired": true,
       "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
+      "endpointSource": "services/core/src/providers/wires/fal_images.mjs",
       "officialDocumentation": "https://docs.fal.ai/model-apis/model-endpoints/queue",
       "configField": "PUT /api/providers/fal body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"fal\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "hostedConfigField": "PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)",
-      "hostedEnvironmentVariables": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "AETHERIS_PROVIDER_ENCRYPTION_KEY",
-        "AETHERIS_HOSTED_ORIGINS",
-        "AETHERIS_HOSTED_SITE_URL"
-      ],
+      "storedField": ".aetheris-data/online/provider.json → connections[\"fal\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
       "status": "BLOCKED",
       "justification": null,
       "liveCredentialEvidence": {
@@ -1680,14 +1631,14 @@
       "evidence": [
         {
           "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
+          "note": "catalogue descriptor; fixture contracts only"
         },
         {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
         }
       ],
-      "unblock": "An explicitly authorized test/staging credential for fal.ai (never a production key) entered via PUT /api/providers/fal body fields: baseUrl, apiKey. For self-hosted Core: .aetheris-data/online/provider.json → connections[\"fal\"].key (AES-256-GCM sealed; master.key in the same 0700 directory). For hosted BYOK: PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY); required env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, AETHERIS_PROVIDER_ENCRYPTION_KEY, AETHERIS_HOSTED_ORIGINS, AETHERIS_HOSTED_SITE_URL. Owner authorization to make one real request to the operator-configured endpoint (https://docs.fal.ai/model-apis/model-endpoints/queue), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
+      "unblock": "An explicitly authorized test/staging credential for fal.ai (never a production key), configure through PUT /api/providers/fal body fields: baseUrl, apiKey, approve one real request to https://docs.fal.ai/model-apis/model-endpoints/queue, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
     },
     {
       "id": "replicate",
@@ -1699,19 +1650,12 @@
       "credentialKind": "api_key",
       "keyRequired": true,
       "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
+      "endpointSource": "services/core/src/providers/wires/replicate_images.mjs",
       "officialDocumentation": "https://replicate.com/docs/reference/http",
       "configField": "PUT /api/providers/replicate body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"replicate\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "hostedConfigField": "PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)",
-      "hostedEnvironmentVariables": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "AETHERIS_PROVIDER_ENCRYPTION_KEY",
-        "AETHERIS_HOSTED_ORIGINS",
-        "AETHERIS_HOSTED_SITE_URL"
-      ],
+      "storedField": ".aetheris-data/online/provider.json → connections[\"replicate\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
       "status": "BLOCKED",
       "justification": null,
       "liveCredentialEvidence": {
@@ -1725,14 +1669,14 @@
       "evidence": [
         {
           "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
+          "note": "catalogue descriptor; fixture contracts only"
         },
         {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
         }
       ],
-      "unblock": "An explicitly authorized test/staging credential for Replicate (never a production key) entered via PUT /api/providers/replicate body fields: baseUrl, apiKey. For self-hosted Core: .aetheris-data/online/provider.json → connections[\"replicate\"].key (AES-256-GCM sealed; master.key in the same 0700 directory). For hosted BYOK: PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY); required env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, AETHERIS_PROVIDER_ENCRYPTION_KEY, AETHERIS_HOSTED_ORIGINS, AETHERIS_HOSTED_SITE_URL. Owner authorization to make one real request to the operator-configured endpoint (https://replicate.com/docs/reference/http), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
+      "unblock": "An explicitly authorized test/staging credential for Replicate (never a production key), configure through PUT /api/providers/replicate body fields: baseUrl, apiKey, approve one real request to https://replicate.com/docs/reference/http, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
     },
     {
       "id": "firefly",
@@ -1744,19 +1688,12 @@
       "credentialKind": "client_credentials",
       "keyRequired": true,
       "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
+      "endpointSource": "services/core/src/providers/wires/firefly_images.mjs",
       "officialDocumentation": "https://developer.adobe.com/firefly-services/docs/firefly-api/",
       "configField": "PUT /api/providers/firefly body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"firefly\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "hostedConfigField": "PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)",
-      "hostedEnvironmentVariables": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "AETHERIS_PROVIDER_ENCRYPTION_KEY",
-        "AETHERIS_HOSTED_ORIGINS",
-        "AETHERIS_HOSTED_SITE_URL"
-      ],
+      "storedField": ".aetheris-data/online/provider.json → connections[\"firefly\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
       "status": "BLOCKED",
       "justification": null,
       "liveCredentialEvidence": {
@@ -1770,14 +1707,14 @@
       "evidence": [
         {
           "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
+          "note": "catalogue descriptor; fixture contracts only"
         },
         {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
         }
       ],
-      "unblock": "An explicitly authorized test/staging credential for Adobe Firefly (never a production key) entered via PUT /api/providers/firefly body fields: baseUrl, apiKey. For self-hosted Core: .aetheris-data/online/provider.json → connections[\"firefly\"].key (AES-256-GCM sealed; master.key in the same 0700 directory). For hosted BYOK: PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY); required env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, AETHERIS_PROVIDER_ENCRYPTION_KEY, AETHERIS_HOSTED_ORIGINS, AETHERIS_HOSTED_SITE_URL. Owner authorization to make one real request to the operator-configured endpoint (https://developer.adobe.com/firefly-services/docs/firefly-api/), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
+      "unblock": "An explicitly authorized test/staging credential for Adobe Firefly (never a production key), configure through PUT /api/providers/firefly body fields: baseUrl, apiKey, approve one real request to https://developer.adobe.com/firefly-services/docs/firefly-api/, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
     },
     {
       "id": "comfyui",
@@ -1789,19 +1726,12 @@
       "credentialKind": "none",
       "keyRequired": false,
       "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
+      "endpointSource": "services/core/src/providers/wires/comfyui_images.mjs",
       "officialDocumentation": "https://docs.comfy.org/development/comfyui-server/comms_routes",
-      "configField": "PUT /api/providers/comfyui body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"comfyui\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "hostedConfigField": "PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)",
-      "hostedEnvironmentVariables": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "AETHERIS_PROVIDER_ENCRYPTION_KEY",
-        "AETHERIS_HOSTED_ORIGINS",
-        "AETHERIS_HOSTED_SITE_URL"
-      ],
+      "configField": "PUT /api/providers/comfyui body fields: baseUrl",
+      "storedField": "No credential is stored for this provider.",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
       "status": "BLOCKED",
       "justification": null,
       "liveCredentialEvidence": {
@@ -1815,14 +1745,14 @@
       "evidence": [
         {
           "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
+          "note": "catalogue descriptor; fixture contracts only"
         },
         {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
         }
       ],
-      "unblock": "An explicitly authorized test/staging credential for ComfyUI (local) (never a production key) entered via PUT /api/providers/comfyui body fields: baseUrl, apiKey. This connection is a local/self-hosted runtime with no vendor key: start it on an operator-trusted loopback/private origin and configure it via PUT /api/providers/comfyui body fields: baseUrl, apiKey. Owner authorization to make one real request to the operator-configured endpoint (https://docs.comfy.org/development/comfyui-server/comms_routes), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
+      "unblock": "An explicitly authorized test/staging credential for ComfyUI (local) (never a production key), configure through PUT /api/providers/comfyui body fields: baseUrl, approve one real request to https://docs.comfy.org/development/comfyui-server/comms_routes, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
     },
     {
       "id": "veo",
@@ -1834,19 +1764,12 @@
       "credentialKind": "api_key",
       "keyRequired": true,
       "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
+      "endpointSource": "services/core/src/providers/wires/gemini_veo.mjs",
       "officialDocumentation": "https://ai.google.dev/gemini-api/docs/veo",
       "configField": "PUT /api/providers/veo body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"veo\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "hostedConfigField": "PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)",
-      "hostedEnvironmentVariables": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "AETHERIS_PROVIDER_ENCRYPTION_KEY",
-        "AETHERIS_HOSTED_ORIGINS",
-        "AETHERIS_HOSTED_SITE_URL"
-      ],
+      "storedField": ".aetheris-data/online/provider.json → connections[\"veo\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
       "status": "BLOCKED",
       "justification": null,
       "liveCredentialEvidence": {
@@ -1860,14 +1783,14 @@
       "evidence": [
         {
           "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
+          "note": "catalogue descriptor; fixture contracts only"
         },
         {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
         }
       ],
-      "unblock": "An explicitly authorized test/staging credential for Google Veo (Gemini API) (never a production key) entered via PUT /api/providers/veo body fields: baseUrl, apiKey. For self-hosted Core: .aetheris-data/online/provider.json → connections[\"veo\"].key (AES-256-GCM sealed; master.key in the same 0700 directory). For hosted BYOK: PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY); required env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, AETHERIS_PROVIDER_ENCRYPTION_KEY, AETHERIS_HOSTED_ORIGINS, AETHERIS_HOSTED_SITE_URL. Owner authorization to make one real request to the operator-configured endpoint (https://ai.google.dev/gemini-api/docs/veo), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
+      "unblock": "An explicitly authorized test/staging credential for Google Veo (Gemini API) (never a production key), configure through PUT /api/providers/veo body fields: baseUrl, apiKey, approve one real request to https://ai.google.dev/gemini-api/docs/veo, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
     },
     {
       "id": "runway",
@@ -1879,19 +1802,12 @@
       "credentialKind": "api_key",
       "keyRequired": true,
       "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
+      "endpointSource": "services/core/src/providers/wires/runway_video.mjs",
       "officialDocumentation": "https://docs.dev.runwayml.com/",
       "configField": "PUT /api/providers/runway body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"runway\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "hostedConfigField": "PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)",
-      "hostedEnvironmentVariables": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "AETHERIS_PROVIDER_ENCRYPTION_KEY",
-        "AETHERIS_HOSTED_ORIGINS",
-        "AETHERIS_HOSTED_SITE_URL"
-      ],
+      "storedField": ".aetheris-data/online/provider.json → connections[\"runway\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
       "status": "BLOCKED",
       "justification": null,
       "liveCredentialEvidence": {
@@ -1905,14 +1821,14 @@
       "evidence": [
         {
           "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
+          "note": "catalogue descriptor; fixture contracts only"
         },
         {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
         }
       ],
-      "unblock": "An explicitly authorized test/staging credential for Runway (never a production key) entered via PUT /api/providers/runway body fields: baseUrl, apiKey. For self-hosted Core: .aetheris-data/online/provider.json → connections[\"runway\"].key (AES-256-GCM sealed; master.key in the same 0700 directory). For hosted BYOK: PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY); required env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, AETHERIS_PROVIDER_ENCRYPTION_KEY, AETHERIS_HOSTED_ORIGINS, AETHERIS_HOSTED_SITE_URL. Owner authorization to make one real request to the operator-configured endpoint (https://docs.dev.runwayml.com/), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
+      "unblock": "An explicitly authorized test/staging credential for Runway (never a production key), configure through PUT /api/providers/runway body fields: baseUrl, apiKey, approve one real request to https://docs.dev.runwayml.com/, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
     },
     {
       "id": "luma",
@@ -1924,19 +1840,12 @@
       "credentialKind": "api_key",
       "keyRequired": true,
       "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
+      "endpointSource": "services/core/src/providers/wires/luma_video.mjs",
       "officialDocumentation": "https://docs.lumalabs.ai/docs/video-generation",
       "configField": "PUT /api/providers/luma body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"luma\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "hostedConfigField": "PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)",
-      "hostedEnvironmentVariables": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "AETHERIS_PROVIDER_ENCRYPTION_KEY",
-        "AETHERIS_HOSTED_ORIGINS",
-        "AETHERIS_HOSTED_SITE_URL"
-      ],
+      "storedField": ".aetheris-data/online/provider.json → connections[\"luma\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
       "status": "BLOCKED",
       "justification": null,
       "liveCredentialEvidence": {
@@ -1950,14 +1859,14 @@
       "evidence": [
         {
           "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
+          "note": "catalogue descriptor; fixture contracts only"
         },
         {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
         }
       ],
-      "unblock": "An explicitly authorized test/staging credential for Luma AI (never a production key) entered via PUT /api/providers/luma body fields: baseUrl, apiKey. For self-hosted Core: .aetheris-data/online/provider.json → connections[\"luma\"].key (AES-256-GCM sealed; master.key in the same 0700 directory). For hosted BYOK: PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY); required env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, AETHERIS_PROVIDER_ENCRYPTION_KEY, AETHERIS_HOSTED_ORIGINS, AETHERIS_HOSTED_SITE_URL. Owner authorization to make one real request to the operator-configured endpoint (https://docs.lumalabs.ai/docs/video-generation), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
+      "unblock": "An explicitly authorized test/staging credential for Luma AI (never a production key), configure through PUT /api/providers/luma body fields: baseUrl, apiKey, approve one real request to https://docs.lumalabs.ai/docs/video-generation, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
     },
     {
       "id": "fal-video",
@@ -1969,19 +1878,12 @@
       "credentialKind": "api_key",
       "keyRequired": true,
       "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
+      "endpointSource": "services/core/src/providers/wires/fal_video.mjs",
       "officialDocumentation": "https://docs.fal.ai/model-apis/model-endpoints/queue",
       "configField": "PUT /api/providers/fal-video body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"fal-video\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "hostedConfigField": "PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)",
-      "hostedEnvironmentVariables": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "AETHERIS_PROVIDER_ENCRYPTION_KEY",
-        "AETHERIS_HOSTED_ORIGINS",
-        "AETHERIS_HOSTED_SITE_URL"
-      ],
+      "storedField": ".aetheris-data/online/provider.json → connections[\"fal-video\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
       "status": "BLOCKED",
       "justification": null,
       "liveCredentialEvidence": {
@@ -1995,14 +1897,14 @@
       "evidence": [
         {
           "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
+          "note": "catalogue descriptor; fixture contracts only"
         },
         {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
         }
       ],
-      "unblock": "An explicitly authorized test/staging credential for fal.ai video (never a production key) entered via PUT /api/providers/fal-video body fields: baseUrl, apiKey. For self-hosted Core: .aetheris-data/online/provider.json → connections[\"fal-video\"].key (AES-256-GCM sealed; master.key in the same 0700 directory). For hosted BYOK: PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY); required env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, AETHERIS_PROVIDER_ENCRYPTION_KEY, AETHERIS_HOSTED_ORIGINS, AETHERIS_HOSTED_SITE_URL. Owner authorization to make one real request to the operator-configured endpoint (https://docs.fal.ai/model-apis/model-endpoints/queue), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
+      "unblock": "An explicitly authorized test/staging credential for fal.ai video (never a production key), configure through PUT /api/providers/fal-video body fields: baseUrl, apiKey, approve one real request to https://docs.fal.ai/model-apis/model-endpoints/queue, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
     },
     {
       "id": "replicate-video",
@@ -2014,19 +1916,12 @@
       "credentialKind": "api_key",
       "keyRequired": true,
       "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
+      "endpointSource": "services/core/src/providers/wires/replicate_video.mjs",
       "officialDocumentation": "https://replicate.com/docs/reference/http",
       "configField": "PUT /api/providers/replicate-video body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"replicate-video\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "hostedConfigField": "PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)",
-      "hostedEnvironmentVariables": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "AETHERIS_PROVIDER_ENCRYPTION_KEY",
-        "AETHERIS_HOSTED_ORIGINS",
-        "AETHERIS_HOSTED_SITE_URL"
-      ],
+      "storedField": ".aetheris-data/online/provider.json → connections[\"replicate-video\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
       "status": "BLOCKED",
       "justification": null,
       "liveCredentialEvidence": {
@@ -2040,14 +1935,14 @@
       "evidence": [
         {
           "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
+          "note": "catalogue descriptor; fixture contracts only"
         },
         {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
         }
       ],
-      "unblock": "An explicitly authorized test/staging credential for Replicate video (never a production key) entered via PUT /api/providers/replicate-video body fields: baseUrl, apiKey. For self-hosted Core: .aetheris-data/online/provider.json → connections[\"replicate-video\"].key (AES-256-GCM sealed; master.key in the same 0700 directory). For hosted BYOK: PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY); required env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, AETHERIS_PROVIDER_ENCRYPTION_KEY, AETHERIS_HOSTED_ORIGINS, AETHERIS_HOSTED_SITE_URL. Owner authorization to make one real request to the operator-configured endpoint (https://replicate.com/docs/reference/http), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
+      "unblock": "An explicitly authorized test/staging credential for Replicate video (never a production key), configure through PUT /api/providers/replicate-video body fields: baseUrl, apiKey, approve one real request to https://replicate.com/docs/reference/http, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
     },
     {
       "id": "diffusers",
@@ -2057,23 +1952,16 @@
       "wire": null,
       "auth": "bearer",
       "credentialKind": null,
-      "keyRequired": true,
+      "keyRequired": false,
       "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
+      "endpointSource": "No wire adapter is registered",
       "officialDocumentation": "https://huggingface.co/docs/diffusers/index",
-      "configField": "PUT /api/providers/diffusers body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"diffusers\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "hostedConfigField": "PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)",
-      "hostedEnvironmentVariables": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "AETHERIS_PROVIDER_ENCRYPTION_KEY",
-        "AETHERIS_HOSTED_ORIGINS",
-        "AETHERIS_HOSTED_SITE_URL"
-      ],
+      "configField": "PUT /api/providers/diffusers body fields: baseUrl",
+      "storedField": "No credential is stored for this provider.",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
       "status": "NOT APPLICABLE",
-      "justification": "Catalogue status 'pending': no wire adapter exists in this build and selectProvider refuses 'diffusers'. It is not a supported provider, so no live qualification applies.",
+      "justification": "No selectable adapter exists in this build; it is catalogue visibility only and cannot be configured or used as a fallback.",
       "liveCredentialEvidence": {
         "callLog": null,
         "successSchemaVerified": false,
@@ -2085,11 +1973,11 @@
       "evidence": [
         {
           "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
+          "note": "catalogue descriptor; fixture contracts only"
         },
         {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
         }
       ],
       "unblock": null

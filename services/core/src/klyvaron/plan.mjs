@@ -14,6 +14,7 @@
 // for every tier. Absence of evidence is reported as absence, not as a pending success.
 
 import { KLYVARON, CAPABILITY_STATES, TIER_STATUS, MOBILE_TARGETS, FAMILY_STANCE, SEPARATE_MODALITIES, modalityArtifacts, validateFamily } from './tiers.mjs'
+import { MODALITY_MODELS } from './architecture.mjs'
 import { backingPathGates } from './composition.mjs'
 
 export const GATE_STATES = Object.freeze({ MET: 'met', OPEN: 'open' })
@@ -73,14 +74,21 @@ export function tierGates(tier, { violations = [] } = {}) {
   }
   const trend = differentiatorState('trend.awareness')
   const affect = differentiatorState('affect.history')
-  // Modalities this tier actually names. A modality with no artifact is an open gate, and the
-  // reason names the modality so a reader sees which one is missing.
+  // Image and Video are backed by separate native HSG engine families, not learned
+  // checkpoint artifacts. Voice remains a trained artifact. Keep the gate about modality
+  // separation, not about whether every modality has learned weights.
   const roles = modalityArtifacts(tier)
   const namedModalities = SEPARATE_MODALITIES.filter((modality) => roles[modality])
-  const missingModalities = namedModalities.filter((modality) => !roles[modality].artifact)
-  // An artifact being present is not enough: the validator also refuses one artifact serving
-  // both text and image/video. A plan that read only the presence would call a relabelled text
-  // model separated, so a violation on that modality keeps the gate open too.
+  const hasSeparateEngine = (modality) => ['image', 'video'].includes(modality)
+    && MODALITY_MODELS[modality]?.implemented === true
+    && MODALITY_MODELS[modality]?.hsg === true
+    && MODALITY_MODELS[modality]?.trainer === null
+  const missingModalities = namedModalities.filter((modality) => {
+    if (['image', 'video'].includes(modality)) return !hasSeparateEngine(modality)
+    return !roles[modality].artifact
+  })
+  // A declared trained capability that reuses the text artifact is still invalid, even though
+  // the native HSG engine exists separately. The validator's violation keeps this gate open.
   const sharedArtifact = tierViolations.filter((v) => namedModalities.some((modality) => v.startsWith(`${tier.id}.${modality}:`)))
   const separated = missingModalities.length === 0 && sharedArtifact.length === 0
   // Derived from the tier's recorded backing path, so a composed tier cannot be reported as
@@ -125,10 +133,10 @@ export function tierGates(tier, { violations = [] } = {}) {
       + 'abstains without consent, the state input and state head are parts of the model, and the prototype '
       + 'measured the head on generated text. A model capability still needs an artifact evaluated on real '
       + 'messages, including the abstention cases, and that is what stays open here.'),
-    gate(GATES.MODALITY_SEPARATION, 'Image and video have artifacts of their own, not a relabelled text model', separated,
-      separated ? (namedModalities.join(', ') || 'no image or video capability is named at this tier') : null,
+    gate(GATES.MODALITY_SEPARATION, 'Image and Video use separate native HSG engines; trained modalities never reuse the text artifact', separated,
+      separated ? 'image: native HSG; video: native HSG; voice: separate trained artifact where available' : null,
       missingModalities.length > 0
-        ? `No artifact exists for the ${missingModalities.join(' and ')} modalit${missingModalities.length > 1 ? 'ies' : 'y'} this tier names. `
+        ? `Neither a separate native HSG engine nor a trained artifact exists for the ${missingModalities.join(' and ')} modalit${missingModalities.length > 1 ? 'ies' : 'y'} this tier names. `
           + 'A text artifact is never relabelled as an image or video model; the validator refuses that outright.'
         : sharedArtifact.join(' ')),
     // Last, because these two are about how the tier is *backed* rather than what it can do:

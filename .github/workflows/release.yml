@@ -3,7 +3,7 @@ name: Release artifacts (staging only; never publishes)
 # This workflow produces a reproducible, versioned artifact bundle and stages it
 # on the workflow run. It NEVER creates a GitHub Release, tag or registry push.
 # Publication requires separate explicit owner authorization after every
-# mandatory gate in docs/release/qualification.json has passed.
+# mandatory gate in docs/release/qualification-current.json has passed.
 on:
   workflow_dispatch:
     inputs:
@@ -143,4 +143,4 @@ jobs:
         run: |
           echo "Artifacts staged on this workflow run only."
           echo "Release publication requires separate explicit owner authorization."
-          echo "See docs/release/qualification.json for the current verdict."
+          echo "See docs/release/qualification-current.json for the current verdict."

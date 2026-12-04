@@ -54,10 +54,10 @@
     "sha256": "e3e153d7fa923389222f795998f917d23e7f85d878de758d96a56884562ee6d3"
   },
   "metrics": {
-    "validationSceneAccuracy": 1.0,
+    "validationSceneAccuracy": 1,
     "uniformSceneBaseline": 0.125,
-    "validationLayoutAccuracy": 1.0,
-    "generationPromptAlignmentAccuracy": 1.0,
+    "validationLayoutAccuracy": 1,
+    "generationPromptAlignmentAccuracy": 1,
     "validationPixelL1": 0.1521,
     "meanPixelBaselineL1": 0.2477,
     "initialLoss": 5.7085,
@@ -71,5 +71,11 @@
     "Trained on 8 structured visual scene families (384 training images, 128 held-out validation images) at 64x64 native latent resolution with bicubic upsampling to requested PNG dimensions.",
     "Open-world photorealistic megapixel synthesis, typographic text rendering inside images, and multi-subject identity locking remain unsupported without large GPU image corpora.",
     "Every claim is restricted to measured held-out accuracy, pixel L1 vs mean-image baseline, and verified PNG container output."
-  ]
+  ],
+  "status": "archived_legacy",
+  "artifactStatus": "retired_legacy",
+  "reproducible": false,
+  "doNotLoad": true,
+  "activeGenerationEngine": "klyvaron-hsg-v1",
+  "notice": "Historical trained-weight experiment retained for audit history. Not an active release, not used by HSG, and not a supported artifact to download or load."
 }

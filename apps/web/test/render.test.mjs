@@ -696,7 +696,7 @@ test('a saved catalogue connection keeps its own label rather than using a fallb
     kind: 'openai', active: 'openai', name: 'OpenAI', keyConfigured: true, configured: true,
     baseUrl: 'https://api.openai.com/v1', models: [], selectedModel: '', revision: 2,
     connections: [
-      { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', keyRequired: true, keyConfigured: true, configured: true, models: [], selectedModel: '' },
+      { id: 'openai', label: 'OpenAI', wire: 'openai_chat', baseUrl: 'https://api.openai.com/v1', keyRequired: true, keyConfigured: true, configured: true, models: [], selectedModel: '' },
     ],
   }
   const markup = render('ProviderSettings (catalogue connection)', React.createElement(components.ProviderSettings, {
@@ -713,7 +713,7 @@ test('saved connections are listed with a switch, and adding one offers no pendi
     baseUrl: 'http://ollama:11434/v1', models: ['model-a'], selectedModel: 'model-a', revision: 4,
     connections: [
       { id: 'ollama', label: 'Ollama', baseUrl: 'http://ollama:11434/v1', configured: true, keyConfigured: false, models: ['model-a'], selectedModel: 'model-a' },
-      { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', configured: true, keyConfigured: true, models: [], selectedModel: '' },
+      { id: 'openai', label: 'OpenAI', wire: 'openai_chat', baseUrl: 'https://api.openai.com/v1', configured: true, keyConfigured: true, models: [], selectedModel: '' },
     ],
   }
   const markup = render('ProviderSettings (connections)', React.createElement(components.ProviderSettings, {
@@ -721,7 +721,7 @@ test('saved connections are listed with a switch, and adding one offers no pendi
   }))
   assert.match(markup, /Saved connections \(2\)/)
   assert.match(markup, /· active/)
-  assert.match(markup, />Use</)
+  assert.match(markup, />Use for Chat</)
   assert.match(markup, /Remove/)
   // Adding a connection offers catalogue entries, not pending adapters.
   assert.match(markup, /Add a connection/)
@@ -741,7 +741,7 @@ test('Provider Settings uses a password input and separates save from connection
   assert.doesNotMatch(markup,/value="sk-/)
 })
 
-test('Provider Settings offers supported local runtimes and no LiteLLM connection', () => {
+test('Provider Settings offers supported local runtimes and separates media settings', () => {
   const markup = render('ProviderSettings (runtimes)', React.createElement(components.ProviderSettings, { account: { id: 'a1', email: 'owner@example.test', role: 'owner' }, onClose: noop }))
   assert.doesNotMatch(markup, /LiteLLM/)
   assert.match(markup, /Ollama/)
@@ -757,13 +757,14 @@ test('Provider Settings offers supported local runtimes and no LiteLLM connectio
   assert.doesNotMatch(chat, /Connect a model provider/)
   assert.match(chat, /Not used by built-in processor/)
 
-  const comfySettings = render('ProviderSettings (ComfyUI hardware)', React.createElement(components.ProviderSettings, {
+  const mediaSettings = render('ProviderSettings (modality-separated media)', React.createElement(components.ProviderSettings, {
     account: { id: 'a1', email: 'owner@example.test', role: 'owner' }, onClose: noop,
-    provider: { kind: 'comfyui', connections: [{ id: 'comfyui', label: 'ComfyUI (local)', wire: 'comfyui_images', credential: 'none', keyRequired: false, configured: true, baseUrl: 'http://comfyui:8188', models: ['checkpoint-fixture.safetensors'] }] },
+    provider: { kind: 'comfyui', baseUrl: 'http://comfyui:8188', connections: [{ id: 'comfyui', providerId: 'comfyui', label: 'ComfyUI (local)', wire: 'comfyui_images', credential: 'none', keyRequired: false, configured: true, baseUrl: 'http://comfyui:8188', models: ['checkpoint-fixture.safetensors'] }] },
   }))
-  assert.match(comfySettings, /ComfyUI hardware and checkpoints/)
-  assert.match(comfySettings, /Detect hardware/)
-  assert.match(comfySettings, /ComfyUI must be reachable from the Core container/)
+  assert.match(mediaSettings, /Ollama/)
+  assert.match(mediaSettings, /ComfyUI/)
+  assert.match(mediaSettings, /Image Studio/)
+  assert.doesNotMatch(mediaSettings, /checkpoint-fixture/, 'local checkpoint filenames must not be exposed to the settings UI')
 })
 
 test('archived Pro/Max artifacts are not selectable; provider models stay separate from the built-in processor', () => {
@@ -831,7 +832,7 @@ test('the retired training panel communicates that profiles need no weights or t
 })
 
 
-test('Provider Connection Center renders the actual catalogue with honest pending and verification states', async () => {
+test('Provider Connection Center renders the complete multimodal catalogue with modality labels', async () => {
   const { PROVIDERS, describeProvider } = await import('../../../services/core/src/providers/catalog.mjs')
   const { authenticationManifest } = await import('../../../services/core/src/providers/auth-manifest.mjs')
   const catalog = { providers: PROVIDERS.map((entry) => ({ ...describeProvider(entry.id), authentication: authenticationManifest(entry), connection: null, health: { state: entry.status === 'pending' ? 'adapter_pending' : 'not_configured' } })) }
@@ -839,7 +840,8 @@ test('Provider Connection Center renders the actual catalogue with honest pendin
   assert.match(markup, /Provider Connection Center/)
   assert.equal((markup.match(/class="cc-row"/g) ?? []).length, PROVIDERS.length)
   for (const label of ['Search providers', 'Status']) assert.ok(markup.includes(label))
-  assert.match(markup, /adapter pending/)
+  assert.match(markup, /1<\/strong><span>pending<\/span>/)
+  for (const label of ['ComfyUI (local)', 'Diffusers (local)', 'Runway', 'Luma AI', 'Google Veo', 'Adobe Firefly']) assert.ok(markup.includes(label), label)
   assert.match(markup, /Opening a portal never connects a provider/)
   assert.match(markup, /Advanced/)
   assert.doesNotMatch(markup, /value="sk-|inference verified|live-connected/)
