@@ -51,6 +51,21 @@ export const WIRE_FORMATS = Object.freeze({
   AZURE_OPENAI: 'azure_openai',
   AWS_BEDROCK: 'aws_bedrock',
   GCP_VERTEX: 'gcp_vertex',
+  OPENAI_IMAGES: 'openai_images',
+  GEMINI_IMAGES: 'gemini_images',
+  GEMINI_VEO: 'gemini_veo',
+  STABILITY_IMAGES: 'stability_images',
+  RECRAFT_IMAGES: 'recraft_images',
+  IDEOGRAM_IMAGES: 'ideogram_images',
+  BFL_IMAGES: 'bfl_images',
+  FAL_IMAGES: 'fal_images',
+  FAL_VIDEO: 'fal_video',
+  REPLICATE_IMAGES: 'replicate_images',
+  REPLICATE_VIDEO: 'replicate_video',
+  RUNWAY_VIDEO: 'runway_video',
+  LUMA_VIDEO: 'luma_video',
+  FIREFLY_IMAGES: 'firefly_images',
+  COMFYUI_IMAGES: 'comfyui_images',
 })
 
 /**
@@ -77,6 +92,8 @@ export const CAPABILITIES = Object.freeze({
   REASONING: 'reasoning',
   CANCELLATION: 'cancellation',
   ASYNC_JOBS: 'async_jobs',
+  IMAGE_GENERATION: 'image_generation',
+  VIDEO_GENERATION: 'video_generation',
 })
 
 export class ProviderError extends Error {
@@ -113,8 +130,57 @@ const GATEWAY_TESTS = 'test/online.test.mjs'
 const streaming = cap(CAPABILITIES.STREAMING, 'test', GATEWAY_TESTS)
 const cancellation = cap(CAPABILITIES.CANCELLATION, 'test', GATEWAY_TESTS)
 const WIRE_TESTS = 'test/online-wires.test.mjs'
+const IMAGE_TESTS = 'test/online-image.test.mjs'
+const VIDEO_TESTS = 'test/online-video.test.mjs'
 const wireStreaming = cap(CAPABILITIES.STREAMING, 'test', WIRE_TESTS)
 const wireCancellation = cap(CAPABILITIES.CANCELLATION, 'test', WIRE_TESTS)
+
+// A native adapter: a published wire this build speaks, contract-tested against a local fixture.
+// `ready` here means exactly what it means for the two built-in local runtimes — a tested code path — and not
+// that the vendor has been called. The note says the second part.
+/**
+ * An image adapter. It is `ready` for the same reason a chat wire is: a test exercises the request
+ * and the response parser against a local fixture. It makes no streaming claim, because image
+ * generation has no stream in this build, and no attempt is made to reuse chat's capability ids.
+ */
+const imageNative = (id, label, doc, wire, auth) => Object.freeze({
+  id, label,
+  category: 'media',
+  wire,
+  auth,
+  credential: credentialFor(wire),
+  status: PROVIDER_STATUS.READY,
+  docsUrl: doc,
+  capabilities: Object.freeze([cap(CAPABILITIES.IMAGE_GENERATION, 'test', IMAGE_TESTS)]),
+  egress: Object.freeze({ https: true, operatorConfigured: false }),
+  notes: 'Native image adapter, contract-tested against a local fixture. No live call has been made in this build; the key you save is sent only to the endpoint you configure.',
+})
+
+const localImageNative = (id, label, doc, wire) => Object.freeze({
+  id, label,
+  category: 'media',
+  wire,
+  auth: AUTH_KINDS.NONE,
+  credential: credentialFor(wire),
+  status: PROVIDER_STATUS.READY,
+  docsUrl: doc,
+  capabilities: Object.freeze([cap(CAPABILITIES.IMAGE_GENERATION, 'test', IMAGE_TESTS)]),
+  egress: Object.freeze({ https: false, operatorConfigured: true }),
+  notes: 'Optional local image service. The adapter is contract-tested; Ragam does not install the service or model checkpoints. The exact endpoint origin must be trusted by the Core operator.',
+})
+
+const videoNative = (id, label, doc, wire, auth) => Object.freeze({
+  id, label,
+  category: 'media',
+  wire,
+  auth,
+  credential: credentialFor(wire),
+  status: PROVIDER_STATUS.READY,
+  docsUrl: doc,
+  capabilities: Object.freeze([cap(CAPABILITIES.VIDEO_GENERATION, 'test', VIDEO_TESTS)]),
+  egress: Object.freeze({ https: true, operatorConfigured: false }),
+  notes: 'Native video adapter: a long-running operation polled to completion, then a validated MP4. Contract-tested against a local fixture; no live call has been made in this build.',
+})
 
 const native = (id, label, doc, wire, auth, { streaming: streams = true, capabilities = [] } = {}) => Object.freeze({
   id, label,
@@ -132,15 +198,17 @@ const native = (id, label, doc, wire, auth, { streaming: streams = true, capabil
 })
 
 // Curation, not a live quality/reliability rating. These IDs cover major direct model/cloud APIs
-// and established multi-model/model-specific API platforms across Chat. Local
+// and established multi-model/model-specific API platforms across Chat, Image and Video. Local
 // runtimes remain catalogued but are identified separately by their Local-only UI.
 export const RECOMMENDED_PROVIDER_IDS = Object.freeze([
   'openai', 'anthropic', 'gemini', 'azure-openai', 'vertex', 'bedrock', 'cohere', 'mistral', 'xai', 'deepseek',
   'baidu-qianfan', 'alibaba-model-studio', 'minimax', 'moonshot', 'sarvam',
   'openrouter', 'huggingface', 'together', 'fireworks', 'groq', 'cerebras', 'deepinfra', 'perplexity',
   'siliconflow', 'novita', 'sambanova',
+  'openai-images', 'gemini-images', 'stability', 'recraft', 'ideogram', 'black-forest-labs', 'firefly',
+  'fal', 'replicate', 'veo', 'runway', 'luma', 'fal-video', 'replicate-video',
   // Selected self-hosted endpoints are recommended specifically for Local-only deployments.
-  'ollama', 'llamacpp', 'vllm', 'localai',
+  'ollama', 'llamacpp', 'vllm', 'localai', 'comfyui',
 ])
 
 export const PROVIDERS = Object.freeze([
@@ -194,7 +262,46 @@ export const PROVIDERS = Object.freeze([
         ? 'Uses the vendor-specific API contract. Contract tested with fixtures; no authorized live vendor call has qualified it.'
         : 'Uses the vendor-documented OpenAI-compatible Chat Completions API. Model-specific capabilities are unknown unless returned by the vendor model catalogue.' ,
   })),
+  // Image vendors with a tested wire. The capability is contract-tested against a local
+  // fixture that returns the documented shape; no vendor has been called live. Their notes
+  // say both things, because the row is a claim about this repository, not about the market.
+  imageNative('openai-images', 'OpenAI Images', 'https://developers.openai.com/api/reference/resources/images/methods/generate', WIRE_FORMATS.OPENAI_IMAGES, AUTH_KINDS.BEARER),
+  imageNative('gemini-images', 'Google Gemini Images', 'https://ai.google.dev/gemini-api/docs/image-generation', WIRE_FORMATS.GEMINI_IMAGES, AUTH_KINDS.X_API_KEY),
+  imageNative('stability', 'Stability AI', 'https://platform.stability.ai/docs/api-reference', WIRE_FORMATS.STABILITY_IMAGES, AUTH_KINDS.BEARER),
+  imageNative('recraft', 'Recraft', 'https://www.recraft.ai/docs/api-reference/endpoints', WIRE_FORMATS.RECRAFT_IMAGES, AUTH_KINDS.BEARER),
+  imageNative('ideogram', 'Ideogram', 'https://developer.ideogram.ai/ideogram-api/api-overview', WIRE_FORMATS.IDEOGRAM_IMAGES, AUTH_KINDS.X_API_KEY),
+  imageNative('black-forest-labs', 'Black Forest Labs (FLUX)', 'https://docs.bfl.ai/quick_start/generating_images', WIRE_FORMATS.BFL_IMAGES, AUTH_KINDS.X_API_KEY),
+  imageNative('fal', 'fal.ai', 'https://docs.fal.ai/model-apis/model-endpoints/queue', WIRE_FORMATS.FAL_IMAGES, AUTH_KINDS.BEARER),
+  imageNative('replicate', 'Replicate', 'https://replicate.com/docs/reference/http', WIRE_FORMATS.REPLICATE_IMAGES, AUTH_KINDS.BEARER),
+  imageNative('firefly', 'Adobe Firefly', 'https://developer.adobe.com/firefly-services/docs/firefly-api/', WIRE_FORMATS.FIREFLY_IMAGES, AUTH_KINDS.OAUTH2),
+  localImageNative('comfyui', 'ComfyUI (local)', 'https://docs.comfy.org/development/comfyui-server/comms_routes', WIRE_FORMATS.COMFYUI_IMAGES),
 
+  // Video vendors with a tested wire. Each adapter implements the vendor's own asynchronous
+  // task contract, including bounded polling and cancellation.
+  videoNative('veo', 'Google Veo (Gemini API)', 'https://ai.google.dev/gemini-api/docs/veo', WIRE_FORMATS.GEMINI_VEO, AUTH_KINDS.X_API_KEY),
+  videoNative('runway', 'Runway', 'https://docs.dev.runwayml.com/', WIRE_FORMATS.RUNWAY_VIDEO, AUTH_KINDS.BEARER),
+  videoNative('luma', 'Luma AI', 'https://docs.lumalabs.ai/docs/video-generation', WIRE_FORMATS.LUMA_VIDEO, AUTH_KINDS.BEARER),
+  videoNative('fal-video', 'fal.ai video', 'https://docs.fal.ai/model-apis/model-endpoints/queue', WIRE_FORMATS.FAL_VIDEO, AUTH_KINDS.BEARER),
+  videoNative('replicate-video', 'Replicate video', 'https://replicate.com/docs/reference/http', WIRE_FORMATS.REPLICATE_VIDEO, AUTH_KINDS.BEARER),
+
+  // Local image stacks stay optional and unintegrated. The product is online-first: these are
+  // developer/self-hosted options, not a fallback, and they are refused by name until an
+  // adapter and its tests exist.
+  ...[
+    ['diffusers', 'Diffusers (local)', 'https://huggingface.co/docs/diffusers/index'],
+  ].map(([id, label, docsUrl]) => Object.freeze({
+    id,
+    label,
+    category: 'media',
+    wire: null,
+    auth: AUTH_KINDS.BEARER,
+    credential: null,
+    status: PROVIDER_STATUS.PENDING,
+    docsUrl,
+    capabilities: Object.freeze([]),
+    notes: 'Optional local image stack with no adapter in this build. The online product does not require it and does not fall back to it.',
+    egress: Object.freeze({ https: true, operatorConfigured: false }),
+  })),
 ])
 
 const byId = new Map(PROVIDERS.map((provider) => [provider.id, provider]))
