@@ -11,6 +11,8 @@
 // explicit scope set so a key cannot do more than its owner intended.
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 
 export const API_KEY_SCOPES = Object.freeze({
   CHAT: 'chat',
@@ -56,11 +58,46 @@ function generateSecret() {
  * @param {string[]} [options.defaultScopes] scopes granted when none are specified
  */
 export class ApiKeyStore {
-  constructor({ ledger = null, defaultScopes = [API_KEY_SCOPES.CHAT, API_KEY_SCOPES.USAGE_READ] } = {}) {
+  constructor({ ledger = null, defaultScopes = [API_KEY_SCOPES.CHAT, API_KEY_SCOPES.USAGE_READ], filePath = null } = {}) {
     /** @type {Map<string, object>} id -> record */
     this.keys = new Map()
     this.ledger = ledger
     this.defaultScopes = defaultScopes
+    this.filePath = filePath
+    this.#load()
+  }
+
+  #load() {
+    if (!this.filePath || !existsSync(this.filePath)) return
+    let saved
+    try { saved = JSON.parse(readFileSync(this.filePath, 'utf8')) } catch {
+      throw new ApiKeyError('The API-key store is unreadable; refusing to start with an empty key store.', { code: 'api_key_store_invalid', status: 503 })
+    }
+    if (!saved || saved.version !== 1 || !Array.isArray(saved.keys)) {
+      throw new ApiKeyError('The API-key store has an unsupported format.', { code: 'api_key_store_invalid', status: 503 })
+    }
+    for (const record of saved.keys) {
+      if (!record || typeof record.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(record.id)
+        || typeof record.hash !== 'string' || !/^[a-f0-9]{64}$/.test(record.hash)
+        || !Array.isArray(record.scopes) || record.scopes.some((scope) => !Object.values(API_KEY_SCOPES).includes(scope))
+        || typeof record.createdAt !== 'number' || (record.revokedAt !== null && typeof record.revokedAt !== 'number')) {
+        throw new ApiKeyError('The API-key store contains an invalid record; refusing to start.', { code: 'api_key_store_invalid', status: 503 })
+      }
+      this.keys.set(record.id, record)
+    }
+  }
+
+  #persist() {
+    if (!this.filePath) return
+    mkdirSync(dirname(this.filePath), { recursive: true, mode: 0o700 })
+    const temp = `${this.filePath}.${randomUUID()}.tmp`
+    try {
+      writeFileSync(temp, `${JSON.stringify({ version: 1, keys: [...this.keys.values()] })}\\n`, { mode: 0o600, flag: 'wx' })
+      renameSync(temp, this.filePath)
+      chmodSync(this.filePath, 0o600)
+    } catch (error) {
+      try { /* best-effort cleanup of an incomplete atomic write */ } finally { throw error }
+    }
   }
 
   #audit(action, outcome, detail, subject = null) {
@@ -101,6 +138,7 @@ export class ApiKeyStore {
       revokedAt: null,
     }
     this.keys.set(id, record)
+    try { this.#persist() } catch (error) { this.keys.delete(id); throw new ApiKeyError('Could not persist the API key securely.', { code: 'api_key_persist_failed', status: 503 }) }
     this.#audit('api_key_issue', 'success', { label: record.label, scopes: scopeList }, accountId ?? id)
     // The secret is returned once and never stored.
     return { id, secret, label: record.label, scopes: scopeList, createdAt: record.createdAt }
@@ -146,7 +184,9 @@ export class ApiKeyStore {
     const record = this.keys.get(id)
     if (!record) return false
     if (record.revokedAt) return false
+    const previousRevokedAt = record.revokedAt
     record.revokedAt = Date.now()
+    try { this.#persist() } catch { record.revokedAt = previousRevokedAt; return false }
     this.#audit('api_key_revoke', 'success', { keyId: id }, record.accountId)
     return true
   }
