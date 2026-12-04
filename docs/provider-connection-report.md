@@ -1,19 +1,15 @@
 # Provider Connection Center — current implementation report
 
-**Current catalogue:** 30 Chat/local entries — 8 ready, 22 gateway_only, 0 pending.  
+**Current catalogue:** 46 entries — 23 ready adapters (8 Chat/local Chat, 10 Image, 5 Video), 22 individually adapted Chat providers (contract tested; live verification pending), and 1 pending Diffusers adapter.  
 **Live vendor authentication/inference:** 0 verified.  
-**Image/Video provider integrations:** removed from the active catalogue and wire registry.  
-**Native Image/Video:** first-party HSG engines; no external provider or pretrained generative weights.
+**Image/Video generation:** native Klyvaron HSG remains the default; configured image/video adapters remain available as separate, explicit routes.  
+**Chat:** the Provider Connection Center retains the multi-provider catalogue, encrypted credentials, identity integrations, and explicit request authorization.
 
-## Chat provider boundary
+## Provider and media boundary
 
-The retained provider catalogue and authentication manifest cover Chat and self-hosted Chat runtimes only. Provider status describes contract coverage, not live vendor verification. See [the provider framework](27-provider-framework.md) for the authoritative 30-entry matrix and [the generated provider register](release/provider-register.json) for machine-readable qualification status.
+Provider adapters are modality-specific. Chat connections remain separate from Image and Video connections; saving or selecting a media provider never changes the active Chat destination. Native HSG is the default for Image and Video, and an external media adapter is used only when explicitly selected in its Studio. No automatic fallback or cross-provider substitution occurs.
 
-## Removed media integrations
-
-The following are no longer active provider connections: ComfyUI, Diffusers, OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, Black Forest Labs/FLUX, fal.ai Image/Video, Replicate Image/Video, Adobe Firefly, Google Veo, Runway and Luma.
-
-The corresponding generation wires, provider registrations, endpoint instructions and provider-specific tests have been removed. Chat providers and authentication paths were preserved.
+The 45 individually adapted/ready catalogue paths are fixture-tested, not live-qualified. The one pending Diffusers entry remains non-selectable. No vendor API call, live authentication, quota check, or billable inference has been performed as part of this repository qualification.
 
 ## Native HSG generation
 
@@ -26,4 +22,4 @@ The current semantic compiler is bounded. The product does not claim unrestricte
 - Catalogue and wire contract tests: run in CI.
 - Native HSG API tests: verify all six model IDs and actual PNG/MP4 artifacts without provider credentials.
 - Live vendor calls: none; no test credential or billable request was authorized.
-- Historical provider evidence from 2026-11-28 is retained as a superseded record in `provider-connection-evidence.json`; it describes the prior 46-entry catalogue and must not be treated as current.
+- Historical provider evidence from 2026-11-28 is retained separately in `provider-connection-evidence.json`; it predates the present native-HSG-first route policy and is not live qualification.
