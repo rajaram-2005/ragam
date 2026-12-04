@@ -1,28 +1,28 @@
 {
   "schema": "ragam-provider-qualification/1",
   "generatedAt": "2026-12-03T00:00:00.000Z",
-  "source": "services/core/src/providers/catalog.mjs (30 Chat/local entries) and services/core/src/providers/wires/index.mjs",
+  "source": "services/core/src/providers/catalog.mjs (46 Chat/Image/Video/local entries) and services/core/src/providers/wires/index.mjs",
   "catalogue": {
     "valid": true,
     "problems": [],
-    "total": 30,
+    "total": 46,
     "counts": {
-      "ready": 8,
+      "ready": 23,
       "gateway_only": 22,
-      "pending": 0
+      "pending": 1
     },
-    "summary": "8 ready, 22 individually adapted Chat providers (contract tested; live verification pending), 0 pending"
+    "summary": "23 ready, 22 individually adapted Chat providers (contract tested; live verification pending), 1 pending"
   },
   "liveCallsMade": 0,
   "authorizedTestCredentialsAvailable": false,
   "statuses": {
     "PASS": 0,
     "FAIL": 0,
-    "BLOCKED": 30,
+    "BLOCKED": 45,
     "NOT TESTED": 0,
-    "NOT APPLICABLE": 0
+    "NOT APPLICABLE": 1
   },
-  "note": "No provider was live-tested. All 30 retained Chat providers are BLOCKED pending an explicitly authorized test/staging credential and owner approval for a real call. Native HSG Image/Video generation is not a provider integration.",
+  "note": "No live provider call was made. All 45 wired catalogue entries are BLOCKED pending an explicitly authorized live test/staging credential and owner approval. Diffusers is NOT APPLICABLE because no adapter exists. Native HSG Image/Video is a separate procedural engine and is not represented as a provider.",
   "providers": [
     {
       "id": "ollama",
@@ -1373,6 +1373,614 @@
         }
       ],
       "unblock": "An explicitly authorized test/staging credential for LocalAI (never a production key) entered via PUT /api/providers/localai body fields: baseUrl, apiKey. This connection is a local/self-hosted runtime with no vendor key: start it on an operator-trusted loopback/private origin and configure it via PUT /api/providers/localai body fields: baseUrl, apiKey. Owner authorization to make one real request to http://<localai-host>:8080/v1 (https://localai.io/docs/features/openai-functions/), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
+    },
+    {
+      "id": "openai-images",
+      "label": "OpenAI Images",
+      "catalogueStatus": "ready",
+      "category": "media",
+      "wire": "openai_images",
+      "auth": "bearer",
+      "credentialKind": "api_key",
+      "keyRequired": true,
+      "officialEndpoint": null,
+      "endpointSource": "services/core/src/providers/wires/openai_images.mjs",
+      "officialDocumentation": "https://developers.openai.com/api/reference/resources/images/methods/generate",
+      "configField": "PUT /api/providers/openai-images body fields: baseUrl, apiKey",
+      "storedField": ".aetheris-data/online/provider.json → connections[\"openai-images\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
+      "status": "BLOCKED",
+      "justification": null,
+      "liveCredentialEvidence": {
+        "callLog": null,
+        "successSchemaVerified": false,
+        "errorCasesVerified": false,
+        "routingVerified": false,
+        "credentialNonExposureVerified": false,
+        "noSilentSubstitutionVerified": false
+      },
+      "evidence": [
+        {
+          "artifact": "docs/release/provider-register.json",
+          "note": "catalogue descriptor; fixture contracts only"
+        },
+        {
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
+        }
+      ],
+      "unblock": "An explicitly authorized test/staging credential for OpenAI Images (never a production key), configure through PUT /api/providers/openai-images body fields: baseUrl, apiKey, approve one real request to https://developers.openai.com/api/reference/resources/images/methods/generate, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
+    },
+    {
+      "id": "gemini-images",
+      "label": "Google Gemini Images",
+      "catalogueStatus": "ready",
+      "category": "media",
+      "wire": "gemini_images",
+      "auth": "x_api_key",
+      "credentialKind": "api_key",
+      "keyRequired": true,
+      "officialEndpoint": null,
+      "endpointSource": "services/core/src/providers/wires/gemini_images.mjs",
+      "officialDocumentation": "https://ai.google.dev/gemini-api/docs/image-generation",
+      "configField": "PUT /api/providers/gemini-images body fields: baseUrl, apiKey",
+      "storedField": ".aetheris-data/online/provider.json → connections[\"gemini-images\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
+      "status": "BLOCKED",
+      "justification": null,
+      "liveCredentialEvidence": {
+        "callLog": null,
+        "successSchemaVerified": false,
+        "errorCasesVerified": false,
+        "routingVerified": false,
+        "credentialNonExposureVerified": false,
+        "noSilentSubstitutionVerified": false
+      },
+      "evidence": [
+        {
+          "artifact": "docs/release/provider-register.json",
+          "note": "catalogue descriptor; fixture contracts only"
+        },
+        {
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
+        }
+      ],
+      "unblock": "An explicitly authorized test/staging credential for Google Gemini Images (never a production key), configure through PUT /api/providers/gemini-images body fields: baseUrl, apiKey, approve one real request to https://ai.google.dev/gemini-api/docs/image-generation, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
+    },
+    {
+      "id": "stability",
+      "label": "Stability AI",
+      "catalogueStatus": "ready",
+      "category": "media",
+      "wire": "stability_images",
+      "auth": "bearer",
+      "credentialKind": "api_key",
+      "keyRequired": true,
+      "officialEndpoint": null,
+      "endpointSource": "services/core/src/providers/wires/stability_images.mjs",
+      "officialDocumentation": "https://platform.stability.ai/docs/api-reference",
+      "configField": "PUT /api/providers/stability body fields: baseUrl, apiKey",
+      "storedField": ".aetheris-data/online/provider.json → connections[\"stability\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
+      "status": "BLOCKED",
+      "justification": null,
+      "liveCredentialEvidence": {
+        "callLog": null,
+        "successSchemaVerified": false,
+        "errorCasesVerified": false,
+        "routingVerified": false,
+        "credentialNonExposureVerified": false,
+        "noSilentSubstitutionVerified": false
+      },
+      "evidence": [
+        {
+          "artifact": "docs/release/provider-register.json",
+          "note": "catalogue descriptor; fixture contracts only"
+        },
+        {
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
+        }
+      ],
+      "unblock": "An explicitly authorized test/staging credential for Stability AI (never a production key), configure through PUT /api/providers/stability body fields: baseUrl, apiKey, approve one real request to https://platform.stability.ai/docs/api-reference, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
+    },
+    {
+      "id": "recraft",
+      "label": "Recraft",
+      "catalogueStatus": "ready",
+      "category": "media",
+      "wire": "recraft_images",
+      "auth": "bearer",
+      "credentialKind": "api_key",
+      "keyRequired": true,
+      "officialEndpoint": null,
+      "endpointSource": "services/core/src/providers/wires/recraft_images.mjs",
+      "officialDocumentation": "https://www.recraft.ai/docs/api-reference/endpoints",
+      "configField": "PUT /api/providers/recraft body fields: baseUrl, apiKey",
+      "storedField": ".aetheris-data/online/provider.json → connections[\"recraft\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
+      "status": "BLOCKED",
+      "justification": null,
+      "liveCredentialEvidence": {
+        "callLog": null,
+        "successSchemaVerified": false,
+        "errorCasesVerified": false,
+        "routingVerified": false,
+        "credentialNonExposureVerified": false,
+        "noSilentSubstitutionVerified": false
+      },
+      "evidence": [
+        {
+          "artifact": "docs/release/provider-register.json",
+          "note": "catalogue descriptor; fixture contracts only"
+        },
+        {
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
+        }
+      ],
+      "unblock": "An explicitly authorized test/staging credential for Recraft (never a production key), configure through PUT /api/providers/recraft body fields: baseUrl, apiKey, approve one real request to https://www.recraft.ai/docs/api-reference/endpoints, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
+    },
+    {
+      "id": "ideogram",
+      "label": "Ideogram",
+      "catalogueStatus": "ready",
+      "category": "media",
+      "wire": "ideogram_images",
+      "auth": "x_api_key",
+      "credentialKind": "api_key",
+      "keyRequired": true,
+      "officialEndpoint": null,
+      "endpointSource": "services/core/src/providers/wires/ideogram_images.mjs",
+      "officialDocumentation": "https://developer.ideogram.ai/ideogram-api/api-overview",
+      "configField": "PUT /api/providers/ideogram body fields: baseUrl, apiKey",
+      "storedField": ".aetheris-data/online/provider.json → connections[\"ideogram\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
+      "status": "BLOCKED",
+      "justification": null,
+      "liveCredentialEvidence": {
+        "callLog": null,
+        "successSchemaVerified": false,
+        "errorCasesVerified": false,
+        "routingVerified": false,
+        "credentialNonExposureVerified": false,
+        "noSilentSubstitutionVerified": false
+      },
+      "evidence": [
+        {
+          "artifact": "docs/release/provider-register.json",
+          "note": "catalogue descriptor; fixture contracts only"
+        },
+        {
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
+        }
+      ],
+      "unblock": "An explicitly authorized test/staging credential for Ideogram (never a production key), configure through PUT /api/providers/ideogram body fields: baseUrl, apiKey, approve one real request to https://developer.ideogram.ai/ideogram-api/api-overview, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
+    },
+    {
+      "id": "black-forest-labs",
+      "label": "Black Forest Labs (FLUX)",
+      "catalogueStatus": "ready",
+      "category": "media",
+      "wire": "bfl_images",
+      "auth": "x_api_key",
+      "credentialKind": "api_key",
+      "keyRequired": true,
+      "officialEndpoint": null,
+      "endpointSource": "services/core/src/providers/wires/bfl_images.mjs",
+      "officialDocumentation": "https://docs.bfl.ai/quick_start/generating_images",
+      "configField": "PUT /api/providers/black-forest-labs body fields: baseUrl, apiKey",
+      "storedField": ".aetheris-data/online/provider.json → connections[\"black-forest-labs\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
+      "status": "BLOCKED",
+      "justification": null,
+      "liveCredentialEvidence": {
+        "callLog": null,
+        "successSchemaVerified": false,
+        "errorCasesVerified": false,
+        "routingVerified": false,
+        "credentialNonExposureVerified": false,
+        "noSilentSubstitutionVerified": false
+      },
+      "evidence": [
+        {
+          "artifact": "docs/release/provider-register.json",
+          "note": "catalogue descriptor; fixture contracts only"
+        },
+        {
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
+        }
+      ],
+      "unblock": "An explicitly authorized test/staging credential for Black Forest Labs (FLUX) (never a production key), configure through PUT /api/providers/black-forest-labs body fields: baseUrl, apiKey, approve one real request to https://docs.bfl.ai/quick_start/generating_images, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
+    },
+    {
+      "id": "fal",
+      "label": "fal.ai",
+      "catalogueStatus": "ready",
+      "category": "media",
+      "wire": "fal_images",
+      "auth": "bearer",
+      "credentialKind": "api_key",
+      "keyRequired": true,
+      "officialEndpoint": null,
+      "endpointSource": "services/core/src/providers/wires/fal_images.mjs",
+      "officialDocumentation": "https://docs.fal.ai/model-apis/model-endpoints/queue",
+      "configField": "PUT /api/providers/fal body fields: baseUrl, apiKey",
+      "storedField": ".aetheris-data/online/provider.json → connections[\"fal\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
+      "status": "BLOCKED",
+      "justification": null,
+      "liveCredentialEvidence": {
+        "callLog": null,
+        "successSchemaVerified": false,
+        "errorCasesVerified": false,
+        "routingVerified": false,
+        "credentialNonExposureVerified": false,
+        "noSilentSubstitutionVerified": false
+      },
+      "evidence": [
+        {
+          "artifact": "docs/release/provider-register.json",
+          "note": "catalogue descriptor; fixture contracts only"
+        },
+        {
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
+        }
+      ],
+      "unblock": "An explicitly authorized test/staging credential for fal.ai (never a production key), configure through PUT /api/providers/fal body fields: baseUrl, apiKey, approve one real request to https://docs.fal.ai/model-apis/model-endpoints/queue, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
+    },
+    {
+      "id": "replicate",
+      "label": "Replicate",
+      "catalogueStatus": "ready",
+      "category": "media",
+      "wire": "replicate_images",
+      "auth": "bearer",
+      "credentialKind": "api_key",
+      "keyRequired": true,
+      "officialEndpoint": null,
+      "endpointSource": "services/core/src/providers/wires/replicate_images.mjs",
+      "officialDocumentation": "https://replicate.com/docs/reference/http",
+      "configField": "PUT /api/providers/replicate body fields: baseUrl, apiKey",
+      "storedField": ".aetheris-data/online/provider.json → connections[\"replicate\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
+      "status": "BLOCKED",
+      "justification": null,
+      "liveCredentialEvidence": {
+        "callLog": null,
+        "successSchemaVerified": false,
+        "errorCasesVerified": false,
+        "routingVerified": false,
+        "credentialNonExposureVerified": false,
+        "noSilentSubstitutionVerified": false
+      },
+      "evidence": [
+        {
+          "artifact": "docs/release/provider-register.json",
+          "note": "catalogue descriptor; fixture contracts only"
+        },
+        {
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
+        }
+      ],
+      "unblock": "An explicitly authorized test/staging credential for Replicate (never a production key), configure through PUT /api/providers/replicate body fields: baseUrl, apiKey, approve one real request to https://replicate.com/docs/reference/http, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
+    },
+    {
+      "id": "firefly",
+      "label": "Adobe Firefly",
+      "catalogueStatus": "ready",
+      "category": "media",
+      "wire": "firefly_images",
+      "auth": "oauth2",
+      "credentialKind": "client_credentials",
+      "keyRequired": true,
+      "officialEndpoint": null,
+      "endpointSource": "services/core/src/providers/wires/firefly_images.mjs",
+      "officialDocumentation": "https://developer.adobe.com/firefly-services/docs/firefly-api/",
+      "configField": "PUT /api/providers/firefly body fields: baseUrl, apiKey",
+      "storedField": ".aetheris-data/online/provider.json → connections[\"firefly\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
+      "status": "BLOCKED",
+      "justification": null,
+      "liveCredentialEvidence": {
+        "callLog": null,
+        "successSchemaVerified": false,
+        "errorCasesVerified": false,
+        "routingVerified": false,
+        "credentialNonExposureVerified": false,
+        "noSilentSubstitutionVerified": false
+      },
+      "evidence": [
+        {
+          "artifact": "docs/release/provider-register.json",
+          "note": "catalogue descriptor; fixture contracts only"
+        },
+        {
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
+        }
+      ],
+      "unblock": "An explicitly authorized test/staging credential for Adobe Firefly (never a production key), configure through PUT /api/providers/firefly body fields: baseUrl, apiKey, approve one real request to https://developer.adobe.com/firefly-services/docs/firefly-api/, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
+    },
+    {
+      "id": "comfyui",
+      "label": "ComfyUI (local)",
+      "catalogueStatus": "ready",
+      "category": "media",
+      "wire": "comfyui_images",
+      "auth": "none",
+      "credentialKind": "none",
+      "keyRequired": false,
+      "officialEndpoint": null,
+      "endpointSource": "services/core/src/providers/wires/comfyui_images.mjs",
+      "officialDocumentation": "https://docs.comfy.org/development/comfyui-server/comms_routes",
+      "configField": "PUT /api/providers/comfyui body fields: baseUrl",
+      "storedField": "No credential is stored for this provider.",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
+      "status": "BLOCKED",
+      "justification": null,
+      "liveCredentialEvidence": {
+        "callLog": null,
+        "successSchemaVerified": false,
+        "errorCasesVerified": false,
+        "routingVerified": false,
+        "credentialNonExposureVerified": false,
+        "noSilentSubstitutionVerified": false
+      },
+      "evidence": [
+        {
+          "artifact": "docs/release/provider-register.json",
+          "note": "catalogue descriptor; fixture contracts only"
+        },
+        {
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
+        }
+      ],
+      "unblock": "An explicitly authorized test/staging credential for ComfyUI (local) (never a production key), configure through PUT /api/providers/comfyui body fields: baseUrl, approve one real request to https://docs.comfy.org/development/comfyui-server/comms_routes, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
+    },
+    {
+      "id": "veo",
+      "label": "Google Veo (Gemini API)",
+      "catalogueStatus": "ready",
+      "category": "media",
+      "wire": "gemini_veo",
+      "auth": "x_api_key",
+      "credentialKind": "api_key",
+      "keyRequired": true,
+      "officialEndpoint": null,
+      "endpointSource": "services/core/src/providers/wires/gemini_veo.mjs",
+      "officialDocumentation": "https://ai.google.dev/gemini-api/docs/veo",
+      "configField": "PUT /api/providers/veo body fields: baseUrl, apiKey",
+      "storedField": ".aetheris-data/online/provider.json → connections[\"veo\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
+      "status": "BLOCKED",
+      "justification": null,
+      "liveCredentialEvidence": {
+        "callLog": null,
+        "successSchemaVerified": false,
+        "errorCasesVerified": false,
+        "routingVerified": false,
+        "credentialNonExposureVerified": false,
+        "noSilentSubstitutionVerified": false
+      },
+      "evidence": [
+        {
+          "artifact": "docs/release/provider-register.json",
+          "note": "catalogue descriptor; fixture contracts only"
+        },
+        {
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
+        }
+      ],
+      "unblock": "An explicitly authorized test/staging credential for Google Veo (Gemini API) (never a production key), configure through PUT /api/providers/veo body fields: baseUrl, apiKey, approve one real request to https://ai.google.dev/gemini-api/docs/veo, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
+    },
+    {
+      "id": "runway",
+      "label": "Runway",
+      "catalogueStatus": "ready",
+      "category": "media",
+      "wire": "runway_video",
+      "auth": "bearer",
+      "credentialKind": "api_key",
+      "keyRequired": true,
+      "officialEndpoint": null,
+      "endpointSource": "services/core/src/providers/wires/runway_video.mjs",
+      "officialDocumentation": "https://docs.dev.runwayml.com/",
+      "configField": "PUT /api/providers/runway body fields: baseUrl, apiKey",
+      "storedField": ".aetheris-data/online/provider.json → connections[\"runway\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
+      "status": "BLOCKED",
+      "justification": null,
+      "liveCredentialEvidence": {
+        "callLog": null,
+        "successSchemaVerified": false,
+        "errorCasesVerified": false,
+        "routingVerified": false,
+        "credentialNonExposureVerified": false,
+        "noSilentSubstitutionVerified": false
+      },
+      "evidence": [
+        {
+          "artifact": "docs/release/provider-register.json",
+          "note": "catalogue descriptor; fixture contracts only"
+        },
+        {
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
+        }
+      ],
+      "unblock": "An explicitly authorized test/staging credential for Runway (never a production key), configure through PUT /api/providers/runway body fields: baseUrl, apiKey, approve one real request to https://docs.dev.runwayml.com/, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
+    },
+    {
+      "id": "luma",
+      "label": "Luma AI",
+      "catalogueStatus": "ready",
+      "category": "media",
+      "wire": "luma_video",
+      "auth": "bearer",
+      "credentialKind": "api_key",
+      "keyRequired": true,
+      "officialEndpoint": null,
+      "endpointSource": "services/core/src/providers/wires/luma_video.mjs",
+      "officialDocumentation": "https://docs.lumalabs.ai/docs/video-generation",
+      "configField": "PUT /api/providers/luma body fields: baseUrl, apiKey",
+      "storedField": ".aetheris-data/online/provider.json → connections[\"luma\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
+      "status": "BLOCKED",
+      "justification": null,
+      "liveCredentialEvidence": {
+        "callLog": null,
+        "successSchemaVerified": false,
+        "errorCasesVerified": false,
+        "routingVerified": false,
+        "credentialNonExposureVerified": false,
+        "noSilentSubstitutionVerified": false
+      },
+      "evidence": [
+        {
+          "artifact": "docs/release/provider-register.json",
+          "note": "catalogue descriptor; fixture contracts only"
+        },
+        {
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
+        }
+      ],
+      "unblock": "An explicitly authorized test/staging credential for Luma AI (never a production key), configure through PUT /api/providers/luma body fields: baseUrl, apiKey, approve one real request to https://docs.lumalabs.ai/docs/video-generation, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
+    },
+    {
+      "id": "fal-video",
+      "label": "fal.ai video",
+      "catalogueStatus": "ready",
+      "category": "media",
+      "wire": "fal_video",
+      "auth": "bearer",
+      "credentialKind": "api_key",
+      "keyRequired": true,
+      "officialEndpoint": null,
+      "endpointSource": "services/core/src/providers/wires/fal_video.mjs",
+      "officialDocumentation": "https://docs.fal.ai/model-apis/model-endpoints/queue",
+      "configField": "PUT /api/providers/fal-video body fields: baseUrl, apiKey",
+      "storedField": ".aetheris-data/online/provider.json → connections[\"fal-video\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
+      "status": "BLOCKED",
+      "justification": null,
+      "liveCredentialEvidence": {
+        "callLog": null,
+        "successSchemaVerified": false,
+        "errorCasesVerified": false,
+        "routingVerified": false,
+        "credentialNonExposureVerified": false,
+        "noSilentSubstitutionVerified": false
+      },
+      "evidence": [
+        {
+          "artifact": "docs/release/provider-register.json",
+          "note": "catalogue descriptor; fixture contracts only"
+        },
+        {
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
+        }
+      ],
+      "unblock": "An explicitly authorized test/staging credential for fal.ai video (never a production key), configure through PUT /api/providers/fal-video body fields: baseUrl, apiKey, approve one real request to https://docs.fal.ai/model-apis/model-endpoints/queue, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
+    },
+    {
+      "id": "replicate-video",
+      "label": "Replicate video",
+      "catalogueStatus": "ready",
+      "category": "media",
+      "wire": "replicate_video",
+      "auth": "bearer",
+      "credentialKind": "api_key",
+      "keyRequired": true,
+      "officialEndpoint": null,
+      "endpointSource": "services/core/src/providers/wires/replicate_video.mjs",
+      "officialDocumentation": "https://replicate.com/docs/reference/http",
+      "configField": "PUT /api/providers/replicate-video body fields: baseUrl, apiKey",
+      "storedField": ".aetheris-data/online/provider.json → connections[\"replicate-video\"].key (AES-256-GCM sealed)",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
+      "status": "BLOCKED",
+      "justification": null,
+      "liveCredentialEvidence": {
+        "callLog": null,
+        "successSchemaVerified": false,
+        "errorCasesVerified": false,
+        "routingVerified": false,
+        "credentialNonExposureVerified": false,
+        "noSilentSubstitutionVerified": false
+      },
+      "evidence": [
+        {
+          "artifact": "docs/release/provider-register.json",
+          "note": "catalogue descriptor; fixture contracts only"
+        },
+        {
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
+        }
+      ],
+      "unblock": "An explicitly authorized test/staging credential for Replicate video (never a production key), configure through PUT /api/providers/replicate-video body fields: baseUrl, apiKey, approve one real request to https://replicate.com/docs/reference/http, then capture success/error/timeout/network-failure/malformed-response and credential non-exposure evidence."
+    },
+    {
+      "id": "diffusers",
+      "label": "Diffusers (local)",
+      "catalogueStatus": "pending",
+      "category": "media",
+      "wire": null,
+      "auth": "bearer",
+      "credentialKind": null,
+      "keyRequired": false,
+      "officialEndpoint": null,
+      "endpointSource": "No wire adapter is registered",
+      "officialDocumentation": "https://huggingface.co/docs/diffusers/index",
+      "configField": "PUT /api/providers/diffusers body fields: baseUrl",
+      "storedField": "No credential is stored for this provider.",
+      "hostedConfigField": null,
+      "hostedEnvironmentVariables": [],
+      "status": "NOT APPLICABLE",
+      "justification": "No selectable adapter exists in this build; it is catalogue visibility only and cannot be configured or used as a fallback.",
+      "liveCredentialEvidence": {
+        "callLog": null,
+        "successSchemaVerified": false,
+        "errorCasesVerified": false,
+        "routingVerified": false,
+        "credentialNonExposureVerified": false,
+        "noSilentSubstitutionVerified": false
+      },
+      "evidence": [
+        {
+          "artifact": "docs/release/provider-register.json",
+          "note": "catalogue descriptor; fixture contracts only"
+        },
+        {
+          "artifact": "docs/27-provider-framework.md",
+          "note": "modality-specific adapter policy and evidence limits"
+        }
+      ],
+      "unblock": null
     }
   ]
 }
