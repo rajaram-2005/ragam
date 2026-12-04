@@ -75,8 +75,7 @@ export function createApiVersion({ usage, readiness, providers = null, apiKeys =
     usage: (session) => usage.summary({ accountId: session.accountId }),
     providers: (session, id = null) => {
       if (!providers) throw new ApiVersionError('Provider discovery is unavailable.', { code: 'providers_unavailable', status: 503 })
-      if (id) return providers.provider(id)
-      return { api: 'aetheris', version: API_VERSIONS.CURRENT, providers: providers.listProviders() }
+      return id ? providers.provider(id) : { api: 'ragam', brand: 'aetheris', version: API_VERSIONS.CURRENT, providers: providers.listProviders() }
     },
     'api-keys': (session) => {
       if (!apiKeys) throw new ApiVersionError('API key management is unavailable.', { code: 'api_keys_unavailable', status: 503 })
