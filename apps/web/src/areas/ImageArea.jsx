@@ -178,7 +178,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
             world: { name: 'Image Studio scene', seed: 0 },
             objects: scene.filter((object) => object.visible !== false).map((object) => ({
               id: object.id, kind: 'primitive', name: object.name,
-              geometry: object.geometry, material: object.material ?? {},
+              geometry: { type: object.geometry?.type ?? 'box', params: object.geometry?.params ?? {} }, material: object.material ?? {},
               transform: object.transform, visible: true,
             })),
             lighting: {}, camera: null,
