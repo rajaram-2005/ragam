@@ -60,6 +60,9 @@ test('HTTP mounts Aetheris provider discovery behind the existing authenticated 
   const url = await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)))
   t.after(() => { server.closeAllConnections(); server.close(() => {}); app.ledger.close() })
   const issued = app.apiKeys.issue({ scopes: ['universal'], accountId: 'acct-owner' })
+  const restricted = app.apiKeys.issue({ scopes: ['chat'], accountId: 'acct-owner' })
+  const denied = await fetch(url + '/api/aetheris/v1/models', { headers: { 'x-aetheris-request': '1', authorization: `Bearer ${restricted.secret}` } })
+  assert.equal(denied.status, 403)
   const response = await fetch(url + '/api/aetheris/v1/providers', {
     headers: { 'x-aetheris-request': '1', authorization: `Bearer ${issued.secret}` },
   })
