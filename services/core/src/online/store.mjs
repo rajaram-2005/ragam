@@ -280,7 +280,8 @@ export class OnlineStore {
     if (modality && !['chat', 'image', 'video'].includes(modality)) throw failure('invalid_modality', 'Choose Chat, Image or Video.', 400)
     const actual = wireFor(runtime.wire).modality ?? 'chat'
     if (modality && actual !== modality) throw failure('invalid_modality', 'This connection does not support that modality.', 409)
-    if (modality === 'image' || modality === 'video') this.data.activeByModality = { ...(this.data.activeByModality ?? {}), [modality]: id }
+    if (!modality && actual !== 'chat') throw failure('invalid_modality', 'An Image or Video connection cannot become the active Chat destination. Select it in its own Studio.', 409)
+    if (actual === 'image' || actual === 'video') this.data.activeByModality = { ...(this.data.activeByModality ?? {}), [actual]: id }
     else this.data.active = id
     this.data.revision += 1
     this.#persist()
