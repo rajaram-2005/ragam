@@ -13,7 +13,7 @@ import { contextRoutes } from './context-routes.mjs'
 import { AccountStore, ROLES, DEFAULT_MAX_ACCOUNTS } from './accounts.mjs'
 import { AuditLedger } from '../audit/ledger.mjs'
 import { UsageMeter } from './usage-meter.mjs'
-import { ApiKeyStore } from './api-keys.mjs'
+import { ApiKeyStore, API_KEY_SCOPES } from './api-keys.mjs'
 import { AutomationStudio } from '../orchestration/automation-studio.mjs'
 import { createMarketplace } from '../plugins/marketplace.mjs'
 import { DEFAULT_MARKETPLACE_OFFERS } from '../plugins/catalog.mjs'
@@ -1446,8 +1446,35 @@ export class OnlineApp {
         if (/^\/api\/klyvaron\/(lite|pro|max)(?:\/(chat|image|video|voice))?$/.test(path)) {
           throw failure('model_independent_tier', 'Klyvaron tiers are processing/resource profiles and cannot be mapped to separate provider models.', 410)
         }
+        // Scoped developer keys are owner-managed; only hashes are persisted.
+        if (path === '/api/api-keys' && req.method === 'GET') {
+          const keys = this.apiKeys.list().filter((item) => item.accountId === session.accountId)
+          return sendJson(res, 200, { keys })
+        }
+        if (path === '/api/api-keys' && req.method === 'POST') {
+          if (session.mode === 'api_key') throw failure('owner_required', 'A developer key cannot mint another API key.', 403)
+          const body = await readBody(req, { principal: session.accountId, maxBytes: 32768 })
+          const scopes = body.scopes ?? [API_KEY_SCOPES.CHAT, API_KEY_SCOPES.USAGE_READ]
+          const issued = this.apiKeys.issue({ label: body.label ?? '', scopes, accountId: session.accountId })
+          return sendJson(res, 201, issued)
+        }
+        const apiKeyRoute = /^\/api\/api-keys\/([0-9a-f-]{36})$/.exec(path)
+        if (apiKeyRoute && req.method === 'DELETE') {
+          const key = this.apiKeys.get(apiKeyRoute[1], session.accountId)
+          if (!key || !this.apiKeys.revoke(apiKeyRoute[1])) throw failure('api_key_not_found', 'API key was not found for this account.', 404)
+          return sendJson(res, 200, { revoked: true, id: apiKeyRoute[1] })
+        }
+        // A scoped bearer is a developer identity, never an owner session.
+        const requireScope = (scope) => {
+          if (session.mode === 'api_key' && !this.apiKeys.allows({ scopes: session.scopes }, scope)) {
+            this.ledger.record({ category: 'api_scope', action: 'deny', outcome: 'denied', subject: session.accountId, detail: { scope, path } })
+            throw failure('scope_denied', `This API key requires the '${scope}' scope.`, 403)
+          }
+        }
         // The installation owner controls its gateway connection.
-        const requireOwner = () => { if (session.role !== ROLES.OWNER) throw failure('owner_required', 'Only the owner account of this installation can change its gateway connection.', 403) }
+        const requireOwner = () => {
+          if (session.mode === 'api_key' || session.role !== ROLES.OWNER) throw failure('owner_required', 'Only the owner session can change provider connections and installation settings.', 403)
+        }
         if (req.method === 'GET' && path === '/api/provider-auth/catalog') {
           requireOwner()
           return sendJson(res, 200, {
