@@ -70,6 +70,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   const [size, setSize] = useState('auto')
   const [model, setModel] = useState('')
   const [selectedConnectionId, setSelectedConnectionId] = useState(readiness?.media?.image?.connectionId ?? 'klyvaron-native')
+  useEffect(() => { setSelectedConnectionId(readiness?.media?.image?.connectionId ?? 'klyvaron-native') }, [readiness?.media?.image?.connectionId])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -245,7 +246,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
               } catch (e) { setError(e) }
             }} disabled={busy}>
               <option value="klyvaron-native">Klyvaron Native (default)</option>
-              {(provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+              {(provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured && (!localOnlyMode || entry.id === 'comfyui')).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
             </select>
           </Field>
           <PromptComposer
