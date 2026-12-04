@@ -1649,6 +1649,7 @@ export class OnlineApp {
         }
         if (req.method === 'GET' && path === '/api/models') { requireScope(API_KEY_SCOPES.MODEL_READ) } return sendJson(res, 200, { models: this.models(), selectedModel: this.defaultSelectedModel() })
         if (req.method === 'PUT' && path === '/api/models/selection') { requireOwner() } {
+          requireScope(API_KEY_SCOPES.MODEL_READ)
           const { model } = await readBody(req, { principal: session.accountId })
           if (this.nativeKlyvaron.isKnownFirstPartyId(model)) {
             throw failure('model_independent_architecture', 'Tier-specific native weights are retired. Select a listed provider model instead.', 410)
