@@ -978,7 +978,7 @@ export class OnlineApp {
     // Only Chat connections can become the installation-wide active Chat destination.
     // Image and Video connections are selected explicitly from their own Studio areas.
     const modality = wireFor(runtime.wire).modality ?? 'chat'
-    const activate = modality === 'chat' && body.activate !== false
+    const activate = modality === 'chat' && (createAccount ? body.activate === true : body.activate !== false)
     let result
     if (createAccount) {
       result = this.store.saveProviderAccount(providerId, { ...patch, accountLabel: body.accountLabel, scopes: body.scopes }, { activate })
