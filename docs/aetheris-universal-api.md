@@ -1,40 +1,66 @@
-# Aetheris Universal API in Ragam
+# Ragam Universal API (Aetheris-integrated)
 
-Ragam is the single runtime, provider catalogue, connection store, model router, usage meter and API-key authority. The Aetheris-compatible API is a versioned route facade over Ragam's real handlers; it does not run a second provider stack or claim to embed Aetheris-only local runtime modules that have not been ported.
+Ragam is the single product and API host. Aetheris capabilities are integrated into Ragam's existing runtime, provider catalogue, wire adapters, egress guard and account data model. A provider connection is configured once in Ragam and is shared by the common API.
 
-## Base path and authentication
+## Base URL and authentication
 
-Base path: `/api/aetheris/v1`.
+Canonical versioned base path: `/api/v1`.
 
-Send the one-time Ragam API key as `Authorization: Bearer ragam_...`. For non-GET requests also send `x-aetheris-request: 1`, as required by Ragam's same-origin mutation guard. Create a key from Ragam's owner API-key settings with the `universal` scope. The key is hashed at rest, shown once, revocable, account-bound and audited. A `universal` key grants all currently supported Aetheris-compatible scopes; scoped keys can instead be issued with `chat`, `image`, `video`, `audio`, `usage.read`, `provider.read` and `model.read`.
+Send the Ragam-issued key with every request:
 
-## Supported routes
+```http
+Authorization: Bearer ragam_<key>
+```
 
-| Aetheris route | Ragam handler | Required scope |
+The same bearer key can access all enabled Ragam/Aetheris capabilities allowed by its scopes. Do not send vendor API credentials to clients. Vendor credentials are configured once in Ragam's owner-controlled Provider Connection Center and remain encrypted in the provider vault.
+
+The former `/api/aetheris/v1` discovery path remains as a compatibility alias; new integrations should use `/api/v1`.
+
+## Developer key lifecycle
+
+Use an owner browser session to create, list and revoke keys:
+
+- `POST /api/api-keys` with `{ "label": "my app", "scopes": ["chat.write", "model.read"] }` creates a key. The plaintext is returned once.
+- `GET /api/api-keys` lists the current account's keys without hashes or secrets.
+- `DELETE /api/api-keys/{id}` revokes one key owned by the signed-in account.
+
+An API key cannot mint or revoke other keys, change provider connections, manage OAuth credentials or change installation settings.
+
+## Scope model
+
+Keys receive only the scopes selected at issue time. Relevant scopes include:
+
+- Chat: `chat.write`, `chat` (legacy), `usage.read`
+- Models/providers: `model.read`
+- Images: `image`, `image.write`
+- Video: `video`, `video.write`
+- Voice/audio: `audio.write`
+- Aetheris resources: `knowledge.read`, `memory.read`, `file.read`, `agent.read`, `task.read`, `task.control`, `workflow.read`, `workflow.write`, `tool.discover`, `tool.execute`, `mcp.read`, `mcp.execute`
+- Administration: `api_keys.manage` (key management remains restricted to an interactive owner session).
+
+## Common v1 endpoints
+
+| Method | Path | Required scope |
 |---|---|---|
-| `GET /status`, `GET /ready` | installation readiness | any authenticated key |
-| `GET /usage` | account usage summary | `usage.read` |
-| `GET /providers` | full provider catalogue and wire metadata | `provider.read` |
-| `GET /providers/{id}` | provider metadata | `provider.read` |
-| `GET /providers/{id}/wire` | provider wire contract | `provider.read` |
-| `GET /models` | configured model catalogue | `model.read` |
-| `POST /chat`, `POST /chat/stream` | Ragam chat and streaming | `chat` |
-| `POST /image/generate`, `/image/edit`, `/image/understand`; `GET /image/jobs` | image operations | `image` |
-| `POST /video/generate`, `/video/storyboard`, `/video/understand`; `GET /video/jobs` | video operations | `video` |
-| `POST /voice/synthesize`, `/voice/transcribe` | voice operations | `audio` |
-| `GET /media/jobs` | account media jobs | `image` |
+| GET | `/status` | authenticated key |
+| GET | `/usage` | `usage.read` |
+| GET | `/providers` | `model.read` |
+| GET | `/providers/{providerId}` | `model.read` |
+| GET | `/api-keys` | `api_keys.manage` |
+| POST | `/chat` (existing route: `/api/chat`) | `chat.write` |
+| GET | `/models` (existing route: `/api/models`) | `model.read` |
+| POST | `/image/generate` | `image.write` |
+| POST | `/video/generate` | `video.write` |
+| POST | `/voice/synthesize` | `audio.write` |
 
-These aliases reuse the existing Ragam account ownership checks, provider adapters, network egress protections, job storage, usage accounting and audit ledger. Unsupported Aetheris-only runtime endpoints are not mapped to fake success responses.
+For compatibility, inference/media endpoints retain the established `/api/...` operation paths and use the same Authorization bearer. The existing account-scoped history, knowledge, memory, files, plugins, tools, MCP, workflows and task routes remain part of the runtime; scope guards are being applied at their route boundary rather than duplicating their business logic in a second dispatcher.
 
-## Provider qualification
+## Provider truth and security
 
-Catalogue presence, adapter implementation, configured credentials and live vendor qualification are distinct states. An API key does not create vendor credentials. Connect providers through Ragam's Provider Connection Center using the vendor's supported OAuth, API-key, service-account or local-endpoint method. No silent model/provider substitution is performed.
+The catalogue distinguishes an implemented wire/fixture-tested adapter from live vendor qualification. `ready`, `gateway_only` and `pending` are not interchangeable. A configured provider is not automatically live-verified. Unknown capabilities are not advertised as supported. Requests never silently switch to another provider or model.
 
-## Security
+Ragam's existing per-provider authentication manifests, OAuth/ADC/SigV4 handling, encrypted credentials, egress filtering, DNS/private-address checks, redirect refusal, timeout and payload limits, cancellation, usage metering and audit ledger remain authoritative. No provider credential or Ragam API key is returned after issuance.
 
-- API keys are issued once; only their SHA-256 digest and display prefix are stored.
-- Revocation is enforced at authentication.
-- Scope checks fail closed for API-key calls.
-- Provider discovery never returns secrets.
-- Existing provider egress checks, endpoint validation, timeout limits and account-isolated media storage remain authoritative.
-- All API-key and API-facade operations are audited.
+The legacy `chat`, `image`, `video`, `audio` and `provider.read` scopes remain supported. The `universal` scope grants all supported runtime scopes, never interactive owner administration. Native `/api/...`, canonical `/api/v1/...` and compatibility `/api/aetheris/v1/...` operations share the same scope boundary. External media requests additionally require `authorization.remoteMediaConfirmed: true` and respect Local-only mode. HSG editing and understanding remain unavailable.
+
+Keys are atomically persisted in `api-keys.json` with restrictive file permissions; only SHA-256 hashes of random secrets are stored. Unreadable or malformed stores fail closed. Non-GET requests require `x-aetheris-request: 1` and same-origin mutation policy. No live provider qualification is claimed.

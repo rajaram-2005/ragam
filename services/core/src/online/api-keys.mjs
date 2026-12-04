@@ -2,7 +2,7 @@
 //
 // A developer-platform credential store for programmatic access. Keys are
 // issued once, shown to the operator a single time, and stored only as a
-// salted hash — the plaintext is never persisted or returned again. Keys are
+// SHA-256 hash of a cryptographically random secret — the plaintext is never persisted or returned again. Keys are
 // scoped, revocable, and every issue/verify/revoke is recorded in the shared
 // audit ledger.
 //
@@ -11,7 +11,7 @@
 // explicit scope set so a key cannot do more than its owner intended.
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 export const API_KEY_SCOPES = Object.freeze({
@@ -20,10 +20,31 @@ export const API_KEY_SCOPES = Object.freeze({
   VIDEO: 'video',
   USAGE_READ: 'usage.read',
   PLUGIN_READ: 'plugin.read',
-  PROVIDER_READ: 'provider.read',
   MODEL_READ: 'model.read',
+  KNOWLEDGE_READ: 'knowledge.read',
+  KNOWLEDGE_WRITE: 'knowledge.write',
+  MEMORY_READ: 'memory.read',
+  MEMORY_WRITE: 'memory.write',
+  FILE_READ: 'file.read',
+  FILE_WRITE: 'file.write',
+  TOOL_DISCOVER: 'tool.discover',
+  MCP_READ: 'mcp.read',
+  WORKFLOW_READ: 'workflow.read',
+  AGENT_READ: 'agent.read',
+  TASK_READ: 'task.read',
+  CHAT_WRITE: 'chat.write',
+  IMAGE_WRITE: 'image.write',
+  VIDEO_WRITE: 'video.write',
+  AUDIO_WRITE: 'audio.write',
+  TOOL_EXECUTE: 'tool.execute',
+  MCP_EXECUTE: 'mcp.execute',
+  WORKFLOW_WRITE: 'workflow.write',
+  TASK_CONTROL: 'task.control',
+  ADMIN_API_KEYS: 'api_keys.manage',
+  PROVIDER_READ: 'provider.read',
   AUDIO: 'audio',
   UNIVERSAL: 'universal',
+  MEDIA_READ: 'media.read',
 })
 
 export class ApiKeyError extends Error {
@@ -35,7 +56,7 @@ export class ApiKeyError extends Error {
   }
 }
 
-// A key is `ragam_<32 hex>`. The stored record keeps only the hash and a
+// A key is `ragam_<48 hex>`. The stored record keeps only the hash and a
 // prefix (first 8 chars) so the UI can show which key is which without
 // exposing the secret.
 const KEY_PREFIX = 'ragam_'
@@ -50,7 +71,7 @@ function generateSecret() {
 }
 
 /**
- * In-memory API key store (per-installation). Backed by a Map; the store is
+ * Optionally durable API key store (per-installation). Backed by a Map; the store is
  * created per OnlineApp so keys do not leak across installations.
  *
  * @param {object} options
@@ -80,7 +101,12 @@ export class ApiKeyStore {
       if (!record || typeof record.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(record.id)
         || typeof record.hash !== 'string' || !/^[a-f0-9]{64}$/.test(record.hash)
         || !Array.isArray(record.scopes) || record.scopes.some((scope) => !Object.values(API_KEY_SCOPES).includes(scope))
-        || typeof record.createdAt !== 'number' || (record.revokedAt !== null && typeof record.revokedAt !== 'number')) {
+        || typeof record.label !== 'string' || record.label.length > 200
+        || !/^ragam_[0-9a-f]{8}$/.test(record.prefix)
+        || !(record.accountId === null || (typeof record.accountId === 'string' && record.accountId.length > 0 && record.accountId.length <= 200))
+        || !Number.isSafeInteger(record.createdAt) || record.createdAt < 0
+        || !(record.revokedAt === null || (Number.isSafeInteger(record.revokedAt) && record.revokedAt >= record.createdAt))
+        || this.keys.has(record.id)) {
         throw new ApiKeyError('The API-key store contains an invalid record; refusing to start.', { code: 'api_key_store_invalid', status: 503 })
       }
       this.keys.set(record.id, record)
@@ -92,11 +118,12 @@ export class ApiKeyStore {
     mkdirSync(dirname(this.filePath), { recursive: true, mode: 0o700 })
     const temp = `${this.filePath}.${randomUUID()}.tmp`
     try {
-      writeFileSync(temp, `${JSON.stringify({ version: 1, keys: [...this.keys.values()] })}\\n`, { mode: 0o600, flag: 'wx' })
+      writeFileSync(temp, `${JSON.stringify({ version: 1, keys: [...this.keys.values()] })}\n`, { mode: 0o600, flag: 'wx' })
       renameSync(temp, this.filePath)
       chmodSync(this.filePath, 0o600)
     } catch (error) {
-      try { /* best-effort cleanup of an incomplete atomic write */ } finally { throw error }
+      try { rmSync(temp, { force: true }) } catch {}
+      throw error
     }
   }
 
@@ -107,7 +134,8 @@ export class ApiKeyStore {
   }
 
   #validateScopes(scopes) {
-    const list = Array.isArray(scopes) ? scopes : this.defaultScopes
+    if (scopes !== null && scopes !== undefined && !Array.isArray(scopes)) throw new ApiKeyError('Scopes must be an array.', { code: 'invalid_scope' })
+    const list = scopes ?? this.defaultScopes
     for (const scope of list) {
       if (!Object.values(API_KEY_SCOPES).includes(scope)) {
         throw new ApiKeyError(`unknown API key scope '${scope}'`, { code: 'invalid_scope' })
@@ -163,7 +191,9 @@ export class ApiKeyStore {
 
   /** Whether a key may perform an action given its scopes. */
   allows(record, scope) {
-    return Boolean(record) && Array.isArray(record.scopes) && (record.scopes.includes(API_KEY_SCOPES.UNIVERSAL) || record.scopes.includes(scope))
+    if (!record || !Array.isArray(record.scopes) || !Object.values(API_KEY_SCOPES).includes(scope)) return false
+    const aliases = { 'chat.write': ['chat'], chat: ['chat.write'], 'image.write': ['image'], image: ['image.write'], 'video.write': ['video'], video: ['video.write'], 'audio.write': ['audio'], audio: ['audio.write'], 'model.read': ['provider.read'], 'provider.read': ['model.read'] }
+    return record.scopes.includes(API_KEY_SCOPES.UNIVERSAL) || record.scopes.includes(scope) || (aliases[scope] ?? []).some((alias) => record.scopes.includes(alias))
   }
 
   /** List key records (no secrets, no hashes). */
@@ -171,12 +201,17 @@ export class ApiKeyStore {
     return [...this.keys.values()].map((record) => ({
       id: record.id,
       label: record.label,
-      scopes: record.scopes,
+      scopes: [...record.scopes],
       accountId: record.accountId,
       prefix: record.prefix,
       createdAt: record.createdAt,
       revokedAt: record.revokedAt,
     }))
+  }
+
+  get(id, accountId) {
+    const record = this.list().find((item) => item.id === id && item.accountId === accountId)
+    return record ?? null
   }
 
   /** Revoke a key by id. Returns true if a live key was revoked. */

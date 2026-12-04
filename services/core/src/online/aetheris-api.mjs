@@ -13,13 +13,6 @@ export class AetherisApiError extends Error {
   }
 }
 
-const deepFreeze = (value) => {
-  if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value
-  Object.freeze(value)
-  for (const entry of Object.values(value)) deepFreeze(entry)
-  return value
-}
-
 /** Return a secret-free, auditable view; credentials are never read from the connection store. */
 export function createAetherisApi({ catalogue = PROVIDERS, connections = [], readiness = null, ledger = null } = {}) {
   const audit = (action, outcome, subject, detail = {}) => {

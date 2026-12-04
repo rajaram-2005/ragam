@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState, lazy, Suspense } from 'react'
 import { api } from './api.js'
 import { Shell } from './components/Shell.jsx'
 import { AREAS } from './areas.js'
@@ -12,8 +12,8 @@ import SignInPage from './pages/SignInPage.jsx'
 import SignUpPage from './pages/SignUpPage.jsx'
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx'
 import ChatArea from './areas/ChatArea.jsx'
-import ImageArea from './areas/ImageArea.jsx'
-import VideoArea from './areas/VideoArea.jsx'
+const ImageArea = lazy(() => import('./areas/ImageArea.jsx'))
+const VideoArea = lazy(() => import('./areas/VideoArea.jsx'))
 import PluginsArea from './areas/PluginsArea.jsx'
 import McpArea from './areas/McpArea.jsx'
 import HostedByokApp from './HostedByokApp.jsx'
@@ -138,8 +138,8 @@ function LocalApp() {
   >
     {error ? <Banner tone="bad" title={error.message} /> : null}
     {area.id === 'chat' ? <ChatArea {...shared} /> : null}
-    {area.id === 'image' ? <ImageArea {...shared} /> : null}
-    {area.id === 'video' ? <VideoArea {...shared} /> : null}
+    {area.id === 'image' ? <Suspense fallback={<p role="status">Loading Image Studio…</p>}><ImageArea {...shared} /></Suspense> : null}
+    {area.id === 'video' ? <Suspense fallback={<p role="status">Loading Video Studio…</p>}><VideoArea {...shared} /></Suspense> : null}
     {area.id === 'plugins' ? <PluginsArea {...shared} /> : null}
     {area.id === 'mcp' ? <McpArea {...shared} /> : null}
     {settings === 'advanced' ? <ProviderSettings account={account} onClose={() => setSettings(true)} onChanged={refresh} /> : settings ? <ProviderConnectionCenter account={account} onClose={() => setSettings(false)} onChanged={refresh} onAdvanced={() => setSettings('advanced')} /> : null}
