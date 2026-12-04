@@ -38,6 +38,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const [aspectRatio, setAspectRatio] = useState(ASPECT_RATIOS[0])
   const [resolution, setResolution] = useState(RESOLUTIONS[0])
   const [model, setModel] = useState('')
+  const [selectedConnectionId, setSelectedConnectionId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -57,23 +58,18 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
 
   const connection = useMemo(() => {
     const mediaVideo = readiness?.media?.video
-    const preferred = mediaVideo?.connectionId
-    if (preferred === 'klyvaron-native' && mediaVideo?.models?.length) {
-      return {
-        id: 'klyvaron-native',
-        label: 'Klyvaron Native (procedural HSG MP4)',
-        firstParty: true,
-        configured: true,
-        models: mediaVideo.models,
-        aspectRatios: mediaVideo.aspectRatios ?? [],
-        resolutions: mediaVideo.resolutions ?? [],
-      }
-    }
-    const candidates = provider?.connections ?? []
-    return candidates.find((entry) => entry.id === preferred)
-      ?? candidates.find((entry) => entry.modality === 'video' && entry.configured)
-      ?? null
-  }, [provider, readiness])
+    const candidates = (provider?.connections ?? []).filter((entry) => entry.modality === 'video' && entry.configured)
+    const native = mediaVideo?.models?.length ? {
+      id: 'klyvaron-native', label: 'Klyvaron Native (procedural HSG MP4)', firstParty: true,
+      configured: true, models: mediaVideo.models, aspectRatios: mediaVideo.aspectRatios ?? [],
+      resolutions: mediaVideo.resolutions ?? [],
+    } : null
+    if (selectedConnectionId === 'klyvaron-native') return native
+    if (selectedConnectionId) return candidates.find((entry) => entry.id === selectedConnectionId) ?? native
+    if (mediaVideo?.connectionId === 'klyvaron-native') return native
+    return candidates.find((entry) => entry.id === mediaVideo?.connectionId)
+      ?? candidates.find((entry) => entry.configured) ?? native
+  }, [provider, readiness, selectedConnectionId])
   const models = connection?.models ?? []
   const localOnlyUnsupported = Boolean(localOnlyMode && connection && connection.id !== 'klyvaron-native')
   const aspectOptions = connection?.aspectRatios ?? []
@@ -146,7 +142,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
         prompt: text,
         docs,
         referencedIds: refIds,
-        base: { aspectRatio, resolution, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
+        base: { aspectRatio, resolution, model, provider: connection.id, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
       })
       const report = body._referenceReport
       const job = await api.generateVideo(body)
@@ -211,6 +207,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
         shots: valid.map((shot) => ({ prompt: shot.prompt.trim(), durationMs: Number(shot.durationMs) })),
         aspectRatio,
         model,
+        provider: connection.id,
         localOnly: localOnlyMode,
         ...(industryMode ? { industryMode: 'manufacturing' } : {}),
       })
@@ -288,6 +285,12 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
                 </Field>
               : null}
           </div>
+          <Field label="Generation route" hint="Native HSG runs locally. External providers are used only after you select one here; remote APIs may bill.">
+            <select className="select" value={connection?.id ?? ''} onChange={(event) => { setSelectedConnectionId(event.target.value); setModel('') }} disabled={busy}>
+              {(readiness?.media?.video?.models?.length ? [{ id: 'klyvaron-native', label: 'Klyvaron Native' }] : []).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+              {(provider?.connections ?? []).filter((entry) => entry.modality === 'video' && entry.configured).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+            </select>
+          </Field>
           <PromptComposer
             workspace="video"
             context={mentionContext}
