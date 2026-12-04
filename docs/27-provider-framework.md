@@ -1,6 +1,8 @@
 # 27 — Provider framework and native media boundary
 
 > The catalogue contains **46 entries**: **23 ready adapters** (8 Chat, 10 Image, 5 Video), **22 gateway-only Chat adapters**, and **1 pending adapter** (Diffusers). Native Klyvaron HSG is the default Image/Video route. Separately configured modality providers remain available only after explicit selection by the user.
+>
+> API catalogue summary: **23 ready, 22 individually adapted Chat providers (contract tested; live verification pending), 1 pending**.
 
 ## Scope and evidence rules
 
