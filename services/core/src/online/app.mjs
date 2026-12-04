@@ -652,7 +652,7 @@ export class OnlineApp {
     }))
   }
 
-  /** Queue a native HSG Image render; provider connections are not consulted. */
+  /** Use an explicitly selected Image adapter, otherwise queue native HSG. */
   async startImage(body, session, requestSignal = null) {
     const modelIds = {
       lite: 'klyvaron-lite-image',
@@ -758,7 +758,7 @@ export class OnlineApp {
     throw failure('capability_unavailable', 'Native HSG does not currently support image understanding.', 410)
   }
 
-  /** Queue a native HSG Video render; provider connections are not consulted. */
+  /** Use an explicitly selected Video adapter, otherwise queue native HSG. */
   /**
    * Validate a video storyboard and render it as one clip. The plan is
    * validated and composed deterministically here (fail-closed); the composed
@@ -908,7 +908,7 @@ export class OnlineApp {
       // Video renders for minutes and the provider operation is paid for once; the deadline is
       // bounded and stated in the job record, and the job is failed honestly if it is exceeded.
       timeoutMs: 15 * 60 * 1000,
-      params: { prompt: userPrompt, appliedPrompt: prompt, industryMode, aspectRatio: aspectRatio ?? null, resolution: resolution ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: null },
+      params: { prompt: userPrompt, appliedPrompt: prompt, industryMode, aspectRatio: aspectRatio ?? null, resolution: resolution ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: null, timeline: body.timeline ?? null },
       subject: session.accountId,
       filenameHint: `${config.id}-video`,
       signal: requestSignal,
