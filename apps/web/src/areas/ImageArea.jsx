@@ -108,9 +108,27 @@ export default function ImageArea({ readiness, refreshReadiness, industryMode = 
     setPrompt(text)
     setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
     try {
+      const committedScene = {
+        version: 1,
+        world: { name: 'Image Studio scene', seed: 0 },
+        objects: scene.filter((object) => object.visible !== false).map((object) => ({
+          id: object.id,
+          kind: 'primitive',
+          name: object.name,
+          geometry: object.geometry,
+          material: object.material ?? {},
+          transform: object.transform,
+          visible: true,
+        })),
+        lighting: {},
+        camera: null,
+        timeline: { durationMs: 0, tracks: [] },
+        render: {},
+      }
       const job = await api.generateImage({
         prompt: text,
         model,
+        scene: committedScene,
         ...(industryMode ? { industryMode: 'manufacturing' } : {}),
       })
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
@@ -202,11 +220,11 @@ export default function ImageArea({ readiness, refreshReadiness, industryMode = 
       <EmptyState title="No image jobs yet">Describe a scene to create your first image. Failed jobs remain visible with their reason and never become a picture.</EmptyState>
     )}
   </Panel>
-  <Panel title="3D Scene sandbox" subtitle="Local editor; not yet connected to HSG image generation" actions={<>
+  <Panel title="3D Scene" subtitle="Committed scene graph is submitted to HSG rendering" actions={<>
       <Button onClick={doUndo} disabled={!canUndo(history)} title="Undo last edit">↶ Undo</Button>
       <Button onClick={doRedo} disabled={!canRedo(history)} title="Redo last edit">↷ Redo</Button>
     </>}>
-    <p className="small muted">Edits in this viewport and the Scene Hierarchy remain local to this workspace and are not submitted to the Image renderer.</p>
+    <p className="small muted">The last committed scene and undo/redo state are sent with each Image render. Uncommitted drag previews are not submitted.</p>
     <Suspense fallback={<div className="viewport3d-loading">Loading 3D viewport…</div>}>
         <Viewport3D scene={scene} onSceneChange={setPreviewScene} onCommit={commitScene} mode={gizmoMode} onModeChange={setGizmoMode} />
       </Suspense>
