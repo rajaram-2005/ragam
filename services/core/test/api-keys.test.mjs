@@ -89,6 +89,26 @@ test('issue, verify and revoke are recorded in the audit ledger', () => {
   assert.ok(events.some((e) => e.action === 'api_key_verify' && e.outcome === 'failure'))
 })
 
+test('unified scope vocabulary includes Aetheris capabilities', () => {
+  for (const scope of [
+    API_KEY_SCOPES.MODEL_READ, API_KEY_SCOPES.KNOWLEDGE_READ, API_KEY_SCOPES.MEMORY_READ,
+    API_KEY_SCOPES.FILE_READ, API_KEY_SCOPES.TOOL_DISCOVER, API_KEY_SCOPES.MCP_READ,
+    API_KEY_SCOPES.WORKFLOW_READ, API_KEY_SCOPES.AGENT_READ, API_KEY_SCOPES.TASK_READ,
+    API_KEY_SCOPES.CHAT_WRITE, API_KEY_SCOPES.IMAGE_WRITE, API_KEY_SCOPES.VIDEO_WRITE,
+    API_KEY_SCOPES.AUDIO_WRITE, API_KEY_SCOPES.TOOL_EXECUTE, API_KEY_SCOPES.MCP_EXECUTE,
+    API_KEY_SCOPES.WORKFLOW_WRITE, API_KEY_SCOPES.TASK_CONTROL, API_KEY_SCOPES.ADMIN_API_KEYS,
+  ]) assert.equal(typeof scope, 'string')
+})
+
+test('API key lookup is account-scoped and strips password-verifier material', () => {
+  const { store } = makeStore()
+  const issued = store.issue({ accountId: 'acct-1', label: 'test', scopes: [API_KEY_SCOPES.MODEL_READ] })
+  const ownerView = store.get(issued.id, 'acct-1')
+  assert.equal(ownerView.id, issued.id)
+  assert.equal(Object.hasOwn(ownerView, 'hash'), false)
+  assert.equal(store.get(issued.id, 'acct-2'), null)
+})
+
 test('keys are scoped to an account and isolated per store', () => {
   const a = makeStore()
   const b = makeStore()
