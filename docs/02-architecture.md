@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 53,317 source lines, 35,160 test lines
+### `services/core` — 52,302 source lines, 35,160 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
