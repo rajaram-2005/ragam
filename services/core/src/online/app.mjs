@@ -975,13 +975,17 @@ export class OnlineApp {
     const stored = authMode !== 'credential' ? null : key ? this.store.seal(key) : (sameDestination ? existing.key : null)
     wireFor(runtime.wire).forgetCredentials?.()
     const patch = { baseUrl, options, authMode, key: stored, providerUsage: null, models: [], modelDetails: [], selectedModel: '', verified: {}, checkedAt: null, connectionCheck: normaliseConnectionCheck(), timeoutMs: body.timeoutMs ?? existing?.timeoutMs ?? 120_000, credentialExpiresAt: runtime.credential === 'aws_credentials' && key ? JSON.parse(key).expiration ?? null : sameDestination && !key ? existing?.credentialExpiresAt ?? null : null }
+    // Only Chat connections can become the installation-wide active Chat destination.
+    // Image and Video connections are selected explicitly from their own Studio areas.
+    const modality = wireFor(runtime.wire).modality ?? 'chat'
+    const activate = modality === 'chat' && body.activate !== false
     let result
     if (createAccount) {
-      result = this.store.saveProviderAccount(providerId, { ...patch, accountLabel: body.accountLabel, scopes: body.scopes }, { activate: body.activate === true })
+      result = this.store.saveProviderAccount(providerId, { ...patch, accountLabel: body.accountLabel, scopes: body.scopes }, { activate })
     } else if (kind.includes('--acct-')) {
-      result = this.store.updateProviderAccount(kind, patch, { activate: body.activate !== false })
+      result = this.store.updateProviderAccount(kind, patch, { activate })
     } else {
-      result = this.store.saveConnection(kind, patch, { activate: body.activate !== false })
+      result = this.store.saveConnection(kind, patch, { activate })
     }
     this.ledger.record({ category: 'provider', action: createAccount ? 'account_create' : 'configure', outcome: 'success', subject: session?.accountId ?? 'owner', detail: { kind: providerId, role: session?.role ?? null, keyStored: Boolean(stored), accountId: createAccount ? result.createdConnectionId : kind } })
     return result
