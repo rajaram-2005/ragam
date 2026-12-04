@@ -426,7 +426,7 @@ Deterministic apart from `latencyMs`. Seeds: data `1`, model `7`. See the
 
 ## 7. Built-in Klyvaron processing and native HSG media
 
-The active product entry point (`npm run core`, `services/core/src/server.mjs`) provides the deterministic, model-independent Klyvaron Chat processor and native HSG Image/Video engines. Chat provider connections are optional and remain separate from media generation.
+The active product entry point (`npm run core`, `services/core/src/server.mjs`) provides the deterministic, model-independent Klyvaron Chat processor and native HSG Image/Video engines by default. Separately configured Chat, Image and Video provider connections remain modality-specific; a media provider is used only after explicit selection.
 
 ### Built-in Chat
 
@@ -440,10 +440,10 @@ Klyvaron Image and Klyvaron Video use the first-party Hybrid Scene Generation (H
 - Video uses persistent scene state and deterministic temporal motion, then encodes a validated MP4.
 - The six native engine identities are Lite/Pro/Max Image and Lite/Pro/Max Video.
 - The selected tier controls a documented resource profile. These are algorithmic profiles over shared HSG code, not six trained neural networks.
-- No API key, hosted generation service, ComfyUI endpoint, Diffusers package, checkpoint download, PyAV or Pillow is required.
+- No API key or external service is required for native HSG generation. Optional Image/Video adapters require the provider's documented API credential or a separately installed and trusted ComfyUI endpoint. Diffusers remains pending; HSG does not download checkpoints or require PyAV/Pillow.
 - The current prompt compiler has a bounded vocabulary. This is not unrestricted photorealistic image synthesis or general-purpose cinematic text-to-video. Image editing, image understanding and video understanding are not currently implemented.
 
-The previous ComfyUI and hosted Image/Video provider adapters have been removed from the active provider catalogue and wire registry. Historical model cards and run records remain marked `retired_legacy` for audit history only; they are not active model manifests or release evidence.
+ComfyUI and hosted Image/Video provider adapters remain optional, explicitly configured routes in the active catalogue and wire registry. Diffusers is pending and not selectable. Historical trained-model cards and run records remain marked `retired_legacy`; they are not HSG model manifests or release evidence.
 
 ### Connect an optional Chat provider in the browser
 
@@ -454,7 +454,7 @@ The previous ComfyUI and hosted Image/Video provider adapters have been removed 
 
 Credentials belong only in Provider Settings, never in chat or source files. They are stored encrypted by Core. A consumer subscription does not imply API access. No live vendor is contacted merely by viewing the catalogue.
 
-The current provider catalogue contains 30 Chat/local entries: 8 `ready`, 22 `gateway_only`, and 0 `pending`. These statuses describe adapter and fixture coverage, not live vendor qualification. FreeLLMAPI remains excluded. See [docs/27](./27-provider-framework.md).
+The current provider catalogue contains 46 entries: 23 `ready` (8 Chat/local, 10 Image and 5 Video), 22 `gateway_only` Chat contracts and 1 `pending` Diffusers entry. These statuses describe adapter and fixture coverage, not live vendor qualification. FreeLLMAPI remains excluded. See [docs/27](./27-provider-framework.md).
 
 Until a Chat connection is saved, `/api/ready` may report `status: "setup_required"` for the optional model-backed Chat route. Built-in Klyvaron deterministic Chat and native HSG Image/Video remain separate local capabilities.
 
@@ -513,9 +513,9 @@ controls described in §7 — set the runtime in Provider Settings, not in `.env
 
 ## 8. Chat providers and metadata catalogs
 
-The active provider catalogue and wire registry contain Chat and local Chat runtimes only. The 30 entries are 8 `ready`, 22 `gateway_only`, and 0 `pending`; provider status is contract/fixture evidence, not a live vendor call. FreeLLMAPI remains excluded. See [docs/27](27-provider-framework.md).
+The active provider catalogue and wire registry contain modality-specific Chat, Image and Video adapters. The 46 entries are 23 `ready`, 22 `gateway_only` and 1 `pending`; provider status is contract/fixture evidence, not a live vendor call. FreeLLMAPI remains excluded. See [docs/27](27-provider-framework.md).
 
-Image and Video do not route through provider adapters. Their generation jobs are handled by the native HSG ImageStudio and VideoStudio in Core. The retired ComfyUI, Diffusers, OpenAI Images, Gemini Images, Stability, Recraft, Ideogram, Black Forest Labs, fal.ai, Replicate, Firefly, Veo, Runway and Luma integrations are not selectable providers and are not part of the active install path.
+Image and Video default to the native HSG ImageStudio and VideoStudio in Core. The user can explicitly choose one of the configured Image or Video adapters; local-only mode blocks remote providers. ComfyUI is an optional local endpoint. Diffusers remains pending and is not selectable. Native HSG does not install providers, download model checkpoints or silently fall back to a remote service.
 
 Optional metadata-only sources can still be configured using `AETHERIS_MODEL_CATALOG_FILE`; see [17 — Model catalog](./17-model-catalog.md). Metadata refresh is separate from inference authorization. Strict Offline blocks external catalog sources, including loopback gateways that consult upstream services.
 
