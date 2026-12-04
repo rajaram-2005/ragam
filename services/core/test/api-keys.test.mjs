@@ -118,6 +118,25 @@ test('keys are scoped to an account and isolated per store', () => {
   assert.equal(b.store.verify(issued.secret), null)
 })
 
+test('API keys survive a store restart without persisting plaintext secrets', async (t) => {
+  const { mkdtempSync, readFileSync, statSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const { tmpdir } = await import('node:os')
+  const dir = mkdtempSync(join(tmpdir(), 'ragam-api-key-persistence-'))
+  const filePath = join(dir, 'api-keys.json')
+  const first = new ApiKeyStore({ filePath })
+  const issued = first.issue({ label: 'persistent', accountId: 'acct-persist', scopes: [API_KEY_SCOPES.MODEL_READ] })
+  const storedText = readFileSync(filePath, 'utf8')
+  assert.equal(storedText.includes(issued.secret), false)
+  assert.equal((statSync(filePath).mode & 0o777), 0o600)
+  const afterRestart = new ApiKeyStore({ filePath })
+  assert.equal(afterRestart.verify(issued.secret)?.id, issued.id)
+  assert.equal(afterRestart.get(issued.id, 'acct-persist')?.scopes[0], API_KEY_SCOPES.MODEL_READ)
+  assert.equal(afterRestart.revoke(issued.id), true)
+  const afterRevokeRestart = new ApiKeyStore({ filePath })
+  assert.equal(afterRevokeRestart.verify(issued.secret), null)
+})
+
 test('API keys are issued, listed and revoked over HTTP as owner', async (t) => {
   const { createServer } = await import('node:http')
   const { mkdtempSync } = await import('node:fs')
@@ -146,7 +165,7 @@ test('API keys are issued, listed and revoked over HTTP as owner', async (t) => 
   const ownerCookie = cookieOf(reg)
   assert.equal(reg.status, 201)
 
-  const created = await request('POST', '/api/api-keys', { label: 'CI', scopes: ['chat', 'usage.read'] }, { cookie: ownerCookie })
+  const created = await request('POST', '/api/api-keys', { label: 'CI', scopes: ['chat.write', 'usage.read', 'model.read'] }, { cookie: ownerCookie })
   assert.equal(created.status, 201)
   assert.match(created.data.secret, /^ragam_/)
   const keyId = created.data.id
@@ -165,8 +184,11 @@ test('API keys are issued, listed and revoked over HTTP as owner', async (t) => 
   assert.equal(refused.status, 403)
 
   // The issued key authenticates a request as its owner.
-  const viaKey = await request('GET', '/api/api-keys', null, { auth: `Bearer ${created.data.secret}` })
+  const viaKey = await request('GET', '/api/v1/status', null, { auth: `Bearer ${created.data.secret}` })
   assert.equal(viaKey.status, 200)
+  const providerCatalog = await request('GET', '/api/v1/providers', null, { auth: `Bearer ${created.data.secret}` })
+  assert.equal(providerCatalog.status, 200)
+  assert.ok(providerCatalog.data.providers.length > 0)
 
   // An unknown bearer key is refused.
   const badKey = await request('GET', '/api/usage', null, { auth: 'Bearer ragam_' + '0'.repeat(48) })
