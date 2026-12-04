@@ -691,7 +691,7 @@ export class OnlineApp {
         try { return wireFor(entry.wire).modality === kind } catch { return false }
       }).map((entry) => ({
         id: entry.id, label: entry.label ?? entry.name ?? entry.id, modality: kind,
-        configured: Boolean(entry.configured ?? entry.keyConfigured), models: entry.models ?? [],
+        configured: Boolean(entry.configured ?? entry.keyConfigured), models: entry.models ?? entry.modelDetails?.map((model) => model.id) ?? [],
         sizes: entry.sizes ?? [], aspectRatios: entry.aspectRatios ?? [], resolutions: entry.resolutions ?? [],
       }))
       return {
