@@ -1647,8 +1647,8 @@ export class OnlineApp {
           if (connectionId) this.requireSavedConnection(connectionId)
           return sendJson(res, 200, await this.refreshModels(connectionId ?? this.store.kind()))
         }
-        if (req.method === 'GET' && path === '/api/models') return sendJson(res, 200, { models: this.models(), selectedModel: this.defaultSelectedModel() })
-        if (req.method === 'PUT' && path === '/api/models/selection') {
+        if (req.method === 'GET' && path === '/api/models') { requireScope(API_KEY_SCOPES.MODEL_READ) } return sendJson(res, 200, { models: this.models(), selectedModel: this.defaultSelectedModel() })
+        if (req.method === 'PUT' && path === '/api/models/selection') { requireOwner() } {
           const { model } = await readBody(req, { principal: session.accountId })
           if (this.nativeKlyvaron.isKnownFirstPartyId(model)) {
             throw failure('model_independent_architecture', 'Tier-specific native weights are retired. Select a listed provider model instead.', 410)
@@ -1657,6 +1657,7 @@ export class OnlineApp {
           this.store.save({ selectedModel: model }); return sendJson(res, 200, { selectedModel: model })
         }
         if (req.method === 'POST' && (path === '/api/chat' || path === '/api/chat/stream')) {
+          requireScope(API_KEY_SCOPES.CHAT_WRITE)
           const body = await readBody(req, { principal: session.accountId, maxBytes: 8 * 1024 * 1024 })
           if (path === '/api/chat') return sendJson(res, 200, await this.chat(body, { signal: controller.signal, session }))
           let started = false
@@ -1673,38 +1674,38 @@ export class OnlineApp {
         const mediaJob = /^\/api\/(?:image|video|voice|audio|media)\/jobs\/([0-9a-f-]{36})(\/content)?$/.exec(path)
         const mediaCancel = /^\/api\/(?:image|video|voice|audio|media)\/jobs\/([0-9a-f-]{36})\/cancel$/.exec(path)
         const mediaStore = (await this.contextFor(session.accountId)).media
-        if (req.method === 'GET' && path === '/api/image/jobs') return sendJson(res, 200, { jobs: await mediaStore.list({ kind: 'image', limit: 50 }) })
-        if (req.method === 'GET' && path === '/api/video/jobs') return sendJson(res, 200, { jobs: await mediaStore.list({ kind: 'video', limit: 50 }) })
-        if (req.method === 'GET' && path === '/api/media/jobs') return sendJson(res, 200, { jobs: await mediaStore.list({ limit: 50 }) })
-        if (req.method === 'POST' && path === '/api/image/generate') {
+        if (req.method === 'GET' && path === '/api/image/jobs') { requireScope(API_KEY_SCOPES.IMAGE) } return sendJson(res, 200, { jobs: await mediaStore.list({ kind: 'image', limit: 50 }) })
+        if (req.method === 'GET' && path === '/api/video/jobs') { requireScope(API_KEY_SCOPES.VIDEO) } return sendJson(res, 200, { jobs: await mediaStore.list({ kind: 'video', limit: 50 }) })
+        if (req.method === 'GET' && path === '/api/media/jobs') { requireScope(API_KEY_SCOPES.IMAGE) } return sendJson(res, 200, { jobs: await mediaStore.list({ limit: 50 }) })
+        if (req.method === 'POST' && path === '/api/image/generate') { requireScope(API_KEY_SCOPES.IMAGE_WRITE) } {
           const job = await this.startImage(await readBody(req, { principal: session.accountId }), session, controller.signal)
           return sendJson(res, 202, job)
         }
-        if (req.method === 'POST' && path === '/api/image/edit') {
+        if (req.method === 'POST' && path === '/api/image/edit') { requireScope(API_KEY_SCOPES.IMAGE_WRITE) } {
           const job = await this.startImageEdit(await readBody(req, { principal: session.accountId }), session, controller.signal)
           return sendJson(res, 202, job)
         }
-        if (req.method === 'POST' && path === '/api/image/understand') {
+        if (req.method === 'POST' && path === '/api/image/understand') { requireScope(API_KEY_SCOPES.IMAGE) } {
           const analysis = await this.understandImage(await readBody(req, { principal: session.accountId }), session)
           return sendJson(res, 200, analysis)
         }
-        if (req.method === 'POST' && path === '/api/video/generate') {
+        if (req.method === 'POST' && path === '/api/video/generate') { requireScope(API_KEY_SCOPES.VIDEO_WRITE) } {
           const job = await this.startVideo(await readBody(req, { principal: session.accountId }), session, controller.signal)
           return sendJson(res, 202, job)
         }
-        if (req.method === 'POST' && path === '/api/video/storyboard') {
+        if (req.method === 'POST' && path === '/api/video/storyboard') { requireScope(API_KEY_SCOPES.VIDEO_WRITE) } {
           const job = await this.startStoryboard(await readBody(req, { principal: session.accountId }), session, controller.signal)
           return sendJson(res, 202, job)
         }
-        if (req.method === 'POST' && path === '/api/video/understand') {
+        if (req.method === 'POST' && path === '/api/video/understand') { requireScope(API_KEY_SCOPES.VIDEO) } {
           const analysis = await this.understandVideo(await readBody(req, { principal: session.accountId }), session)
           return sendJson(res, 200, analysis)
         }
-        if (req.method === 'POST' && path === '/api/voice/synthesize') {
+        if (req.method === 'POST' && path === '/api/voice/synthesize') { requireScope(API_KEY_SCOPES.AUDIO_WRITE) } {
           const synth = await this.startVoiceSynthesis(await readBody(req, { principal: session.accountId }), session)
           return sendJson(res, 202, synth)
         }
-        if (req.method === 'POST' && path === '/api/voice/transcribe') {
+        if (req.method === 'POST' && path === '/api/voice/transcribe') { requireScope(API_KEY_SCOPES.AUDIO_WRITE) } {
           const transcript = await this.transcribeVoice(await readBody(req, { principal: session.accountId }), session)
           return sendJson(res, 200, transcript)
         }
