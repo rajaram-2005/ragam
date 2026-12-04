@@ -533,6 +533,17 @@ test('separate Image and Video adapters can be configured without replacing Chat
     assert.equal('key' in connection, false)
   }
   assert.equal(f.calls.length, 0, 'saving a connection must not probe, infer or generate')
+  const hardware = await f.request('GET', '/api/providers/comfyui/hardware')
+  assert.equal(hardware.status, 200, JSON.stringify(hardware.data))
+  assert.equal(hardware.data.source, 'comfyui_system_stats')
+  assert.equal(hardware.data.devices[0].name, 'fixture GPU')
+  assert.equal(hardware.data.devices[0].backend, 'cuda')
+  assert.equal(hardware.data.devices[0].vramTotalBytes, 8)
+  assert.equal(hardware.data.devices[0].vramFreeBytes, 4)
+  assert.equal('os' in hardware.data, false)
+  assert.equal('argv' in hardware.data, false)
+  assert.equal(JSON.stringify(hardware.data).includes('private'), false,
+    'the report must not return OS details, process arguments or filesystem metadata')
   const pending = await f.request('PUT', '/api/providers/diffusers', { baseUrl: f.gatewayUrl, activate: false })
   assert.equal(pending.status, 400)
   assert.equal(pending.data.error, 'adapter_pending')
