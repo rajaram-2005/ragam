@@ -58,16 +58,35 @@ export function migrateState(raw) {
       if (id !== 'litellm' && CONNECTION_ID.test(id)) connections[id] = normaliseRecord(id, record)
     }
     const active = typeof raw.active === 'string' && Object.hasOwn(connections, raw.active)
-      ? raw.active : raw.active === null ? null : (Object.keys(connections).find((id) => !id.includes('--acct-')) ?? Object.keys(connections)[0] ?? null)
-    return { schema: STORE_SCHEMA, revision: Number.isInteger(raw.revision) ? raw.revision : 0, active, connections }
+      && (wireFor(runtimeFor(raw.active.split('--acct-')[0]).wire).modality ?? 'chat') === 'chat'
+      ? raw.active : (Object.keys(connections).find((id) => {
+          try { return (wireFor(runtimeFor(id.split('--acct-')[0]).wire).modality ?? 'chat') === 'chat' && !id.includes('--acct-') } catch { return false }
+        }) ?? null)
+    const activeByModality = {}
+    for (const modality of ['image', 'video']) {
+      const selected = raw.activeByModality?.[modality]
+      if (typeof selected === 'string' && Object.hasOwn(connections, selected)) {
+        try { if (wireFor(runtimeFor(selected.split('--acct-')[0]).wire).modality === modality) activeByModality[modality] = selected } catch {}
+      }
+    }
+    return { schema: STORE_SCHEMA, revision: Number.isInteger(raw.revision) ? raw.revision : 0, active, ...(Object.keys(activeByModality).length ? { activeByModality } : {}), connections }
   }
   // Schema 1: one connection, whose id was its `kind`.
   const legacyKind = typeof raw.kind === 'string' && CONNECTION_ID.test(raw.kind) ? raw.kind : null
   const kind = legacyKind === 'litellm' ? null : legacyKind
+  let active = kind
+  const activeByModality = {}
+  if (kind) {
+    try {
+      const modality = wireFor(runtimeFor(kind).wire).modality
+      if (modality === 'image' || modality === 'video') { activeByModality[modality] = kind; active = null }
+    } catch {}
+  }
   return {
     schema: STORE_SCHEMA,
     revision: Number.isInteger(raw.revision) ? raw.revision : 0,
-    active: kind,
+    active,
+    ...(Object.keys(activeByModality).length ? { activeByModality } : {}),
     connections: kind ? { [kind]: normaliseRecord(kind, raw) } : {},
   }
 }
@@ -379,6 +398,7 @@ export class OnlineStore {
       selectedModel: record?.selectedModel ?? '',
       checkedAt: record?.checkedAt ?? null,
       verified: record?.verified ?? {},
+      activeByModality: { ...(this.data.activeByModality ?? {}) },
       revision: this.data.revision,
       connections: records,
     }
