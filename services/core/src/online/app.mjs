@@ -673,12 +673,18 @@ export class OnlineApp {
     const job = await context.media.enqueue({
       kind: 'image',
       
-      params: { prompt: userPrompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, industryMode, provenance: 'first_party_hsg' },
+      params: {
+        prompt: userPrompt, model: modelIds[tier], tier, provider: 'klyvaron-native',
+        wire: 'hsg-native', seed, industryMode, provenance: 'first_party_hsg',
+        sceneSource: body.scene ? 'committed_3d_scene' : 'prompt_compiler',
+        sceneObjectCount: Array.isArray(body.scene?.objects) ? body.scene.objects.length : 0,
+        scene: body.scene ?? null,
+      },
       subject: session.accountId,
       filenameHint: `klyvaron-${tier}-image`,
       run: async () => {
         const result = this.imageStudio.execute({
-          prompt, tier, seed
+          prompt, tier, seed, ...(body.scene ? { scene: body.scene } : {})
         })
         return {
           bytes: result.png,
