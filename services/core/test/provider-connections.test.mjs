@@ -202,7 +202,7 @@ async function apiFixture(t, options = {}) {
     if (mode === 'hold') await new Promise((resolve) => { release = resolve })
     if (mode === 'auth') { res.writeHead(401); return res.end(JSON.stringify({ error: { message: SYNTHETIC_KEY } })) }
     if (req.url.endsWith('/key')) return res.end(JSON.stringify({ data: { limit: 5, usage: 1 } }))
-    if (req.url.endsWith('/models')) return res.end(JSON.stringify({ data: [{ id: mode === 'injection' ? SYNTHETIC_KEY : 'fixture-model' }] }))
+    if (req.url.endsWith('/models')) return res.end(JSON.stringify({ data: mode === 'empty' ? [] : [{ id: mode === 'injection' ? SYNTHETIC_KEY : 'fixture-model' }] }))
     return res.end(JSON.stringify({ model: 'fixture-model', choices: [{ message: { content: 'OK' } }] }))
   })
   const peerUrl = await listen(peer)
