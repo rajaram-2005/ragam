@@ -69,7 +69,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   }, [])
   const [size, setSize] = useState('auto')
   const [model, setModel] = useState('')
-  const [selectedConnectionId, setSelectedConnectionId] = useState('')
+  const [selectedConnectionId, setSelectedConnectionId] = useState(readiness?.media?.image?.connectionId ?? 'klyvaron-native')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -235,8 +235,16 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
               </Field>
             : null}
           <Field label="Generation route" hint="Native HSG runs locally. External providers are used only after you select one here; remote APIs may bill.">
-            <select className="select" value={connection?.id ?? ''} onChange={(event) => { setSelectedConnectionId(event.target.value); setModel('') }} disabled={busy}>
-              {(readiness?.media?.image?.models?.length ? [{ id: 'klyvaron-native', label: 'Klyvaron Native' }] : []).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+            <select className="select" value={connection?.id ?? 'klyvaron-native'} onChange={async (event) => {
+              const id = event.target.value
+              setSelectedConnectionId(id); setModel('')
+              try {
+                const result = await api.activateProvider(id, 'image')
+                await refreshReadiness?.()
+                setNotice(id === 'klyvaron-native' ? 'Native Klyvaron HSG selected.' : 'Image provider selection saved for this workspace.')
+              } catch (e) { setError(e) }
+            }} disabled={busy}>
+              <option value="klyvaron-native">Klyvaron Native (default)</option>
               {(provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
             </select>
           </Field>
