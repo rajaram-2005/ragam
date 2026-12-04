@@ -1448,10 +1448,12 @@ export class OnlineApp {
         }
         // Scoped developer keys are owner-managed; only hashes are persisted.
         if (path === '/api/api-keys' && req.method === 'GET') {
+          requireOwner()
           const keys = this.apiKeys.list().filter((item) => item.accountId === session.accountId)
           return sendJson(res, 200, { keys })
         }
         if (path === '/api/api-keys' && req.method === 'POST') {
+          requireOwner()
           if (session.mode === 'api_key') throw failure('owner_required', 'A developer key cannot mint another API key.', 403)
           const body = await readBody(req, { principal: session.accountId, maxBytes: 32768 })
           const scopes = body.scopes ?? [API_KEY_SCOPES.CHAT, API_KEY_SCOPES.USAGE_READ]
