@@ -584,26 +584,41 @@ export class OnlineApp {
         speechTranscription: false,
       },
       media: {
-        image: {
-          connectionId: 'klyvaron-native',
-          models: Object.values(IMAGE_TIERS).map((profile) => profile.modelId),
-          tierProfiles: Object.fromEntries(Object.entries(IMAGE_TIERS).map(([tier, profile]) => [tier, {
-            width: profile.resolution.width,
-            height: profile.resolution.height,
-          }])),
-          native: true,
-        },
-        video: {
-          connectionId: 'klyvaron-native',
-          models: Object.values(VIDEO_TIERS).map((profile) => profile.modelId),
-          tierProfiles: Object.fromEntries(Object.entries(VIDEO_TIERS).map(([tier, profile]) => [tier, {
-            width: profile.resolution.width,
-            height: profile.resolution.height,
-            frames: profile.frames,
-            fps: profile.fps,
-          }])),
-          native: true,
-        },
+        image: (() => {
+          const selectedId = state.activeByModality?.image
+          const selected = selectedId ? state.connections.find((entry) => entry.id === selectedId && entry.modality === 'image' && entry.configured) : null
+          return selected ? {
+            connectionId: selected.id, externalConnectionId: selected.id, wire: selected.wire,
+            models: [...(selected.models ?? [])], sizes: wireFor(selected.wire).SIZES ?? [],
+            native: false, configured: true, keyConfigured: selected.keyConfigured,
+          } : {
+            connectionId: 'klyvaron-native',
+            models: Object.values(IMAGE_TIERS).map((profile) => profile.modelId),
+            sizes: [],
+            tierProfiles: Object.fromEntries(Object.entries(IMAGE_TIERS).map(([tier, profile]) => [tier, {
+              width: profile.resolution.width, height: profile.resolution.height,
+            }])),
+            native: true,
+          }
+        })(),
+        video: (() => {
+          const selectedId = state.activeByModality?.video
+          const selected = selectedId ? state.connections.find((entry) => entry.id === selectedId && entry.modality === 'video' && entry.configured) : null
+          return selected ? {
+            connectionId: selected.id, externalConnectionId: selected.id, wire: selected.wire,
+            models: [...(selected.models ?? [])], aspectRatios: wireFor(selected.wire).ASPECT_RATIOS ?? [],
+            resolutions: wireFor(selected.wire).RESOLUTIONS ?? [], native: false, configured: true,
+            keyConfigured: selected.keyConfigured,
+          } : {
+            connectionId: 'klyvaron-native',
+            models: Object.values(VIDEO_TIERS).map((profile) => profile.modelId),
+            tierProfiles: Object.fromEntries(Object.entries(VIDEO_TIERS).map(([tier, profile]) => [tier, {
+              width: profile.resolution.width, height: profile.resolution.height,
+              frames: profile.frames, fps: profile.fps,
+            }])),
+            native: true,
+          }
+        })(),
         voice: { connectionId: null, wire: null, models: [], keyConfigured: false },
       },
       provider: {
