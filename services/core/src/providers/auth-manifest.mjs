@@ -27,9 +27,26 @@ export const OPENROUTER_OAUTH = Object.freeze({
 })
 
 export function authenticationManifest(provider) {
-  const wire = provider.wire ? wireFor(provider.wire) : null
+  const pending = !provider.wire || provider.status === 'pending'
+  // A pending catalogue record has no adapter contract. Keep it visible but do not ask
+  // wireFor() to resolve it and do not manufacture API-key instructions or endpoint hints.
+  if (pending) return Object.freeze({
+    providerId: provider.id, displayName: provider.label,
+    category: provider.category, modality: null,
+    classification: 'adapter_pending', credentialType: provider.credential,
+    portalUrl: provider.docsUrl, portalKind: 'developer_documentation',
+    docsUrl: provider.docsUrl, apiBaseUrl: null, endpoint: null,
+    instructions: 'This catalogue entry has no supported HTTP adapter. It cannot be connected.',
+    configurationFields: [], wire: null, integrationStatus: 'pending',
+    liveVerification: 'not_verified', modelSource: 'unavailable',
+    authenticationProbe: 'not_available', oauth: null,
+    refreshSupported: false, revocationSupported: false,
+    billingNotice: 'No request can be sent because no adapter is implemented.',
+    credentialReuse: 'explicit_separate_credentials',
+    documentationEvidence: { source: 'existing_adapter_references', url: provider.docsUrl, linksLiveChecked: false },
+  })
+  const wire = wireFor(provider.wire)
   const local = LOCAL.has(provider.id)
-  const pending = !wire || provider.status === 'pending'
   const classification = pending ? 'adapter_pending'
     : local ? 'local_endpoint'
       : provider.id === 'openrouter' ? 'oauth_supported'
