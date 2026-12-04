@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "product": "Klyvaron",
+  "releaseTrack": "vNext",
+  "status": "not_qualified",
+  "createdAt": "2026-12-03",
+  "hardwareTarget": {
+    "os": "Windows 11 x64",
+    "systemRamBytes": 17179869184,
+    "gpuVendor": "NVIDIA",
+    "gpuVramBytes": 8589934592,
+    "gpuModel": null,
+    "cpuModel": null,
+    "cpuCores": null,
+    "note": "Exact GPU and CPU SKU must be measured on the target machine."
+  },
+  "surfaces": {
+    "chat": {
+      "deterministicProcessor": "existing",
+      "localModelRuntime": "planned",
+      "modelId": null,
+      "manifestDigest": null,
+      "streamingTest": "not_run",
+      "offlineRoundTrip": "not_run",
+      "toolApprovalTests": "not_run"
+    },
+    "image": {
+      "engine": "native-hsg-procedural",
+      "engineDigest": null,
+      "pngSignature": "not_run",
+      "seedDeterminism": "not_run",
+      "visualEvaluation": "not_run"
+    },
+    "video": {
+      "engine": "native-hsg-temporal-procedural",
+      "engineDigest": null,
+      "mp4Signature": "not_run",
+      "frameDigests": "not_run",
+      "temporalEvaluation": "not_run",
+      "cancellation": "not_run"
+    }
+  },
+  "shared": {
+    "capabilityRegistry": "planned",
+    "hardwareAdmission": "not_run",
+    "resourceScheduler": "planned",
+    "offlineEgressProof": "not_run",
+    "coreWebFabricDesktopCi": "not_run",
+    "securityQualification": "not_run",
+    "packageSigning": "not_run"
+  },
+  "releaseGate": {
+    "eligible": false,
+    "blocking": [
+      "KAMR implementation not merged",
+      "local Chat inference integration not qualified",
+      "PR #49 HSG integration not merged or independently ported",
+      "full CI and security qualification not complete",
+      "target GPU/CPU model not measured",
+      "production package signing not qualified"
+    ]
+  }
+}

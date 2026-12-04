@@ -8,7 +8,7 @@ The Recommended label in Provider Settings is a curated navigation aid across a 
 
 ## Chat
 
-Eight direct/local Chat routes are marked ready: Ollama, llama.cpp, Anthropic, Gemini, Cohere, Azure OpenAI, Vertex AI and Bedrock. Twenty-two additional providers use individually adapted gateway-only Chat API contracts. Chat model selection is separate from Image and Video model selection.
+Eight direct/local Chat routes are marked ready: Ollama, llama.cpp, Anthropic Claude, Gemini, Cohere, Azure OpenAI, Vertex AI and Bedrock. Twenty-two additional providers use individually adapted gateway-only Chat API contracts, including OpenAI, OpenRouter, Hugging Face Inference Providers, Baidu Qianfan, Alibaba Cloud Model Studio, Sarvam AI, SiliconFlow and SambaNova. Chat model selection is separate from Image and Video model selection.
 
 ## Image
 
