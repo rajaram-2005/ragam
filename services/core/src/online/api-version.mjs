@@ -77,17 +77,10 @@ export function createApiVersion({ usage, readiness, providers = null, apiKeys =
       }
     },
     usage: (session) => usage.summary({ accountId: session.accountId }),
-    'provider-catalog': (session) => {
+    providers: (session, id = null) => {
       if (!providers) throw new ApiVersionError('Provider discovery is unavailable.', { code: 'providers_unavailable', status: 503 })
-      return providers.dispatch({ method: 'GET', path: 'providers', session })
-    },
-    'provider-detail': (session, id) => {
-      if (!providers) throw new ApiVersionError('Provider discovery is unavailable.', { code: 'providers_unavailable', status: 503 })
-      return providers.provider(id)
-    },
-    providers: (session) => {
-      if (!providers) throw new ApiVersionError('Provider discovery is unavailable.', { code: 'providers_unavailable', status: 503 })
-      return providers.listProviders()
+      if (id) return providers.provider(id)
+      return { api: 'aetheris', version: API_VERSIONS.CURRENT, providers: providers.listProviders() }
     },
     'api-keys': (session) => {
       if (!apiKeys) throw new ApiVersionError('API key management is unavailable.', { code: 'api_keys_unavailable', status: 503 })
@@ -108,26 +101,18 @@ export function createApiVersion({ usage, readiness, providers = null, apiKeys =
       throw new ApiVersionError('The versioned API accepts GET requests only.', { code: 'method_not_allowed', status: 405 })
     }
     const endpoint = segments[0]
-    if (endpoint === 'providers' && segments.length === 1) {
-      // Shared provider catalogue endpoint — all entries and status metadata.
-    } else if (endpoint === 'providers' && segments.length === 2) {
-      // Provider detail endpoint — scoped by model.read.
-    } else if (!(endpoint in handlers)) {
+    const providerPath = endpoint === 'providers'
+    if (!providerPath && !(endpoint in handlers)) {
       throw new ApiVersionError(`No versioned API endpoint '${endpoint}'.`, { code: 'unknown_endpoint', status: 404 })
     }
-    const effectiveEndpoint = endpoint === 'providers' && segments.length === 2 ? 'provider-detail'
-      : endpoint === 'providers' ? 'provider-catalog' : endpoint
+    const effectiveEndpoint = providerPath ? 'providers' : endpoint
     const scopeKey = ENDPOINT_SCOPE_KEY[effectiveEndpoint]
     const requiredScope = scopeKey ? API_SCOPES[scopeKey] : null
     if (requiredScope && !(app.apiKeys?.allows(session, requiredScope))) {
       audit('api_call', 'denied', { endpoint, reason: 'scope_denied' }, session.token)
       throw new ApiVersionError(`This API key does not hold the '${requiredScope}' scope.`, { code: 'scope_denied', status: 403 })
     }
-    const result = endpoint === 'providers' && segments.length === 2
-      ? handlers['provider-detail'](session, segments[1])
-      : endpoint === 'providers'
-        ? handlers['provider-catalog'](session)
-        : handlers[endpoint](session)
+    const result = providerPath ? handlers.providers(session, segments[1] ?? null) : handlers[endpoint](session)
     audit('api_call', 'success', { endpoint }, session.token)
     return result
   }
