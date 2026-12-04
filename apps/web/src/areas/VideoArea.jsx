@@ -2,15 +2,20 @@ import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Progress, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
+import { buildMentionContext } from '../mention-context.js'
+import { parsePrompt } from '../mentions.js'
+import DocumentsPanel from '../components/DocumentsPanel.jsx'
 const Timeline = lazy(() => import('../components/Timeline.jsx').then((m) => ({ default: m.Timeline })))
 import { createDefaultTimeline } from '../timeline.js'
 
 // The Video area is a job surface, not a placeholder.
 //
-// A video is a local HSG render job: the POST returns a record, the area polls it, and
+// A video is a long-running provider operation: the POST returns a record, the area polls it, and
 // the bytes are served by the Core after it has checked the container. A failed or cancelled job
-// never becomes a <video>; there is no sample clip or provider fallback.
+// never becomes a <video>; there is no sample clip and no simulated output.
 
+const ASPECT_RATIOS = ['16:9', '9:16']
+const RESOLUTIONS = ['720p', '1080p']
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled', 'timed_out'])
 
 const bytesOf = (value) => {
@@ -26,11 +31,13 @@ const when = (value) => {
   return Number.isFinite(time) && time > 0 ? new Date(time).toLocaleString() : '—'
 }
 
-export default function VideoArea({ readiness, refreshReadiness, industryMode = false }) {
+export default function VideoArea({ provider, readiness, refreshReadiness, onSettings, industryMode = false, localOnlyMode = false }) {
   const [jobs, setJobs] = useState([])
   const [prompt, setPrompt] = useState('')
   const [promptHistory, setPromptHistory] = useState([])
-  const [model, setModel] = useState('klyvaron-pro-video')
+  const [aspectRatio, setAspectRatio] = useState(ASPECT_RATIOS[0])
+  const [resolution, setResolution] = useState(RESOLUTIONS[0])
+  const [model, setModel] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -40,22 +47,66 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
   // when it is submitted; the preview here is a local convenience only.
   const [shots, setShots] = useState([{ prompt: '', durationMs: 3000 }])
   const [storyboardError, setStoryboardError] = useState(null)
+  const [docs, setDocs] = useState([])
   const [editTimeline, setEditTimeline] = useState(createDefaultTimeline)
 
-  // Native HSG is the only Video generation runtime. The readiness record publishes
-  // each procedural tier profile; provider connections are not consulted.
-  const mediaVideo = readiness?.media?.video
-  const connection = mediaVideo?.native
-    ? { id: 'klyvaron-native', label: 'Klyvaron HSG', models: mediaVideo.models ?? [] }
-    : null
+  // Same rule as the Image area: the server names the connection a request will use and the
+  // controls that wire documents. An empty list means the adapter has no such input, so the
+  // field is not rendered and no guessed value is sent.
+  const [videoAnalysisByJob, setVideoAnalysisByJob] = useState({})
+
+  const connection = useMemo(() => {
+    const mediaVideo = readiness?.media?.video
+    const preferred = mediaVideo?.connectionId
+    if (preferred === 'klyvaron-native' && mediaVideo?.models?.length) {
+      return {
+        id: 'klyvaron-native',
+        label: 'Klyvaron Native (first-party short-clip H.264 MP4)',
+        firstParty: true,
+        configured: true,
+        models: mediaVideo.models,
+        aspectRatios: mediaVideo.aspectRatios ?? ['16:9', '9:16', '1:1'],
+        resolutions: mediaVideo.resolutions ?? ['480p', '720p'],
+      }
+    }
+    const candidates = provider?.connections ?? []
+    return candidates.find((entry) => entry.id === preferred)
+      ?? candidates.find((entry) => entry.modality === 'video' && entry.configured)
+      ?? null
+  }, [provider, readiness])
   const models = connection?.models ?? []
-  const tier = model.includes('-lite-') ? 'lite' : model.includes('-max-') ? 'max' : 'pro'
-  const tierProfile = mediaVideo?.tierProfiles?.[tier] ?? null
+  const localOnlyUnsupported = Boolean(localOnlyMode && connection && connection.id !== 'klyvaron-native')
+  const aspectOptions = connection?.aspectRatios ?? []
+  const resolutionOptions = connection?.resolutions ?? []
+
+  // The @ mention context for this workspace: video models + timeline tools.
+  // Referenceable documents become @ mention resources.
+  const fileMentions = useMemo(
+    () => docs.filter((doc) => doc.text != null && doc.text.trim()).map((doc) => ({ id: doc.id, label: doc.filename, description: doc.label })),
+    [docs],
+  )
+  const mentionContext = useMemo(
+    () => buildMentionContext('video', {
+      pluginsEnabled: Boolean(readiness?.capabilities?.plugins),
+      mcpEnabled: Boolean(readiness?.capabilities?.mcp),
+      services: [],
+      files: fileMentions,
+    }),
+    [readiness, fileMentions],
+  )
 
   useEffect(() => {
     if (models.length && !models.includes(model)) setModel(models[0])
     if (!models.length && model) setModel('')
   }, [models, model])
+
+  useEffect(() => {
+    if (aspectOptions.length && !aspectOptions.includes(aspectRatio)) setAspectRatio(aspectOptions[0])
+  }, [aspectOptions, aspectRatio])
+
+  useEffect(() => {
+    if (resolutionOptions.length && !resolutionOptions.includes(resolution)) setResolution(resolutionOptions[0])
+  }, [resolutionOptions, resolution])
 
   useEffect(() => {
     let alive = true
@@ -81,19 +132,30 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
   const generate = async (event, promptText) => {
     if (event?.preventDefault) event.preventDefault()
     const text = (promptText ?? prompt).trim()
-    if (!connection || !models.includes(model) || !text) return
+    if (!connection || !model || !text) return
+    if (localOnlyUnsupported) { setError(Error('Local-only mode blocked this remote video provider. Only verified native Klyvaron video runs without a vendor API call; turn Local-only off to use remote APIs that may bill.')); return }
     setBusy(true); setError(null); setNotice('')
     setPrompt(text)
     setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
     try {
-      const job = await api.generateVideo({
+      // Document-aware generation (section 8): attach referenced documents.
+      const segments = parsePrompt(text)
+      const { referencedDocumentIds, buildGenerationRequest } = await import('../document-generation.js')
+      const refIds = referencedDocumentIds(segments, docs)
+      const body = buildGenerationRequest({
         prompt: text,
-        model,
-        ...(industryMode ? { industryMode: 'manufacturing' } : {}),
+        docs,
+        referencedIds: refIds,
+        base: { aspectRatio, resolution, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
       })
+      const report = body._referenceReport
+      const job = await api.generateVideo(body)
+      if (report.count > 0) {
+        setNotice('Generation queued with ' + report.count + ' document reference(s) attached (' + report.attachedChars + ' characters of extracted context).' + (report.truncated.length ? ' Some references were truncated: ' + report.truncated.join(', ') + '.' : ''))
+      }
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
-      setNotice('Klyvaron is constructing and animating the world. The clip appears after its MP4 artifact passes validation.')
+      setNotice('Generation queued. A provider renders this for minutes; the clip appears here only when its bytes pass validation.')
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
 
@@ -103,7 +165,7 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
       await api.cancelVideoJob(id)
       const job = await api.videoJob(id)
       setJobs((current) => current.map((entry) => (entry.id === id ? job : entry)))
-      setNotice('Cancellation requested. A running render is cancelled; no partial clip is shown.')
+      setNotice('Cancellation requested. A running provider request is aborted; no partial clip is shown.')
     } catch (e) { setError(e) }
   }
 
@@ -141,19 +203,18 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
     setError(null); setNotice(''); setStoryboardError(null)
     const valid = shots.filter((shot) => shot.prompt.trim())
     if (!valid.length) { setStoryboardError(Error('Add at least one shot with a prompt before rendering.')); return }
-    if (!connection || !models.includes(model)) { setStoryboardError(Error('A native Klyvaron Video tier is required to render a storyboard.')); return }
+    if (!connection || !model) { setStoryboardError(Error('A video provider and model are required to render a storyboard.')); return }
     setBusy(true)
     try {
       const board = await api.renderStoryboard({
-        // The Core uses committed scene-track clips as the render source of truth.
-        // Storyboard shots remain the fallback until clips are added to the timeline.
-        timeline: editTimeline,
         shots: valid.map((shot) => ({ prompt: shot.prompt.trim(), durationMs: Number(shot.durationMs) })),
+        aspectRatio,
         model,
+        localOnly: localOnlyMode,
         ...(industryMode ? { industryMode: 'manufacturing' } : {}),
       })
       setJobs((current) => [board, ...current.filter((entry) => entry.id !== board.id)])
-      setNotice('Storyboard render queued. Klyvaron is rendering the timeline into a validated MP4 artifact.')
+      setNotice('Storyboard render queued. The clip appears here only when its bytes pass validation.')
     } catch (e) { setStoryboardError(e) } finally { setBusy(false) }
   }
 
@@ -185,27 +246,50 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
       {connection && models.length ? <Button variant="primary" busy={busy} onClick={renderStoryboard} disabled={busy || !timeline}>Render storyboard</Button> : null}
     </Panel>
 
-    <Panel title="Timeline preview" subtitle="Local editor; storyboard render uses the shot list above">
-      <p className="small muted">Timeline edits are a local preview and are not currently submitted to the HSG render job.</p>
-    <Suspense fallback={<div className="viewport3d-loading">Loading timeline…</div>}>
+    <Panel title="Timeline" subtitle="Drag the ruler to scrub · drag clips to move them">
+      <Suspense fallback={<div className="viewport3d-loading">Loading timeline…</div>}>
         <Timeline timeline={editTimeline} onTimelineChange={setEditTimeline} shots={shots} onError={(message) => setStoryboardError(Error(message))} />
       </Suspense>
     </Panel>
 
-    <Panel title="Klyvaron Video">
+    <Panel title="Online video generation" actions={<Button onClick={onSettings}>Provider Settings</Button>}>
     {!connection
-      ? <Banner tone="warn" title="Native video engine unavailable">
-          <p>The native Klyvaron Video engine is not available in this build. Provider credentials are not required.</p>
+      ? <Banner tone="warn" title="No video provider is configured">
+          <p>Add a video-capable connection in Provider Settings (Google Veo, Runway, Luma, fal.ai video or Replicate video) and test it. A chat or image connection is not reused for video: a model name in another list does not prove video generation.</p>
           <p>No simulated output or local fallback is ever shown here.</p>
         </Banner>
       : null}
+    {connection && !models.length
+      ? <Banner tone="warn" title="This video connection has no models yet">
+          <p>Use <strong>Test connection</strong> in Provider Settings to read the video-model list. A generation without a listed model is refused rather than guessed.</p>
+        </Banner>
+      : null}
+    {localOnlyMode && !connection ? <Banner tone="warn" title="No local video model is available"><p>Local-only mode blocks remote video providers. Install a verified Klyvaron video model; no remote request will be sent.</p></Banner> : null}
+    {localOnlyUnsupported ? <Banner tone="warn" title="Remote video provider blocked"><p>Local-only mode prevents this request from reaching {connection?.label ?? 'the selected provider'}. Choose verified native Klyvaron or explicitly turn Local-only off; remote APIs may bill.</p></Banner> : null}
+    {!localOnlyMode && connection && connection.id !== 'klyvaron-native' ? <Banner tone="warn" title="Remote video provider may bill"><p>Local-only is off. Requests go to {connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.</p></Banner> : null}
     {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><p>Guidance is appended to video prompts as advisory text. Generated clips are illustrative, not evidence of actual equipment, safe operation or approved procedures.</p></Banner> : null}
 
     {connection && models.length
       ? <div className="stack" style={{ gap: 12 }}>
-          {tierProfile ? <p className="small muted">Native {tier} profile: {tierProfile.width}×{tierProfile.height}, {tierProfile.frames} frames at {tierProfile.fps} fps. Output geometry is fixed by the selected engine tier.</p> : null}
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            {aspectOptions.length
+              ? <Field label="Aspect ratio" hint="What the provider is asked for; the artifact records what arrived.">
+                  <select className="select" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)} disabled={busy} style={{ width: 150 }}>
+                    {aspectOptions.map((value) => <option key={value} value={value}>{value}</option>)}
+                  </select>
+                </Field>
+              : null}
+            {resolutionOptions.length
+              ? <Field label="Resolution" hint="The resolutions this adapter documents for the selected provider.">
+                  <select className="select" value={resolution} onChange={(e) => setResolution(e.target.value)} disabled={busy} style={{ width: 150 }}>
+                    {resolutionOptions.map((value) => <option key={value} value={value}>{value}</option>)}
+                  </select>
+                </Field>
+              : null}
+          </div>
           <PromptComposer
             workspace="video"
+            context={mentionContext}
             value={prompt}
             onChange={setPrompt}
             onGenerate={(text) => generate(null, text)}
@@ -213,9 +297,10 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
             model={model}
             onModelChange={setModel}
             history={promptHistory}
-            placeholder="Describe the shot, motion and camera…"
+            placeholder="Describe the shot, motion and camera… use @ to reference a model, timeline or file"
             generateLabel="Generate video"
             busy={busy}
+            onAttachFiles={() => { onSettings?.() }}
           />
         </div>
       : null}
@@ -239,10 +324,10 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
           <p className="small"><strong>Prompt:</strong> {job.params?.prompt}</p>
           {job.params?.industryMode === 'manufacturing' ? <p className="small">Manufacturing prompt guidance applied · illustrative clip only.</p> : null}
           <p className="small">
-            {job.result?.model ?? job.params?.model}
+            {job.params?.provider} · {job.result?.model ?? job.params?.model}
             {job.result?.durationSeconds != null ? ` · ${seconds(job.result.durationSeconds)}` : ''}
-            {job.result?.width && job.result?.height ? ` · ${job.result.width}×${job.result.height}` : ''}
-            {job.result?.frameCount ? ` · ${job.result.frameCount} frames @ ${job.result.fps} fps` : ''}
+            {job.result?.aspectRatio ? ` · ${job.result.aspectRatio}` : ''}
+            {job.result?.resolution ? ` · ${job.result.resolution}` : ''}
             {job.artifact ? ` · ${job.artifact.format?.toUpperCase()} · ${bytesOf(job.artifact.byteLength)} · sha256 ${job.artifact.sha256?.slice(0, 12)}…` : ''}
           </p>
           {job.state === 'succeeded' && job.artifact
@@ -258,14 +343,31 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
           {!TERMINAL.has(job.state)
             ? <div className="job-progress">
                 <div className="job-progress-header">
-                  <span className="small">Rendering frames… {job.stage ?? job.state}</span>
+                  <span className="small">Provider rendering… {job.stage ?? job.state}</span>
                   <span className="small">{job.progress ?? 0}%</span>
                 </div>
                 <Progress value={(job.progress ?? 0) / 100} />
                 <p className="small muted">The clip is not shown until its bytes pass validation.</p>
               </div>
             : null}
+          {videoAnalysisByJob[job.id]
+            ? <p className="small"><strong>Video temporal analysis ({videoAnalysisByJob[job.id].modelId}):</strong> {videoAnalysisByJob[job.id].description ?? videoAnalysisByJob[job.id].summary}{videoAnalysisByJob[job.id].motion ? ` · motion: ${videoAnalysisByJob[job.id].motion} (${(Number(videoAnalysisByJob[job.id].motionConfidence ?? 0) * 100).toFixed(1)}%) · env: ${videoAnalysisByJob[job.id].environment}` : ''}</p>
+            : null}
           <div className="row">
+            {job.state === 'succeeded' && job.artifact && readiness?.capabilities?.videoUnderstanding ? (
+              <Button disabled={busy} onClick={async () => {
+                setBusy(true); setError(null)
+                try {
+                  const res = await api.understandVideo({
+                    model: model.startsWith('klyvaron-') ? model : undefined,
+                    sourceJobId: job.id,
+                    localOnly: localOnlyMode,
+                    ...(industryMode ? { industryMode: 'manufacturing' } : {}),
+                  })
+                  setVideoAnalysisByJob((prev) => ({ ...prev, [job.id]: res }))
+                } catch (e) { setError(e) } finally { setBusy(false) }
+              }}>Understand video</Button>
+            ) : null}
             {job.artifact ? <a className="button" href={api.videoArtifactUrl(job.id)} download={`video-${job.id.slice(0, 8)}.${job.artifact.format === 'mp4' ? 'mp4' : job.artifact.format}`}>Download</a> : null}
             {job.artifact ? <CopyButton text={JSON.stringify(job, null, 2)} label="Copy JSON" className="ghost small" /> : null}
             {!TERMINAL.has(job.state) ? <Button onClick={() => cancel(job.id)}>Cancel</Button> : null}
@@ -274,8 +376,9 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
         </article>)}
       </div>
     ) : (
-      <EmptyState title="No video jobs yet">Describe a scene and its motion to create your first clip. Failed jobs remain visible with their reason.</EmptyState>
+      <EmptyState title="No video jobs yet">Generate a clip to create the first job. A job that fails stays visible with its reason and never becomes a video element.</EmptyState>
     )}
   </Panel>
+  <DocumentsPanel docs={docs} onDocsChange={setDocs} />
   </div>
 }
