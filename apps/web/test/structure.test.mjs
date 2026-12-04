@@ -648,7 +648,7 @@ test('manufacturing operations mode is shared by every dashboard and keeps its l
   assert.equal(readIndustryMode(storage), true)
 })
 
-test('Local-only defaults on for Chat; native HSG Image/Video never call remote providers', () => {
+test('Local-only defaults on for Chat; native HSG is the media default and remote adapters are explicit', () => {
   const app = read('App.jsx')
   const shell = read('components/Shell.jsx')
   const panel = read('components/IndustryOperationsPanel.jsx')
@@ -670,8 +670,12 @@ test('Local-only defaults on for Chat; native HSG Image/Video never call remote 
   assert.match(shell, /IndustryOperationsPanel[^>]*localOnly=\{localOnlyMode\}/)
   assert.match(panel, /Local-only · no vendor API billing/)
   assert.match(chat, /localOnly: localOnlyMode/)
-  assert.doesNotMatch(image, /localOnly: localOnlyMode|Remote image provider may bill/)
-  assert.doesNotMatch(video, /localOnly: localOnlyMode|Remote video provider may bill/)
+  assert.match(image, /localOnly: localOnlyMode/)
+  assert.match(video, /localOnly: localOnlyMode/)
+  assert.match(image, /Remote image provider may bill/)
+  assert.match(video, /Remote video provider may bill/)
+  assert.match(image, /klyvaron-native/)
+  assert.match(video, /klyvaron-native/)
   assert.match(image, /api\.generateImage\(/)
   assert.match(video, /api\.generateVideo\(/)
   assert.doesNotMatch(image + video, /ComfyUI|Diffusers|fal\.ai|Replicate|Runway|Veo|Luma/i)
