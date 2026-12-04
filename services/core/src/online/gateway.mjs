@@ -65,7 +65,7 @@ export function runtimeFor(kind) {
   if (!IMPLEMENTED_WIRES.includes(provider.wire)) {
     throw failure('wire_not_implemented', `${provider.label} needs a wire format this build does not implement.`, 400)
   }
-  return { id: provider.id, label: provider.label, keyRequired: !KEYLESS.has(kind), wire: provider.wire, credential: provider.credential }
+  return { id: provider.id, label: provider.label, keyRequired: provider.credential !== 'none' && !KEYLESS.has(kind), wire: provider.wire, credential: provider.credential }
 }
 /** `custom` or `custom-<name>`: a user-named OpenAI-compatible endpoint. */
 function keylessCustom(kind) {
