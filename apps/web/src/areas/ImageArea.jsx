@@ -69,6 +69,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   }, [])
   const [size, setSize] = useState('auto')
   const [model, setModel] = useState('')
+  const [selectedConnectionId, setSelectedConnectionId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -82,22 +83,17 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
 
   const connection = useMemo(() => {
     const mediaImage = readiness?.media?.image
-    const preferred = mediaImage?.connectionId
-    if (preferred === 'klyvaron-native' && mediaImage?.models?.length) {
-      return {
-        id: 'klyvaron-native',
-        label: 'Klyvaron Native (procedural HSG; no neural weights)',
-        firstParty: true,
-        configured: true,
-        models: mediaImage.models,
-        sizes: mediaImage.sizes ?? ['256x256', '512x512', '768x512', '512x768'],
-      }
-    }
-    const candidates = provider?.connections ?? []
-    return candidates.find((entry) => entry.id === preferred)
-      ?? candidates.find((entry) => entry.modality === 'image' && entry.configured)
-      ?? null
-  }, [provider, readiness])
+    const candidates = (provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured)
+    const native = mediaImage?.models?.length ? {
+      id: 'klyvaron-native', label: 'Klyvaron Native (procedural HSG)', firstParty: true,
+      configured: true, models: mediaImage.models, sizes: mediaImage.sizes ?? [],
+    } : null
+    if (selectedConnectionId === 'klyvaron-native') return native
+    if (selectedConnectionId) return candidates.find((entry) => entry.id === selectedConnectionId) ?? native
+    if (mediaImage?.connectionId === 'klyvaron-native') return native
+    return candidates.find((entry) => entry.id === mediaImage?.connectionId)
+      ?? candidates.find((entry) => entry.configured) ?? native
+  }, [provider, readiness, selectedConnectionId])
   const models = connection?.models ?? []
   const localOnlyUnsupported = Boolean(localOnlyMode && connection && !['klyvaron-native', 'comfyui'].includes(connection.id))
   const SIZES = connection?.sizes?.length ? connection.sizes : (connection ? [] : DEFAULT_SIZES)
@@ -172,6 +168,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
         base: {
           size: SIZES.length ? size : undefined,
           model,
+          provider: connection.id,
           localOnly: localOnlyMode,
           scene: {
             version: 1,
@@ -237,6 +234,12 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
                 </select>
               </Field>
             : null}
+          <Field label="Generation route" hint="Native HSG runs locally. External providers are used only after you select one here; remote APIs may bill.">
+            <select className="select" value={connection?.id ?? ''} onChange={(event) => { setSelectedConnectionId(event.target.value); setModel('') }} disabled={busy}>
+              {(readiness?.media?.image?.models?.length ? [{ id: 'klyvaron-native', label: 'Klyvaron Native' }] : []).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+              {(provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+            </select>
+          </Field>
           <PromptComposer
             workspace="image"
             context={mentionContext}
