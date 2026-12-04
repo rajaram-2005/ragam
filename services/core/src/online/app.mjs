@@ -664,9 +664,7 @@ export class OnlineApp {
     const tier = body.tier ?? (suppliedModel ? tierByModel[suppliedModel] : 'pro')
     if (!Object.hasOwn(modelIds, tier)) throw failure('invalid_parameters', 'tier must be lite, pro or max.', 400)
     if (suppliedModel && suppliedModel !== modelIds[tier]) throw failure('model_unavailable', 'The selected model does not match the requested image tier.', 409)
-    if (body.provider && body.provider !== 'klyvaron-native') {
-      throw failure('native_generation_only', 'Klyvaron Image uses its native HSG engine. External generation providers are not used by this route.', 409)
-    }
+    if (body.provider && body.provider !== 'klyvaron-native') return this.startExternalImage(body, session, requestSignal)
     const { userPrompt, prompt, industryMode } = mediaPromptFor(body, 'image', 'generate')
     const seed = Number.isSafeInteger(body.seed) && body.seed >= 0 && body.seed <= 2 ** 31 - 1 ? body.seed : 0
     const context = await this.contextFor(session.accountId)
@@ -703,6 +701,46 @@ export class OnlineApp {
       subject: session.accountId,
       detail: { jobId: job.id, provider: 'klyvaron-native', model: modelIds[tier], seed },
     })
+    return job
+  }
+
+  async startExternalImage(body, session, requestSignal = null) {
+    const localOnly = requestedLocalOnly(body)
+    const industryMode = requestedIndustryMode(body)
+    if (!body.provider || body.provider === 'klyvaron-native') throw failure('provider_not_configured', 'Select a configured external image provider.', 409)
+    const config = this.providerConfig(body.provider)
+    if (localOnly) assertLocalOnlyProvider(body, config, 'image')
+    const record = this.store.connections.find((connection) => connection.id === config.id)
+    const models = record?.models ?? []
+    const model = typeof body.model === 'string' && body.model ? body.model : (record?.selectedModel || models[0])
+    if (!model) throw failure('model_unavailable', 'Test the image connection to list its models, then choose one.', 409)
+    if (models.length && !models.includes(model)) throw failure('model_unavailable', 'Choose a model this connection listed. No substitution is performed.', 409)
+    const wire = wireFor(config.wire)
+    if (typeof wire.generate !== 'function') throw failure('capability_unavailable', 'That connection does not generate images.', 409)
+    const { userPrompt, prompt } = mediaPromptFor(body, 'image', 'generate')
+    // Refused here rather than inside the asynchronous job: an unsupported size must be a 400 in
+    // front of the person who chose it, not a failed record they discover by polling. A wire with
+    // no size list deliberately offers no control (the model decides geometry); a supplied size
+    // is ignored rather than sent to a provider that never documented it.
+    const sizes = wire.SIZES ?? []
+    const size = sizes.length ? body.size : undefined
+    if (size !== undefined && !sizes.includes(size)) {
+      throw failure('invalid_parameters', `Size must be one of ${sizes.join(', ')}.`, 400)
+    }
+    const context = await this.contextFor(session.accountId)
+    const job = await context.media.enqueue({
+      kind: 'image',
+      params: { prompt: userPrompt, appliedPrompt: prompt, industryMode, size: size ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: null },
+      subject: session.accountId,
+      filenameHint: `${config.id}-image`,
+      signal: requestSignal,
+      run: ({ signal }) => wire.generate(gatewayTransport(this.gateway, localOnly), config, {
+        model, prompt, size, signal,
+        poll: this.mediaPoll ?? undefined,
+        trustedOrigins: this.gateway.trustedOrigins,
+      }),
+    })
+    this.ledger.record({ category: 'media', action: 'image_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: config.id, model } })
     return job
   }
 
@@ -786,9 +824,7 @@ export class OnlineApp {
     const tier = body.tier ?? (suppliedModel ? tierByModel[suppliedModel] : 'pro')
     if (!Object.hasOwn(modelIds, tier)) throw failure('invalid_parameters', 'tier must be lite, pro or max.', 400)
     if (suppliedModel && suppliedModel !== modelIds[tier]) throw failure('model_unavailable', 'The selected model does not match the requested video tier.', 409)
-    if (body.provider && body.provider !== 'klyvaron-native') {
-      throw failure('native_generation_only', 'Klyvaron Video uses its native HSG engine. External generation providers are not used by this route.', 409)
-    }
+    if (body.provider && body.provider !== 'klyvaron-native') return this.startExternalVideo(body, session, requestSignal)
     const { userPrompt, prompt, industryMode } = mediaPromptFor(body, 'video', 'generate')
     const seed = Number.isSafeInteger(body.seed) && body.seed >= 0 && body.seed <= 2 ** 31 - 1 ? body.seed : 0
     const context = await this.contextFor(session.accountId)
@@ -824,6 +860,58 @@ export class OnlineApp {
       subject: session.accountId,
       detail: { jobId: job.id, provider: 'klyvaron-native', model: modelIds[tier], seed },
     })
+    return job
+  }
+
+  async startExternalVideo(body, session, requestSignal = null) {
+    const localOnly = requestedLocalOnly(body)
+    const industryMode = requestedIndustryMode(body)
+    if (!body.provider || body.provider === 'klyvaron-native') throw failure('provider_not_configured', 'Select a configured external video provider.', 409)
+    const config = this.providerConfig(body.provider)
+    if (localOnly) assertLocalOnlyProvider(body, config, 'video')
+    const record = this.store.connections.find((connection) => connection.id === config.id)
+    const models = record?.models ?? []
+    const model = typeof body.model === 'string' && body.model ? body.model : (record?.selectedModel || models[0])
+    if (!model) throw failure('model_unavailable', 'Test the video connection to list its models, then choose one.', 409)
+    if (models.length && !models.includes(model)) throw failure('model_unavailable', 'Choose a model this connection listed. No substitution is performed.', 409)
+    const wire = wireFor(config.wire)
+    if (typeof wire.generate !== 'function') throw failure('capability_unavailable', 'That connection does not generate video.', 409)
+    const { userPrompt, prompt } = mediaPromptFor(body, 'video', 'generate')
+    // A wire with an empty list does not send that control at all. Replicate video, for
+    // example, documents no common geometry input across its models; sending one would be a
+    // guess. An unsupported value on a wire that DOES document the control is a 400 here.
+    const aspects = wire.ASPECT_RATIOS ?? []
+    const resolutions = wire.RESOLUTIONS ?? []
+    const aspectRatio = aspects.length ? body.aspectRatio : undefined
+    const resolution = resolutions.length ? body.resolution : undefined
+    if (body.aspectRatio !== undefined && aspects.length && !aspects.includes(body.aspectRatio)) {
+      throw failure('invalid_parameters', `Aspect ratio must be one of ${aspects.join(', ')}.`, 400)
+    }
+    if (body.resolution !== undefined && resolutions.length && !resolutions.includes(body.resolution)) {
+      throw failure('invalid_parameters', `Resolution must be one of ${resolutions.join(', ')}.`, 400)
+    }
+    const context = await this.contextFor(session.accountId)
+    const job = await context.media.enqueue({
+      kind: 'video',
+      // Video renders for minutes and the provider operation is paid for once; the deadline is
+      // bounded and stated in the job record, and the job is failed honestly if it is exceeded.
+      timeoutMs: 15 * 60 * 1000,
+      params: { prompt: userPrompt, appliedPrompt: prompt, industryMode, aspectRatio: aspectRatio ?? null, resolution: resolution ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: null },
+      subject: session.accountId,
+      filenameHint: `${config.id}-video`,
+      signal: requestSignal,
+      run: ({ signal, progress }) => wire.generate(gatewayTransport(this.gateway, localOnly), config, {
+        model,
+        prompt,
+        aspectRatio,
+        resolution,
+        signal,
+        onProgress: progress,
+        poll: this.mediaPoll ?? undefined,
+        trustedOrigins: this.gateway.trustedOrigins,
+      }),
+    })
+    this.ledger.record({ category: 'media', action: 'video_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: config.id, model } })
     return job
   }
 
