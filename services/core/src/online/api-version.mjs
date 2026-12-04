@@ -103,7 +103,7 @@ export function createApiVersion({ usage, readiness, providers = null, apiKeys =
     const effectiveEndpoint = providerPath ? 'providers' : endpoint
     const scopeKey = ENDPOINT_SCOPE_KEY[effectiveEndpoint]
     const requiredScope = scopeKey ? API_SCOPES[scopeKey] : null
-    if (requiredScope && !(app.apiKeys?.allows(session, requiredScope))) {
+    if (requiredScope && session.mode === 'api_key' && !(app.apiKeys?.allows(session, requiredScope))) {
       audit('api_call', 'denied', { endpoint, reason: 'scope_denied' }, session.token)
       throw new ApiVersionError(`This API key does not hold the '${requiredScope}' scope.`, { code: 'scope_denied', status: 403 })
     }
