@@ -133,6 +133,9 @@ test('committed 3D scene graph is the image render source and is recorded in pro
   assert.equal(job.params.sceneSource, 'committed_3d_scene')
   assert.equal(job.params.sceneObjectCount, 1)
   assert.deepEqual(job.params.scene.objects[0].transform.position, [2, 1, 0])
+  const expected = f.app.imageStudio.generate({ prompt: 'different text cannot replace an edited scene', tier: 'lite', seed: 7, scene })
+  const content = await f.request('GET', `/api/image/jobs/${job.id}/content`)
+  assert.deepEqual(content.bytes, expected.png, 'the submitted scene must reach the renderer, not only provenance metadata')
   assert.equal(job.result.model, 'klyvaron-lite-image')
 })
 

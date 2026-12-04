@@ -14,7 +14,7 @@ Authorization: Bearer ragam_<key>
 
 The same bearer key can access all enabled Ragam/Aetheris capabilities allowed by its scopes. Do not send vendor API credentials to clients. Vendor credentials are configured once in Ragam's owner-controlled Provider Connection Center and remain encrypted in the provider vault.
 
-The former `/api/aetheris/v1` discovery path remains as a compatibility alias; new integrations should use `/api/v1`.
+The former `/api/aetheris/v1` path remains as a compatibility alias; new integrations should use `/api/v1`.
 
 ## Developer key lifecycle
 
@@ -35,7 +35,10 @@ Keys receive only the scopes selected at issue time. Relevant scopes include:
 - Images: `image`, `image.write`
 - Video: `video`, `video.write`
 - Voice/audio: `audio.write`
-- Aetheris resources: `knowledge.read`, `memory.read`, `file.read`, `agent.read`, `task.read`, `task.control`, `workflow.read`, `workflow.write`, `tool.discover`, `tool.execute`, `mcp.read`, `mcp.execute`
+- Account context: `knowledge.read`, `knowledge.write`, `memory.read`, `memory.write`, `file.read`, `file.write`
+- Runtime discovery and execution: `plugin.read`, `tool.discover`, `tool.execute`, `mcp.read`, `mcp.execute`, `workflow.read`, `workflow.write`; owner-only operations still require an interactive owner session.
+- Mixed-modality media listings: `media.read` (modality-specific keys use their corresponding image/video routes).
+- Reserved scope names such as `agent.read`, `task.read`, `task.control` do not enable unimplemented routes; unknown routes fail closed.
 - Administration: `api_keys.manage` (key management remains restricted to an interactive owner session).
 
 ## Common v1 endpoints
@@ -53,7 +56,7 @@ Keys receive only the scopes selected at issue time. Relevant scopes include:
 | POST | `/video/generate` | `video.write` |
 | POST | `/voice/synthesize` | `audio.write` |
 
-For compatibility, inference/media endpoints retain the established `/api/...` operation paths and use the same Authorization bearer. The existing account-scoped history, knowledge, memory, files, plugins, tools, MCP, workflows and task routes remain part of the runtime; scope guards are being applied at their route boundary rather than duplicating their business logic in a second dispatcher.
+For compatibility, inference/media endpoints retain the established `/api/...` operation paths and use the same Authorization bearer. The existing account-scoped history, knowledge, memory, files, plugins, tools, MCP, workflows and task routes remain part of the runtime; scope guards are applied at their route boundary rather than duplicating their business logic in a second dispatcher.
 
 ## Provider truth and security
 
