@@ -59,7 +59,7 @@ test('HTTP mounts Aetheris provider discovery behind the existing authenticated 
   const server = app.server()
   const url = await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)))
   t.after(() => { server.closeAllConnections(); server.close(() => {}); app.ledger.close() })
-  const issued = app.apiKeys.issue({ scopes: ['chat'], accountId: 'acct-owner' })
+  const issued = app.apiKeys.issue({ scopes: ['universal'], accountId: 'acct-owner' })
   const response = await fetch(url + '/api/aetheris/v1/providers', {
     headers: { 'x-aetheris-request': '1', authorization: `Bearer ${issued.secret}` },
   })
@@ -67,19 +67,17 @@ test('HTTP mounts Aetheris provider discovery behind the existing authenticated 
   const payload = await response.json()
   assert.equal(payload.api, 'aetheris')
   assert.ok(payload.providers.length > 0)
+  const models = await fetch(url + '/api/aetheris/v1/models', { headers: { 'x-aetheris-request': '1', authorization: `Bearer ${issued.secret}` } })
+  assert.equal(models.status, 200)
+  assert.ok(Array.isArray((await models.json()).models))
 })
 
 
 test('universal Ragam API key grants supported Aetheris-compatible scopes', () => {
-  const store = new (requireApiKeyStore())()
+  const store = new ApiKeyStore()
   const issued = store.issue({ scopes: ['universal'] })
   const record = store.verify(issued.secret)
   for (const scope of ['chat', 'image', 'video', 'audio', 'usage.read', 'provider.read', 'model.read']) {
     assert.equal(store.allows(record, scope), true, `universal scope should grant ${scope}`)
   }
 })
-
-function requireApiKeyStore() {
-  // Static import-free helper keeps this test file's existing API tests grouped.
-  return class extends ApiKeyStore {}
-}
