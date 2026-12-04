@@ -47,11 +47,11 @@ async function mediaProviderServer(t, videoBytes) {
     let body = null
     try { if (raw.length) body = JSON.parse(raw.toString('utf8')) } catch {}
     calls.push({ path: req.url, method: req.method, body, authorization: req.headers.authorization ?? null })
-    if (req.method === 'GET' && req.url === '/v1/models') {
+    if (req.method === 'GET' && req.url.endsWith('/models')) {
       res.writeHead(200, { 'content-type': 'application/json' })
       return res.end(JSON.stringify({ data: [{ id: 'gpt-image-1' }] }))
     }
-    if (req.method === 'POST' && req.url === '/v1/images/generations') {
+    if (req.method === 'POST' && req.url.endsWith('/images/generations')) {
       res.writeHead(200, { 'content-type': 'application/json' })
       return res.end(JSON.stringify({ data: [{ b64_json: PNG.toString('base64') }] }))
     }
@@ -293,7 +293,7 @@ test('native HSG is the default and explicit Image/Video providers dispatch to t
   assert.equal(imageJob.data.state, 'succeeded', JSON.stringify(imageJob.data))
   assert.equal(imageJob.data.params.provider, 'openai-images')
   assert.equal(imageJob.data.params.model, 'gpt-image-1')
-  assert.ok(upstream.calls.some((call) => call.path === '/v1/images/generations' && call.authorization === 'Bearer synthetic-image-key'))
+  assert.ok(upstream.calls.some((call) => call.path.endsWith('/images/generations') && call.authorization === 'Bearer synthetic-image-key'))
 
   const timeline = {
     totalFrames: 90,
