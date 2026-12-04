@@ -41,7 +41,7 @@ import { EntraAzureCLIAdapter } from '../providers/entra-azure-cli.mjs'
 import { GitHubAppAdapter } from './github-app-auth.mjs'
 import { providerOAuthCatalog } from '../providers/provider-oauth-adapters.mjs'
 import { connectionHealth, normaliseConnectionCheck, errorCategory } from './provider-verification.mjs'
-import { normaliseCredential, wireFor } from '../providers/wires/index.mjs'
+import { normaliseCredential, wireFor, wireCapabilities } from '../providers/wires/index.mjs'
 import { KLYVARON_TIERS, KLYVARON_NOTE } from './klyvaron.mjs'
 import { NativeKlyvaronHost } from './native-klyvaron.mjs'
 import { monitorFromEnv } from '../telemetry/monitor.mjs'
@@ -521,7 +521,24 @@ export class OnlineApp {
       counts: report.counts,
       providers: PROVIDERS.map((provider) => {
         const connection = connections.find((entry) => entry.id === provider.id) ?? null
-        return { ...describeProvider(provider.id), authentication: { ...authenticationManifest(provider), browserAuthorizationEnabled: provider.id === 'openrouter' && this.providerAuthorization.enabled }, connection, health: connectionHealth(provider, connection, { testing: this.providerChecks.has(provider.id), authorizationPending: provider.id === 'openrouter' && this.providerAuthorization.pending.size > 0 }) }
+        const implementation = provider.wire ? wireCapabilities(provider.wire) : null
+        const discoveredModelCount = Array.isArray(connection?.models) ? connection.models.length : 0
+        const inferenceVerifiedModelCount = connection?.verified && typeof connection.verified === 'object' ? Object.keys(connection.verified).length : 0
+        return {
+          ...describeProvider(provider.id),
+          authentication: { ...authenticationManifest(provider), browserAuthorizationEnabled: provider.id === 'openrouter' && this.providerAuthorization.enabled },
+          implementation,
+          readiness: {
+            configured: Boolean(connection?.configured || connection?.keyConfigured || (connection?.authMode && connection.authMode !== 'credential')),
+            endpoint: connection?.connectionCheck?.endpoint ?? 'not_checked',
+            authentication: connection?.connectionCheck?.authentication ?? 'not_checked',
+            discoveredModelCount,
+            inferenceVerifiedModelCount,
+            state: inferenceVerifiedModelCount > 0 ? 'inference_verified' : discoveredModelCount > 0 ? 'models_discovered' : connection ? 'configured_unverified' : 'not_configured',
+          },
+          connection,
+          health: connectionHealth(provider, connection, { testing: this.providerChecks.has(provider.id), authorizationPending: provider.id === 'openrouter' && this.providerAuthorization.pending.size > 0 }),
+        }
       }),
     }
   }
@@ -1093,6 +1110,8 @@ export class OnlineApp {
         if (config.apiKey?.startsWith('{')) { try { secrets.push(...Object.values(JSON.parse(config.apiKey)).filter((value) => typeof value === 'string' && value.length >= 8)) } catch {} }
         if (secrets.some((secret) => serialized.includes(secret) || serialized.includes(JSON.stringify(secret).slice(1, -1)))) throw failure('invalid_model_list', 'Provider returned unsafe model metadata.', 502)
         const models = [...new Set(modelDetails.map((entry) => entry.id))]
+        // A successful HTTP response with no usable model is not a usable connection.
+        if (models.length === 0) throw failure('no_models_available', 'The provider endpoint responded but returned no usable models. Check account access, region, deployment name and API permissions.', 409)
         if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed while checking models. Check it again.', 409)
         const contacted = source === 'provider_endpoint' || authentication === 'accepted'
         return this.updateConnectionReport(kind, {
