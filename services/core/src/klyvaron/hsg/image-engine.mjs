@@ -11,6 +11,7 @@
 // Pipeline: PROMPT → semantic compiler → scene spec → world representation →
 // procedural construction → rendering → quality evaluation → OUTPUT.
 
+import { createHash } from 'node:crypto'
 import { compilePrompt } from './semantic-compiler.mjs'
 import { createSceneRng } from './core.mjs'
 import { validateScene } from './schema.mjs'
@@ -167,7 +168,7 @@ function applySeededJitter(spec, seed) {
 
 /** A digest over the validated scene for traceability. */
 function sceneDigest(scene) {
-  return JSON.stringify(scene)
+  return createHash('sha256').update(JSON.stringify(scene)).digest('hex')
 }
 
 /**

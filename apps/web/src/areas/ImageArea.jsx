@@ -1,3 +1,4 @@
+import { sceneToHsgScene } from '../hsg-scene.js'
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Stat, Stats } from '../components/ui.jsx'
@@ -68,6 +69,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     setPreviewScene(null)
   }, [])
   const [size, setSize] = useState('auto')
+  const [remoteConfirmed, setRemoteConfirmed] = useState(false)
   const [model, setModel] = useState('')
   const [selectedConnectionId, setSelectedConnectionId] = useState(readiness?.media?.image?.connectionId ?? 'klyvaron-native')
   useEffect(() => { setSelectedConnectionId(readiness?.media?.image?.connectionId ?? 'klyvaron-native') }, [readiness?.media?.image?.connectionId])
@@ -152,6 +154,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     const text = (promptText ?? prompt).trim()
     if (!connection || !model || !text) return
     if (localOnlyUnsupported) { setError(Error('Local-only mode blocked this remote image provider. Choose native Klyvaron or local ComfyUI, or turn Local-only off to use remote APIs that may bill.')); return }
+    if (!connection.firstParty && !remoteConfirmed) { setError(Error('Confirm external provider routing before generating.')); return }
     setBusy(true); setError(null); setNotice('')
     setPrompt(text)
     setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
@@ -169,19 +172,9 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
         base: {
           size: SIZES.length ? size : undefined,
           model,
-          provider: connection.id,
+          provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed },
           localOnly: localOnlyMode,
-          scene: {
-            version: 1,
-            world: { name: 'Image Studio scene', seed: 0 },
-            objects: scene.filter((object) => object.visible !== false).map((object) => ({
-              id: object.id, kind: 'primitive', name: object.name,
-              geometry: { type: object.geometry?.type ?? 'box', params: object.geometry?.params ?? {} }, material: object.material ?? {},
-              transform: object.transform, visible: true,
-            })),
-            lighting: {}, camera: null,
-            timeline: { durationMs: 0, tracks: [] }, render: {},
-          },
+          ...(connection.firstParty ? { scene: sceneToHsgScene(scene) } : {}),
           ...(industryMode ? { industryMode: 'manufacturing' } : {}),
         },
       })
@@ -238,7 +231,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
           <Field label="Generation route" hint="Native HSG runs locally. External providers are used only after you select one here; remote APIs may bill.">
             <select className="select" value={connection?.id ?? 'klyvaron-native'} onChange={async (event) => {
               const id = event.target.value
-              setSelectedConnectionId(id); setModel('')
+              setSelectedConnectionId(id); setModel(''); setRemoteConfirmed(false)
               try {
                 const result = await api.activateProvider(id, 'image')
                 await refreshReadiness?.()
@@ -249,6 +242,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
               {(provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured && (!localOnlyMode || entry.id === 'comfyui')).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
             </select>
           </Field>
+          {!connection?.firstParty ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(event) => setRemoteConfirmed(event.target.checked)} /> I confirm prompts and attached context may be sent to this external provider and incur charges.</label> : null}
           <PromptComposer
             workspace="image"
             context={mentionContext}

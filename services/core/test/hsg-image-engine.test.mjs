@@ -84,6 +84,25 @@ test('generateImage refuses an empty prompt (fail-closed)', () => {
   assert.throws(() => generateImage({ prompt: '   ' }), /non-empty prompt/)
 })
 
+test('an edited workspace scene stays authoritative and has a stable digest', () => {
+  const workspace = {
+    version: 1,
+    world: { name: 'RAGAM Image Workspace', seed: 3 },
+    objects: [{
+      id: 'editor-cube', kind: 'primitive', name: 'Editor Cube',
+      geometry: { type: 'box', params: { width: 2, height: 2, depth: 2 } },
+      transform: { position: [0, 1, 0], rotation: [20, 30, 0], scale: [1, 1, 1] },
+      material: { color: [0.3, 0.5, 0.8] },
+    }],
+    camera: { transform: { position: [0, 3.5, 8], rotation: [0, 0, 0], scale: [1, 1, 1] } },
+    render: { width: 512, height: 512 },
+  }
+  const image = generateImage({ prompt: 'a red car beside a lighthouse on a coast', tier: 'lite', seed: 3, scene: workspace })
+  assert.equal(image.compilation.source, 'user_scene_graph')
+  assert.equal(JSON.parse(JSON.stringify(workspace)).objects.length, 1)
+  assert.match(image.sceneDigest, /^[0-9a-f]{64}$/)
+})
+
 test('encodePng produces a valid PNG file', () => {
   // A 2x2 red image.
   const pixels = new Uint8ClampedArray([255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255])
