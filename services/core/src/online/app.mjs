@@ -1853,6 +1853,8 @@ export class OnlineApp {
           ? (Number.isInteger(error.status) && error.status >= 400 && error.status <= 599 ? error.status : 400)
           : 500
         const errorCode = safeApplicationFailure ? error.code : 'internal_error'
+        const internalErrorKind = safeApplicationFailure ? null
+          : typeof error?.name === 'string' && /^[A-Za-z]{1,40}$/.test(error.name) ? error.name : 'UnknownError'
         try {
           this.logger({
             event: ['invalid_credentials', 'account_locked'].includes(errorCode) ? 'authentication_failed' : 'http_request_failed',
@@ -1860,6 +1862,7 @@ export class OnlineApp {
             method: req.method ?? 'UNKNOWN',
             status,
             errorCode,
+            ...(internalErrorKind ? { internalErrorKind } : {}),
           })
         } catch { /* logging must not change the API result */ }
         try { this.recordOperationalEvent('api_failure', { outcome: 'failure', component: status >= 500 ? 'core' : 'client' }) } catch { /* telemetry must not change the API result */ }
