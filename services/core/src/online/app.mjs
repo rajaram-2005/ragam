@@ -1175,6 +1175,7 @@ export class OnlineApp {
         if (config.apiKey?.startsWith('{')) { try { secrets.push(...Object.values(JSON.parse(config.apiKey)).filter((value) => typeof value === 'string' && value.length >= 8)) } catch {} }
         if (secrets.some((secret) => serialized.includes(secret) || serialized.includes(JSON.stringify(secret).slice(1, -1)))) throw failure('invalid_model_list', 'Provider returned unsafe model metadata.', 502)
         const models = [...new Set(modelDetails.map((entry) => entry.id))]
+        // A successful HTTP response with no usable model is not a usable connection.
         if (models.length === 0) throw failure('no_models_available', 'The provider endpoint responded but returned no usable models. Check account access, region, deployment name and API permissions.', 409)
         if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed while checking models. Check it again.', 409)
         const contacted = source === 'provider_endpoint' || authentication === 'accepted'

@@ -220,9 +220,14 @@ test('gateway credential is encrypted at rest and never returned publicly', asyn
  assert.equal((await f.request('GET','/api/providers')).data.apiKey,undefined)
  assert.equal(f.calls[0].authorization,'Bearer synthetic-gateway-secret')
 })
-test('model discovery remains unverified and never silently selects a model', async (t) => {
+test('model discovery remains unverified and provider readiness reports exact evidence', async (t) => {
  const f = await fixture(t); await f.configure(); const r = await f.request('GET','/api/models')
  assert.equal(r.data.selectedModel,''); assert.ok(r.data.models.every((m) => m.availability==='listed_unverified')); assert.equal(f.app.readiness().models.ready,0)
+ const catalogue = await f.request('GET', '/api/providers/catalog')
+ const openai = catalogue.data.providers.find((entry) => entry.id === 'openai')
+ assert.equal(openai.implementation.modelDiscovery, 'provider_endpoint')
+ assert.equal(openai.readiness.inferenceVerifiedModelCount, 0)
+ assert.equal(openai.readiness.state, 'configured_unverified')
 })
 test('explicit model selection and encrypted connection survive recreation', async (t) => {
  const f = await fixture(t); await f.configure(); assert.equal((await f.request('PUT','/api/models/selection',{model:'model-b'})).status,200)
