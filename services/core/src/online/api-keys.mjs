@@ -18,6 +18,10 @@ export const API_KEY_SCOPES = Object.freeze({
   VIDEO: 'video',
   USAGE_READ: 'usage.read',
   PLUGIN_READ: 'plugin.read',
+  PROVIDER_READ: 'provider.read',
+  MODEL_READ: 'model.read',
+  AUDIO: 'audio',
+  UNIVERSAL: 'universal',
 })
 
 export class ApiKeyError extends Error {
@@ -121,7 +125,7 @@ export class ApiKeyStore {
 
   /** Whether a key may perform an action given its scopes. */
   allows(record, scope) {
-    return Boolean(record) && Array.isArray(record.scopes) && record.scopes.includes(scope)
+    return Boolean(record) && Array.isArray(record.scopes) && (record.scopes.includes(API_KEY_SCOPES.UNIVERSAL) || record.scopes.includes(scope))
   }
 
   /** List key records (no secrets, no hashes). */
