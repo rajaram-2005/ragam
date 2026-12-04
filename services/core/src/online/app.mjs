@@ -1435,16 +1435,22 @@ export class OnlineApp {
             throw error
           }
         }
-        // Keep the historical Aetheris path as a compatibility alias to the unified /api/v1 API.
+        // Deprecated Aetheris namespace resolves through the exact same scoped v1 dispatcher.
         if (path.startsWith('/api/aetheris/v1/')) {
           const aliasPath = path.slice('/api/aetheris/v1/'.length)
-          return sendJson(res, 200, createApiVersion({
-            usage: this.usage,
+          const providersApi = createAetherisApi({
+            catalogue: PROVIDERS,
+            connections: this.store.public().connections,
             readiness: () => this.readiness(),
-            providers: createAetherisApi({ catalogue: PROVIDERS, connections: this.store.public().connections, readiness: () => this.readiness(), ledger: this.ledger }),
-            apiKeys: this.apiKeys,
             ledger: this.ledger,
-          }).dispatch({ method: req.method, path: aliasPath, session, app: this }))
+          })
+          const apiVersion = createApiVersion({ usage: this.usage, readiness: () => this.readiness(), providers: providersApi, apiKeys: this.apiKeys, ledger: this.ledger })
+          try {
+            return sendJson(res, 200, apiVersion.dispatch({ method: req.method, path: aliasPath, session, app: this }))
+          } catch (error) {
+            if (error instanceof Error && error.name === 'ApiVersionError') throw failure(error.code, error.message, error.status)
+            throw error
+          }
         }
         // Scoped developer keys are owner-managed; only hashes are persisted.
         if (path === '/api/api-keys' && req.method === 'GET') {
