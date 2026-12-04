@@ -1454,7 +1454,12 @@ export class OnlineApp {
         }
         // A scoped bearer is a developer identity, never an owner session.
         const requireScope = (scope) => {
-          if (session.mode === 'api_key' && !this.apiKeys.allows({ scopes: session.scopes }, scope)) {
+          const aliases = {
+            [API_KEY_SCOPES.CHAT_WRITE]: [API_KEY_SCOPES.CHAT],
+          }
+          const allowed = this.apiKeys.allows({ scopes: session.scopes }, scope)
+            || (aliases[scope] ?? []).some((alias) => this.apiKeys.allows({ scopes: session.scopes }, alias))
+          if (session.mode === 'api_key' && !allowed) {
             this.ledger.record({ category: 'api_scope', action: 'deny', outcome: 'denied', subject: session.accountId, detail: { scope, path } })
             throw failure('scope_denied', `This API key requires the '${scope}' scope.`, 403)
           }
