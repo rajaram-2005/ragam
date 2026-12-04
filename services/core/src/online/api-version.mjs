@@ -21,6 +21,8 @@ export const API_SCOPES = Object.freeze({
   USAGE: 'usage.read',
   PROVIDERS: 'model.read',
   API_KEYS: 'api_keys.manage',
+  PROVIDER_CATALOG: 'model.read',
+  PROVIDER_DETAIL: 'model.read',
 })
 
 /** Endpoint name -> API_SCOPES key. */
@@ -29,6 +31,8 @@ const ENDPOINT_SCOPE_KEY = Object.freeze({
   usage: 'USAGE',
   providers: 'PROVIDERS',
   'api-keys': 'API_KEYS',
+  'provider-catalog': 'PROVIDER_CATALOG',
+  'provider-detail': 'PROVIDER_DETAIL',
 })
 
 export class ApiVersionError extends Error {
@@ -73,6 +77,14 @@ export function createApiVersion({ usage, readiness, providers = null, apiKeys =
       }
     },
     usage: (session) => usage.summary({ accountId: session.accountId }),
+    'provider-catalog': (session) => {
+      if (!providers) throw new ApiVersionError('Provider discovery is unavailable.', { code: 'providers_unavailable', status: 503 })
+      return providers.dispatch({ method: 'GET', path: 'providers', session })
+    },
+    'provider-detail': (session) => {
+      if (!providers) throw new ApiVersionError('Provider discovery is unavailable.', { code: 'providers_unavailable', status: 503 })
+      return providers.listProviders()
+    },
     providers: (session) => {
       if (!providers) throw new ApiVersionError('Provider discovery is unavailable.', { code: 'providers_unavailable', status: 503 })
       return providers.listProviders()
