@@ -661,10 +661,16 @@ export class OnlineApp {
     }
     const tierByModel = Object.fromEntries(Object.entries(modelIds).map(([tier, id]) => [id, tier]))
     const suppliedModel = typeof body.model === 'string' ? body.model : null
+    const nativeModel = suppliedModel && Object.values(modelIds).includes(suppliedModel)
+    if (body.provider && body.provider !== 'klyvaron-native') {
+      if (body.tier !== undefined || nativeModel || suppliedModel?.startsWith('klyvaron-')) {
+        throw failure('native_generation_only', 'A Klyvaron Image model cannot be sent to an external provider. Select that provider’s discovered image model or choose Klyvaron Native.', 409)
+      }
+      return this.startExternalImage(body, session, requestSignal)
+    }
     const tier = body.tier ?? (suppliedModel ? tierByModel[suppliedModel] : 'pro')
     if (!Object.hasOwn(modelIds, tier)) throw failure('invalid_parameters', 'tier must be lite, pro or max.', 400)
     if (suppliedModel && suppliedModel !== modelIds[tier]) throw failure('model_unavailable', 'The selected model does not match the requested image tier.', 409)
-    if (body.provider && body.provider !== 'klyvaron-native') return this.startExternalImage(body, session, requestSignal)
     const { userPrompt, prompt, industryMode } = mediaPromptFor(body, 'image', 'generate')
     const seed = Number.isSafeInteger(body.seed) && body.seed >= 0 && body.seed <= 2 ** 31 - 1 ? body.seed : 0
     const context = await this.contextFor(session.accountId)
@@ -821,10 +827,16 @@ export class OnlineApp {
     }
     const tierByModel = Object.fromEntries(Object.entries(modelIds).map(([tier, id]) => [id, tier]))
     const suppliedModel = typeof body.model === 'string' ? body.model : null
+    const nativeModel = suppliedModel && Object.values(modelIds).includes(suppliedModel)
+    if (body.provider && body.provider !== 'klyvaron-native') {
+      if (body.tier !== undefined || nativeModel || suppliedModel?.startsWith('klyvaron-')) {
+        throw failure('native_generation_only', 'A Klyvaron Video model cannot be sent to an external provider. Select that provider’s discovered video model or choose Klyvaron Native.', 409)
+      }
+      return this.startExternalVideo(body, session, requestSignal)
+    }
     const tier = body.tier ?? (suppliedModel ? tierByModel[suppliedModel] : 'pro')
     if (!Object.hasOwn(modelIds, tier)) throw failure('invalid_parameters', 'tier must be lite, pro or max.', 400)
     if (suppliedModel && suppliedModel !== modelIds[tier]) throw failure('model_unavailable', 'The selected model does not match the requested video tier.', 409)
-    if (body.provider && body.provider !== 'klyvaron-native') return this.startExternalVideo(body, session, requestSignal)
     const { userPrompt, prompt, industryMode } = mediaPromptFor(body, 'video', 'generate')
     const seed = Number.isSafeInteger(body.seed) && body.seed >= 0 && body.seed <= 2 ** 31 - 1 ? body.seed : 0
     const context = await this.contextFor(session.accountId)
@@ -1628,6 +1640,17 @@ export class OnlineApp {
           requireOwner()
           if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
           return sendJson(res, 200, await this.genericProviderOAuth.revoke(oauthRevoke[1], oauthRevoke[2], session.accountId))
+        }
+        const hardwareMatch = /^\\/api\\/providers\\/([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)\\/hardware$/.exec(path)
+        if (req.method === 'GET' && hardwareMatch) {
+          const connectionId = hardwareMatch[1]
+          this.requireSavedConnection(connectionId)
+          const config = this.providerConfig(connectionId)
+          const wire = wireFor(config.wire)
+          if (config.kind !== 'comfyui' || wire.modality !== 'image' || typeof wire.systemInfo !== 'function') {
+            throw failure('capability_unavailable', 'This connection does not expose a local ComfyUI hardware report.', 409)
+          }
+          return sendJson(res, 200, await wire.systemInfo(gatewayTransport(this.gateway, true), config))
         }
         const healthMatch = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)\/health$/.exec(path)
         if (req.method === 'GET' && healthMatch) {
