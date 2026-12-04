@@ -102,7 +102,7 @@ test('exactly one area component exists per product area', () => {
 
 test('App renders the five areas and imports no sixth', () => {
   const app = read('App.jsx')
-  const imports = app.match(/from '\.\/areas\/([A-Za-z]+)\.jsx'/g) ?? []
+  const imports = app.match(/(?:from\s+|import\()'\.\/areas\/([A-Za-z]+)\.jsx'/g) ?? []
   assert.equal(imports.length, 5, `App.jsx imports ${imports.length} areas: ${imports.join(', ')}`)
   for (const area of AREAS) {
     assert.ok(app.includes(`area.id === '${area.id}'`), `App.jsx does not render the '${area.id}' area`)

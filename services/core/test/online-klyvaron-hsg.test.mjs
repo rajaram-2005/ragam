@@ -133,6 +133,9 @@ test('committed 3D scene graph is the image render source and is recorded in pro
   assert.equal(job.params.sceneSource, 'committed_3d_scene')
   assert.equal(job.params.sceneObjectCount, 1)
   assert.deepEqual(job.params.scene.objects[0].transform.position, [2, 1, 0])
+  const expected = f.app.imageStudio.generate({ prompt: 'different text cannot replace an edited scene', tier: 'lite', seed: 7, scene })
+  const content = await f.request('GET', `/api/image/jobs/${job.id}/content`)
+  assert.deepEqual(content.bytes, expected.png, 'the submitted scene must reach the renderer, not only provenance metadata')
   assert.equal(job.result.model, 'klyvaron-lite-image')
 })
 
@@ -175,4 +178,41 @@ test('native model and tier mismatches fail closed without creating jobs', async
   assert.equal(video.status, 409, JSON.stringify(video.data))
   const hiddenFallback = await f.request('POST', '/api/image/generate', { prompt: 'a tree', model: 'klyvaron-pro-image', provider: 'comfyui' })
   assert.equal(hiddenFallback.status, 409, JSON.stringify(hiddenFallback.data))
+})
+
+test('native media routes attach explicitly selected document references without persisting document text', async (t) => {
+  const f = await fixture(t)
+  const reference = { id: 'brief-001', filename: 'design-brief.txt', content: 'A red car in front of a coastal lighthouse.' }
+  const created = await f.request('POST', '/api/image/generate', {
+    prompt: 'A coastal scene', model: 'klyvaron-lite-image', seed: 9, references: [reference],
+  })
+  assert.equal(created.status, 202, JSON.stringify(created.data))
+  const job = await f.waitFor('image', created.data.id)
+  assert.equal(job.state, JOB_STATES.SUCCEEDED, JSON.stringify(job))
+  assert.equal(job.params.referenceCount, 1)
+  assert.equal(job.params.referenceChars, reference.content.length)
+  assert.deepEqual(job.params.referenceFilenames, ['design-brief.txt'])
+  assert.match(job.params.referenceDigest, /^[0-9a-f]{64}$/)
+  assert.match(job.params.appliedPromptDigest, /^[0-9a-f]{64}$/)
+  assert.equal(JSON.stringify(job.params).includes(reference.content), false)
+
+  const oversized = await f.request('POST', '/api/image/generate', {
+    prompt: 'A coastal scene', model: 'klyvaron-lite-image',
+    references: [{ id: 'large-001', filename: 'large.txt', content: 'x'.repeat(4001) }],
+  })
+  assert.equal(oversized.status, 400, JSON.stringify(oversized.data))
+})
+
+test('invalid scenes, invalid timelines and missing external consent fail closed', async (t) => {
+  const f = await fixture(t)
+  const invalidScene = await f.request('POST', '/api/image/generate', { prompt: 'a tree', model: 'klyvaron-lite-image', scene: { version: 7, objects: [] } })
+  assert.notEqual(invalidScene.status, 202)
+  const externalWithoutConsent = await f.request('POST', '/api/image/generate', { prompt: 'a tree', provider: 'comfyui', model: 'foo', localOnly: false })
+  assert.equal(externalWithoutConsent.status, 403, JSON.stringify(externalWithoutConsent.data))
+  const badTimeline = await f.request('POST', '/api/video/storyboard', {
+    shots: [{ prompt: 'Opening coast', durationMs: 3000 }],
+    timeline: { tracks: [{ kind: 'scene', locked: false, hidden: false, clips: [{ kind: 'scene', startFrame: 5, duration: 2, payload: { prompt: 'wrong', durationMs: 1000 } }] }] },
+    fps: 30, model: 'klyvaron-lite-video',
+  })
+  assert.notEqual(badTimeline.status, 202)
 })

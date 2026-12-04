@@ -3,7 +3,7 @@ import { isIP } from 'node:net'
 import { chmodSync, mkdirSync, existsSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { OnlineStore } from './store.mjs'
 import { OnlineGateway, gatewayUrl, failure, runtimeFor, privateAddress } from './gateway.mjs'
 import { readBody, sendJson } from './http.mjs'
@@ -30,6 +30,9 @@ import { PluginRegistry } from '../plugins/registry.mjs'
 import { McpRegistry, RISK, SERVER_KINDS } from '../mcp/layer.mjs'
 import { RemoteServerManager } from './remote-servers.mjs'
 import { PROVIDERS, catalogueReport, describeProvider } from '../providers/catalog.mjs'
+import { createAetherisApi } from './aetheris-api.mjs'
+import { createApiVersion } from './api-version.mjs'
+import { apiKeyScopesFor } from './api-key-policy.mjs'
 import { buildProviderFabricSnapshot } from '../providers/fabric.mjs'
 import { authenticationManifest, validateAuthenticationManifests } from '../providers/auth-manifest.mjs'
 import { ProviderAuthorization } from './provider-authorization.mjs'
@@ -50,6 +53,7 @@ import { ImageStudio } from '../klyvaron/hsg/image-studio.mjs'
 import { VideoStudio } from '../klyvaron/hsg/video-studio.mjs'
 import { IMAGE_TIERS } from '../klyvaron/hsg/image-engine.mjs'
 import { VIDEO_TIERS } from '../klyvaron/hsg/video-engine.mjs'
+import { validateScene } from '../klyvaron/hsg/schema.mjs'
 
 /**
  * Session bounds.
@@ -194,7 +198,8 @@ const MAX_DOC_CHARS = 20_000
 const MAX_MEDIA_PROMPT_INPUT = 4_000
 const MAX_MEDIA_PROMPT_WITH_GUIDANCE = 5_000
 const LOCAL_CHAT_CONNECTIONS = new Set(['ollama', 'llamacpp', 'vllm', 'localai'])
-const LOCAL_ENDPOINT_HOSTS = new Set(['localhost', 'host.docker.internal', 'host.containers.internal', 'ollama', 'llamacpp', 'vllm', 'localai'])
+const LOCAL_IMAGE_CONNECTIONS = new Set(['comfyui'])
+const LOCAL_ENDPOINT_HOSTS = new Set(['localhost', 'host.docker.internal', 'host.containers.internal', 'ollama', 'llamacpp', 'vllm', 'localai', 'comfyui'])
 
 function requestedLocalOnly(body) {
   if (body?.localOnly !== undefined && typeof body.localOnly !== 'boolean') {
@@ -204,7 +209,7 @@ function requestedLocalOnly(body) {
 }
 
 function localOnlyAllows(config, modality) {
-  const allowedIds = modality === 'chat' ? LOCAL_CHAT_CONNECTIONS : new Set()
+  const allowedIds = modality === 'chat' ? LOCAL_CHAT_CONNECTIONS : modality === 'image' ? LOCAL_IMAGE_CONNECTIONS : new Set()
   if (!allowedIds.has(config?.id)) return false
   try {
     const host = new URL(config.baseUrl).hostname.toLowerCase().replace(/^\[|\]$/g, '')
@@ -241,11 +246,56 @@ function mediaPromptFor(body, modality, action, { allowEmpty = false } = {}) {
   if (userPrompt.length > MAX_MEDIA_PROMPT_INPUT) {
     throw failure('invalid_prompt', `This product caps ${modality} prompts at ${MAX_MEDIA_PROMPT_INPUT.toLocaleString()} characters.`, 400)
   }
-  const prompt = industryMediaPrompt(userPrompt, industryMode, modality, action)
-  if (prompt.length > MAX_MEDIA_PROMPT_WITH_GUIDANCE) {
-    throw failure('invalid_prompt', 'The prompt plus advisory guidance exceeds the supported limit.', 400)
+
+  // Only parsed documents explicitly selected by @-mention are attached.
+  // Validate them at the Core boundary, and never persist their contents in
+  // job metadata or audit events.
+  const suppliedReferences = body?.references ?? []
+  if (!Array.isArray(suppliedReferences) || suppliedReferences.length > 8) {
+    throw failure('invalid_references', 'A generation can attach at most 8 parsed document references.', 400)
   }
-  return { userPrompt, prompt, industryMode }
+  const seen = new Set()
+  const sections = []
+  const filenames = []
+  let referenceChars = 0
+  for (let index = 0; index < suppliedReferences.length; index += 1) {
+    const reference = suppliedReferences[index]
+    const id = typeof reference?.id === 'string' ? reference.id.trim() : ''
+    const filename = typeof reference?.filename === 'string'
+      ? reference.filename.replace(/[\r\n\t<>]/g, ' ').trim().slice(0, 160)
+      : ''
+    const content = typeof reference?.content === 'string' ? reference.content : ''
+    if (!id || id.length > 256 || seen.has(id) || !filename || !content.trim() || content.length > 4000) {
+      throw failure('invalid_references', `Document reference ${index + 1} is malformed or exceeds the 4,000-character per-file limit.`, 400)
+    }
+    seen.add(id)
+    const section = `\n\n[User-selected document reference: ${filename}]\n${content.trim()}`
+    if (userPrompt.length + sections.join('').length + section.length > MAX_MEDIA_PROMPT_INPUT) {
+      throw failure('reference_context_too_large', `The prompt and selected document references must fit within ${MAX_MEDIA_PROMPT_INPUT.toLocaleString()} characters. Remove a reference or shorten the prompt.`, 413)
+    }
+    sections.push(section)
+    filenames.push(filename)
+    referenceChars += content.length
+  }
+  const promptInput = userPrompt + sections.join('')
+  const prompt = industryMediaPrompt(promptInput, industryMode, modality, action)
+  if (prompt.length > MAX_MEDIA_PROMPT_WITH_GUIDANCE) {
+    throw failure('invalid_prompt', 'The prompt plus document context and advisory guidance exceeds the supported limit.', 400)
+  }
+  const referenceDigest = sections.length
+    ? createHash('sha256').update(JSON.stringify(suppliedReferences.map(({ id, filename, content }) => ({ id, filename, content })))).digest('hex')
+    : null
+  const appliedPromptDigest = createHash('sha256').update(prompt).digest('hex')
+  return {
+    userPrompt, prompt, industryMode, referenceContext: sections.join(''),
+    referenceAudit: {
+      referenceCount: sections.length,
+      referenceChars,
+      referenceFilenames: filenames,
+      referenceDigest,
+      appliedPromptDigest,
+    },
+  }
 }
 
 export function listInstallationDocs() {
@@ -323,7 +373,7 @@ export class OnlineApp {
     this.ledger = auditLedger ?? new AuditLedger(join(this.dir, 'audit.sqlite'))
     this.usage = new UsageMeter({ ledger: this.ledger })
     // Developer platform credentials: API keys authenticate programmatic access.
-    this.apiKeys = apiKeyStore ?? new ApiKeyStore({ ledger: this.ledger })
+    this.apiKeys = apiKeyStore ?? new ApiKeyStore({ ledger: this.ledger, filePath: join(this.dir, 'api-keys.json') })
     // Automation Studio: a persisted workspace for owner-defined workflows.
     this.automation = automationStudio ?? new AutomationStudio({ ledger: this.ledger })
     if (auditLedger && (typeof auditLedger.record !== 'function' || typeof auditLedger.flush !== 'function')) {
@@ -703,8 +753,12 @@ export class OnlineApp {
     const tier = body.tier ?? (suppliedModel ? tierByModel[suppliedModel] : 'pro')
     if (!Object.hasOwn(modelIds, tier)) throw failure('invalid_parameters', 'tier must be lite, pro or max.', 400)
     if (suppliedModel && suppliedModel !== modelIds[tier]) throw failure('model_unavailable', 'The selected model does not match the requested image tier.', 409)
-    const { userPrompt, prompt, industryMode } = mediaPromptFor(body, 'image', 'generate')
-    const seed = Number.isSafeInteger(body.seed) && body.seed >= 0 && body.seed <= 2 ** 31 - 1 ? body.seed : 0
+    if (body.scene !== undefined) {
+      try { validateScene(body.scene) } catch { throw failure('invalid_scene', 'Supply a valid versioned HSG scene.', 400) }
+    }
+    const { userPrompt, prompt, industryMode, referenceAudit, referenceContext } = mediaPromptFor(body, 'image', 'generate')
+    const seed = body.seed ?? 0
+    if (!Number.isSafeInteger(seed) || seed < 0 || seed > 2 ** 31 - 1) throw failure('invalid_parameters', 'Seed must be an integer from 0 to 2147483647.', 400)
     const context = await this.contextFor(session.accountId)
     const job = await context.media.enqueue({
       kind: 'image',
@@ -715,11 +769,13 @@ export class OnlineApp {
         sceneSource: body.scene ? 'committed_3d_scene' : 'prompt_compiler',
         sceneObjectCount: Array.isArray(body.scene?.objects) ? body.scene.objects.length : 0,
         scene: body.scene ?? null,
+        sceneDigest: body.scene ? createHash('sha256').update(JSON.stringify(body.scene)).digest('hex') : null,
+        ...referenceAudit,
       },
       subject: session.accountId,
       filenameHint: `klyvaron-${tier}-image`,
       run: async () => {
-        const result = this.imageStudio.execute({
+        const result = this.imageStudio.generate({
           prompt, tier, seed, ...(body.scene ? { scene: body.scene } : {})
         })
         return {
@@ -744,6 +800,8 @@ export class OnlineApp {
 
   async startExternalImage(body, session, requestSignal = null) {
     const localOnly = requestedLocalOnly(body)
+    if (localOnly && !['comfyui'].includes(body.provider)) throw failure('local_only_blocked', 'Local-only mode blocks remote media providers.', 409)
+    if (body.authorization?.remoteMediaConfirmed !== true) throw failure('consent_required', 'Confirm sending this prompt and selected context to the external provider; charges may apply.', 403)
     const industryMode = requestedIndustryMode(body)
     if (!body.provider || body.provider === 'klyvaron-native') throw failure('provider_not_configured', 'Select a configured external image provider.', 409)
     const config = this.providerConfig(body.provider)
@@ -755,7 +813,7 @@ export class OnlineApp {
     if (models.length && !models.includes(model)) throw failure('model_unavailable', 'Choose a model this connection listed. No substitution is performed.', 409)
     const wire = wireFor(config.wire)
     if (typeof wire.generate !== 'function') throw failure('capability_unavailable', 'That connection does not generate images.', 409)
-    const { userPrompt, prompt } = mediaPromptFor(body, 'image', 'generate')
+    const { userPrompt, prompt, referenceAudit } = mediaPromptFor(body, 'image', 'generate')
     // Refused here rather than inside the asynchronous job: an unsupported size must be a 400 in
     // front of the person who chose it, not a failed record they discover by polling. A wire with
     // no size list deliberately offers no control (the model decides geometry); a supplied size
@@ -768,7 +826,7 @@ export class OnlineApp {
     const context = await this.contextFor(session.accountId)
     const job = await context.media.enqueue({
       kind: 'image',
-      params: { prompt: userPrompt, appliedPrompt: prompt, industryMode, size: size ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: null },
+      params: { prompt: userPrompt, ...(referenceAudit.referenceCount ? {} : { appliedPrompt: prompt }), ...referenceAudit, industryMode, size: size ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: null },
       subject: session.accountId,
       filenameHint: `${config.id}-image`,
       signal: requestSignal,
@@ -825,7 +883,7 @@ export class OnlineApp {
             throw failure('invalid_timeline', `Scene clip ${index + 1} is invalid or creates a gap/overlap. Use contiguous clips with prompts and bounded durations.`, 400)
           }
           expectedStart += duration
-          return { prompt, durationMs: Math.round(duration * 1000 / 30) }
+          return { prompt, durationMs: Math.round(duration * 1000 / (body.fps ?? 30)) }
         })
       }
     }
@@ -845,7 +903,7 @@ export class OnlineApp {
     // The composed prompt carries the per-shot spans; the render is traceable
     // to the validated plan. Aspect ratio is forwarded only when it was set.
     return this.startVideo(
-      { ...body, prompt: board.composedPrompt, shots: undefined, aspectRatio: board.aspectRatio ?? body.aspectRatio },
+      { ...body, prompt: board.composedPrompt, shots: board.shots, aspectRatio: board.aspectRatio ?? body.aspectRatio },
       session,
       requestSignal,
     )
@@ -869,20 +927,28 @@ export class OnlineApp {
     const tier = body.tier ?? (suppliedModel ? tierByModel[suppliedModel] : 'pro')
     if (!Object.hasOwn(modelIds, tier)) throw failure('invalid_parameters', 'tier must be lite, pro or max.', 400)
     if (suppliedModel && suppliedModel !== modelIds[tier]) throw failure('model_unavailable', 'The selected model does not match the requested video tier.', 409)
-    const { userPrompt, prompt, industryMode } = mediaPromptFor(body, 'video', 'generate')
-    const seed = Number.isSafeInteger(body.seed) && body.seed >= 0 && body.seed <= 2 ** 31 - 1 ? body.seed : 0
+    const fps = body.fps ?? (body.shots ? 30 : VIDEO_TIERS[tier].fps)
+    if (!Number.isInteger(fps) || fps < 1 || fps > 60) throw failure('invalid_parameters', 'Native video frame rate must be 1–60 fps.', 400)
+    const storyboard = body.shots ? body.shots.map((shot) => ({ prompt: shot.prompt, duration: Math.max(1, Math.round(shot.durationMs * fps / 1000)) })) : null
+    let cursor = 0
+    const clips = storyboard?.map((shot) => { const clip = { ...shot, kind: 'scene', startFrame: cursor }; cursor += shot.duration; return clip })
+    if (cursor > 1000) throw failure('invalid_timeline', 'Native storyboard rendering is limited to 1,000 frames.', 400)
+    const renderTimeline = clips ? { totalFrames: cursor, durationMs: Math.round(cursor * 1000 / fps), tracks: [{ kind: 'scene', clips }] } : null
+    if (body.timeline !== undefined && !renderTimeline) throw failure('invalid_timeline', 'Submit editable timelines through the storyboard route.', 400)
+    const { userPrompt, prompt, industryMode, referenceAudit, referenceContext } = mediaPromptFor(body, 'video', 'generate')
+    const seed = body.seed ?? 0
+    if (!Number.isSafeInteger(seed) || seed < 0 || seed > 2 ** 31 - 1) throw failure('invalid_parameters', 'Seed must be an integer from 0 to 2147483647.', 400)
     const context = await this.contextFor(session.accountId)
     const job = await context.media.enqueue({
       kind: 'video',
       timeoutMs: 15 * 60 * 1000,
-      params: { prompt: userPrompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, industryMode, provenance: 'first_party_hsg', timeline: body.timeline ?? null },
+      params: { prompt: userPrompt, model: modelIds[tier], tier, provider: 'klyvaron-native', wire: 'hsg-native', seed, industryMode, provenance: 'first_party_hsg', timeline: body.timeline ?? null, storyboard, timelineDigest: renderTimeline ? createHash('sha256').update(JSON.stringify(renderTimeline)).digest('hex') : null, ...referenceAudit },
       subject: session.accountId,
       filenameHint: `klyvaron-${tier}-video`,
       run: async () => {
-        const result = this.videoStudio.execute({
+        const result = this.videoStudio.generate({
           prompt, tier, seed,
-          ...(body.frames !== undefined ? { frames: body.frames } : {}),
-          ...(body.fps !== undefined ? { fps: body.fps } : {})
+          ...(renderTimeline ? { timeline: renderTimeline, frames: cursor, fps, context: referenceContext } : { ...(body.frames !== undefined ? { frames: body.frames } : {}), fps })
         })
         return {
           bytes: result.mp4,
@@ -909,6 +975,8 @@ export class OnlineApp {
 
   async startExternalVideo(body, session, requestSignal = null) {
     const localOnly = requestedLocalOnly(body)
+    if (localOnly && !['comfyui'].includes(body.provider)) throw failure('local_only_blocked', 'Local-only mode blocks remote media providers.', 409)
+    if (body.authorization?.remoteMediaConfirmed !== true) throw failure('consent_required', 'Confirm sending this prompt and selected context to the external provider; charges may apply.', 403)
     const industryMode = requestedIndustryMode(body)
     if (!body.provider || body.provider === 'klyvaron-native') throw failure('provider_not_configured', 'Select a configured external video provider.', 409)
     const config = this.providerConfig(body.provider)
@@ -920,7 +988,7 @@ export class OnlineApp {
     if (models.length && !models.includes(model)) throw failure('model_unavailable', 'Choose a model this connection listed. No substitution is performed.', 409)
     const wire = wireFor(config.wire)
     if (typeof wire.generate !== 'function') throw failure('capability_unavailable', 'That connection does not generate video.', 409)
-    const { userPrompt, prompt } = mediaPromptFor(body, 'video', 'generate')
+    const { userPrompt, prompt, referenceAudit } = mediaPromptFor(body, 'video', 'generate')
     // A wire with an empty list does not send that control at all. Replicate video, for
     // example, documents no common geometry input across its models; sending one would be a
     // guess. An unsupported value on a wire that DOES document the control is a 400 here.
@@ -940,7 +1008,7 @@ export class OnlineApp {
       // Video renders for minutes and the provider operation is paid for once; the deadline is
       // bounded and stated in the job record, and the job is failed honestly if it is exceeded.
       timeoutMs: 15 * 60 * 1000,
-      params: { prompt: userPrompt, appliedPrompt: prompt, industryMode, aspectRatio: aspectRatio ?? null, resolution: resolution ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: null, timeline: body.timeline ?? null },
+      params: { prompt: userPrompt, ...(referenceAudit.referenceCount ? {} : { appliedPrompt: prompt }), ...referenceAudit, industryMode, aspectRatio: aspectRatio ?? null, resolution: resolution ?? null, model, provider: config.id, wire: config.wire, tier: null, provenance: null, timeline: body.timeline ?? null },
       subject: session.accountId,
       filenameHint: `${config.id}-video`,
       signal: requestSignal,
@@ -1110,6 +1178,7 @@ export class OnlineApp {
         if (config.apiKey?.startsWith('{')) { try { secrets.push(...Object.values(JSON.parse(config.apiKey)).filter((value) => typeof value === 'string' && value.length >= 8)) } catch {} }
         if (secrets.some((secret) => serialized.includes(secret) || serialized.includes(JSON.stringify(secret).slice(1, -1)))) throw failure('invalid_model_list', 'Provider returned unsafe model metadata.', 502)
         const models = [...new Set(modelDetails.map((entry) => entry.id))]
+        // A successful HTTP response with no usable model is not a usable connection.
         if (models.length === 0) throw failure('no_models_available', 'The provider endpoint responded but returned no usable models. Check account access, region, deployment name and API permissions.', 409)
         if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed while checking models. Check it again.', 409)
         const contacted = source === 'provider_endpoint' || authentication === 'accepted'
@@ -1311,15 +1380,16 @@ export class OnlineApp {
   }
   /** The live session behind a request, or null: `{ token, accountId, email, role, expires }`. */
   sessionFor(req) {
-    if (this.localSingleUser) return { token: 'local', accountId: this.localAccountId, role: ROLES.OWNER, mode: 'local', expires: Number.MAX_SAFE_INTEGER }
     // A developer API key authenticates a program before any cookie is considered.
     const bearer = typeof req.headers.authorization === 'string' ? /^Bearer\s+(.+)$/i.exec(req.headers.authorization)?.[1] : null
-    if (bearer) {
-      const keyRecord = this.apiKeys?.verify(bearer.trim()) ?? null
-      if (keyRecord) {
-        return { token: `api:${keyRecord.id}`, accountId: keyRecord.accountId, role: keyRecord.accountId ? ROLES.OWNER : 'developer', mode: 'api_key', scopes: keyRecord.scopes, expires: Number.MAX_SAFE_INTEGER }
+    if (req.headers.authorization !== undefined) {
+      const keyRecord = this.apiKeys?.verify(bearer?.trim()) ?? null
+      if (keyRecord?.accountId) {
+        return { token: `api:${keyRecord.id}`, accountId: keyRecord.accountId, role: 'developer', mode: 'api_key', scopes: keyRecord.scopes, expires: Number.MAX_SAFE_INTEGER }
       }
+      return null // An explicit invalid bearer must never fall back to an owner cookie.
     }
+    if (this.localSingleUser) return { token: 'local', accountId: this.localAccountId, role: ROLES.OWNER, mode: 'local', expires: Number.MAX_SAFE_INTEGER }
     if (this.sessionStore) {
       const token = /(?:^|;\s*)aetheris_session=([A-Za-z0-9_-]+)/.exec(req.headers.cookie ?? '')?.[1]
       return token ? this.sessionStore.get(token) : null
@@ -1434,7 +1504,8 @@ export class OnlineApp {
       res.on('close', () => { if (!res.writableEnded) controller.abort() })
       try {
         if (typeof this.store.refresh === 'function') await this.store.refresh()
-        const url = new URL(req.url, 'http://core.invalid'), path = url.pathname
+        const url = new URL(req.url, 'http://core.invalid'), originalPath = url.pathname
+        let path = decodeURIComponent(originalPath).replace(/\/+$/, '') || '/'
         if (this.localSingleUser && !isLoopbackWebHost(req.headers.host)) {
           throw failure('local_only', 'This single-user workspace is restricted to localhost.', 403)
         }
@@ -1532,7 +1603,27 @@ export class OnlineApp {
         }
         const session = await this.sessionFor(req)
         if (!session) throw failure('unauthenticated', 'Sign in to this Aetheris installation.', 401)
-        if (path.startsWith('/api/providers') || path.startsWith('/api/provider-auth') || path === '/api/models/probe') await this.throttleAuth('provider_management', session.accountId, req.socket.remoteAddress, { perAddress: 120, perSource: 180, perInstallation: 240 })
+        // Both namespaces resolve to the same dispatcher or native operation and scope gate.
+        const versioned = /^\/api\/(?:aetheris\/)?v1(?:\/(.*))?$/.exec(path)
+        if (versioned) {
+          const suffix = versioned[1] ?? ''
+          if (/^(?:ready|models|chat|image|video|voice|media|klyvaron)(?:\/|$)/.test(suffix)) {
+            path = `/api/${suffix}`
+          } else path = `/api/v1/${suffix}`
+        }
+        if (path.startsWith('/api/providers') || path.startsWith('/api/v1/providers') || path.startsWith('/api/provider-auth') || path === '/api/models/probe') await this.throttleAuth('provider_management', session.accountId, req.socket.remoteAddress, { perAddress: 120, perSource: 180, perInstallation: 240 })
+        if (session.mode === 'api_key') {
+          const scopes = apiKeyScopesFor(req.method, path)
+          if (scopes !== null && !scopes.some((scope) => this.apiKeys.allows(session, scope))) {
+            this.ledger.record({ category: 'api_scope', action: 'deny', outcome: 'denied', subject: session.accountId, detail: { path } })
+            throw failure('scope_denied', 'This API key does not authorize this operation. Use an interactive owner session for administration.', 403)
+          }
+        }
+        if (path.startsWith('/api/v1/')) {
+          const providers = createAetherisApi({ connections: this.store.public().connections, readiness: () => this.readiness(), ledger: this.ledger })
+          const api = createApiVersion({ usage: this.usage, readiness: () => this.readiness(), providers, apiKeys: this.apiKeys, ledger: this.ledger })
+          return sendJson(res, 200, api.dispatch({ method: req.method, path: path.slice('/api/v1/'.length), session, app: this }))
+        }
         if (req.method === 'POST' && path === '/api/auth/logout') { await this.revokeSession(session.token); res.setHeader('set-cookie', this.cookie('', 0)); return sendJson(res, 200, { authenticated: false }) }
         if (req.method === 'POST' && path === '/api/auth/password') {
           const body = await readBody(req, { principal: session.accountId })
@@ -1563,7 +1654,30 @@ export class OnlineApp {
           throw failure('model_independent_tier', 'Klyvaron tiers are processing/resource profiles and cannot be mapped to separate provider models.', 410)
         }
         // The installation owner controls its gateway connection.
-        const requireOwner = () => { if (session.role !== ROLES.OWNER) throw failure('owner_required', 'Only the owner account of this installation can change its gateway connection.', 403) }
+        const requireOwner = () => { if (session.mode === 'api_key' || session.role !== ROLES.OWNER) throw failure('owner_required', 'Only the owner account of this installation can change its gateway connection.', 403) }
+        // API keys are managed only by an interactive owner session. A bearer key,
+        // including a universal key, can never mint or revoke other credentials.
+        const requireInteractiveOwner = () => {
+          requireOwner()
+          if (session.mode === 'api_key') throw failure('interactive_owner_required', 'Manage API keys from the signed-in owner session.', 403)
+        }
+        if (req.method === 'GET' && path === '/api/api-keys') {
+          requireInteractiveOwner()
+          return sendJson(res, 200, { keys: this.apiKeys.list().filter((key) => key.accountId === session.accountId) })
+        }
+        if (req.method === 'POST' && path === '/api/api-keys') {
+          requireInteractiveOwner()
+          const body = await readBody(req, { principal: session.accountId })
+          const issued = this.apiKeys.issue({ label: body.label ?? '', scopes: body.scopes, accountId: session.accountId })
+          return sendJson(res, 201, issued)
+        }
+        const apiKeyRevoke = /^\/api\/api-keys\/([0-9a-f-]{36})$/.exec(path)
+        if (req.method === 'DELETE' && apiKeyRevoke) {
+          requireInteractiveOwner()
+          const key = this.apiKeys.list().find((item) => item.id === apiKeyRevoke[1] && item.accountId === session.accountId)
+          if (!key || !this.apiKeys.revoke(apiKeyRevoke[1])) throw failure('api_key_not_found', 'No active API key exists for this account.', 404)
+          return sendJson(res, 200, { revoked: true, id: apiKeyRevoke[1] })
+        }
         if (req.method === 'GET' && path === '/api/provider-auth/catalog') {
           requireOwner()
           return sendJson(res, 200, {
@@ -1767,6 +1881,12 @@ export class OnlineApp {
         const mediaJob = /^\/api\/(?:image|video|voice|audio|media)\/jobs\/([0-9a-f-]{36})(\/content)?$/.exec(path)
         const mediaCancel = /^\/api\/(?:image|video|voice|audio|media)\/jobs\/([0-9a-f-]{36})\/cancel$/.exec(path)
         const mediaStore = (await this.contextFor(session.accountId)).media
+        const mediaId = mediaJob?.[1] ?? mediaCancel?.[1]
+        if (mediaId && !path.startsWith('/api/media/')) {
+          const expectedKind = path.split('/')[2]
+          const job = await mediaStore.get(mediaId)
+          if (!job || job.kind !== expectedKind) throw failure('job_not_found', 'No such media job for this modality.', 404)
+        }
         if (req.method === 'GET' && path === '/api/image/jobs') return sendJson(res, 200, { jobs: await mediaStore.list({ kind: 'image', limit: 50 }) })
         if (req.method === 'GET' && path === '/api/video/jobs') return sendJson(res, 200, { jobs: await mediaStore.list({ kind: 'video', limit: 50 }) })
         if (req.method === 'GET' && path === '/api/media/jobs') return sendJson(res, 200, { jobs: await mediaStore.list({ limit: 50 }) })
@@ -1839,6 +1959,7 @@ export class OnlineApp {
           this.ledger.record({ category: 'media', action: 'media_delete', outcome: 'success', subject: session.accountId, detail: { jobId: mediaJob[1] } })
           return sendJson(res, 200, removed)
         }
+        req.url = path + url.search
         if (await contextRoutes(req, res, this, session)) return
         throw failure('not_found', 'This route is not part of the online product.', 404)
       } catch (error) {

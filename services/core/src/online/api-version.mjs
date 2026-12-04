@@ -19,12 +19,16 @@ export const API_VERSIONS = Object.freeze({ SUPPORTED: ['v1'], CURRENT: 'v1' })
 export const API_SCOPES = Object.freeze({
   STATUS: null,
   USAGE: 'usage.read',
+  PROVIDERS: 'model.read',
+  API_KEYS: 'api_keys.manage',
 })
 
 /** Endpoint name -> API_SCOPES key. */
 const ENDPOINT_SCOPE_KEY = Object.freeze({
   status: 'STATUS',
   usage: 'USAGE',
+  providers: 'PROVIDERS',
+  'api-keys': 'API_KEYS',
 })
 
 export class ApiVersionError extends Error {
@@ -44,9 +48,11 @@ export class ApiVersionError extends Error {
  * @param {object} deps
  * @param {object} deps.usage usage meter
  * @param {object} deps.readiness app readiness reader
+ * @param {object} [deps.providers] Aetheris provider discovery facade
+ * @param {object} [deps.apiKeys] scoped developer key store
  * @param {object} [deps.ledger] audit ledger
  */
-export function createApiVersion({ usage, readiness, ledger = null }) {
+export function createApiVersion({ usage, readiness, providers = null, apiKeys = null, ledger = null }) {
   const audit = (action, outcome, detail, subject) => {
     if (ledger && typeof ledger.record === 'function') {
       ledger.record({ category: 'api_version', action, outcome, subject, detail })
@@ -60,13 +66,19 @@ export function createApiVersion({ usage, readiness, ledger = null }) {
         service: 'ragam',
         version: API_VERSIONS.CURRENT,
         supported: API_VERSIONS.SUPPORTED,
-        apiKeyId: session.token.startsWith('api:') ? session.token.slice(4) : null,
-        modalities: readinessValue?.capabilities?.image || readinessValue?.capabilities?.video
-          ? Object.keys(readinessValue.capabilities ?? {})
-          : [],
+        apiKeyId: session.token?.startsWith('api:') ? session.token.slice(4) : null,
+        modalities: Object.entries(readinessValue?.capabilities ?? {}).filter(([, enabled]) => enabled === true).map(([name]) => name),
       }
     },
     usage: (session) => usage.summary({ accountId: session.accountId }),
+    providers: (session, id = null) => {
+      if (!providers) throw new ApiVersionError('Provider discovery is unavailable.', { code: 'providers_unavailable', status: 503 })
+      return id ? providers.provider(id) : { api: 'ragam', brand: 'aetheris', version: API_VERSIONS.CURRENT, providers: providers.listProviders() }
+    },
+    'api-keys': (session) => {
+      if (!apiKeys) throw new ApiVersionError('API key management is unavailable.', { code: 'api_keys_unavailable', status: 503 })
+      return { keys: apiKeys.list().filter((item) => item.accountId === session.accountId) }
+    },
   }
 
   /**
@@ -82,16 +94,19 @@ export function createApiVersion({ usage, readiness, ledger = null }) {
       throw new ApiVersionError('The versioned API accepts GET requests only.', { code: 'method_not_allowed', status: 405 })
     }
     const endpoint = segments[0]
-    if (!(endpoint in handlers)) {
+    const providerPath = endpoint === 'providers'
+    if (!providerPath && !(endpoint in handlers)) {
       throw new ApiVersionError(`No versioned API endpoint '${endpoint}'.`, { code: 'unknown_endpoint', status: 404 })
     }
-    const scopeKey = ENDPOINT_SCOPE_KEY[endpoint]
+    const effectiveEndpoint = providerPath ? 'providers' : endpoint
+    const scopeKey = ENDPOINT_SCOPE_KEY[effectiveEndpoint]
     const requiredScope = scopeKey ? API_SCOPES[scopeKey] : null
-    if (requiredScope && !(app.apiKeys?.allows(session, requiredScope))) {
+    if (requiredScope && (session.mode === 'api_key' || session.token?.startsWith('api:')) && !(app.apiKeys?.allows(session, requiredScope))) {
       audit('api_call', 'denied', { endpoint, reason: 'scope_denied' }, session.token)
       throw new ApiVersionError(`This API key does not hold the '${requiredScope}' scope.`, { code: 'scope_denied', status: 403 })
     }
-    const result = handlers[endpoint](session)
+    if ((providerPath && segments.length > 3) || (!providerPath && segments.length !== 1) || (segments.length === 3 && segments[2] !== 'wire')) throw new ApiVersionError('Unknown versioned API endpoint.', { code: 'unknown_endpoint', status: 404 })
+    const result = providerPath && segments[2] === 'wire' ? providers.inspectWire(segments[1]) : providerPath ? handlers.providers(session, segments[1] ?? null) : handlers[endpoint](session)
     audit('api_call', 'success', { endpoint }, session.token)
     return result
   }
