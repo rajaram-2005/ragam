@@ -6,7 +6,7 @@ Tracking issue: #48 · Draft PR #49
 
 ## Result
 
-The active Image/Video generation path is native HSG only. The obsolete image/video training code, checkpoint host, external media provider wires and their active catalogue registrations have been removed. Chat provider adapters and retained Voice compatibility code remain separate.
+Native HSG is the default Image/Video generation path. The obsolete Image/Video model-training implementations, checkpoint host, weight artifacts and worker path have been retired. The separate external Image/Video provider adapters are preserved as compatibility routes in the provider catalogue and wire registry; they are available only when explicitly configured and selected in the corresponding Studio. Chat provider adapters and retained Voice compatibility code remain separate.
 
 ## Verified removals
 
@@ -17,12 +17,12 @@ The active Image/Video generation path is native HSG only. The obsolete image/vi
 | Image/Video training tests and dependencies | Fabric multimodal tests and `requirements.lock` | Image/Video trainer tests removed; PyAV and Pillow removed from lock |
 | Legacy checkpoint-backed multimodal host | `services/core/src/klyvaron/multimodal-host.mjs` | Deleted; OnlineApp no longer imports or constructs it |
 | Legacy Node worker launcher | `services/core/src/klyvaron/worker-exec.mjs` | Deleted; no remaining imports |
-| ComfyUI image adapter | `services/core/src/providers/wires/comfyui-images.mjs` | Deleted, including hardware probing and checkpoint discovery |
-| Hosted Image provider wires | OpenAI Images, Gemini Images, Stability, Recraft, Ideogram, Black Forest Labs, fal.ai, Replicate and Firefly | Deleted |
-| Hosted Video provider wires | Veo, Runway, Luma, fal.ai and Replicate | Deleted |
-| Shared media polling helpers | fal queue and Replicate prediction helpers | Deleted after consumer tracing |
-| Media provider auth and setup records | Provider catalogue, auth manifest, endpoint instructions, Provider Settings metadata | Removed; Chat provider auth remains |
-| Media provider route tests | Image/Video wire and ComfyUI tests | Deleted and replaced by native HSG route tests |
+| Legacy ComfyUI checkpoint installer/runtime dependency | Historical media setup and model-weight path | Not part of native HSG; the explicit ComfyUI wire adapter remains in the provider registry |
+| External Image provider wires | OpenAI Images, Gemini Images, Stability, Recraft, Ideogram, Black Forest Labs, fal.ai, Replicate, Firefly and ComfyUI | Preserved as explicit optional routes; not used by native HSG |
+| External Video provider wires | Veo, Runway, Luma, fal.ai and Replicate | Preserved as explicit optional routes; not used by native HSG |
+| Shared media polling helpers | fal queue and Replicate prediction helpers | Retained with the provider-specific asynchronous adapters |
+| Media provider auth and setup records | Provider catalogue, auth manifest, endpoint instructions, Provider Settings metadata | Retained separately from Chat connections |
+| Media provider route tests | Image/Video wire and ComfyUI tests | Preserve contract fixtures; native HSG route tests are additional coverage |
 
 ## Retained components and boundaries
 
@@ -30,7 +30,7 @@ The active Image/Video generation path is native HSG only. The obsolete image/vi
 - Six identities remain active: Lite/Pro/Max Image and Lite/Pro/Max Video. They are algorithmic resource profiles over shared HSG code, not trained neural networks.
 - `services/fabric/fabric/multimodal/voice_model.py`, Voice adapter/training and `services/fabric/scripts/worker_exec.py` remain for Voice compatibility. The worker explicitly refuses Image/Video modalities.
 - `services/core/src/klyvaron/python-executable.mjs` remains for the retained Chat/Voice worker path; it is not used by native HSG.
-- The active provider catalogue contains 30 Chat/local entries: 8 ready and 22 gateway_only. No external Image/Video generation provider remains selectable.
+- The provider catalogue retains 46 entries: 23 ready adapters (8 Chat/local Chat, 10 Image, 5 Video), 22 gateway-only Chat adapters and one pending Diffusers entry. The media adapters are selectable only after configuration and explicit selection; native HSG remains the default.
 - Dockerfiles and Compose files do not install media runtimes, checkpoints or hosted generation services; no Docker runtime change was required.
 
 ## CI, installation and release artifact review
@@ -45,9 +45,9 @@ The active Image/Video generation path is native HSG only. The obsolete image/vi
 ## Native route and qualification changes
 
 - OnlineApp routes Image and Video generation through HSG ImageStudio and VideoStudio.
-- Readiness publishes exactly six native HSG engine IDs and tier-specific dimensions/frame budgets.
+- Readiness publishes exactly six native HSG engine IDs and tier-specific dimensions/frame budgets, plus only the externally selected configured media provider when one is explicitly selected.
 - Native routes require no media provider credentials, no external egress and no weight downloads.
-- Model/tier mismatches and provider substitution are rejected.
+- Model/tier mismatches and provider substitution are rejected. External routes require an explicit Studio selection and do not silently fall back or change the active Chat connection.
 - API integration tests verify PNG/MP4 signatures, stored artifacts and no-provider operation.
 - A six-engine benchmark measures repeated p50/p95 latency, dimensions, byte lengths, deterministic digests, signatures and host metadata. CI uploads the JSON result as `klyvaron-hsg-benchmark`.
 
