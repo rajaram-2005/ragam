@@ -268,6 +268,19 @@ test('Google ADC and Entra Azure CLI probe routes are owner-authenticated and to
   assert.equal(revoked.data.revoked, 2)
 })
 
+test('local single-user provider catalogue is readable without any saved provider connection', async (t) => {
+  const f = await apiFixture(t, { localSingleUser: true })
+  const status = await f.request('GET', '/api/auth')
+  assert.equal(status.status, 200)
+  assert.equal(status.data.mode, 'local')
+  const catalog = await f.request('GET', '/api/providers/catalog')
+  assert.equal(catalog.status, 200, JSON.stringify(catalog.data))
+  assert.equal(catalog.data.providers.length, 46)
+  assert.equal(catalog.data.providers.find((entry) => entry.id === 'diffusers').health.state, 'adapter_pending')
+  assert.equal(catalog.data.providers.find((entry) => entry.id === 'openai').readiness.state, 'not_configured')
+  assert.equal(f.calls.length, 0, 'catalogue reads must never contact a provider')
+})
+
 test('Core exposes the complete 46-entry multimodal catalogue without probing providers', async (t) => {
   const f = await apiFixture(t)
   const catalog = await f.request('GET', '/api/providers/catalog')
