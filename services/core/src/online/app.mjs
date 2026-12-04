@@ -1452,6 +1452,17 @@ export class OnlineApp {
             throw error
           }
         }
+        // A scoped bearer is a developer identity, never an owner session.
+        const requireScope = (scope) => {
+          if (session.mode === 'api_key' && !this.apiKeys.allows({ scopes: session.scopes }, scope)) {
+            this.ledger.record({ category: 'api_scope', action: 'deny', outcome: 'denied', subject: session.accountId, detail: { scope, path } })
+            throw failure('scope_denied', `This API key requires the '${scope}' scope.`, 403)
+          }
+        }
+        // The installation owner controls its gateway connection.
+        const requireOwner = () => {
+          if (session.mode === 'api_key' || session.role !== ROLES.OWNER) throw failure('owner_required', 'Only the owner session can change provider connections and installation settings.', 403)
+        }
         // Scoped developer keys are owner-managed; only hashes are persisted.
         if (path === '/api/api-keys' && req.method === 'GET') {
           requireOwner()
@@ -1472,17 +1483,6 @@ export class OnlineApp {
           const key = this.apiKeys.get(apiKeyRoute[1], session.accountId)
           if (!key || !this.apiKeys.revoke(apiKeyRoute[1])) throw failure('api_key_not_found', 'API key was not found for this account.', 404)
           return sendJson(res, 200, { revoked: true, id: apiKeyRoute[1] })
-        }
-        // A scoped bearer is a developer identity, never an owner session.
-        const requireScope = (scope) => {
-          if (session.mode === 'api_key' && !this.apiKeys.allows({ scopes: session.scopes }, scope)) {
-            this.ledger.record({ category: 'api_scope', action: 'deny', outcome: 'denied', subject: session.accountId, detail: { scope, path } })
-            throw failure('scope_denied', `This API key requires the '${scope}' scope.`, 403)
-          }
-        }
-        // The installation owner controls its gateway connection.
-        const requireOwner = () => {
-          if (session.mode === 'api_key' || session.role !== ROLES.OWNER) throw failure('owner_required', 'Only the owner session can change provider connections and installation settings.', 403)
         }
         if (req.method === 'GET' && path === '/api/provider-auth/catalog') {
           requireOwner()
