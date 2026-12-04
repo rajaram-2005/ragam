@@ -1,84 +1,131 @@
 # 27 — Provider framework and native media boundary
 
-> Current architecture: the provider catalogue is for Chat and local Chat runtimes only. Image and Video generation are first-party Klyvaron HSG engines. No external image/video provider, ComfyUI service, Diffusers pipeline, checkpoint downloader or hosted generation API is part of the native generation path.
-
-The current catalogue contains **30 entries**: **8 ready**, **22 gateway_only**, and **0 pending**. 8 ready, 22 individually adapted Chat providers (contract tested; live verification pending), 0 pending.
+> The catalogue contains **46 entries**: **23 ready adapters** (8 Chat, 10 Image, 5 Video), **22 gateway-only Chat adapters**, and **1 pending adapter** (Diffusers). Native Klyvaron HSG is the default Image/Video route. Separately configured modality providers remain available only after explicit selection by the user.
 
 ## Scope and evidence rules
 
-- `ready`: a provider-specific Chat adapter is implemented and contract-tested. It is not evidence of live vendor authentication or live inference.
-- `gateway_only`: a provider-specific Chat API contract is routed through the supported compatibility gateway and tested with fixtures. It is not a live verification.
-- `pending`: no selectable implementation exists. The current catalogue has zero pending entries.
-- **No live provider call was made** for this migration. Fixture tests do not prove account entitlement, service availability, billing or vendor reliability.
+- `ready`: a provider-specific adapter is implemented and contract-tested against a local fixture. It is not evidence of live vendor authentication, account entitlement, billing status or live inference.
+- `gateway_only`: a provider-specific Chat API contract is routed through the supported compatibility transport and tested with fixtures. It is not live verification.
+- `pending`: no selectable implementation exists. Diffusers is catalogued for visibility but cannot be configured or selected in this build.
+- Chat, Image and Video connections are separate. A model listed for one modality is never assumed to support another.
+- Native HSG is the default generation route. A configured Image or Video provider is called only when the user explicitly selects that connection in the corresponding area. There is no automatic cloud fallback or cross-provider substitution.
+- Provider tests use synthetic fixtures. No live vendor account or production API has been used for qualification.
 - **FreeLLMAPI remains excluded.** It is not an approved provider or fallback.
-- Provider selection never substitutes another vendor or model silently.
 
-## Chat and local provider matrix
+## Catalogue inventory
 
-| Provider | Status | Scope |
+| Modality | Ready | Gateway-only | Pending | Total |
+|---|---:|---:|---:|---:|
+| Chat and local Chat runtimes | 8 | 22 | 0 | 30 |
+| Image generation adapters | 10 | 0 | 0 | 10 |
+| Video generation adapters | 5 | 0 | 0 | 5 |
+| Optional local Diffusers entry | 0 | 0 | 1 | 1 |
+| **All catalogue entries** | **23** | **22** | **1** | **46** |
+
+### Chat and local Chat providers
+
+| Provider | Status |
+|---|---|
+| `ollama` — Ollama (OpenAI-compatible) | ready |
+| `llamacpp` — llama.cpp server | ready |
+| `anthropic` — Anthropic Claude | ready |
+| `gemini` — Google Gemini | ready |
+| `cohere` — Cohere | ready |
+| `azure-openai` — Azure OpenAI | ready |
+| `vertex` — Google Vertex AI | ready |
+| `bedrock` — Amazon Bedrock | ready |
+| `openai` — OpenAI | gateway_only |
+| `baidu-qianfan` — Baidu Qianfan | gateway_only |
+| `alibaba-model-studio` — Alibaba Cloud Model Studio | gateway_only |
+| `openrouter` — OpenRouter | gateway_only |
+| `mistral` — Mistral AI | gateway_only |
+| `deepseek` — DeepSeek | gateway_only |
+| `cerebras` — Cerebras Inference | gateway_only |
+| `deepinfra` — DeepInfra | gateway_only |
+| `minimax` — MiniMax | gateway_only |
+| `siliconflow` — SiliconFlow | gateway_only |
+| `moonshot` — Moonshot AI (Kimi API) | gateway_only |
+| `sarvam` — Sarvam AI | gateway_only |
+| `groq` — Groq | gateway_only |
+| `together` — Together AI | gateway_only |
+| `fireworks` — Fireworks AI | gateway_only |
+| `xai` — xAI | gateway_only |
+| `perplexity` — Perplexity Router | gateway_only |
+| `novita` — Novita AI | gateway_only |
+| `sambanova` — SambaNova | gateway_only |
+| `huggingface` — Hugging Face Inference Providers | gateway_only |
+| `vllm` — vLLM (OpenAI-compatible server) | gateway_only |
+| `localai` — LocalAI | gateway_only |
+
+### Image adapters
+
+| Provider ID | Route |
+|---|---|
+| `openai-images` | OpenAI Images API |
+| `gemini-images` | Gemini image generation API |
+| `stability` | Stability AI image API |
+| `recraft` | Recraft image API |
+| `ideogram` | Ideogram image API |
+| `black-forest-labs` | Black Forest Labs / FLUX API |
+| `fal` | fal.ai image queue API |
+| `replicate` | Replicate image predictions |
+| `firefly` | Adobe Firefly API |
+| `comfyui` | Explicitly configured local ComfyUI endpoint |
+
+### Video adapters
+
+| Provider ID | Route |
+|---|---|
+| `veo` | Google Veo long-running operation |
+| `runway` | Runway video tasks |
+| `luma` | Luma AI generations |
+| `fal-video` | fal.ai video queue API |
+| `replicate-video` | Replicate video predictions |
+
+### Pending catalogue entry
+
+| Provider ID | Status | Reason |
 |---|---|---|
-| `ollama` — Ollama (OpenAI-compatible) | ready | Chat only |
-| `llamacpp` — llama.cpp server | ready | Chat only |
-| `anthropic` — Anthropic Claude | ready | Chat only |
-| `gemini` — Google Gemini | ready | Chat only |
-| `cohere` — Cohere | ready | Chat only |
-| `azure-openai` — Azure OpenAI | ready | Chat only |
-| `vertex` — Google Vertex AI | ready | Chat only |
-| `bedrock` — Amazon Bedrock | ready | Chat only |
-| `openai` — OpenAI | gateway_only | Chat only |
-| `baidu-qianfan` — Baidu Qianfan | gateway_only | Chat only |
-| `alibaba-model-studio` — Alibaba Cloud Model Studio | gateway_only | Chat only |
-| `openrouter` — OpenRouter | gateway_only | Chat only |
-| `mistral` — Mistral AI | gateway_only | Chat only |
-| `deepseek` — DeepSeek | gateway_only | Chat only |
-| `cerebras` — Cerebras Inference | gateway_only | Chat only |
-| `deepinfra` — DeepInfra | gateway_only | Chat only |
-| `minimax` — MiniMax | gateway_only | Chat only |
-| `siliconflow` — SiliconFlow | gateway_only | Chat only |
-| `moonshot` — Moonshot AI (Kimi API) | gateway_only | Chat only |
-| `sarvam` — Sarvam AI | gateway_only | Chat only |
-| `groq` — Groq | gateway_only | Chat only |
-| `together` — Together AI | gateway_only | Chat only |
-| `fireworks` — Fireworks AI | gateway_only | Chat only |
-| `xai` — xAI | gateway_only | Chat only |
-| `perplexity` — Perplexity Router | gateway_only | Chat only |
-| `novita` — Novita AI | gateway_only | Chat only |
-| `sambanova` — SambaNova | gateway_only | Chat only |
-| `huggingface` — Hugging Face Inference Providers | gateway_only | Chat only |
-| `vllm` — vLLM (OpenAI-compatible server) | gateway_only | Chat only |
-| `localai` — LocalAI | gateway_only | Chat only |
+| `diffusers` | pending | No supported provider wire or runtime adapter in this build; the entry is not selectable |
 
-The authoritative descriptors and wire dispatch live in `services/core/src/providers/catalog.mjs` and `services/core/src/providers/wires/index.mjs`. The authentication manifest is derived from that catalogue; it is not a second provider list.
+The authoritative descriptors and dispatch live in `services/core/src/providers/catalog.mjs` and `services/core/src/providers/wires/index.mjs`. The authentication manifest is derived from that catalogue; it is not a second provider list.
+
+## Default routing and provider consent
+
+- The authenticated readiness snapshot advertises `klyvaron-native` for Image and Video. The UI selects this route by default.
+- The user can choose a separately configured Image or Video connection in that area. The request includes that exact connection ID and a model discovered or declared by that adapter.
+- Local-only mode blocks remote media providers. The local ComfyUI adapter is an explicitly configured endpoint; it is never installed or started by Ragam.
+- Provider selection is modality-specific. Chat activation does not activate an Image or Video connection.
+- Generation jobs record provider, wire, model, route controls and output provenance. The core never retries with a different provider or model.
+- Remote media APIs may charge. The user is shown the selected route and must knowingly disable local-only before using remote routes.
 
 ## Native Klyvaron Image and Video
 
 The native Image and Video path uses `services/core/src/klyvaron/hsg/`:
 
 - Image: bounded prompt-to-scene compilation, procedural geometry/materials/lighting, software rasterization and PNG output.
-- Video: persistent scene/time sampling, deterministic procedural motion and MP4 encoding.
+- Video: deterministic scene/time sampling, procedural motion and MP4 encoding.
 - Six engine identities are exposed: `klyvaron-lite-image`, `klyvaron-pro-image`, `klyvaron-max-image`, `klyvaron-lite-video`, `klyvaron-pro-video`, and `klyvaron-max-video`.
 - Lite/Pro/Max are resource profiles over shared HSG algorithms, not separate trained neural networks.
-- No pretrained image/video weights, OSS model runtime, ComfyUI endpoint, Diffusers package, vendor generation API or model downloader is required.
-- The semantic compiler is bounded. It is not unrestricted photorealistic image synthesis or general-purpose cinematic text-to-video. Editing, image understanding and video understanding are not currently qualified capabilities.
+- HSG does not require pretrained image/video weights, a GPU model runtime or a vendor generation service. It is a deterministic procedural renderer, not unrestricted photorealistic image synthesis or general-purpose cinematic text-to-video.
+- The committed 3D scene graph (including object transforms and materials) is included in Image generation requests and recorded in job provenance.
+- The editable Video timeline is submitted with storyboard requests. HSG currently renders one contiguous visible scene track. Unsupported track types, hidden tracks, gaps, overlaps and excessive clips are rejected instead of silently ignored.
+- Image editing, image understanding and video understanding remain unavailable capabilities until a concrete adapter and end-to-end tests qualify them. The UI must not show an enabled action that the backend refuses.
 
-Legacy image/video model cards and training-run records are retained as historical evidence with `retired_legacy` status. They are not active model manifests and must not be downloaded, loaded or cited as HSG quality evidence.
+Legacy image/video model cards and training-run records remain historical evidence with `retired_legacy` status. They are not active model manifests and must not be downloaded, loaded or cited as HSG quality evidence.
 
-## Provider fabric Phase 2
+## Provider fabric and future orchestration
 
-The provider fabric adds evidence-aware metadata, capability-aware selection, locality, health, measurement summaries and explicit live-qualification gates to the retained Chat provider set. It does not route Image or Video generation through provider wires.
-
-## Phase 3–9 orchestration
-
-Plugins, MCP, automation and durable orchestration remain separate from model/provider selection. They must preserve the same no-silent-substitution rule, permission boundaries, per-action approval and audit trail.
+The provider fabric adds evidence-aware metadata, modality, locality, health, measurement summaries and explicit live-qualification gates. It does not merge Chat, Image and Video model lists or infer capabilities from a provider name. Plugins, MCP, automation and durable orchestration remain separate from model/provider selection and must preserve per-action approval, provenance and audit trails.
 
 ## Security and connection lifecycle
 
-Provider credentials remain encrypted in the self-hosted vault. Chat API keys, Google service-account credentials and AWS structured credentials use their provider-specific authentication contracts. OpenRouter PKCE is a key-authorization flow, not generic OIDC. No website password, browser cookie or consumer subscription is accepted as an API credential.
+Provider credentials remain encrypted in the self-hosted vault. API keys, Google service-account credentials, AWS structured credentials and Adobe client credentials use their provider-specific authentication contracts. OpenRouter PKCE is a key-authorization flow, not generic OIDC. No website password, browser cookie or consumer subscription is accepted as an API credential. The ComfyUI hardware endpoint returns only sanitised device labels and reported VRAM, not OS details, process arguments or local paths.
 
 ## Verification status
 
-- Chat provider adapters: contract/fixture-tested according to the catalogue.
-- Live vendor authentication: **0 verified**.
-- Live vendor inference: **0 verified**.
-- Native HSG Image/Video route integration: tested by the native HSG Core tests; performance qualification is tracked separately in the HSG benchmark evidence.
-- Docker/CI and release qualification are recorded by the current PR checks, not inferred from this document.
+- Catalogue integrity: 46 unique descriptors, 45 wired entries and one explicitly pending entry.
+- Chat adapters: contract/fixture-tested according to the catalogue; no live vendor calls.
+- Image and Video adapters: contract/fixture-tested according to the catalogue; live credentials and vendor inference remain unqualified.
+- Native HSG Image/Video: Core route and provenance tests; no claim of neural model quality or photorealistic generation.
+- Hardware and deployment qualification: separate from adapter contract tests and must be performed on the target installation.
