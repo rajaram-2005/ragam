@@ -1647,7 +1647,10 @@ export class OnlineApp {
           if (connectionId) this.requireSavedConnection(connectionId)
           return sendJson(res, 200, await this.refreshModels(connectionId ?? this.store.kind()))
         }
-        if (req.method === 'GET' && path === '/api/models') { requireScope(API_KEY_SCOPES.MODEL_READ) } return sendJson(res, 200, { models: this.models(), selectedModel: this.defaultSelectedModel() })
+        if (req.method === 'GET' && path === '/api/models') {
+          requireScope(API_KEY_SCOPES.MODEL_READ)
+          return sendJson(res, 200, { models: this.models(), selectedModel: this.defaultSelectedModel() })
+        }
         if (req.method === 'PUT' && path === '/api/models/selection') { requireOwner() } {
           requireScope(API_KEY_SCOPES.MODEL_READ)
           const { model } = await readBody(req, { principal: session.accountId })
@@ -1675,9 +1678,18 @@ export class OnlineApp {
         const mediaJob = /^\/api\/(?:image|video|voice|audio|media)\/jobs\/([0-9a-f-]{36})(\/content)?$/.exec(path)
         const mediaCancel = /^\/api\/(?:image|video|voice|audio|media)\/jobs\/([0-9a-f-]{36})\/cancel$/.exec(path)
         const mediaStore = (await this.contextFor(session.accountId)).media
-        if (req.method === 'GET' && path === '/api/image/jobs') { requireScope(API_KEY_SCOPES.IMAGE) } return sendJson(res, 200, { jobs: await mediaStore.list({ kind: 'image', limit: 50 }) })
-        if (req.method === 'GET' && path === '/api/video/jobs') { requireScope(API_KEY_SCOPES.VIDEO) } return sendJson(res, 200, { jobs: await mediaStore.list({ kind: 'video', limit: 50 }) })
-        if (req.method === 'GET' && path === '/api/media/jobs') { requireScope(API_KEY_SCOPES.IMAGE) } return sendJson(res, 200, { jobs: await mediaStore.list({ limit: 50 }) })
+        if (req.method === 'GET' && path === '/api/image/jobs') {
+          requireScope(API_KEY_SCOPES.IMAGE)
+          return sendJson(res, 200, { jobs: await mediaStore.list({ kind: 'image', limit: 50 }) })
+        }
+        if (req.method === 'GET' && path === '/api/video/jobs') {
+          requireScope(API_KEY_SCOPES.VIDEO)
+          return sendJson(res, 200, { jobs: await mediaStore.list({ kind: 'video', limit: 50 }) })
+        }
+        if (req.method === 'GET' && path === '/api/media/jobs') {
+          requireScope(API_KEY_SCOPES.IMAGE)
+          return sendJson(res, 200, { jobs: await mediaStore.list({ limit: 50 }) })
+        }
         if (req.method === 'POST' && path === '/api/image/generate') { requireScope(API_KEY_SCOPES.IMAGE_WRITE) } {
           const job = await this.startImage(await readBody(req, { principal: session.accountId }), session, controller.signal)
           return sendJson(res, 202, job)
