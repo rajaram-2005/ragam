@@ -326,7 +326,7 @@ export class OnlineApp {
     this.ledger = auditLedger ?? new AuditLedger(join(this.dir, 'audit.sqlite'))
     this.usage = new UsageMeter({ ledger: this.ledger })
     // Developer platform credentials: API keys authenticate programmatic access.
-    this.apiKeys = apiKeyStore ?? new ApiKeyStore({ ledger: this.ledger })
+    this.apiKeys = apiKeyStore ?? new ApiKeyStore({ ledger: this.ledger, filePath: join(this.dir, 'api-keys.json') })
     // Automation Studio: a persisted workspace for owner-defined workflows.
     this.automation = automationStudio ?? new AutomationStudio({ ledger: this.ledger })
     if (auditLedger && (typeof auditLedger.record !== 'function' || typeof auditLedger.flush !== 'function')) {
@@ -1487,6 +1487,29 @@ export class OnlineApp {
         }
         // The installation owner controls its gateway connection.
         const requireOwner = () => { if (session.role !== ROLES.OWNER) throw failure('owner_required', 'Only the owner account of this installation can change its gateway connection.', 403) }
+        // API keys are managed only by an interactive owner session. A bearer key,
+        // including a universal key, can never mint or revoke other credentials.
+        const requireInteractiveOwner = () => {
+          requireOwner()
+          if (session.mode === 'api_key') throw failure('interactive_owner_required', 'Manage API keys from the signed-in owner session.', 403)
+        }
+        if (req.method === 'GET' && path === '/api/api-keys') {
+          requireInteractiveOwner()
+          return sendJson(res, 200, { keys: this.apiKeys.list().filter((key) => key.accountId === session.accountId) })
+        }
+        if (req.method === 'POST' && path === '/api/api-keys') {
+          requireInteractiveOwner()
+          const body = await readBody(req, { principal: session.accountId })
+          const issued = this.apiKeys.issue({ label: body.label ?? '', scopes: body.scopes, accountId: session.accountId })
+          return sendJson(res, 201, issued)
+        }
+        const apiKeyRevoke = /^\\/api\\/api-keys\\/([0-9a-f-]{36})$/.exec(path)
+        if (req.method === 'DELETE' && apiKeyRevoke) {
+          requireInteractiveOwner()
+          const key = this.apiKeys.list().find((item) => item.id === apiKeyRevoke[1] && item.accountId === session.accountId)
+          if (!key || !this.apiKeys.revoke(apiKeyRevoke[1])) throw failure('api_key_not_found', 'No active API key exists for this account.', 404)
+          return sendJson(res, 200, { revoked: true, id: apiKeyRevoke[1] })
+        }
         if (req.method === 'GET' && path === '/api/provider-auth/catalog') {
           requireOwner()
           return sendJson(res, 200, {
