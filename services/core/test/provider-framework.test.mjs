@@ -63,14 +63,16 @@ test('the shipped catalogue validates, with unique ids', () => {
   assert.equal(verdict.valid, true, verdict.problems.join('; '))
   assert.equal(new Set(PROVIDERS.map((provider) => provider.id)).size, PROVIDERS.length)
   for (const provider of PROVIDERS) assert.match(provider.id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-  assert.equal(RECOMMENDED_PROVIDER_IDS.length, 30)
+  assert.equal(RECOMMENDED_PROVIDER_IDS.length, 45)
   assert.equal(new Set(RECOMMENDED_PROVIDER_IDS).size, RECOMMENDED_PROVIDER_IDS.length)
   assert.ok(RECOMMENDED_PROVIDER_IDS.every((id) => PROVIDERS.some((provider) => provider.id === id)))
   assert.equal(describeProvider('openai').recommended, true)
   assert.equal(describeProvider('openrouter').recommended, true)
   for (const id of ['ollama', 'llamacpp', 'vllm', 'localai']) assert.equal(describeProvider(id).recommended, true)
   assert.throws(() => providerById('litellm'), (error) => error.code === 'unknown_provider')
-  assert.throws(() => describeProvider('diffusers'), (error) => error.code === 'unknown_provider')
+  const pending = describeProvider('diffusers')
+  assert.equal(pending.status, PROVIDER_STATUS.PENDING)
+  assert.equal(pending.wire, null)
 })
 
 test('acceptance: a provider cannot claim a capability this build does not implement', () => {
@@ -207,16 +209,14 @@ test('the catalogue refuses the excluded aggregator by name', () => {
 test('the report states the three counts and the honest headline', () => {
   const report = catalogueReport()
   assert.equal(report.valid, true)
-  assert.equal(report.counts.ready, 8)
+  assert.equal(report.counts.ready, 23)
   assert.equal(report.counts.gateway_only, 22)
-  assert.equal(report.counts.pending, 0)
-  assert.match(report.summary, /^8 ready/)
+  assert.equal(report.counts.pending, 1)
+  assert.match(report.summary, /^23 ready, 22 individually adapted Chat providers .* 1 pending$/)
   const matrix = capabilityMatrix()
   assert.equal(matrix.valid, true)
   // Catalogue order, not alphabetical: the matrix is a table a reader compares row by row.
-  assert.deepEqual(matrix.tested, [
-    'ollama', 'llamacpp', 'anthropic', 'gemini', 'cohere', 'azure-openai', 'vertex', 'bedrock',
-  ])
+  assert.deepEqual(matrix.tested, PROVIDERS.filter((provider) => provider.status === PROVIDER_STATUS.READY).map((provider) => provider.id))
   assert.ok(matrix.rows.every((row) => row.status !== PROVIDER_STATUS.READY || row.tested.length > 0))
 })
 
