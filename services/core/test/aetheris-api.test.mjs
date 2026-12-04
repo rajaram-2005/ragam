@@ -58,12 +58,13 @@ test('HTTP mounts Aetheris provider discovery behind the existing authenticated 
   const server = app.server()
   const url = await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)))
   t.after(() => { server.closeAllConnections(); server.close(() => {}); app.ledger.close() })
-  const issued = app.apiKeys.issue({ scopes: ['chat'], accountId: 'acct-owner' })
+  const issued = app.apiKeys.issue({ scopes: ['model.read'], accountId: 'acct-owner' })
   const response = await fetch(url + '/api/aetheris/v1/providers', {
     headers: { 'x-aetheris-request': '1', authorization: `Bearer ${issued.secret}` },
   })
   assert.equal(response.status, 200)
   const payload = await response.json()
-  assert.equal(payload.api, 'aetheris')
+  assert.equal(payload.api, 'ragam')
+  assert.equal(payload.brand, 'aetheris')
   assert.ok(payload.providers.length > 0)
 })
