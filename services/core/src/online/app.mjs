@@ -1412,7 +1412,7 @@ export class OnlineApp {
         if (req.method === 'GET' && path === '/api/usage') return sendJson(res, 200, this.usage.summary({ accountId: session.accountId }))
         if (req.method === 'GET' && path === '/api/usage/events') return sendJson(res, 200, { events: this.usage.list({ accountId: session.accountId, limit: 100 }) })
         if (req.method === 'GET' && path === '/api/providers') return sendJson(res, 200, this.store.public())
-        // Unified Aetheris/Ragam API: a single scoped Ragam bearer key for the whole platform.
+        // Unified Aetheris/Ragam API: one scoped Ragam bearer key for the whole platform.
         if (path.startsWith('/api/v1/')) {
           const versionPath = path.slice('/api/v1/'.length)
           const providersApi = createAetherisApi({
@@ -1434,6 +1434,17 @@ export class OnlineApp {
             if (error instanceof Error && error.name === 'ApiVersionError') throw failure(error.code, error.message, error.status)
             throw error
           }
+        }
+        // Keep the historical Aetheris path as a compatibility alias to the unified /api/v1 API.
+        if (path.startsWith('/api/aetheris/v1/')) {
+          const aliasPath = path.slice('/api/aetheris/v1/'.length)
+          return sendJson(res, 200, createApiVersion({
+            usage: this.usage,
+            readiness: () => this.readiness(),
+            providers: createAetherisApi({ catalogue: PROVIDERS, connections: this.store.public().connections, readiness: () => this.readiness(), ledger: this.ledger }),
+            apiKeys: this.apiKeys,
+            ledger: this.ledger,
+          }).dispatch({ method: req.method, path: aliasPath, session, app: this }))
         }
         // Scoped developer keys are owner-managed; only hashes are persisted.
         if (path === '/api/api-keys' && req.method === 'GET') {
