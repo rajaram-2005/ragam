@@ -216,6 +216,33 @@ test('the active runtime survives restart and legacy LiteLLM state is discarded'
   assert.doesNotMatch(migratedFile, /litellm|old-gateway|sealed-old-key/)
 })
 
+test('schema 5 migration preserves modality-specific media connections and selections', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'provider-store-media-migration-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const seed = new OnlineStore(dir)
+  const chatKey = seed.seal('synthetic-chat-secret')
+  const imageKey = seed.seal('synthetic-image-secret')
+  const videoKey = seed.seal('synthetic-video-secret')
+  seed.close()
+  writeFileSync(join(dir, 'provider.json'), JSON.stringify({
+    schema: 4, revision: 9, active: 'openai',
+    activeByModality: { image: 'openai-images', video: 'runway' },
+    connections: {
+      openai: { baseUrl: 'https://api.openai.com/v1', key: chatKey, models: ['gpt-4.1'] },
+      'openai-images': { baseUrl: 'https://api.openai.com/v1', key: imageKey, models: ['gpt-image-1'] },
+      runway: { baseUrl: 'https://api.runwayml.com', key: videoKey, models: ['gen4.5'] },
+    },
+  }))
+  const restored = new OnlineStore(dir)
+  assert.equal(restored.active, 'openai')
+  assert.deepEqual(restored.public().activeByModality, { image: 'openai-images', video: 'runway' })
+  assert.deepEqual(restored.public().connections.map((connection) => connection.id).sort(), ['openai', 'openai-images', 'runway'])
+  assert.equal(restored.config('openai-images').apiKey, 'synthetic-image-secret')
+  assert.equal(restored.config('runway').apiKey, 'synthetic-video-secret')
+  assert.equal(restored.config('openai').apiKey, 'synthetic-chat-secret')
+  restored.close()
+})
+
 test('readiness and model listings name the active runtime and stay unverified until inference is observed', async (t) => {
   const up = await runtime(t)
   const f = await fixture(t, { trustedOrigins: [up.base] }); await f.login()
