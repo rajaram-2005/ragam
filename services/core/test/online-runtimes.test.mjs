@@ -88,14 +88,13 @@ test('the runtime family is closed: unknown ids and pending adapters are refused
   assert.equal(runtimeFor('bedrock').wire, 'aws_bedrock')
   assert.equal(runtimeFor('bedrock').credential, 'aws_credentials')
 
-  // Image/Video generation is native HSG. No external media provider runtime remains.
-  for (const retired of [
-    'comfyui', 'diffusers', 'openai-images', 'gemini-images', 'stability', 'recraft',
-    'ideogram', 'black-forest-labs', 'fal', 'replicate', 'firefly', 'veo', 'runway',
-    'luma', 'fal-video', 'replicate-video',
-  ]) {
-    assert.throws(() => runtimeFor(retired), (error) => error.code === 'invalid_runtime', retired)
+  // Chat runtime selection remains a small, explicit runtime family. Image and Video adapters
+  // are separate modality connections resolved from the same catalogue, not Chat runtimes.
+  for (const id of ['comfyui', 'openai-images', 'gemini-images', 'fal', 'veo', 'runway', 'fal-video']) {
+    const adapter = runtimeFor(id)
+    assert.ok(adapter.wire, id)
   }
+  assert.throws(() => runtimeFor('diffusers'), (error) => error.code === 'adapter_pending')
   // And anything the catalogue does not know is still refused rather than defaulted.
   assert.throws(() => runtimeFor('not-a-provider'), (e) => e.code === 'invalid_runtime')
   assert.throws(() => runtimeFor('__proto__'), (e) => e.code === 'invalid_runtime')
