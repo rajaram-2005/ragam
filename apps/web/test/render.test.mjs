@@ -721,7 +721,7 @@ test('saved connections are listed with a switch, and adding one offers no pendi
   }))
   assert.match(markup, /Saved connections \(2\)/)
   assert.match(markup, /· active/)
-  assert.match(markup, />Use</)
+  assert.match(markup, />Use for Chat</)
   assert.match(markup, /Remove/)
   // Adding a connection offers catalogue entries, not pending adapters.
   assert.match(markup, /Add a connection/)
@@ -741,7 +741,7 @@ test('Provider Settings uses a password input and separates save from connection
   assert.doesNotMatch(markup,/value="sk-/)
 })
 
-test('Provider Settings offers supported local runtimes and no LiteLLM connection', () => {
+test('Provider Settings offers supported local runtimes and separates media settings', () => {
   const markup = render('ProviderSettings (runtimes)', React.createElement(components.ProviderSettings, { account: { id: 'a1', email: 'owner@example.test', role: 'owner' }, onClose: noop }))
   assert.doesNotMatch(markup, /LiteLLM/)
   assert.match(markup, /Ollama/)
@@ -757,13 +757,14 @@ test('Provider Settings offers supported local runtimes and no LiteLLM connectio
   assert.doesNotMatch(chat, /Connect a model provider/)
   assert.match(chat, /Not used by built-in processor/)
 
-  const retiredMediaSettings = render('ProviderSettings (retired media migration)', React.createElement(components.ProviderSettings, {
+  const mediaSettings = render('ProviderSettings (modality-separated media)', React.createElement(components.ProviderSettings, {
     account: { id: 'a1', email: 'owner@example.test', role: 'owner' }, onClose: noop,
     provider: { kind: 'comfyui', baseUrl: 'http://comfyui:8188', connections: [{ id: 'comfyui', providerId: 'comfyui', label: 'ComfyUI (local)', wire: 'comfyui_images', credential: 'none', keyRequired: false, configured: true, baseUrl: 'http://comfyui:8188', models: ['checkpoint-fixture.safetensors'] }] },
   }))
-  assert.match(retiredMediaSettings, /Ollama/)
-  assert.doesNotMatch(retiredMediaSettings, /ComfyUI|checkpoint-fixture|comfyui:8188|Detect hardware/,
-    'retired media-provider connections must not reappear in the browser even when stale state is supplied')
+  assert.match(mediaSettings, /Ollama/)
+  assert.match(mediaSettings, /ComfyUI/)
+  assert.match(mediaSettings, /Image Studio/)
+  assert.doesNotMatch(mediaSettings, /checkpoint-fixture/, 'local checkpoint filenames must not be exposed to the settings UI')
 })
 
 test('archived Pro/Max artifacts are not selectable; provider models stay separate from the built-in processor', () => {
@@ -831,7 +832,7 @@ test('the retired training panel communicates that profiles need no weights or t
 })
 
 
-test('Provider Connection Center renders the Chat/local catalogue without retired media adapters', async () => {
+test('Provider Connection Center renders the complete multimodal catalogue with modality labels', async () => {
   const { PROVIDERS, describeProvider } = await import('../../../services/core/src/providers/catalog.mjs')
   const { authenticationManifest } = await import('../../../services/core/src/providers/auth-manifest.mjs')
   const catalog = { providers: PROVIDERS.map((entry) => ({ ...describeProvider(entry.id), authentication: authenticationManifest(entry), connection: null, health: { state: entry.status === 'pending' ? 'adapter_pending' : 'not_configured' } })) }
@@ -840,7 +841,7 @@ test('Provider Connection Center renders the Chat/local catalogue without retire
   assert.equal((markup.match(/class="cc-row"/g) ?? []).length, PROVIDERS.length)
   for (const label of ['Search providers', 'Status']) assert.ok(markup.includes(label))
   assert.match(markup, /0<\/strong><span>pending<\/span>/)
-  assert.doesNotMatch(markup, /ComfyUI|Diffusers|Runway|Luma|Veo|Firefly/)
+  for (const label of ['ComfyUI (local)', 'Diffusers (local)', 'Runway', 'Luma AI', 'Google Veo', 'Adobe Firefly']) assert.ok(markup.includes(label), label)
   assert.match(markup, /Opening a portal never connects a provider/)
   assert.match(markup, /Advanced/)
   assert.doesNotMatch(markup, /value="sk-|inference verified|live-connected/)
