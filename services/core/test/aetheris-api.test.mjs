@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import { createAetherisApi, AetherisApiError, AETHERIS_API_VERSION } from '../src/online/aetheris-api.mjs'
 import { PROVIDERS } from '../src/providers/catalog.mjs'
 import { AuditLedger } from '../src/audit/ledger.mjs'
+import { mkdtempSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 
 test('Aetheris API exposes a versioned provider catalogue without credentials', () => {
   const api = createAetherisApi()
@@ -46,4 +49,21 @@ test('Aetheris API reads are audited', () => {
   api.dispatch({ path: 'providers', session: { accountId: 'acct-test' } })
   assert.ok(ledger.query({ category: 'aetheris_api' }).some((event) => event.action === 'providers_list'))
   ledger.close()
+})
+
+test('HTTP mounts Aetheris provider discovery behind the existing authenticated session', async (t) => {
+  const { OnlineApp } = await import('../src/online/app.mjs')
+  const dir = mkdtempSync(join(tmpdir(), 'aetheris-universal-api-'))
+  const app = new OnlineApp({ dataDir: dir, ownerEmail: 'owner@example.test', registrationEnabled: true, timeoutMs: 2000 })
+  const server = app.server()
+  const url = await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)))
+  t.after(() => { server.closeAllConnections(); server.close(() => {}); app.ledger.close() })
+  const issued = app.apiKeys.issue({ scopes: ['chat'], accountId: 'acct-owner' })
+  const response = await fetch(url + '/api/aetheris/v1/providers', {
+    headers: { 'x-aetheris-request': '1', authorization: `Bearer ${issued.secret}` },
+  })
+  assert.equal(response.status, 200)
+  const payload = await response.json()
+  assert.equal(payload.api, 'aetheris')
+  assert.ok(payload.providers.length > 0)
 })
