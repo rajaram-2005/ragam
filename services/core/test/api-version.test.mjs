@@ -54,6 +54,18 @@ test('usage requires the usage.read scope and refuses without it (fail-closed)',
   assert.equal(result.totalUnits, 12)
 })
 
+test('provider catalogue requires model.read', () => {
+  const denied = makeApi({ scopes: [API_KEY_SCOPES.CHAT] })
+  const providers = { listProviders: () => [{ id: 'openai' }], provider: (id) => ({ id }) }
+  const api = createApiVersion({ usage: { summary: () => ({}) }, readiness: () => ({}), providers, ledger: denied.ledger })
+  assert.throws(() => api.dispatch({ method: 'GET', path: 'providers', session: denied.session, app: denied.app }),
+    (error) => error instanceof ApiVersionError && error.code === 'scope_denied')
+  const allowed = makeApi({ scopes: [API_KEY_SCOPES.MODEL_READ] })
+  const allowedApi = createApiVersion({ usage: { summary: () => ({}) }, readiness: () => ({}), providers, ledger: allowed.ledger })
+  assert.deepEqual(allowedApi.dispatch({ method: 'GET', path: 'providers', session: allowed.session, app: allowed.app }).providers, [{ id: 'openai' }])
+  assert.deepEqual(allowedApi.dispatch({ method: 'GET', path: 'providers/openai', session: allowed.session, app: allowed.app }), { id: 'openai' })
+})
+
 test('POST is refused on the versioned API', () => {
   const { api, app, session } = makeApi({ scopes: [API_KEY_SCOPES.USAGE_READ] })
   assert.throws(() => api.dispatch({ method: 'POST', path: 'usage', session, app }),
