@@ -1641,7 +1641,7 @@ export class OnlineApp {
           if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
           return sendJson(res, 200, await this.genericProviderOAuth.revoke(oauthRevoke[1], oauthRevoke[2], session.accountId))
         }
-        const hardwareMatch = /^\\/api\\/providers\\/([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)\\/hardware$/.exec(path)
+        const hardwareMatch = new RegExp('^/api/providers/([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)/hardware$').exec(path)
         if (req.method === 'GET' && hardwareMatch) {
           const connectionId = hardwareMatch[1]
           this.requireSavedConnection(connectionId)
