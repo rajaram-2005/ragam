@@ -2,7 +2,9 @@
 
 RAGAM's catalogue contains **46 entries**: **23 ready adapters**, **22 gateway-only Chat adapters**, and **1 pending entry**. The ready set is 8 Chat providers/local runtimes, 10 Image adapters and 5 Video adapters. Contract/fixture status does not mean the vendor was contacted, the user has account access, or an account is free.
 
-The Recommended label in Provider Settings is a curated navigation aid, not a live verification, model-quality ranking, capability guarantee or price endorsement. Providers remain visible according to the authoritative catalogue status and modality.
+The Recommended label in Provider Settings is a curated navigation aid across a curated set of 45 Chat/Image/Video/local entries, not a live verification, quality/reliability ranking, capability guarantee, or price endorsement. All 46 catalogue entries remain available according to the authoritative status and modality; the pending Diffusers entry stays visible but cannot be connected.
+
+**Self-hosted runtimes for Chat:** Ollama, llama.cpp, vLLM, and LocalAI. ComfyUI is a separate explicitly configured local Image adapter.
 
 ## Chat
 
@@ -32,4 +34,4 @@ Diffusers remains a pending catalogue entry because no selectable adapter is imp
 
 Remote API usage can incur provider charges, rate limits, data retention and account eligibility rules. A consumer subscription does not imply API access or a free API tier. Check each provider's current official pricing, terms, data controls and quotas before connecting it.
 
-Fixture tests prove the repository's request/response contracts only. They do not prove live authentication, provider uptime, quality, pricing, quota, billing or production performance. No live vendor call is claimed by this catalogue.
+Fixture tests prove the repository's request/response contracts only. They do not prove live authentication, provider uptime, quality, pricing, quota, billing or production performance. No live provider call was made. No live vendor call is claimed by this catalogue.
