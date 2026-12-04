@@ -25,7 +25,7 @@ Aetheris Omni is an AI workspace, not a model. Run the default single-user works
 
 **Tokenizer correction (2026-11-06):** the JavaScript and Python stemmers now index the parts of hyphenated terms with cross-language parity. This changes archived retriever measurements: the 0.1.0 configuration now measures MRR 0.787269 instead of the archived 0.849702. The archived model card is dated-corrected, no weight payload is present in this checkout, and no replacement model artifact or production release is claimed. See [the improvement-cycle erratum](docs/07-improvement-cycle.md).
 
-> **Important distinction:** “hosted locally” describes where the Aetheris Omni app and its workspace run. The built-in Klyvaron text processor is local and deterministic. If you switch to an optional cloud-model provider, the prompts you send go to that provider and its usage terms and charges apply. A local ComfyUI connection is optional for image generation; no model weights are bundled or downloaded by Aetheris Omni.
+> **Important distinction:** “hosted locally” describes where the Aetheris Omni app and its workspace run. The built-in Klyvaron text processor is local and deterministic. If you switch to an optional cloud-model provider, the prompts you send go to that provider and its usage terms and charges apply. Native Klyvaron Image and Video use procedural HSG engines in Core by default; configured media adapters remain optional and are called only when explicitly selected. No pretrained HSG weights are required.
 
 **Five product areas:** Chat · Image · Video · Plugins · MCP<br>
 **Product version:** 0.2.0 · [Release notes](docs/26-release.md) · [MIT license](LICENSE)
@@ -108,7 +108,7 @@ The app itself does not provide a hosted AI subscription, provider credentials, 
 
 For a desktop source preview, install Node.js 22.12 or later, then run `npm run desktop:install` and `npm run desktop`. The desktop wrapper starts Core and serves the UI only on loopback; workspace data stays in the operating system's Ragam application-data directory. It does not expose a LAN or public listener.
 
-The installers do **not** bundle or silently download model weights. Klyvaron Lite/Pro/Max are built-in deterministic processing profiles; optional provider assignments and legacy local model artifacts are separate integrations, not requirements for those profiles. Any optional model route names the exact provider/model and does not silently substitute another destination.
+The installers do **not** bundle or silently download model weights. Klyvaron Chat Lite/Pro/Max are deterministic processing profiles; Image and Video Lite/Pro/Max are native HSG procedural resource profiles. Optional Chat provider assignments are separate integrations. Native media generation never silently substitutes an external provider.
 
 Aetheris Omni supports a local Docker workspace and a separate opt-in hosted BYOK web edition; see [the hosted setup guide](docs/30-hosted-byok.md) for its security boundary and launch prerequisites. The hosted scope currently provides account-backed Chat and Provider Settings, not every local-workspace area.
 
@@ -116,9 +116,9 @@ Aetheris Omni supports a local Docker workspace and a separate opt-in hosted BYO
 
 The product has exactly **five primary areas: Chat, Image, Video, Plugins and MCP**. Provider Settings is a dialog; history, memory, safety and other internals stay inside the relevant areas.
 
-- **Chat, Image and Video:** Chat defaults to the deterministic, model-independent Klyvaron processor for text inspection, extractive summaries, pattern extraction, lexical comparison, local evidence retrieval and bounded arithmetic. It does not claim open-ended reasoning. An optional provider engine has 22 individually adapted Chat API contracts; the local workspace and hosted Chat also offer Manufacturing Operations guidance for selected model requests, not for the deterministic processor. Image has ten adapters (including local ComfyUI); Video has five. Klyvaron does not interpret binary image/audio/video input in its built-in processor. Remote APIs may charge; provider tests use fixtures and make no live vendor calls.
+- **Chat, Image and Video:** Chat defaults to the deterministic, model-independent Klyvaron processor for text inspection, extractive summaries, pattern extraction, lexical comparison, local evidence retrieval and bounded arithmetic. It does not claim open-ended reasoning. An optional provider engine has 22 individually adapted Chat API contracts; the local workspace and hosted Chat also offer Manufacturing Operations guidance for selected model requests, not for the deterministic processor. Image and Video default to native HSG procedural engines (Lite/Pro/Max resource profiles). The catalogue also retains 10 Image adapters (including local ComfyUI) and 5 Video adapters; each is a separate, explicitly selected connection and remote APIs may bill. The committed 3D scene graph is included in Image requests; the editable scene timeline/storyboard is validated and passed to Video rendering. HSG is procedural rather than trained neural image/video generation. Image edit, image understanding and video understanding remain unavailable until an adapter and end-to-end qualification exist. Klyvaron Chat does not interpret binary image/audio/video input. Remote APIs may charge; provider tests use fixtures and make no live vendor calls.
 - **Plugins and MCP:** reviewed built-ins plus owner-managed HTTP/Streamable HTTP connections. Remote calls need explicit approval; downloaded remote code is not executed.
-- **Provider catalogue:** currently 46 entries, including one pending entry; see the [provider landscape and cost boundary](docs/31-provider-landscape.md). A listed consumer product is not automatically an API integration; only documented public APIs are represented. The catalogue is not an exhaustive inventory of every provider worldwide.
+- **Provider catalogue:** currently 46 entries (23 ready, 22 gateway_only, 1 pending: 8 Chat plus 15 Image/Video adapters are ready); see the [provider landscape and cost boundary](docs/31-provider-landscape.md). A listed consumer product is not automatically an API integration; only documented public APIs are represented. The catalogue is not an exhaustive inventory of every provider worldwide.
 - **Verification:** the catalogue distinguishes adapter status from live vendor verification. Tests use synthetic fixtures and make no vendor calls. No provider has been live-qualified as part of this repository work.
 
 For full evidence and technical details, see the [provider framework](docs/27-provider-framework.md), [product status](docs/03-status.md), [self-hosted deployment guide](docs/22-self-hosted-deployment.md), and [release notes](docs/26-release.md).
@@ -165,7 +165,7 @@ internal service promoted to a navigation entry, fails the build.
 | Area | What it does | Current boundary |
 |---|---|---|
 | **Chat** | Defaults to model-independent Klyvaron deterministic processing; optional model-backed Chat supports streaming and opt-in account-local memory/knowledge context. The transcript adds local-only search/filter, message pins, Markdown export, keyboard shortcuts, opt-in client-side JSON syntax validation, catalogue context-limit reporting, provider fabric evidence, and a Phase 3–9 local orchestration panel. | Built-in processing is bounded to documented deterministic tasks; model-backed inference requires an explicitly selected provider and model. Transcript tools, provider fabric and orchestration are contract-tested only, never live-verified; live qualification, model inference, sandboxes, deployments and release publication remain blocked. |
-| **Image** | Submits image-generation jobs through the supported provider adapters and shows job state and validated output. | Requires a configured provider. Adapters are contract-tested; live vendor qualification is still pending. |
+| **Image** | Generates PNG artifacts through the native Klyvaron HSG ImageStudio and durable job queue. | No provider credentials or external generation service; Lite/Pro/Max are procedural resource profiles, not trained diffusion models. |
 | **Video** | Submits video-generation jobs, exposes progress/cancellation, and validates that the result is genuine video rather than a still image. | Requires a configured provider. No video model or inference runtime is bundled locally. |
 | **Plugins** | Reviewed built-ins plus owner-managed Ragam HTTP plugin connections, with manifest/schema validation and permission preflight. | Remote plugin code is never downloaded or executed. The remote endpoint receives arguments only after per-call consent; only `service.external` scope is grantable. |
 | **MCP** | Reviewed in-process servers plus owner-managed Streamable HTTP connections, discovered tools, schema checks and risk gates. | Remote tool calls are always classified as external and require per-call approval. Remote results remain untrusted data. |
@@ -217,11 +217,11 @@ setup or tests—no GPU or model weights are required.
 
 Requirements: **Node ≥ 22.12** — the core service needs ≥ 22.5 for `node:sqlite`
 and the web app's build tooling (Vite 8) needs ≥ 22.12, so the higher bound
-applies — and, for Fabric, **Python ≥ 3.11 + NumPy**. No GPU. No model weights are
+applies — and, for Fabric voice compatibility, **Python ≥ 3.11 + NumPy + JAX**. No GPU. No Image/Video model weights are
 downloaded.
 
 ```bash
-npm test          # 2614 tests: core 1465, web 312, fabric 837
+npm test          # 2580 tests: core 1431, web 312, fabric 837
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -243,7 +243,7 @@ component, a Docker Compose build/health/persistence/restore smoke, documentatio
 checks, and suite-count verification plus tests for the separate legacy release-gate code. An earlier full CI run
 [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed all
 1,916 tests (Core 985, Web 109, Fabric 822), plus release verification and the
-loopback-only Compose persistence/restore smoke. Since then, follow-on onboarding, history, project organization and Chat parity work have expanded the test suites. Before Provider Connection Center, the tree had 2,061 tests (Core 1,086, Web 143, Fabric 832). The full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed locally; the acceptance test remains intact. Core test files run serially in CI and an in-flight acceptance run is not cancelled by a newer commit. Legacy weights are used only by that compatibility test, never by app startup or desktop packaging. Web passed 143/143 and the production bundle built. On the current Arena branch, Fabric passed 837/837 with NumPy, JAX, PyAV and Pillow installed from the committed lock in an isolated venv. Documentation/release consistency tests passed 67/67, and the security regression passed 16/16. Signing and qualification-capture tests use synthetic fixtures and do not establish a production signature or qualification. Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](docs/release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The Compose smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished. The tracked [36 — Final engineering report](docs/36-final-engineering-report.md) records the passing `main` CI run [42352898134](https://github.com/rajaram-2005/ragam/actions/runs/42352898134) and Desktop run [42352898123](https://github.com/rajaram-2005/ragam/actions/runs/42352898123) on `36fef57`. The added Chat API paths use deterministic contract fixtures;
+loopback-only Compose persistence/restore smoke. Since then, follow-on onboarding, history, project organization and Chat parity work have expanded the test suites. Before Provider Connection Center, the tree had 2,061 tests (Core 1,086, Web 143, Fabric 832). The full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed locally; the acceptance test remains intact. Core test files run serially in CI and an in-flight acceptance run is not cancelled by a newer commit. Legacy weights are used only by that compatibility test, never by app startup or desktop packaging. Web passed 143/143 and the production bundle built. On the historical Arena branch, Fabric passed 837/837 with NumPy, JAX, PyAV and Pillow installed. That run predates the native HSG migration; current Fabric no longer installs PyAV or Pillow and retains only Chat/Voice compatibility tests. Documentation/release consistency tests passed 67/67, and the security regression passed 16/16. Signing and qualification-capture tests use synthetic fixtures and do not establish a production signature or qualification. Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](docs/release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The Compose smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished. The tracked [36 — Final engineering report](docs/36-final-engineering-report.md) records the passing `main` CI run [42352898134](https://github.com/rajaram-2005/ragam/actions/runs/42352898134) and Desktop run [42352898123](https://github.com/rajaram-2005/ragam/actions/runs/42352898123) on `36fef57`. The added Chat API paths use deterministic contract fixtures;
 neither the tests nor CI made live vendor calls. The
 Fabric job tests the retained retriever experiment's gate in **both** directions. This is
 separate from the active model-independent Klyvaron processor and is not evidence that a
@@ -266,7 +266,7 @@ this repository — the core service reports:
 readiness     degraded
 local models  0 ready
 limitation    no local chat model is installed; /api/chat will return no_model_available
-limitation    no video generation model is available; /api/video will refuse rather
+limitation    native HSG Video generation is available through the procedural renderer; it does not provide unrestricted cinematic text-to-video
               than substitute a still image
 ```
 
@@ -303,9 +303,17 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 53,083 | 34,954 | **zero npm packages** | 1465 |
-| `services/fabric` | Python 3.11 | 17,382 | 10,905 | NumPy only | 837 |
-| `apps/web` | React 18 + Vite | 12,502 | 10,673 | pdfjs-dist, react, react-dom | 312 |
+| `services/core` | Node 22 ESM | 52,386 | 33,653 | **zero npm packages** | 1431 |
+| `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
+| `apps/web` | React 18 + Vite | 12,261 | 10,682 | pdfjs-dist, react, react-dom | 312 |
+
+
+
+**Current suite inventory:** 2580 tests: core 1431, web 312, fabric 837.
+
+#### Historical CI context (pre-HSG migration)
+
+The following is retained as a historical baseline and does not describe the current provider catalogue, dependencies, or release status. An earlier full CI run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed all 1,916 tests (Core 985, Web 109, Fabric 822) and six jobs, including release verification and the loopback-only Docker Compose health/persistence/restore smoke. Before Provider Connection Center, the tree had 2,061 tests (Core 1,086, Web 143, Fabric 832). The full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed locally; the acceptance test remains intact. Core test files run serially in CI and an in-flight acceptance run is not cancelled by a newer commit. Legacy weights are used only by that compatibility test, never by app startup or desktop packaging. Web passed 143/143 and the production bundle built. On the historical Arena branch, Fabric passed 837/837 with NumPy, JAX, PyAV and Pillow installed. That run predates native HSG; the current Fabric lock excludes PyAV and Pillow and retains Chat/Voice compatibility dependencies. Documentation/release consistency tests passed 67/67, and the security regression passed 16/16. Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](docs/release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The Compose smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished.
 
 The core service has **no npm dependencies at all** — that is why the root
 `package.json` is a script runner rather than an npm workspace: hoisting the web

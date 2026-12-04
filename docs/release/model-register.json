@@ -1,14 +1,14 @@
 {
-  "schema": "ragam-model-qualification/1",
-  "generatedAt": "2026-11-08T07:27:52.825Z",
-  "stance": "Klyvaron Lite/Pro/Max are processing/resource/context profiles of one shared model-independent engine. Separate trained Pro/Max models are not part of this release. Third-party provider models are never represented as first-party Klyvaron.",
+  "schema": "ragam-model-qualification/2",
+  "generatedAt": "2026-12-03T00:00:00.000Z",
+  "stance": "Klyvaron Lite/Pro/Max Chat remain deterministic resource profiles; retained Chat/Voice learned artifacts are separate compatibility/research records. Image and Video are active first-party HSG procedural engines with no trained media weights. Historical Image/Video checkpoint experiments are retired_legacy. Third-party providers are never represented as first-party Klyvaron.",
   "weightFilesFoundInWorkspace": [],
   "weightFilesTrackedInGit": 0,
   "models": [
     {
       "id": "lite",
       "label": "Klyvaron Lite",
-      "architecture": "Model-independent deterministic Klyvaron processor (no separate trained model per tier)",
+      "architecture": "Model-independent deterministic Chat processor; native HSG Image/Video engines are separate procedural algorithms with no learned checkpoints",
       "tokenizer": "Deterministic text tokenizer in services/core/src/knowledge/text.mjs; no model tokenizer is loaded",
       "tierSemantics": "processing/resource/context/orchestration profile of one shared engine, not a distinct model",
       "archivedCards": [
@@ -66,7 +66,7 @@
       ],
       "trackedWeightFiles": [],
       "actualWeightsPresent": false,
-      "artifactSourceAndLicensing": "Archived model cards claim MIT and a from-scratch first-party pure-NumPy TransformerLM, but every card is status not_released and states that the weight payload is absent. No licence can be verified against bytes that do not exist.",
+      "artifactSourceAndLicensing": "Historical learned-weight cards are retained as audit records. Media cards marked retired_legacy are not active models or release evidence. The active HSG engines use no trained weights.",
       "qualification": {
         "architectureAndTokenizer": {
           "status": "NOT TESTED",
@@ -102,32 +102,32 @@
         },
         "unavailableReporting": {
           "status": "PASS",
-          "evidence": "docs/release/evidence/e2e-qualification.json → chat.model_selection_no_substitution returns coded 409 model_unavailable; unconfigured image/video providers return 503 provider_not_configured"
+          "evidence": "services/core/test/online-klyvaron-hsg.test.mjs verifies native Image/Video PNG/MP4 generation without provider credentials; unsupported editing and media understanding remain explicitly unavailable."
         },
         "multimodal": {
           "status": "NOT APPLICABLE",
-          "justification": "No first-party image/audio/video weights exist in this release; native multimodal model requests are explicitly refused with 410 model_independent_architecture."
+          "justification": "This registry qualifies learned model artifacts only. Native HSG Image/Video generation is procedural and uses no trained media weights; image editing and media understanding are unsupported. The six HSG engines are qualified separately by the benchmark evidence."
         }
       },
-      "unblock": "Provide an authorized, licensed weight payload for the archived Klyvaron Lite architecture (expected filenames and digests listed under archivedCards). Publish a trusted download source with a SHA-256 manifest, then independently verify the downloaded bytes. Provide compatible hardware/runtime (CPU memory for the fp32/int8 NumPy artifacts) and an installation procedure that does not place weights in Git. Record real load, inference, latency, resource and error-handling logs for the exact verified bytes; do not classify metadata as an operational model.",
+      "unblock": "For any future trained Chat or Voice release, provide an authorized licensed payload, trusted immutable source, SHA-256 manifest, hardware/runtime requirements and real load/inference/latency/resource/error logs. Do not create or imply trained Image/Video checkpoints; the active media engines are HSG procedural algorithms.",
       "notFirstPartyClaim": false
     },
     {
       "id": "pro",
       "label": "Klyvaron Pro",
-      "architecture": "Model-independent deterministic Klyvaron processor (no separate trained model per tier)",
+      "architecture": "Model-independent deterministic Chat processor; native HSG Image/Video engines are separate procedural algorithms with no learned checkpoints",
       "tokenizer": "Deterministic text tokenizer in services/core/src/knowledge/text.mjs; no model tokenizer is loaded",
       "tierSemantics": "processing/resource/context/orchestration profile of one shared engine, not a distinct model",
       "archivedCards": [
         {
           "card": "klyvaron-pro-image-0.1.0.json",
           "identifier": "klyvaron-pro-image@0.1.0",
-          "status": "not_released",
+          "status": "retired_legacy",
           "licence": "MIT",
           "architecture": "from-scratch pure-NumPy TransformerLM (archived experiment)",
           "parameterCount": 3728352,
-          "generateCommand": "python3 services/fabric/scripts/train_multimodal.py --modality image --preset pro",
-          "note": null,
+          "generateCommand": null,
+          "note": "Retired legacy trained-weight experiment. Not an active HSG manifest, not release evidence, and not to be loaded or downloaded by the native runtime.",
           "artifacts": [
             {
               "label": "int8",
@@ -170,12 +170,12 @@
         {
           "card": "klyvaron-pro-video-0.1.0.json",
           "identifier": "klyvaron-pro-video@0.1.0",
-          "status": "not_released",
+          "status": "retired_legacy",
           "licence": "MIT",
           "architecture": "from-scratch pure-NumPy TransformerLM (archived experiment)",
           "parameterCount": 2221482,
-          "generateCommand": "python3 services/fabric/scripts/train_multimodal.py --modality video --preset pro",
-          "note": null,
+          "generateCommand": null,
+          "note": "Retired legacy trained-weight experiment. Not an active HSG manifest, not release evidence, and not to be loaded or downloaded by the native runtime.",
           "artifacts": [
             {
               "label": "int8",
@@ -210,7 +210,7 @@
       ],
       "trackedWeightFiles": [],
       "actualWeightsPresent": false,
-      "artifactSourceAndLicensing": "Archived model cards claim MIT and a from-scratch first-party pure-NumPy TransformerLM, but every card is status not_released and states that the weight payload is absent. No licence can be verified against bytes that do not exist.",
+      "artifactSourceAndLicensing": "Historical learned-weight cards are retained as audit records. Media cards marked retired_legacy are not active models or release evidence. The active HSG engines use no trained weights.",
       "qualification": {
         "architectureAndTokenizer": {
           "status": "NOT TESTED",
@@ -246,32 +246,32 @@
         },
         "unavailableReporting": {
           "status": "PASS",
-          "evidence": "docs/release/evidence/e2e-qualification.json → chat.model_selection_no_substitution returns coded 409 model_unavailable; unconfigured image/video providers return 503 provider_not_configured"
+          "evidence": "services/core/test/online-klyvaron-hsg.test.mjs verifies native Image/Video PNG/MP4 generation without provider credentials; unsupported editing and media understanding remain explicitly unavailable."
         },
         "multimodal": {
           "status": "NOT APPLICABLE",
-          "justification": "No first-party image/audio/video weights exist in this release; native multimodal model requests are explicitly refused with 410 model_independent_architecture."
+          "justification": "This registry qualifies learned model artifacts only. Native HSG Image/Video generation is procedural and uses no trained media weights; image editing and media understanding are unsupported. The six HSG engines are qualified separately by the benchmark evidence."
         }
       },
-      "unblock": "Provide an authorized, licensed weight payload for the archived Klyvaron Pro architecture (expected filenames and digests listed under archivedCards). Publish a trusted download source with a SHA-256 manifest, then independently verify the downloaded bytes. Provide compatible hardware/runtime (CPU memory for the fp32/int8 NumPy artifacts) and an installation procedure that does not place weights in Git. Record real load, inference, latency, resource and error-handling logs for the exact verified bytes; do not classify metadata as an operational model.",
+      "unblock": "For any future trained Chat or Voice release, provide an authorized licensed payload, trusted immutable source, SHA-256 manifest, hardware/runtime requirements and real load/inference/latency/resource/error logs. Do not create or imply trained Image/Video checkpoints; the active media engines are HSG procedural algorithms.",
       "notFirstPartyClaim": false
     },
     {
       "id": "max",
       "label": "Klyvaron Max",
-      "architecture": "Model-independent deterministic Klyvaron processor (no separate trained model per tier)",
+      "architecture": "Model-independent deterministic Chat processor; native HSG Image/Video engines are separate procedural algorithms with no learned checkpoints",
       "tokenizer": "Deterministic text tokenizer in services/core/src/knowledge/text.mjs; no model tokenizer is loaded",
       "tierSemantics": "processing/resource/context/orchestration profile of one shared engine, not a distinct model",
       "archivedCards": [
         {
           "card": "klyvaron-max-image-0.1.0.json",
           "identifier": "klyvaron-max-image@0.1.0",
-          "status": "not_released",
+          "status": "retired_legacy",
           "licence": "MIT",
           "architecture": "from-scratch pure-NumPy TransformerLM (archived experiment)",
           "parameterCount": 13662960,
-          "generateCommand": "python3 services/fabric/scripts/train_multimodal.py --modality image --preset max",
-          "note": null,
+          "generateCommand": null,
+          "note": "Retired legacy trained-weight experiment. Not an active HSG manifest, not release evidence, and not to be loaded or downloaded by the native runtime.",
           "artifacts": [
             {
               "label": "int8",
@@ -314,12 +314,12 @@
         {
           "card": "klyvaron-max-video-0.1.0.json",
           "identifier": "klyvaron-max-video@0.1.0",
-          "status": "not_released",
+          "status": "retired_legacy",
           "licence": "MIT",
           "architecture": "from-scratch pure-NumPy TransformerLM (archived experiment)",
           "parameterCount": 8134602,
-          "generateCommand": "python3 services/fabric/scripts/train_multimodal.py --modality video --preset max",
-          "note": null,
+          "generateCommand": null,
+          "note": "Retired legacy trained-weight experiment. Not an active HSG manifest, not release evidence, and not to be loaded or downloaded by the native runtime.",
           "artifacts": [
             {
               "label": "int8",
@@ -354,7 +354,7 @@
       ],
       "trackedWeightFiles": [],
       "actualWeightsPresent": false,
-      "artifactSourceAndLicensing": "Archived model cards claim MIT and a from-scratch first-party pure-NumPy TransformerLM, but every card is status not_released and states that the weight payload is absent. No licence can be verified against bytes that do not exist.",
+      "artifactSourceAndLicensing": "Historical learned-weight cards are retained as audit records. Media cards marked retired_legacy are not active models or release evidence. The active HSG engines use no trained weights.",
       "qualification": {
         "architectureAndTokenizer": {
           "status": "NOT TESTED",
@@ -390,16 +390,73 @@
         },
         "unavailableReporting": {
           "status": "PASS",
-          "evidence": "docs/release/evidence/e2e-qualification.json → chat.model_selection_no_substitution returns coded 409 model_unavailable; unconfigured image/video providers return 503 provider_not_configured"
+          "evidence": "services/core/test/online-klyvaron-hsg.test.mjs verifies native Image/Video PNG/MP4 generation without provider credentials; unsupported editing and media understanding remain explicitly unavailable."
         },
         "multimodal": {
           "status": "NOT APPLICABLE",
-          "justification": "No first-party image/audio/video weights exist in this release; native multimodal model requests are explicitly refused with 410 model_independent_architecture."
+          "justification": "This registry qualifies learned model artifacts only. Native HSG Image/Video generation is procedural and uses no trained media weights; image editing and media understanding are unsupported. The six HSG engines are qualified separately by the benchmark evidence."
         }
       },
-      "unblock": "Provide an authorized, licensed weight payload for the archived Klyvaron Max architecture (expected filenames and digests listed under archivedCards). Publish a trusted download source with a SHA-256 manifest, then independently verify the downloaded bytes. Provide compatible hardware/runtime (CPU memory for the fp32/int8 NumPy artifacts) and an installation procedure that does not place weights in Git. Record real load, inference, latency, resource and error-handling logs for the exact verified bytes; do not classify metadata as an operational model.",
+      "unblock": "For any future trained Chat or Voice release, provide an authorized licensed payload, trusted immutable source, SHA-256 manifest, hardware/runtime requirements and real load/inference/latency/resource/error logs. Do not create or imply trained Image/Video checkpoints; the active media engines are HSG procedural algorithms.",
       "notFirstPartyClaim": false
     }
   ],
-  "operationalModelsVerified": 0
+  "operationalModelsVerified": 0,
+  "nativeHsgEngines": {
+    "architecture": "Hybrid Scene Generation (HSG), bounded semantic compilation, procedural scene construction, software rasterization and deterministic temporal animation",
+    "weightsRequired": false,
+    "externalGenerationServicesRequired": false,
+    "engineIds": [
+      {
+        "id": "klyvaron-lite-image",
+        "modality": "image",
+        "tier": "lite",
+        "status": "active_procedural_engine"
+      },
+      {
+        "id": "klyvaron-pro-image",
+        "modality": "image",
+        "tier": "pro",
+        "status": "active_procedural_engine"
+      },
+      {
+        "id": "klyvaron-max-image",
+        "modality": "image",
+        "tier": "max",
+        "status": "active_procedural_engine"
+      },
+      {
+        "id": "klyvaron-lite-video",
+        "modality": "video",
+        "tier": "lite",
+        "status": "active_procedural_engine"
+      },
+      {
+        "id": "klyvaron-pro-video",
+        "modality": "video",
+        "tier": "pro",
+        "status": "active_procedural_engine"
+      },
+      {
+        "id": "klyvaron-max-video",
+        "modality": "video",
+        "tier": "max",
+        "status": "active_procedural_engine"
+      }
+    ],
+    "qualification": {
+      "status": "PENDING_BENCHMARK",
+      "implementation": "services/core/src/klyvaron/hsg/qualification.mjs",
+      "benchmarkCommand": "node services/core/scripts/benchmark-klyvaron-hsg.mjs",
+      "requiredEvidence": [
+        "all six engine IDs",
+        "PNG/MP4 signature validation",
+        "deterministic output digest",
+        "p50/p95 latency",
+        "output dimensions and byte length",
+        "CPU and Node environment metadata"
+      ],
+      "limitation": "Procedural bounded scene generation; not unrestricted photorealistic image synthesis or general-purpose cinematic text-to-video."
+    }
+  }
 }

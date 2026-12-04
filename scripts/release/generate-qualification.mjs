@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Generate the machine-readable release qualification report from real evidence.
+// Reconstruct the historical pre-HSG 0.2.0 qualification snapshot from its committed evidence.
+// This generator intentionally writes docs/release/qualification.json for audit regression tests.
+// Current post-migration release status lives in docs/release/qualification-current.json.
 //
 //   node scripts/release/generate-qualification.mjs
 //

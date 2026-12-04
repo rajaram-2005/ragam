@@ -4,16 +4,15 @@ import { ENDPOINT_FOR_WIRE } from './endpoint-instructions.mjs'
 // An extension of catalogue descriptors, never another provider list. Entries without a
 // qualified browser contract remain key/structured-credential flows, not pretend OAuth.
 export const AUTH_CLASSIFICATIONS = Object.freeze([
-  'oauth_supported', 'cloud_identity_supported', 'client_credentials_supported',
+  'oauth_supported', 'cloud_identity_supported',
   'api_key_required', 'service_account_required', 'local_endpoint',
   'manual_configuration', 'authentication_unknown', 'adapter_pending',
 ])
-const LOCAL = new Set(['ollama', 'llamacpp', 'vllm', 'localai', 'comfyui', 'diffusers'])
+const LOCAL = new Set(['ollama', 'llamacpp', 'vllm', 'localai'])
 const PORTALS = Object.freeze({
-  openai: 'https://platform.openai.com/api-keys', 'openai-images': 'https://platform.openai.com/api-keys',
+  openai: 'https://platform.openai.com/api-keys',
   anthropic: 'https://console.anthropic.com/', gemini: 'https://aistudio.google.com/apikey',
-  'gemini-images': 'https://aistudio.google.com/apikey', veo: 'https://aistudio.google.com/apikey',
-  openrouter: 'https://openrouter.ai/keys', firefly: 'https://developer.adobe.com/console/home',
+  openrouter: 'https://openrouter.ai/keys',
   huggingface: 'https://huggingface.co/settings/tokens',
 })
 export const OPENROUTER_OAUTH = Object.freeze({
@@ -28,17 +27,33 @@ export const OPENROUTER_OAUTH = Object.freeze({
 })
 
 export function authenticationManifest(provider) {
-  const wire = provider.wire ? wireFor(provider.wire) : null
+  const pending = !provider.wire || provider.status === 'pending'
+  // A pending catalogue record has no adapter contract. Keep it visible but do not ask
+  // wireFor() to resolve it and do not manufacture API-key instructions or endpoint hints.
+  if (pending) return Object.freeze({
+    providerId: provider.id, displayName: provider.label,
+    category: provider.category, modality: null,
+    classification: 'adapter_pending', credentialType: provider.credential,
+    portalUrl: provider.docsUrl, portalKind: 'developer_documentation',
+    docsUrl: provider.docsUrl, apiBaseUrl: null, endpoint: null,
+    instructions: 'This catalogue entry has no supported HTTP adapter. It cannot be connected.',
+    configurationFields: [], wire: null, integrationStatus: 'pending',
+    liveVerification: 'not_verified', modelSource: 'unavailable',
+    authenticationProbe: 'not_available', oauth: null,
+    refreshSupported: false, revocationSupported: false,
+    billingNotice: 'No request can be sent because no adapter is implemented.',
+    credentialReuse: 'explicit_separate_credentials',
+    documentationEvidence: { source: 'existing_adapter_references', url: provider.docsUrl, linksLiveChecked: false },
+  })
+  const wire = wireFor(provider.wire)
   const local = LOCAL.has(provider.id)
-  const pending = !wire || provider.status === 'pending'
   const classification = pending ? 'adapter_pending'
     : local ? 'local_endpoint'
       : provider.id === 'openrouter' ? 'oauth_supported'
-        : provider.credential === 'client_credentials' ? 'client_credentials_supported'
-          : provider.credential === 'service_account' ? 'service_account_required'
+        : provider.credential === 'service_account' ? 'service_account_required'
             : provider.credential === 'aws_credentials' ? 'manual_configuration'
               : provider.credential === 'api_key' ? 'api_key_required' : 'authentication_unknown'
-  const endpoint = provider.id === 'ollama' ? { placeholder: 'http://<core-host>:11434/v1', hint: 'Ollama must be running and reachable from Core. Trust this exact origin explicitly.' } : provider.id === 'llamacpp' ? { placeholder: 'http://<core-host>:8080/v1', hint: 'Start llama-server separately and trust its exact origin. Optional key only if configured on that runtime.' } : ENDPOINT_FOR_WIRE[provider.wire] ?? ENDPOINT_FOR_WIRE[provider.wire === 'gemini_images' ? 'gemini_generate' : ''] ?? null
+  const endpoint = provider.id === 'ollama' ? { placeholder: 'http://<core-host>:11434/v1', hint: 'Ollama must be running and reachable from Core. Trust this exact origin explicitly.' } : provider.id === 'llamacpp' ? { placeholder: 'http://<core-host>:8080/v1', hint: 'Start llama-server separately and trust its exact origin. Optional key only if configured on that runtime.' } : ENDPOINT_FOR_WIRE[provider.wire] ?? null
   const candidate = local ? null : wire?.defaultBaseUrl ?? endpoint?.placeholder
   const apiBaseUrl = candidate && !/[<>]/.test(candidate) && !candidate.includes('example.com') ? candidate : null
   const modelSource = pending ? 'unavailable' : Array.isArray(wire?.MODELS) ? 'adapter_catalogue' : 'provider_endpoint'
@@ -46,8 +61,7 @@ export function authenticationManifest(provider) {
     : local ? 'Start this runtime separately. Enter its Core-reachable URL. The operator must trust its exact origin; connecting does not install a runtime or model.'
       : provider.credential === 'service_account' ? 'Use a least-privileged Google service account authorized for Vertex AI. Paste its validated JSON key. Application Default Credentials and browser login are not implemented by this wire.'
         : provider.credential === 'aws_credentials' ? 'Use short-lived credentials from an IAM role or IAM Identity Center (never root keys). Enter accessKeyId, secretAccessKey, sessionToken and region as JSON. Renew temporary credentials before expiry. Browser/SSO completion is not implemented.'
-          : provider.credential === 'client_credentials' ? 'Create an Adobe Developer Console project with Firefly Services and OAuth Server-to-Server. Enter clientId and clientSecret JSON. Core exchanges and caches the access token; a consumer Adobe login is not an API credential.'
-            : 'Open the official developer documentation, create an API credential with the required API permissions, then return here and paste it. Consumer subscriptions do not imply API access. Never enter your website password, browser cookies or session tokens.'
+          : 'Open the official developer documentation, create an API credential with the required API permissions, then return here and paste it. Consumer subscriptions do not imply API access. Never enter your website password, browser cookies or session tokens.'
   return Object.freeze({
     providerId: provider.id, displayName: provider.label,
     category: local ? 'local' : wire?.modality ?? 'chat', modality: pending ? null : wire?.modality ?? 'chat',
@@ -57,10 +71,10 @@ export function authenticationManifest(provider) {
     configurationFields: provider.id === 'fireworks' ? ['accountId'] : [],
     wire: provider.wire, integrationStatus: provider.status,
     liveVerification: provider.liveVerification ?? 'not_verified',
-    modelSource, authenticationProbe: provider.id === 'openrouter' ? 'key_info' : provider.id === 'firefly' ? 'client_credentials_exchange' : 'not_separately_qualified',
+    modelSource, authenticationProbe: provider.id === 'openrouter' ? 'key_info' : 'not_separately_qualified',
     oauth: provider.id === 'openrouter' ? OPENROUTER_OAUTH : null,
     refreshSupported: false, revocationSupported: false,
-    billingNotice: local ? 'No vendor price or hardware availability is inferred. Your runtime, licensing and operating costs apply.' : 'Vendor API charges and entitlements apply. No balance, quota or free tier is inferred. Tests never generate paid images or video.',
+    billingNotice: local ? 'No vendor price or hardware availability is inferred. Your runtime, licensing and operating costs apply.' : 'Vendor API charges and entitlements apply. No balance, quota or free tier is inferred. Native HSG image/video generation does not use this provider catalogue.',
     // Deliberately no implicit shared credential groups: scope/account compatibility
     // has not been established by this installation.
     credentialReuse: 'explicit_separate_credentials',

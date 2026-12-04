@@ -1,39 +1,31 @@
 # 03 — Provider-by-provider live qualification results
 
-**Result: 0 live calls. 45 supported providers BLOCKED, 1 NOT APPLICABLE (`diffusers`, no adapter and not selectable).** The complete machine-readable register is [provider-register.json](provider-register.json), generated directly from `services/core/src/providers/catalog.mjs` and `services/core/src/providers/wires/index.mjs` by `node scripts/release/generate-provider-register.mjs`. No row was hand-edited.
+**Current result: 0 live calls. 30 retained Chat providers are BLOCKED pending explicitly authorized live vendor qualification.** There are no pending providers and no Image/Video generation providers in the catalogue. Native HSG Image/Video qualification is separate from provider qualification.
 
-## What was actually verified
+The machine-readable register is [provider-register.json](provider-register.json), generated from `services/core/src/providers/catalog.mjs` and `services/core/src/providers/wires/index.mjs`.
 
-| Check | Scope | Result | Evidence |
-|---|---|---|---|
-| Catalogue validation (46 rows, 23 ready / 22 gateway_only / 1 pending) | Code | **PASS** | `services/core/test/provider-framework.test.mjs`, [provider-register.json](provider-register.json) |
-| Official documentation URL and default endpoint per provider | Code | **PASS** | Each row has `officialDocumentation`, `officialEndpoint` (from `wire.defaultBaseUrl`) or `endpointSource: operator-supplied baseUrl` |
-| Intended-provider routing and no silent model substitution | Isolated test service | **PASS** | [evidence/e2e-qualification.json](evidence/e2e-qualification.json) → `chat.real_inference_and_intended_routing`, `chat.model_selection_no_substitution` |
-| Invalid credentials (HTTP 401) and credential non-exposure | Isolated test service | **PASS** | `chat.error_handling_and_credential_non_exposure` (502 `provider_auth_failed`, synthetic key absent from the body) |
-| Malformed provider response refused | Isolated test service | **PASS** | `image.failure_handling_no_artifact` (job `failed`, no artifact) |
-| Provider-reported failure and cancellation | Isolated test service | **PASS** | `video.job_lifecycle_and_provider_failure`, `video.cancellation` |
-| Static frontend-bundle credential check | Build | **PASS** | CI step "Verify the bundle carries no backend URL or credential"; [evidence/final-web-build.log](evidence/final-web-build.log) |
-| Real request per provider, success schemas, 429 rate limits, timeout, network failure, malformed responses, unavailability, retry behaviour | **Live vendor** | **BLOCKED** | No authorized test/staging credential exists |
+## What is verified
 
-## Exact configuration fields (no credential values were read or stored)
+| Check | Scope | Result |
+|---|---|---|
+| Catalogue validation (30 entries: 8 ready, 22 gateway_only, 0 pending) | Code | **PASS** |
+| Provider-specific Chat wire contracts | Local fixtures | **PASS** |
+| Credential redaction, endpoint validation, intended-provider routing | Local fixtures | **PASS** |
+| Native HSG Image/Video generation | Core tests | **PASS** when all six HSG routes and artifact checks pass |
+| Live request per Chat provider | Live vendor | **BLOCKED** — no authorized staging credentials |
+| External security scanners | Release environment | See current CI/release evidence; never infer a pass from fixture tests |
 
-**Self-hosted Core:** `PUT /api/providers/{id}` with body `{ baseUrl, apiKey, options }` (`options.accountId` only for `fireworks`). The key is sealed AES-256-GCM into `.aetheris-data/online/provider.json` → `connections["{id}"].key`; the master key is `master.key` in the same 0700 data directory. The catalogue descriptor returned to the browser has **no credential field at all**.
+## Supported provider scope
 
-**Hosted BYOK:** `PUT /hosted/provider` with body `{ provider, apiKey, baseUrl }` → Supabase `byok_provider_connections.credential`. Required environment variables: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `AETHERIS_PROVIDER_ENCRYPTION_KEY` (32 random bytes, base64 or 64 hex), `AETHERIS_HOSTED_ORIGINS`, `AETHERIS_HOSTED_SITE_URL`.
+The catalogue includes Ollama, llama.cpp, Anthropic, Gemini, Cohere, Azure OpenAI, Vertex, Bedrock, OpenAI, Baidu Qianfan, Alibaba Model Studio, OpenRouter, Mistral, DeepSeek, Cerebras, DeepInfra, MiniMax, SiliconFlow, Moonshot, Sarvam, Groq, Together, Fireworks, xAI, Perplexity, Novita, SambaNova, Hugging Face Inference Providers, vLLM and LocalAI.
 
-**Local runtimes** (`ollama`, `llamacpp`, `vllm`, `localai`, `comfyui`) need no vendor key; the operator starts them on a trusted loopback/private origin and configures `baseUrl`. The legacy `LLAMACPP_API_KEY` / `LLAMACPP_API_KEY_FILE` variables are documented in `.env.example` and ship empty/commented. Structured credentials (`service_account`, `aws_credentials`, `client_credentials`) are validated and compacted by their wire before sealing; they are still one encrypted string per connection.
+ComfyUI, Diffusers and hosted Image/Video generation APIs are not selectable providers. Native HSG generation is independent of the provider catalogue.
 
-## Supported provider ids (45)
+## Live qualification procedure
 
-`ollama`, `llamacpp`, `anthropic`, `gemini`, `cohere`, `azure-openai`, `vertex`, `bedrock`, `openai`, `baidu-qianfan`, `alibaba-model-studio`, `openrouter`, `mistral`, `deepseek`, `cerebras`, `deepinfra`, `minimax`, `siliconflow`, `moonshot`, `sarvam`, `groq`, `together`, `fireworks`, `xai`, `perplexity`, `novita`, `sambanova`, `huggingface`, `vllm`, `localai`, `openai-images`, `gemini-images`, `stability`, `recraft`, `ideogram`, `black-forest-labs`, `fal`, `replicate`, `firefly`, `comfyui`, `veo`, `runway`, `luma`, `fal-video`, `replicate-video`.
+1. Obtain an explicitly authorized test/staging credential (never a production key).
+2. Obtain owner authorization for one real Chat request to the provider's documented endpoint.
+3. Capture success schema, invalid credential, 429, timeout, network failure, malformed response, retry behaviour, credential non-exposure and intended-provider routing.
+4. Mark a provider PASS only when the call log is attached to its `liveCredentialEvidence.callLog`.
 
-`diffusers` is `pending`: no wire adapter exists and `selectProvider` refuses it, so live qualification is **NOT APPLICABLE**, not silently passed.
-
-## Unblock procedure (per provider)
-
-1. Supply an **explicitly authorized test/staging credential** (never a production key) through the exact `configField` in [provider-register.json](provider-register.json).
-2. Obtain owner authorization for exactly one real request to the recorded `officialEndpoint` / `officialDocumentation`.
-3. Capture a call log with: success response schema, invalid credential, 429, timeout, network failure, malformed response, provider unavailability, retry behaviour, credential non-exposure, intended-provider routing and proof that the selected model was not substituted.
-4. Set `status: PASS` only with that log attached as `liveCredentialEvidence.callLog`; the report validator refuses a live PASS without it.
-
-Until then all 45 remain **BLOCKED**. Contract-tested adapters, the readiness snapshot and isolated-service E2E are **not** live vendor evidence.
+Until then, provider entries remain BLOCKED. Contract-tested adapters and isolated-service E2E are not live vendor evidence.

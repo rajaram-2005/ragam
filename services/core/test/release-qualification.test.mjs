@@ -210,6 +210,22 @@ test('every catalogue provider is in the live register and none is claimed live-
   }
 })
 
+test('current qualification separately tracks the six native HSG engines', () => {
+  const current = json('docs/release/qualification-current.json')
+  assert.equal(current.schema, 'ragam-current-release-qualification/1')
+  assert.equal(current.releaseReady, false)
+  assert.deepEqual(current.nativeHsgBenchmark.requiredEngineIds, [
+    'klyvaron-lite-image', 'klyvaron-pro-image', 'klyvaron-max-image',
+    'klyvaron-lite-video', 'klyvaron-pro-video', 'klyvaron-max-video',
+  ])
+  assert.ok(['NOT TESTED', 'PASS'].includes(current.nativeHsgBenchmark.status))
+  assert.ok(current.gates.some((gate) => gate.id === 'HSG_SIX_ENGINE_BENCHMARK'))
+  assert.ok(current.gates.some((gate) => gate.id === 'LIVE_CHAT_PROVIDER_QUALIFICATION' && gate.status === 'BLOCKED'))
+  const counted = current.counts.PASS + current.counts.FAIL + current.counts.BLOCKED
+    + current.counts['NOT TESTED'] + current.counts['NOT APPLICABLE']
+  assert.equal(counted, current.gates.length)
+})
+
 test('model register does not classify metadata-only tiers as operational models', () => {
   const models = json('docs/release/model-register.json')
   assert.equal(models.models.length, 3)

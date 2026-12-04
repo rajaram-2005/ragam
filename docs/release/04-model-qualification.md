@@ -20,7 +20,7 @@ Klyvaron Lite/Pro/Max are **processing/resource/context/orchestration profiles o
 | Chat model selection | **PASS** (explicit provider model; isolated test service) | **PASS** | **PASS** |
 | Model identity vs commercial subscription tier | **PASS** (410 refusals, no tier→model mapping) | **PASS** | **PASS** |
 | Unavailable models reported unavailable | **PASS** (409 `model_unavailable`, 503 `provider_not_configured`) | **PASS** | **PASS** |
-| Multimodal (image/audio/video) | **NOT APPLICABLE** — no first-party multimodal weights; requests refused with 410 | **NOT APPLICABLE** | **NOT APPLICABLE** |
+| Learned multimodal weights | **NOT APPLICABLE** — no trained Image/Video weights are part of HSG; native procedural generation is qualified separately | **NOT APPLICABLE** | **NOT APPLICABLE** |
 
 Evidence for the PASS rows: [evidence/e2e-qualification.json](evidence/e2e-qualification.json), `services/core/test/online.test.mjs`, `services/core/test/klyvaron-app.test.mjs`, `docs/33-model-independent-klyvaron.md`.
 
@@ -44,3 +44,21 @@ Archived Pro LM card: 27,559,946 parameters, CPU-only x86_64/AVX-512, ~1,564 MB 
 3. An installation procedure that keeps weights **outside Git** (the repository ignores `*.npz`, `*.safetensors`, etc.).
 4. Independently verify the downloaded bytes, then record real runtime load, inference, output validity, latency, resource use and error handling for the exact verified bytes.
 5. Only then may the tier be classified operational. Metadata, model names, placeholder files, random initialization and successful contract tests are explicitly insufficient.
+
+
+## Native HSG Image and Video qualification (non-weighted engines)
+
+Klyvaron Image and Video are not trained model releases. Their six identities are procedural HSG engine profiles, not checkpoint files. They must not be qualified using weight presence, model-card hashes or neural-model benchmarks.
+
+The six identities are Lite/Pro/Max Image and Lite/Pro/Max Video. Each engine must produce a valid PNG or MP4, deterministic output for a fixed prompt/seed, measured p50/p95 latency, output dimensions and byte length. Video benchmark timing uses a documented four-frame sample at each tier's native resolution and records the full native frame budget separately. The benchmark also records Node version, CPU model/count, platform and memory.
+
+Run locally with:
+
+```bash
+node services/core/scripts/benchmark-klyvaron-hsg.mjs
+```
+
+CI run 47092987519 passed all six engines with one warmup and five measured runs per tier, plus a four-frame Video sample. The recorded AMD EPYC 7763 host measured p95 Image latency of 51.46/118.35/324.49 ms and p95 Video latency of 33.98/110.31/430.42 ms per frame for Lite/Pro/Max. All PNG/MP4 signatures and deterministic digests passed; the HSG security battery passed 10/10. Full measurements, output digests and host metadata are in [the committed benchmark evidence](evidence/klyvaron-hsg-benchmark-2026-12-03.json). A benchmark pass establishes renderer correctness, determinism and the declared latency budget on the recorded CI host. It does not establish unrestricted photorealism, open-world semantic understanding, cinema-scale quality or a frontier text-to-video model. Image editing and media understanding remain unsupported.
+
+
+Current branch gate status is recorded in [qualification-current.json](qualification-current.json). The historical `qualification.json` remains unchanged for audit history.

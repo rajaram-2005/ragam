@@ -751,14 +751,14 @@ test('Lite does not claim to chat, and says why', () => {
   assert.match(chat.reason, /refused there unless pinned by id/)
 })
 
-test('Pro and Max are partial: 10 capabilities backed by verified first-party weights, remaining capabilities honestly unavailable', () => {
+test('Pro and Max are partial: five trained Chat/Voice capabilities backed by verified weights, remaining capabilities honestly unavailable', () => {
   for (const id of [TIERS.PRO, TIERS.MAX]) {
     const tier = getTier(id)
     assert.equal(tier.status, TIER_STATUS.PARTIAL)
     assert.ok(tier.statusNote && tier.statusNote.length > 20, 'a partial tier must state what is available and what remains open')
     const avail = Object.values(tier.capabilities).filter((c) => c.state === CAPABILITY_STATES.AVAILABLE)
     const unavail = Object.values(tier.capabilities).filter((c) => c.state === CAPABILITY_STATES.UNAVAILABLE)
-    assert.equal(avail.length, 10)
+    assert.equal(avail.length, 5)
     assert.ok(unavail.length >= 2, 'unimplemented capabilities keep overall tier status strictly partial, never available')
   }
 })
@@ -889,12 +889,12 @@ test('a tier label needs a backing record for the exact version, not a declarati
     'the superseded artifact is still a Lite model on a device that has not updated')
   // Pro and Max resolve strictly from their exact versioned first-party backing records:
   assert.equal(tierClaimForArtifact('klyvaron-pro-lm', '0.1.0'), TIERS.PRO)
-  assert.equal(tierClaimForArtifact('klyvaron-pro-image', '0.1.0'), TIERS.PRO)
-  assert.equal(tierClaimForArtifact('klyvaron-pro-video', '0.1.0'), TIERS.PRO)
+  assert.equal(tierClaimForArtifact('klyvaron-pro-image', '0.1.0'), null, 'retired trained Image checkpoint is not an active tier artifact')
+  assert.equal(tierClaimForArtifact('klyvaron-pro-video', '0.1.0'), null, 'retired trained Video checkpoint is not an active tier artifact')
   assert.equal(tierClaimForArtifact('klyvaron-pro-voice', '0.1.0'), TIERS.PRO)
   assert.equal(tierClaimForArtifact('klyvaron-max-lm', '0.1.0'), TIERS.MAX)
-  assert.equal(tierClaimForArtifact('klyvaron-max-image', '0.1.0'), TIERS.MAX)
-  assert.equal(tierClaimForArtifact('klyvaron-max-video', '0.1.0'), TIERS.MAX)
+  assert.equal(tierClaimForArtifact('klyvaron-max-image', '0.1.0'), null, 'retired trained Image checkpoint is not an active tier artifact')
+  assert.equal(tierClaimForArtifact('klyvaron-max-video', '0.1.0'), null, 'retired trained Video checkpoint is not an active tier artifact')
   assert.equal(tierClaimForArtifact('klyvaron-max-voice', '0.1.0'), TIERS.MAX)
   // And nothing else may carry any tier label, whatever its manifest declares.
   assert.equal(tierClaimForArtifact('aetheris-lite-lm', '9.9.9'), null, 'a version that does not exist')
@@ -944,14 +944,10 @@ test('a tier label is looked up from the backing record, never declared', () => 
   assert.equal(tierClaimFor('aetheris-lite-lm-9.9.9'), null, 'a version that does not exist')
   assert.deepEqual(ownedArtifacts(TIERS.PRO), [
     'klyvaron-pro-lm-0.1.0',
-    'klyvaron-pro-image-0.1.0',
-    'klyvaron-pro-video-0.1.0',
     'klyvaron-pro-voice-0.1.0',
   ])
   assert.deepEqual(ownedArtifacts(TIERS.MAX), [
     'klyvaron-max-lm-0.1.0',
-    'klyvaron-max-image-0.1.0',
-    'klyvaron-max-video-0.1.0',
     'klyvaron-max-voice-0.1.0',
   ])
 })
