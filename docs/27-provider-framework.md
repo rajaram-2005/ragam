@@ -9,7 +9,7 @@
 - `pending`: no selectable implementation exists. Diffusers is catalogued for visibility but cannot be configured or selected in this build.
 - Chat, Image and Video connections are separate. A model listed for one modality is never assumed to support another.
 - Native HSG is the default generation route. A configured Image or Video provider is called only when the user explicitly selects that connection in the corresponding area. There is no automatic cloud fallback or cross-provider substitution.
-- Provider tests use synthetic fixtures. No live vendor account or production API has been used for qualification.
+- Provider tests use synthetic fixtures. **No live provider call was made.** No live vendor account or production API has been used for qualification.
 - **FreeLLMAPI remains excluded.** It is not an approved provider or fallback.
 
 ## Catalogue inventory
@@ -59,34 +59,34 @@
 
 ### Image adapters
 
-| Provider ID | Route |
+| Provider ID | Status |
 |---|---|
-| `openai-images` | OpenAI Images API |
-| `gemini-images` | Gemini image generation API |
-| `stability` | Stability AI image API |
-| `recraft` | Recraft image API |
-| `ideogram` | Ideogram image API |
-| `black-forest-labs` | Black Forest Labs / FLUX API |
-| `fal` | fal.ai image queue API |
-| `replicate` | Replicate image predictions |
-| `firefly` | Adobe Firefly API |
-| `comfyui` | Explicitly configured local ComfyUI endpoint |
+| `openai-images` — OpenAI Images | ready |
+| `gemini-images` — Google Gemini Images | ready |
+| `stability` — Stability AI | ready |
+| `recraft` — Recraft | ready |
+| `ideogram` — Ideogram | ready |
+| `black-forest-labs` — Black Forest Labs (FLUX) | ready |
+| `fal` — fal.ai | ready |
+| `replicate` — Replicate | ready |
+| `firefly` — Adobe Firefly | ready |
+| `comfyui` — ComfyUI (local) | ready |
 
 ### Video adapters
 
-| Provider ID | Route |
+| Provider ID | Status |
 |---|---|
-| `veo` | Google Veo long-running operation |
-| `runway` | Runway video tasks |
-| `luma` | Luma AI generations |
-| `fal-video` | fal.ai video queue API |
-| `replicate-video` | Replicate video predictions |
+| `veo` — Google Veo (Gemini API) | ready |
+| `runway` — Runway | ready |
+| `luma` — Luma AI | ready |
+| `fal-video` — fal.ai video | ready |
+| `replicate-video` — Replicate video | ready |
 
 ### Pending catalogue entry
 
-| Provider ID | Status | Reason |
-|---|---|---|
-| `diffusers` | pending | No supported provider wire or runtime adapter in this build; the entry is not selectable |
+| Provider ID | Status |
+|---|---|
+| `diffusers` — Diffusers (local) | pending |
 
 The authoritative descriptors and dispatch live in `services/core/src/providers/catalog.mjs` and `services/core/src/providers/wires/index.mjs`. The authentication manifest is derived from that catalogue; it is not a second provider list.
 
@@ -114,7 +114,9 @@ The native Image and Video path uses `services/core/src/klyvaron/hsg/`:
 
 Legacy image/video model cards and training-run records remain historical evidence with `retired_legacy` status. They are not active model manifests and must not be downloaded, loaded or cited as HSG quality evidence.
 
-## Provider fabric and future orchestration
+## Provider fabric Phase 2 and Phase 3–9 orchestration
+
+Provider fabric Phase 2 establishes evidence-backed catalogue, modality-aware routing, health and measurement metadata, explicit egress policy and qualification state. Phase 3–9 orchestration remains a separate capability family for tools, skills, plugins, MCP and approved automation; the phases must not be inferred as model capabilities or used to bypass consent.
 
 The provider fabric adds evidence-aware metadata, modality, locality, health, measurement summaries and explicit live-qualification gates. It does not merge Chat, Image and Video model lists or infer capabilities from a provider name. Plugins, MCP, automation and durable orchestration remain separate from model/provider selection and must preserve per-action approval, provenance and audit trails.
 
