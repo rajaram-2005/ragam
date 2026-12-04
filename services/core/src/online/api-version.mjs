@@ -19,12 +19,16 @@ export const API_VERSIONS = Object.freeze({ SUPPORTED: ['v1'], CURRENT: 'v1' })
 export const API_SCOPES = Object.freeze({
   STATUS: null,
   USAGE: 'usage.read',
+  PROVIDERS: 'model.read',
+  API_KEYS: 'api_keys.manage',
 })
 
 /** Endpoint name -> API_SCOPES key. */
 const ENDPOINT_SCOPE_KEY = Object.freeze({
   status: 'STATUS',
   usage: 'USAGE',
+  providers: 'PROVIDERS',
+  'api-keys': 'API_KEYS',
 })
 
 export class ApiVersionError extends Error {
@@ -44,9 +48,11 @@ export class ApiVersionError extends Error {
  * @param {object} deps
  * @param {object} deps.usage usage meter
  * @param {object} deps.readiness app readiness reader
+ * @param {object} [deps.providers] Aetheris provider discovery facade
+ * @param {object} [deps.apiKeys] scoped developer key store
  * @param {object} [deps.ledger] audit ledger
  */
-export function createApiVersion({ usage, readiness, ledger = null }) {
+export function createApiVersion({ usage, readiness, providers = null, apiKeys = null, ledger = null }) {
   const audit = (action, outcome, detail, subject) => {
     if (ledger && typeof ledger.record === 'function') {
       ledger.record({ category: 'api_version', action, outcome, subject, detail })
@@ -67,6 +73,14 @@ export function createApiVersion({ usage, readiness, ledger = null }) {
       }
     },
     usage: (session) => usage.summary({ accountId: session.accountId }),
+    providers: (session) => {
+      if (!providers) throw new ApiVersionError('Provider discovery is unavailable.', { code: 'providers_unavailable', status: 503 })
+      return providers.listProviders()
+    },
+    'api-keys': (session) => {
+      if (!apiKeys) throw new ApiVersionError('API key management is unavailable.', { code: 'api_keys_unavailable', status: 503 })
+      return { keys: apiKeys.list().filter((item) => item.accountId === session.accountId) }
+    },
   }
 
   /**
