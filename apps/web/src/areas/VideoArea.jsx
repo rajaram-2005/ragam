@@ -145,6 +145,9 @@ export default function VideoArea({ readiness, refreshReadiness, industryMode = 
     setBusy(true)
     try {
       const board = await api.renderStoryboard({
+        // The Core uses committed scene-track clips as the render source of truth.
+        // Storyboard shots remain the fallback until clips are added to the timeline.
+        timeline: editTimeline,
         shots: valid.map((shot) => ({ prompt: shot.prompt.trim(), durationMs: Number(shot.durationMs) })),
         model,
         ...(industryMode ? { industryMode: 'manufacturing' } : {}),
