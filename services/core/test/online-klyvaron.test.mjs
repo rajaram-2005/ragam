@@ -295,8 +295,25 @@ test('native HSG is the default and explicit Image/Video providers dispatch to t
   assert.equal(imageJob.data.params.model, 'gpt-image-1')
   assert.ok(upstream.calls.some((call) => call.path === '/v1/images/generations' && call.authorization === 'Bearer synthetic-image-key'))
 
-  const externalVideo = await f.owner('POST', '/api/video/generate', {
-    prompt: 'a red square moves left', provider: 'runway', model: 'gen4.5', aspectRatio: '16:9',
+  const timeline = {
+    totalFrames: 90,
+    durationMs: 3000,
+    tracks: [{
+      id: 'scene-track',
+      kind: 'scene',
+      name: 'Scene',
+      hidden: false,
+      locked: false,
+      clips: [
+        { id: 'clip-a', kind: 'scene', startFrame: 0, duration: 45, payload: { prompt: 'a red square moves left' } },
+        { id: 'clip-b', kind: 'scene', startFrame: 45, duration: 45, payload: { prompt: 'a blue square stops at the right edge' } },
+      ],
+      keyframes: [],
+    }],
+  }
+  const externalVideo = await f.owner('POST', '/api/video/storyboard', {
+    provider: 'runway', model: 'gen4.5', aspectRatio: '16:9', timeline,
+    shots: [{ prompt: 'fallback shot', durationMs: 3000 }],
   })
   assert.equal(externalVideo.status, 202, JSON.stringify(externalVideo.data))
   let videoJob
@@ -308,6 +325,12 @@ test('native HSG is the default and explicit Image/Video providers dispatch to t
   assert.equal(videoJob.data.state, 'succeeded', JSON.stringify(videoJob.data))
   assert.equal(videoJob.data.params.provider, 'runway')
   assert.equal(videoJob.data.params.model, 'gen4.5')
-  assert.ok(upstream.calls.some((call) => call.path === '/v1/text_to_video' && call.authorization === 'Bearer synthetic-video-key'))
+  assert.deepEqual(videoJob.data.params.timeline, timeline, 'the exact editable timeline is retained as route provenance')
+  assert.match(videoJob.data.params.prompt, /a red square moves left/)
+  assert.match(videoJob.data.params.prompt, /a blue square stops at the right edge/)
+  assert.ok(upstream.calls.some((call) => call.path === '/v1/text_to_video'
+    && call.authorization === 'Bearer synthetic-video-key'
+    && /a red square moves left/.test(call.body.promptText)
+    && /a blue square stops at the right edge/.test(call.body.promptText)))
 })
 
