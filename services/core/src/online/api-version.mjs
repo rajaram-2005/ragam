@@ -21,8 +21,6 @@ export const API_SCOPES = Object.freeze({
   USAGE: 'usage.read',
   PROVIDERS: 'model.read',
   API_KEYS: 'api_keys.manage',
-  PROVIDER_CATALOG: 'model.read',
-  PROVIDER_DETAIL: 'model.read',
 })
 
 /** Endpoint name -> API_SCOPES key. */
@@ -31,8 +29,6 @@ const ENDPOINT_SCOPE_KEY = Object.freeze({
   usage: 'USAGE',
   providers: 'PROVIDERS',
   'api-keys': 'API_KEYS',
-  'provider-catalog': 'PROVIDER_CATALOG',
-  'provider-detail': 'PROVIDER_DETAIL',
 })
 
 export class ApiVersionError extends Error {
