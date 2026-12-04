@@ -39,6 +39,42 @@ async function imageServer(t) {
   return { base, calls }
 }
 
+async function mediaProviderServer(t, videoBytes) {
+  const calls = []
+  const server = createServer(async (req, res) => {
+    const chunks = []; for await (const chunk of req) chunks.push(chunk)
+    const raw = Buffer.concat(chunks)
+    let body = null
+    try { if (raw.length) body = JSON.parse(raw.toString('utf8')) } catch {}
+    calls.push({ path: req.url, method: req.method, body, authorization: req.headers.authorization ?? null })
+    if (req.method === 'GET' && req.url === '/v1/models') {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({ data: [{ id: 'gpt-image-1' }] }))
+    }
+    if (req.method === 'POST' && req.url === '/v1/images/generations') {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({ data: [{ b64_json: PNG.toString('base64') }] }))
+    }
+    if (req.method === 'POST' && req.url === '/v1/text_to_video') {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({ id: 'fixture-runway-task' }))
+    }
+    if (req.method === 'GET' && req.url === '/v1/tasks/fixture-runway-task') {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({ status: 'SUCCEEDED', output: [`http://127.0.0.1:${server.address().port}/video.mp4'] }))
+    }
+    if (req.method === 'GET' && req.url === '/video.mp4') {
+      res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': videoBytes.length })
+      return res.end(videoBytes)
+    }
+    res.writeHead(404, { 'content-type': 'application/json' })
+    return res.end(JSON.stringify({ error: 'unexpected fixture request' }))
+  })
+  const base = await listen(server)
+  t.after(() => close(server))
+  return { base, calls }
+}
+
 async function fixture(t, trustedOrigins = []) {
   const dir = mkdtempSync(join(tmpdir(), 'aetheris-klyvaron-test-'))
   const f = { dir }
@@ -202,5 +238,76 @@ test('native HSG Image/Video routes do not consult external provider connections
   assert.equal(videoJob.data.params.provider, 'klyvaron-native')
   assert.equal(videoJob.data.params.model, 'klyvaron-lite-video')
   assert.equal(videoJob.data.artifact.mime, 'video/mp4')
+})
+
+test('native HSG is the default and explicit Image/Video providers dispatch to their own adapters', async (t) => {
+  const f = await fixture(t)
+  await f.login()
+  const mp4 = f.app.videoStudio.execute({ prompt: 'a red square moves left', tier: 'lite', seed: 5, frames: 4, fps: 4 }).mp4
+  const upstream = await mediaProviderServer(t, mp4)
+  f.app.gateway.trustedOrigins.push(upstream.base)
+  f.app.mediaPoll = { initialMs: 1, factor: 1, maxMs: 1, attempts: 4 }
+
+  const imageConnection = await f.owner('PUT', '/api/providers/openai-images', {
+    baseUrl: `${upstream.base}/v1`, apiKey: 'synthetic-image-key', activate: false,
+  })
+  assert.equal(imageConnection.status, 200, JSON.stringify(imageConnection.data))
+  const imageModels = await f.owner('POST', '/api/providers/openai-images/test', {})
+  assert.equal(imageModels.status, 200, JSON.stringify(imageModels.data))
+  assert.deepEqual(imageModels.data.models, ['gpt-image-1'])
+
+  const videoConnection = await f.owner('PUT', '/api/providers/runway', {
+    baseUrl: upstream.base, apiKey: 'synthetic-video-key', activate: false,
+  })
+  assert.equal(videoConnection.status, 200, JSON.stringify(videoConnection.data))
+  const videoModels = await f.owner('POST', '/api/providers/runway/test', {})
+  assert.equal(videoModels.status, 200, JSON.stringify(videoModels.data))
+  assert.ok(videoModels.data.models.includes('gen4.5'))
+
+  const beforeNative = upstream.calls.filter((call) => /images\/generations|text_to_video/.test(call.path)).length
+  const native = await f.owner('POST', '/api/image/generate', {
+    prompt: 'a small red square', model: 'klyvaron-lite-image', provider: 'klyvaron-native', seed: 11,
+  })
+  assert.equal(native.status, 202, JSON.stringify(native.data))
+  let nativeJob
+  for (let attempt = 0; attempt < 100; attempt++) {
+    nativeJob = await f.owner('GET', `/api/image/jobs/${native.data.id}`)
+    if (['succeeded', 'failed'].includes(nativeJob.data.state)) break
+    await new Promise((done) => setTimeout(done, 25))
+  }
+  assert.equal(nativeJob.data.state, 'succeeded', JSON.stringify(nativeJob.data))
+  assert.equal(nativeJob.data.params.provider, 'klyvaron-native')
+  assert.equal(upstream.calls.filter((call) => /images\/generations|text_to_video/.test(call.path)).length, beforeNative,
+    'native HSG generation must not call the configured external adapters')
+
+  const externalImage = await f.owner('POST', '/api/image/generate', {
+    prompt: 'a blue mountain landscape', provider: 'openai-images', model: 'gpt-image-1',
+  })
+  assert.equal(externalImage.status, 202, JSON.stringify(externalImage.data))
+  let imageJob
+  for (let attempt = 0; attempt < 100; attempt++) {
+    imageJob = await f.owner('GET', `/api/image/jobs/${externalImage.data.id}`)
+    if (['succeeded', 'failed'].includes(imageJob.data.state)) break
+    await new Promise((done) => setTimeout(done, 25))
+  }
+  assert.equal(imageJob.data.state, 'succeeded', JSON.stringify(imageJob.data))
+  assert.equal(imageJob.data.params.provider, 'openai-images')
+  assert.equal(imageJob.data.params.model, 'gpt-image-1')
+  assert.ok(upstream.calls.some((call) => call.path === '/v1/images/generations' && call.authorization === 'Bearer synthetic-image-key'))
+
+  const externalVideo = await f.owner('POST', '/api/video/generate', {
+    prompt: 'a red square moves left', provider: 'runway', model: 'gen4.5', aspectRatio: '16:9',
+  })
+  assert.equal(externalVideo.status, 202, JSON.stringify(externalVideo.data))
+  let videoJob
+  for (let attempt = 0; attempt < 100; attempt++) {
+    videoJob = await f.owner('GET', `/api/video/jobs/${externalVideo.data.id}`)
+    if (['succeeded', 'failed'].includes(videoJob.data.state)) break
+    await new Promise((done) => setTimeout(done, 25))
+  }
+  assert.equal(videoJob.data.state, 'succeeded', JSON.stringify(videoJob.data))
+  assert.equal(videoJob.data.params.provider, 'runway')
+  assert.equal(videoJob.data.params.model, 'gen4.5')
+  assert.ok(upstream.calls.some((call) => call.path === '/v1/text_to_video' && call.authorization === 'Bearer synthetic-video-key'))
 })
 
