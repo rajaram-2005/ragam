@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 52,302 source lines, 33,653 test lines
+### `services/core` — 52,335 source lines, 33,653 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -98,7 +98,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/industry-operations.mjs` | 40 | Supplies opt-in advisory guidance for text Chat and bounded safety-first additions to manufacturing image/video prompts |
 | `online/http.mjs` | 33 | Bounded streamed JSON requests and no-store responses |
 | `online/klyvaron.mjs` | 25 | Read-only Klyvaron tier labels and architecture note; external provider/model selection is deliberately not tier-bound |
-| `online/store.mjs` | 438 | Multi-connection encrypted local store (schema 5): isolated provider credentials and model discovery per connection, one active Chat id, a store-wide revision, and safe schema migration |
+| `online/store.mjs` | 456 | Multi-connection encrypted local store (schema 5): isolated provider credentials and model discovery per connection, one active Chat id, a store-wide revision, and safe schema migration |
 | `online/usage-meter.mjs` | 131 | Usage metering and billing-readiness foundation: records account-scoped inference/generation events in the shared append-only audit ledger under a `usage` category, aggregates them by provider/model/modality, and exposes cost estimates for readiness — never a charge or credential |
 | `online/api-keys.mjs` | 153 | Developer-platform API key store: issues scoped keys shown once and stored only as a salted hash, verifies them exact-match fail-closed, enforces scope gating, supports revocation, and audits every issue/verify/revoke — a program credential separate from an interactive session |
 | `online/api-version.mjs` | 100 | Versioned developer API surface (`/api/v1`): a stable, version-pinned GET-only HTTP surface whose endpoints are scope-gated and audited, so programmatic clients can pin a version while the API evolves |
