@@ -136,6 +136,23 @@ export function normaliseCredential(wire, value) {
 /** Wires the gateway's transport can speak. */
 export const IMPLEMENTED = Object.freeze(Object.keys(WIRES))
 
+
+/**
+ * Build a provider-independent diagnostic view of the wire contract. This is metadata only:
+ * it never claims that a vendor credential or account has been verified.
+ */
+export function wireCapabilities(name) {
+  const wire = wireFor(name)
+  return Object.freeze({
+    modality: wire.modality ?? 'chat',
+    modelDiscovery: typeof wire.listModels === 'function' ? 'dynamic' : Array.isArray(wire.MODELS) ? 'static' : 'unsupported',
+    authenticationProbe: typeof wire.verifyAuthentication === 'function' ? 'supported' : 'not_separately_qualified',
+    inference: typeof wire.chat === 'function' ? 'chat' : typeof wire.generate === 'function' ? 'generation' : 'unsupported',
+    streaming: typeof wire.stream === 'function' ? 'supported' : 'not_declared',
+    cancellation: typeof wire.cancel === 'function' ? 'supported' : 'not_declared',
+  })
+}
+
 export function wireFor(name) {
   const wire = Object.hasOwn(WIRES, name) ? WIRES[name] : null
   if (!wire) throw failure('wire_not_implemented', `No adapter for wire '${name}' in this build.`, 400)
