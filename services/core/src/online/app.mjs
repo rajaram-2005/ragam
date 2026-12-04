@@ -1781,13 +1781,15 @@ export class OnlineApp {
           this.ledger.record({ category: 'media', action: 'media_delete', outcome: 'success', subject: session.accountId, detail: { jobId: mediaJob[1] } })
           return sendJson(res, 200, removed)
         }
-        const contextRouteScope = (route) => {
+        const contextRouteScope = (route, method) => {
           if (session.mode !== 'api_key') return null
           const rules = [
-            [/^\/api\/(memory|knowledge|history|sessions)(\/|$)/, API_KEY_SCOPES.MEMORY_READ],
-            [/^\/api\/knowledge\/(ingest|reindex)/, API_KEY_SCOPES.KNOWLEDGE_READ],
-            [/^\/api\/(files)(\/|$)/, API_KEY_SCOPES.FILE_READ],
-            [/^\/api\/(plugins)(\/|$)/, API_KEY_SCOPES.PLUGIN_READ],
+            [/^\/api\/knowledge\/(ingest|reindex)(\/|$)/, API_KEY_SCOPES.KNOWLEDGE_WRITE],
+            [/^\/api\/memory$/, method === 'POST' ? API_KEY_SCOPES.MEMORY_WRITE : API_KEY_SCOPES.MEMORY_READ],
+            [/^\/api\/(history|sessions)(\/|$)/, API_KEY_SCOPES.MEMORY_READ],
+            [/^\/api\/knowledge(\/|$)/, API_KEY_SCOPES.KNOWLEDGE_READ],
+            [/^\/api\/files(\/|$)/, method === 'GET' ? API_KEY_SCOPES.FILE_READ : API_KEY_SCOPES.FILE_WRITE],
+            [/^\/api\/plugins(\/|$)/, method === 'GET' ? API_KEY_SCOPES.PLUGIN_READ : API_KEY_SCOPES.TOOL_EXECUTE],
             [/^\/api\/mcp\/(servers|tools|resources|prompts)/, API_KEY_SCOPES.MCP_READ],
             [/^\/api\/mcp\/(call|preflight)/, API_KEY_SCOPES.MCP_EXECUTE],
             [/^\/api\/orchestration\/(plan|execute)/, API_KEY_SCOPES.WORKFLOW_WRITE],
@@ -1795,7 +1797,7 @@ export class OnlineApp {
           for (const [pattern, scope] of rules) if (pattern.test(route)) return scope
           return null
         }
-        const contextScope = contextRouteScope(path)
+        const contextScope = contextRouteScope(path, req.method)
         if (contextScope && session.mode === 'api_key' && !this.apiKeys.allows({ scopes: session.scopes }, contextScope)) {
           this.ledger.record({ category: 'api_scope', action: 'deny', outcome: 'denied', subject: session.accountId, detail: { scope: contextScope, path } })
           throw failure('scope_denied', `This API key requires the '${contextScope}' scope.`, 403)
