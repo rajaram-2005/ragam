@@ -1436,7 +1436,7 @@ export class OnlineApp {
             this.ledger.record({ category: 'aetheris_api', action: 'alias_dispatch', outcome: 'success', subject: session.accountId, detail: { route: suffix, target } })
           }
         }
-        if (path.startsWith('/api/providers') || path.startsWith('/api/provider-auth') || path === '/api/models/probe') await this.throttleAuth('provider_management', session.accountId, req.socket.remoteAddress, { perAddress: 120, perSource: 180, perInstallation: 240 })
+        if (path.startsWith('/api/providers') || originalPath.startsWith('/api/aetheris/v1/providers') || path.startsWith('/api/provider-auth') || path === '/api/models/probe') await this.throttleAuth('provider_management', session.accountId, req.socket.remoteAddress, { perAddress: 120, perSource: 180, perInstallation: 240 })
         if (req.method === 'POST' && path === '/api/auth/logout') { await this.revokeSession(session.token); res.setHeader('set-cookie', this.cookie('', 0)); return sendJson(res, 200, { authenticated: false }) }
         if (req.method === 'POST' && path === '/api/auth/password') {
           const body = await readBody(req, { principal: session.accountId })
