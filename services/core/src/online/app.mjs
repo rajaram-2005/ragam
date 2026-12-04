@@ -14,6 +14,7 @@ import { AccountStore, ROLES, DEFAULT_MAX_ACCOUNTS } from './accounts.mjs'
 import { AuditLedger } from '../audit/ledger.mjs'
 import { UsageMeter } from './usage-meter.mjs'
 import { ApiKeyStore, API_KEY_SCOPES } from './api-keys.mjs'
+import { createApiVersion } from './api-version.mjs'
 import { AutomationStudio } from '../orchestration/automation-studio.mjs'
 import { createMarketplace } from '../plugins/marketplace.mjs'
 import { DEFAULT_MARKETPLACE_OFFERS } from '../plugins/catalog.mjs'
@@ -1445,6 +1446,28 @@ export class OnlineApp {
         }
         if (/^\/api\/klyvaron\/(lite|pro|max)(?:\/(chat|image|video|voice))?$/.test(path)) {
           throw failure('model_independent_tier', 'Klyvaron tiers are processing/resource profiles and cannot be mapped to separate provider models.', 410)
+        }
+        // Unified v1 API: one Ragam key grants scoped access to provider discovery and existing platform resources.
+        if (path.startsWith('/api/v1/')) {
+          const versionPath = path.slice('/api/v1/'.length)
+          const apiVersion = createApiVersion({
+            usage: this.usage,
+            readiness: () => this.readiness(),
+            providers: createAetherisApi({
+              catalogue: PROVIDERS,
+              connections: this.store.public().connections,
+              readiness: () => this.readiness(),
+              ledger: this.ledger,
+            }),
+            apiKeys: this.apiKeys,
+            ledger: this.ledger,
+          })
+          try {
+            return sendJson(res, 200, apiVersion.dispatch({ method: req.method, path: versionPath, session, app: this }))
+          } catch (error) {
+            if (error instanceof Error && error.name === 'ApiVersionError') throw failure(error.code, error.message, error.status)
+            throw error
+          }
         }
         // Scoped developer keys are owner-managed; only hashes are persisted.
         if (path === '/api/api-keys' && req.method === 'GET') {
