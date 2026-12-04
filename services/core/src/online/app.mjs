@@ -30,6 +30,7 @@ import { PluginRegistry } from '../plugins/registry.mjs'
 import { McpRegistry, RISK, SERVER_KINDS } from '../mcp/layer.mjs'
 import { RemoteServerManager } from './remote-servers.mjs'
 import { PROVIDERS, catalogueReport, describeProvider } from '../providers/catalog.mjs'
+import { createAetherisApi } from './aetheris-api.mjs'
 import { buildProviderFabricSnapshot } from '../providers/fabric.mjs'
 import { authenticationManifest, validateAuthenticationManifests } from '../providers/auth-manifest.mjs'
 import { ProviderAuthorization } from './provider-authorization.mjs'
@@ -1410,6 +1411,24 @@ export class OnlineApp {
         if (req.method === 'GET' && path === '/api/usage') return sendJson(res, 200, this.usage.summary({ accountId: session.accountId }))
         if (req.method === 'GET' && path === '/api/usage/events') return sendJson(res, 200, { events: this.usage.list({ accountId: session.accountId, limit: 100 }) })
         if (req.method === 'GET' && path === '/api/providers') return sendJson(res, 200, this.store.public())
+        // Versioned Aetheris API: one discovery facade over the same provider catalogue and wires.
+        if (path.startsWith('/api/aetheris/')) {
+          const apiPath = path.slice('/api/aetheris/'.length)
+          const versionMatch = /^v1(?:\/(.*))?$/.exec(apiPath)
+          if (!versionMatch) throw failure('unsupported_api_version', 'Use the supported Aetheris API version v1.', 404)
+          const aetherisApi = createAetherisApi({
+            catalogue: PROVIDERS,
+            connections: this.store.public().connections,
+            readiness: () => this.readiness(),
+            ledger: this.ledger,
+          })
+          try {
+            return sendJson(res, 200, aetherisApi.dispatch({ method: req.method, path: versionMatch[1] ?? '', session }))
+          } catch (error) {
+            if (error instanceof Error && error.name === 'AetherisApiError') throw failure(error.code, error.message, error.status)
+            throw error
+          }
+        }
         // Read-only meta-information about providers, separate from the installation's connection.
         if (req.method === 'GET' && path === '/api/providers/catalog') return sendJson(res, 200, this.providerCatalogue())
         // Klyvaron profiles are read-only capability descriptions; provider/model selection is separate.
