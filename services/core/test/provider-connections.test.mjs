@@ -268,28 +268,34 @@ test('Google ADC and Entra Azure CLI probe routes are owner-authenticated and to
   assert.equal(revoked.data.revoked, 2)
 })
 
-test('Core exposes only retained Chat providers; retired media provider IDs cannot connect', async (t) => {
+test('Core exposes the complete 46-entry multimodal catalogue without probing providers', async (t) => {
   const f = await apiFixture(t)
   const catalog = await f.request('GET', '/api/providers/catalog')
   assert.deepEqual(catalog.data.providers.map((entry) => entry.id), PROVIDERS.map((entry) => entry.id))
-  assert.ok(catalog.data.providers.every((entry) => ['not_configured', 'credential_saved'].includes(entry.health.state)))
+  assert.equal(catalog.data.providers.length, 46)
+  assert.ok(catalog.data.providers.every((entry) => entry.status === 'pending'
+    ? entry.health.state === 'adapter_pending'
+    : ['not_configured', 'credential_saved'].includes(entry.health.state)))
+  assert.equal(catalog.data.providers.filter((entry) => entry.authentication.modality === 'image').length, 10)
+  assert.equal(catalog.data.providers.filter((entry) => entry.authentication.modality === 'video').length, 5)
+  assert.ok(catalog.data.providers.some((entry) => entry.id === 'comfyui' && entry.authentication.modality === 'image'))
+  assert.ok(catalog.data.providers.some((entry) => entry.id === 'runway' && entry.authentication.modality === 'video'))
   assert.equal(f.calls.length, 0)
-  for (const id of ['comfyui', 'diffusers', 'openai-images', 'gemini-images', 'runway', 'fal-video', 'replicate-video']) {
-    const response = await f.request('PUT', `/api/providers/${id}`, { baseUrl: f.peerUrl, apiKey: 'fixture' })
-    assert.equal(response.status, 400, id)
-    assert.equal(response.data.error, 'invalid_runtime', id)
-  }
+  const pending = await f.request('PUT', '/api/providers/diffusers', { baseUrl: f.peerUrl, apiKey: 'fixture' })
+  assert.equal(pending.status, 400)
+  assert.equal(pending.data.error, 'adapter_pending')
+  const unknown = await f.request('PUT', '/api/providers/not-a-provider', { baseUrl: f.peerUrl, apiKey: 'fixture' })
+  assert.equal(unknown.status, 400)
+  assert.equal(unknown.data.error, 'invalid_runtime')
   assert.equal((await f.request('POST', '/api/provider-auth/openrouter/start', {})).data.error, 'oauth_not_configured')
 })
 
-test('native HSG is the only Image/Video generation path and no external media providers remain', async (t) => {
+test('media-provider hardware discovery is restricted to an explicitly saved local ComfyUI connection', async (t) => {
   const f = await apiFixture(t)
-  const catalog = await f.request('GET', '/api/providers/catalog')
-  const retired = ['comfyui', 'diffusers', 'openai-images', 'gemini-images', 'stability', 'recraft', 'ideogram', 'black-forest-labs', 'fal', 'replicate', 'firefly', 'veo', 'runway', 'luma', 'fal-video', 'replicate-video']
-  assert.equal(catalog.data.providers.some((entry) => retired.includes(entry.id)), false)
+  assert.equal((await f.request('GET', '/api/providers/openai/hardware')).status, 404)
+  const unsaved = await f.request('GET', '/api/providers/comfyui/hardware')
+  assert.equal(unsaved.status, 404)
   assert.equal(f.calls.length, 0)
-  assert.equal((await f.request('GET', '/api/providers/openai/hardware')).status, 404,
-    'retired provider hardware/checkpoint discovery endpoint must not remain available')
 })
 
 test('model refresh is non-activating; inference is explicit, minimal and separately recorded', async (t) => {
