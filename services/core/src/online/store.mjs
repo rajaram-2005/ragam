@@ -29,12 +29,8 @@ export const STORE_SCHEMA = 5
 /** Ids a connection may carry: a catalogue provider, or a named custom OpenAI-compatible endpoint. */
 export const CONNECTION_ID = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*)(?:--acct-[a-f0-9]{12})?$/
 
-// Retired media-provider connections are deleted during migration, including every saved
-// account variant. Their sealed credentials must not linger in a Chat-only provider store.
-export const RETIRED_MEDIA_PROVIDER_IDS = Object.freeze(new Set([
-  'comfyui', 'diffusers', 'openai-images', 'gemini-images', 'stability', 'recraft', 'ideogram',
-  'black-forest-labs', 'fal', 'replicate', 'firefly', 'veo', 'runway', 'luma', 'fal-video', 'replicate-video',
-]))
+// Image and Video provider connections remain encrypted alongside Chat connections.
+// Their modality determines routing and activation; they are never promoted to active Chat.
 
 /**
  * Migrate whatever was on disk into schema 5. LiteLLM and retired media records, plus legacy tier-to-model mappings
@@ -59,7 +55,7 @@ export function migrateState(raw) {
     const connections = {}
     for (const [id, record] of Object.entries(raw.connections)) {
       const providerId = id.split('--acct-')[0]
-      if (id !== 'litellm' && !RETIRED_MEDIA_PROVIDER_IDS.has(providerId) && CONNECTION_ID.test(id)) connections[id] = normaliseRecord(id, record)
+      if (id !== 'litellm' && CONNECTION_ID.test(id)) connections[id] = normaliseRecord(id, record)
     }
     const active = typeof raw.active === 'string' && Object.hasOwn(connections, raw.active)
       ? raw.active : raw.active === null ? null : (Object.keys(connections).find((id) => !id.includes('--acct-')) ?? Object.keys(connections)[0] ?? null)
@@ -67,7 +63,7 @@ export function migrateState(raw) {
   }
   // Schema 1: one connection, whose id was its `kind`.
   const legacyKind = typeof raw.kind === 'string' && CONNECTION_ID.test(raw.kind) ? raw.kind : null
-  const kind = legacyKind === 'litellm' || (legacyKind && RETIRED_MEDIA_PROVIDER_IDS.has(legacyKind.split('--acct-')[0])) ? null : legacyKind
+  const kind = legacyKind === 'litellm' ? null : legacyKind
   return {
     schema: STORE_SCHEMA,
     revision: Number.isInteger(raw.revision) ? raw.revision : 0,
@@ -113,8 +109,7 @@ export class OnlineStore {
     // from a record that happens to look like both.
     const hasLegacyLiteConnection = Object.hasOwn(raw?.connections ?? {}, 'litellm') || raw?.kind === 'litellm' || raw?.active === 'litellm'
     const hasLegacyKlyvaronState = Object.hasOwn(raw ?? {}, 'klyvaron')
-    const hasRetiredMediaConnections = Object.keys(raw?.connections ?? {}).some((id) => RETIRED_MEDIA_PROVIDER_IDS.has(id.split('--acct-')[0]))
-    if (raw !== null && (raw.schema !== STORE_SCHEMA || hasLegacyLiteConnection || hasLegacyKlyvaronState || hasRetiredMediaConnections)) this.#persist()
+    if (raw !== null && (raw.schema !== STORE_SCHEMA || hasLegacyLiteConnection || hasLegacyKlyvaronState)) this.#persist()
     if (existsSync(this.file)) chmodSync(this.file, 0o600)
   }
 
@@ -292,7 +287,10 @@ export class OnlineStore {
   removeConnection(id) {
     if (!this.#record(id)) throw failure('provider_not_found', 'No such saved connection.', 404)
     delete this.data.connections[id]
-    if (this.data.active === id) this.data.active = Object.keys(this.data.connections)[0] ?? null
+    if (this.data.active === id) this.data.active = Object.keys(this.data.connections).find((candidate) => {
+      try { return (wireFor(runtimeFor(candidate.split('--acct-')[0]).wire).modality ?? 'chat') === 'chat' } catch { return false }
+    }) ?? null
+    if (this.data.activeByModality) this.data.activeByModality = Object.fromEntries(Object.entries(this.data.activeByModality).filter(([, selected]) => selected !== id))
     this.data.revision += 1
     this.#persist()
     return this.public()
