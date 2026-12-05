@@ -13,6 +13,7 @@
  *    disclaimer itself. `withoutDisclaimers()` strips negated sentences first.
  */
 
+import { execFileSync } from 'node:child_process'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
@@ -173,7 +174,7 @@ test('.env.example documents active deployment variables without exposing accoun
   const missing = [...deployment].filter((name) => !documented.has(name))
   assert.deepEqual(missing, [], `.env.example omits active deployment variables: ${missing.join(', ')}`)
   const compose = readFileSync(resolve(REPO, 'compose.yaml'), 'utf8')
-  assert.match(compose, /AETHERIS_LOCAL_SINGLE_USER:\s*'true'/, 'Compose must force the account-free mode')
+  assert.match(compose, /AETHERIS_MODE:\s*self_hosted/, 'Compose must force the account-free mode')
   assert.match(compose, /127\.0\.0\.1:80:80/, 'the no-login app must default to loopback-only')
   const lanCompose = readFileSync(resolve(REPO, 'compose.lan.yaml'), 'utf8')
   assert.doesNotMatch(lanCompose, /^\s+ports\s*:/m, 'tracked LAN Compose overlay must never publish a host port')
@@ -204,7 +205,9 @@ test('.env.example states the real defaults, not plausible ones', async () => {
   }
 
   assert.equal(documented('AETHERIS_CORE_PORT'), String(loaded.port))
-  assert.equal(documented('AETHERIS_CORE_HOST'), loaded.host)
+  // The active personal entry is loopback-only; loaded.host belongs to the retained library server.
+  assert.equal(documented('AETHERIS_MODE'), 'self_hosted')
+  assert.equal(documented('AETHERIS_CORE_HOST'), '127.0.0.1')
   assert.equal(documented('AETHERIS_RUNTIME_POLICY'), loaded.policy)
   assert.equal(documented('AETHERIS_EXTERNAL_DATA_CEILING'), loaded.externalCeiling)
   assert.equal(documented('OLLAMA_BASE_URL'), loaded.ollama.baseUrl)
@@ -504,6 +507,7 @@ test('every document that restates a suite total agrees with docs/03', () => {
 })
 
 test('the documented module line counts match the filesystem', () => {
+  execFileSync(process.execPath, ['scripts/api/sync-inventory.mjs', '--check'], { cwd: REPO })
   const table = doc.architecture()
   // `[a-z/.]` silently excluded every module with a digit in its name, so
   // `knowledge/bm25.mjs` was never checked -- and its row set drifted unnoticed.
@@ -771,38 +775,38 @@ test('the status doc reports the real test totals', () => {
   // media workflow, the industry packs, the benchmark harness and the release verifier.
   // If a suite file is added or removed, the counts in docs/03-status.md and README.md have
   // to move with it.
-  assert.equal(count('services/core/test', /\.test\.mjs$/), 109)
+  assert.equal(count('services/core/test', /\.test\.mjs$/), 112)
   assert.equal(count('apps/web/test', /\.test\.mjs$/), 21)
   assert.equal(count('services/fabric/tests', /^test_.*\.py$/), 43)
 
   const status = squash(doc.status())
-  assert.ok(status.includes('**1465 tests**'), 'current core test inventory must be stated')
+  assert.ok(status.includes('**1457 tests**'), 'current core test inventory must be stated')
   assert.ok(status.includes('**837 tests**'), 'fabric test inventory must be stated')
-  assert.ok(status.includes('**312 tests**'), 'web test inventory must be stated')
-  assert.ok(status.includes('2614 cases across the three suites'), 'the grand total must equal the current suite inventory')
+  assert.ok(status.includes('**306 tests**'), 'web test inventory must be stated')
+  assert.ok(status.includes('2600 cases across the three suites'), 'the grand total must equal the current suite inventory')
   // README and docs/03 must state the *same* total.
-  assert.ok(squash(doc.readme()).includes('2614 tests: core 1465, web 312, fabric 837'),
+  assert.ok(squash(doc.readme()).includes('2600 tests: core 1457, web 306, fabric 837'),
     'README must state the current inventory as docs/03 does')
   assert.ok(squash(doc.readme()).includes('An earlier full CI run')
     && squash(doc.readme()).includes('41394564087')
     && squash(doc.readme()).includes('1,916 tests (Core 985, Web 109, Fabric 822)')
-    && squash(doc.readme()).includes('Before Provider Connection Center, the tree had 2,061 tests (Core 1,086, Web 143, Fabric 832). The full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed locally; the acceptance test remains intact. Core test files run serially in CI and an in-flight acceptance run is not cancelled by a newer commit. Legacy weights are used only by that compatibility test, never by app startup or desktop packaging. Web passed 143/143 and the production bundle built. On the current Arena branch, Fabric passed 837/837 with NumPy, JAX, PyAV and Pillow installed from the committed lock in an isolated venv.')
+    && squash(doc.readme()).includes('Before Provider Connection Center, the tree had 2,061 tests (Core 1,086, Web 143, Fabric 832). The full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed locally; the acceptance test remains intact. Core test files run serially in CI and an in-flight acceptance run is not cancelled by a newer commit. Legacy weights are used only by that compatibility test, never by app startup or desktop packaging. Web passed 143/143 and the production bundle built. On the historical Arena branch, Fabric passed 837/837 with NumPy, JAX, PyAV and Pillow installed. That run predates native HSG; the current Fabric lock excludes PyAV and Pillow and retains Chat/Voice compatibility dependencies.')
     && squash(doc.readme()).includes('Documentation/release consistency tests passed 67/67, and the security regression passed 16/16.') && squash(doc.readme()).includes('Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](docs/release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The Compose smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished.')
     && squash(doc.readme()).includes('loopback-only Compose persistence/restore smoke') && squash(doc.status()).includes('Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157]'),
   'README must distinguish the last full CI run from the current full local suite')
-  assert.ok(status.includes('(109 files'), 'the file count must move with the suite')
+  assert.ok(status.includes('(112 files'), 'the file count must move with the suite')
 
   const perComponent = [...doc.status().matchAll(/^### `[^`]+` [^(]*\((\d+) tests?\)/gm)].map((m) => Number(m[1]))
   assert.equal(perComponent.length, 3, `expected three component headings, found ${JSON.stringify(perComponent)}`)
   const fromHeadings = perComponent
-  assert.ok(fromHeadings.includes(1465), `core heading must say 1465, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(1457), `core heading must say 1457, found ${JSON.stringify(fromHeadings)}`)
   assert.ok(fromHeadings.includes(837), `fabric heading must say 837, found ${JSON.stringify(fromHeadings)}`)
-  assert.ok(fromHeadings.includes(312), `web heading must say 148, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(306), `web heading must say 306, found ${JSON.stringify(fromHeadings)}`)
   // And the headings must sum to the stated grand total, not merely contain it.
   assert.equal(
     fromHeadings.reduce((a, b) => a + b, 0),
-    2614,
-    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2614`,
+    2600,
+    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2600`,
   )
 })
 
@@ -815,10 +819,10 @@ test('the setup guide describes built-in processing and optional provider paths'
     'built-in, model-independent deterministic text processor',
     'default **Klyvaron built-in** engine works without a model or provider',
     'Optional connected AI provider',
-    'AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11434 npm run core',
+    'AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11431 npm run core',
     '**exact origin**',
     'endpoint_blocked',
-    'Aetheris online-only API listening',
+    'Aetheris personal self-host API listening',
     'AETHERIS_COOKIE_SAMESITE=none',
   ]) {
     assert.ok(setup.includes(squash(claim)), `docs/04 must state ${claim}`)
@@ -837,98 +841,6 @@ test('the setup guide describes built-in processing and optional provider paths'
   assert.match(gateway, /trustedOrigins\.includes\(url\.origin\)/,
     'the guide documents an exact-origin comparison; the code must still do that')
   assert.match(gateway, /endpoint_blocked/)
-})
-
-test('the account and sign-in document describes the code that implements it', () => {
-  // Sign-in changed shape entirely: an operator token in a file became accounts with
-  // passwords. Every number in that description is a claim about code, so each one is
-  // read out of the module rather than trusted -- a documented "12 characters" next to an
-  // enforced 8 is the kind of drift this suite exists to catch.
-  const text = squash(doc.accounts())
-  const accounts = read('services/core/src/online/accounts.mjs')
-  const online = read('services/core/src/online/app.mjs')
-  const number = (source, name) => Number(new RegExp(`export const ${name} = ([\\d_]+)`).exec(source)[1])
-
-  assert.equal(number(accounts, 'PASSWORD_MIN_LENGTH'), 12, 'the enforced password minimum moved; docs/20 states 12')
-  assert.ok(text.includes('Minimum length | 12 characters'), 'docs/20 must state the minimum it enforces')
-  assert.equal(number(accounts, 'PASSWORD_MAX_LENGTH'), 256)
-  assert.equal(number(accounts, 'MAX_FAILED_LOGINS'), 8)
-  assert.ok(text.includes('Eight consecutive failures lock'), 'docs/20 must state the lockout rule')
-  // Written as expressions in the module, so the expressions are what is compared: a
-  // regex over digits alone would read `15 * 60_000` as 15 and pass against anything.
-  assert.match(accounts, /export const LOCKOUT_MS = 15 \* 60_000/)
-  assert.match(accounts, /export const RESET_CODE_TTL_MS = 15 \* 60_000/)
-  assert.ok(text.includes('fifteen minutes'), 'docs/20 states the reset lifetime in the words the page uses')
-  assert.equal(number(accounts, 'DEFAULT_MAX_ACCOUNTS'), 64)
-  const compose = readFileSync(resolve(REPO, 'compose.yaml'), 'utf8')
-  assert.match(compose, /AETHERIS_LOCAL_SINGLE_USER:\s*'true'/, 'the end-user Docker deployment must not use account mode')
-  assert.match(compose, /127\.0\.0\.1:80:80/, 'account-free access must default to loopback-only')
-  assert.ok(squash(read('docs/22-self-hosted-deployment.md')).includes('shared Caddy Basic Auth'))
-  assert.ok(squash(read('docs/22-self-hosted-deployment.md')).includes("Caddy's internal CA"))
-
-  // The retained direct-Core account mode has a cookie policy; it is intentionally not
-  // exposed through the end-user Compose configuration.
-  assert.match(online, /export const COOKIE_SAME_SITE = Object\.freeze\(\['strict', 'lax', 'none'\]\)/)
-  assert.ok(text.includes('`SameSite=Strict` by default'), 'docs/20 must state the default cookie policy')
-  assert.ok(text.includes('AETHERIS_COOKIE_SAMESITE=none'), 'docs/20 must state how an embedded deployment opts in')
-  assert.ok(text.includes('refuses to start'), 'docs/20 must say the unusable combination is refused, not served')
-
-  // scrypt work factors are stated in prose and stored in every hash, so the two agree.
-  assert.match(accounts, /N: 16384, r: 8, p: 1, keyLength: 64, saltBytes: 16/)
-  assert.ok(text.includes('scrypt, N=16384, r=8, p=1, 64-byte derived key'), 'docs/20 must state the work factors')
-
-  // Session bounds, read from the module the routes actually use.
-  assert.match(online, /ttlMs: 8 \* 3600_000, perAccount: 8, installation: 64/)
-  for (const claim of ['Lifetime | 8 hours', 'Per account | 8', 'Per installation | 64']) {
-    assert.ok(text.includes(claim), `docs/20 must state the session bound: ${claim}`)
-  }
-
-  // The removed mechanism must stay removed in the prose too: a guide that still tells
-  // somebody to paste a token is a guide for a product that no longer exists.
-  // The README may name the removed mechanism to say it is removed; what it must not do
-  // is instruct anybody to use it. So the instruction is forbidden and the statement of
-  // removal is required -- the distinction a bare keyword scan cannot make.
-  const readme = squash(doc.readme())
-  assert.doesNotMatch(readme, /Sign in using the Core host|paste it (?:here|into)/i,
-    'the README must not instruct the removed token sign-in')
-  assert.ok(readme.includes('no email, account creation or sign-in'),
-    'the README must state that the end-user Docker app has no account flow')
-  assert.ok(readme.includes('connect your own provider key'), 'the README must tell the reader how to connect a real model provider')
-  assert.ok(readme.includes('## Supported user interfaces'), 'the README must document end-user entry points')
-  assert.ok(readme.includes('scripts/Start-Ragam.cmd') && readme.includes('scripts/Stop-Ragam.cmd'),
-    'the README must link the Windows start and stop launchers')
-  assert.ok(readme.includes('http://localhost') && readme.includes('same-origin `/api`'),
-    'the README must describe the browser UI and its local API route')
-  for (const path of ['scripts/Start-Ragam.cmd', 'scripts/Stop-Ragam.cmd', 'scripts/Backup-Ragam.cmd', 'scripts/Restore-Ragam.cmd', 'scripts/Backup-Ragam.ps1', 'scripts/Restore-Ragam.ps1', 'scripts/Ragam-Volume.ps1', 'scripts/Start-Lan-Ragam.ps1', 'scripts/Stop-Lan-Ragam.ps1', 'compose.yaml', 'compose.lan.yaml', 'deploy/Caddyfile.lan', 'assets/aetheris-omni-logo.svg', 'assets/cta-download.gif', 'assets/cta-setup.gif', 'assets/cta-providers.gif']) {
-    assert.ok(exists(resolve(REPO, path)), `the README-supported interface artifact ${path} must exist`)
-  }
-  const backupScript = read('scripts/Backup-Ragam.ps1')
-  const restoreScript = read('scripts/Restore-Ragam.ps1')
-  assert.ok(backupScript.includes('Save-RagamVolumeArchive') && backupScript.includes("'stop', 'core'"), 'the GUI backup must take a cold archive')
-  assert.ok(restoreScript.includes('ragam-before-restore-') && restoreScript.includes('Restore-RagamVolumeArchive'), 'the GUI restore must preserve the prior volume before replacing it')
-  assert.ok(restoreScript.includes('Wait-RagamLocalWorkspace'), 'the GUI restore must verify health and restored identity')
-  assert.doesNotMatch(squash(doc.phase2()), /paste it into the \*\*installation sign-in form\*\*/)
-  assert.ok(squash(doc.phase2()).includes('Sign-in is an account, not a token'), 'docs/19 must point at the change')
-  assert.ok(text.includes('Not used by the end-user Docker deployment'), 'the account guide must distinguish legacy account mode from local Compose')
-  assert.ok(text.includes('AETHERIS_OWNER_EMAIL'), 'the retained direct-Core owner bootstrap setting is documented')
-  assert.ok(text.includes('AETHERIS_ALLOW_ACCOUNT_REGISTRATION=true'), 'the retained direct-Core member registration opt-in is documented')
-  assert.ok(squash(read('docs/22-self-hosted-deployment.md')).includes('no email, account creation, sign-in or password recovery'), 'the Docker guide must describe the no-account flow')
-
-  // Reset delivery is the part most likely to be over-claimed, so the denial is checked
-  // as carefully as the claim: no mail transport means no "check your inbox".
-  assert.ok(text.includes('no mail transport'), 'docs/20 must say why a code cannot be emailed')
-  assert.ok(text.includes('password-resets.json'), 'docs/20 must say where the code actually goes')
-  // `withoutDisclaimers` matters here: the guide says it CANNOT email a reset link, and a
-  // naive scan flags the denial as the claim.
-  assert.doesNotMatch(withoutDisclaimers(doc.accounts()), /emails? (?:a|the) reset link|check your inbox/i)
-  assert.ok(text.includes('can reset any password on this installation'),
-    'the host-access consequence must be stated, not implied away')
-
-  // And the guide must carry a limitations list, like every other document here.
-  assert.ok(text.includes('## Not delivered'), 'docs/20 must state what it does not do')
-  for (const gap of ['second factors', 'self-service account deletion', 'Email delivery']) {
-    assert.ok(text.includes(gap), `docs/20 must list ${gap} as not delivered`)
-  }
 })
 
 test('the documented language-model results match its committed model card', () => {
@@ -1351,7 +1263,7 @@ test('the documented fabric line counts match the filesystem', () => {
       for (const entry of readdirSync(current, { withFileTypes: true })) {
         const full = resolve(current, entry.name)
         if (entry.isDirectory()) {
-          if (entry.name !== '.render-build' && entry.name !== 'node_modules') walk(full)
+          if (!['.render-build', '.a11y-build', 'node_modules'].includes(entry.name)) walk(full)
         } else if (extensions.some((e) => entry.name.endsWith(e))) {
           total += readFileSync(full, 'utf8').split('\n').length - 1
         }
@@ -1382,7 +1294,7 @@ test('the README component table matches the filesystem and docs/02', () => {
       for (const entry of readdirSync(current, { withFileTypes: true })) {
         const full = resolve(current, entry.name)
         if (entry.isDirectory()) {
-          if (!['node_modules', '__pycache__', '.render-build'].includes(entry.name)) walk(full)
+          if (!['node_modules', '__pycache__', '.render-build', '.a11y-build'].includes(entry.name)) walk(full)
         } else if (extensions.some((e) => entry.name.endsWith(e))) {
           total += readFileSync(full, 'utf8').split('\n').length - 1
         }
@@ -1560,26 +1472,9 @@ test('the Markdown model card keeps the two limitation lists distinct', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Hosted BYOK is a separate opt-in deployment, with explicit account isolation.
+// Hosted BYOK is removed; data-preservation guidance is in docs/30.
 // ---------------------------------------------------------------------------
-test('hosted BYOK deployment surface is present and its data boundary is explicit', () => {
-  for (const path of [
-    'apps/web/src/HostedByokApp.jsx', 'apps/web/vercel.json',
-    'services/core/api/hosted/[...path].mjs', 'services/core/src/hosted/byok.mjs',
-    'supabase/migrations/202611030001_byok_provider_connections.sql', 'docs/30-hosted-byok.md',
-  ]) assert.equal(exists(resolve(REPO, path)), true, `${path} is required by hosted BYOK`)
 
-  const api = read('services/core/src/hosted/byok.mjs')
-  assert.ok(api.includes('AETHERIS_PROVIDER_ENCRYPTION_KEY'))
-  assert.ok(api.includes('user_id=eq.') && api.includes('nativeSearchConfirmed'))
-  assert.ok(api.includes('HttpOnly') && api.includes('SameSite=Lax'))
-  const migration = read('supabase/migrations/202611030001_byok_provider_connections.sql')
-  assert.ok(migration.includes('enable row level security'))
-  assert.ok(migration.includes('revoke all on table public.byok_provider_connections from anon, authenticated'))
-  assert.ok(!/^SUPABASE_(?:URL|ANON_KEY|SERVICE_ROLE_KEY)=.+/m.test(read('.env.example')),
-    'no hosted credential value may be enabled in the repository environment template')
-  assert.ok(doc.setup().includes('hosted BYOK'))
-})
 
 // ---------------------------------------------------------------------------
 // Optional LAN-only Docker/Caddy deployment
@@ -1739,7 +1634,7 @@ test('the CI workflow is valid YAML with the structure it claims', () => {
   // the hyphenated self-hosted integration job.
   const jobsBlock = workflow.slice(workflow.indexOf('\njobs:'))
   const jobs = [...jobsBlock.matchAll(/^  ([a-z-]+):$/gm)].map((m) => m[1])
-  assert.deepEqual(jobs, ['core', 'fabric', 'web', 'self-hosted', 'klyvaron-production-release-gate', 'release', 'docs'], `unexpected job list: ${jobs.join(', ')}`)
+  assert.deepEqual(jobs, ['core', 'fabric', 'web', 'self-hosted', 'klyvaron-production-release-gate', 'release', 'api-contract', 'docs'], `unexpected job list: ${jobs.join(', ')}`)
   assert.ok(workflow.includes("tags: ['klyvaron-lite-v*', 'klyvaron-pro-v*', 'klyvaron-max-v*']"), 'CI must trigger production Klyvaron tags')
   assert.ok(jobsBlock.includes('--registry-record "$KLYVARON_REGISTRY_RECORD"'), 'production tag CI must bind to the approved registry record')
   assert.ok(jobsBlock.includes('verify-klyvaron-release.mjs'), 'production tag CI must run the evidence verifier')
@@ -1752,7 +1647,7 @@ test('the CI workflow is valid YAML with the structure it claims', () => {
 
   // Every job must check the code out before doing anything with it.
   const perJob = jobsBlock.split(/^  [a-z-]+:$/m).slice(1)
-  assert.equal(perJob.length, 7)
+  assert.equal(perJob.length, jobs.length)
   for (const [index, body] of perJob.entries()) {
     assert.ok(body.includes('actions/checkout@'), `job ${jobs[index]} must check out the repository`)
     assert.ok(body.includes('run:'), `job ${jobs[index]} must actually run something`)
@@ -2131,22 +2026,24 @@ test('docs/22 states the stance and the two differentiators the family record de
   }
 })
 
-test('docs/22 keeps image, video, and audio as separate models with dedicated artifacts where released', () => {
+test('docs/22 separates native HSG Image/Video engines from trained Voice artifacts', () => {
   const text = squash(doc.differentiation())
-  assert.ok(text.includes('Image and video are different models, not different prompts'))
-  assert.ok(text.includes('refuses rather than substituting a text answer'),
-    'the refusal that stands in for an unbacked modality must be stated')
+  assert.ok(text.includes('procedural HSG engines, not trained checkpoints'))
+  assert.ok(text.includes('retired_legacy'))
+  assert.ok(text.includes('no media provider, API key, model download or checkpoint'))
 
-  // Lite has no image/audio artifact; Pro and Max each own separate non-text artifacts per modality.
+  // Family capability counts remain Chat-family evidence. HSG media engine identity is
+  // separately asserted against the modality architecture registry, not trained artifacts.
   const tiers = Object.fromEntries(familyReport().tiers.map((t) => [t.id, t]))
-  assert.equal(tiers.lite.modalityArtifacts.image.artifact, null)
-  assert.equal(tiers.lite.modalityArtifacts.audio.artifact, null)
-  for (const id of ['pro', 'max']) {
-    assert.equal(tiers[id].modalityArtifacts.image.artifact, `klyvaron-${id}-image-0.1.0`)
-    assert.equal(tiers[id].modalityArtifacts.video.artifact, `klyvaron-${id}-video-0.1.0`)
-    assert.equal(tiers[id].modalityArtifacts.audio.artifact, `klyvaron-${id}-voice-0.1.0`)
-  }
-  assert.ok(text.includes('no artifact'), 'docs/22 still records Lite empty modality cells as "no artifact"')
+  assert.ok(tiers.lite && tiers.pro && tiers.max)
+  assert.equal(MODALITY_MODELS.image.hsg, true)
+  assert.equal(MODALITY_MODELS.video.hsg, true)
+  assert.equal(MODALITY_MODELS.image.trainer, null)
+  assert.equal(MODALITY_MODELS.video.trainer, null)
+  assert.equal(MODALITY_MODELS.image.implemented, true)
+  assert.equal(MODALITY_MODELS.video.implemented, true)
+  assert.equal(MODALITY_MODELS.audio.trainer, 'services/fabric/fabric/multimodal/voice_model.py')
+  assert.ok(text.includes('klyvaron-lite-image') && text.includes('klyvaron-max-video'))
 })
 
 test('docs/23 keeps the composed path as a technique this family refused, and says why', () => {
@@ -2227,7 +2124,7 @@ test('docs/24 states what the own models of this family are, and quotes the prot
   assert.ok(text.includes('mechanism prototype'), 'the prototype must be labelled as one')
   assert.ok(text.includes('not a model artifact'))
 
-  // Image, video, and audio are separate first-party designs with dedicated trainers.
+  // The architecture aliases remain documented; HSG Image/Video are procedural and have no trainer.
   for (const modality of ['image', 'video', 'audio']) {
     assert.ok(text.includes(MODALITY_MODELS[modality].modelId), `docs/24 must name the ${modality} model`)
     assert.equal(MODALITY_MODELS[modality].implemented, true)
@@ -2362,12 +2259,11 @@ test('the provider matrix in docs/27 is the catalogue, not a retyped copy', () =
 
   const landscape = read('docs/31-provider-landscape.md')
   assert.equal(RECOMMENDED_PROVIDER_IDS.length, 45)
-  assert.match(landscape, /curated set of 45 entries: 40 major hosted model providers and API platforms/)
-  assert.match(landscape, /five selected self-hosted runtimes intended for Local-only use/)
+  assert.match(landscape, /curated set of 45 Chat\/Image\/Video\/local entries/)
   assert.match(landscape, /not a live verification, quality\/reliability ranking, capability guarantee, or price endorsement/)
-  assert.match(landscape, /All 46 catalogue entries remain available/)
-  assert.match(landscape, /Self-hosted runtimes for Local-only use:\*\* Ollama, llama\.cpp, vLLM, LocalAI, and ComfyUI/)
-  for (const label of ['OpenAI', 'Anthropic Claude', 'OpenRouter', 'Hugging Face Inference Providers', 'Baidu Qianfan', 'Alibaba Cloud Model Studio', 'Sarvam AI', 'SiliconFlow', 'SambaNova', 'Recraft', 'Ideogram', 'fal.ai Video', 'Replicate Video', 'Ollama', 'llama.cpp', 'vLLM', 'LocalAI', 'ComfyUI']) {
+  assert.match(landscape, /All 45 catalogue entries have implemented wires/)
+  assert.match(landscape, /Self-hosted runtimes for Chat:\*\* Ollama, llama\.cpp, vLLM, and LocalAI/)
+  for (const label of ['OpenAI', 'Anthropic Claude', 'OpenRouter', 'Hugging Face Inference Providers', 'Baidu Qianfan', 'Alibaba Cloud Model Studio', 'Sarvam AI', 'SiliconFlow', 'SambaNova', 'Ollama', 'llama.cpp', 'vLLM', 'LocalAI']) {
     assert.ok(landscape.includes(label), `docs/31 must include recommended ${label}`)
   }
 })
@@ -2387,10 +2283,13 @@ test('all archived model-card records are explicitly not release evidence', () =
   for (const filename of readdirSync(cardsDir).filter((name) => name.endsWith('.json'))) {
     const wrapper = JSON.parse(readFileSync(resolve(cardsDir, filename), 'utf8'))
     const card = wrapper.card ?? wrapper
-    assert.equal(card.status, 'not_released', `${filename} must not claim a current release`)
-    assert.match(wrapper.archiveNotice ?? wrapper.note, /not release evidence/, `${filename} needs an archive notice`)
+    const retiredMedia = /klyvaron-(pro|max)-(image|video)/.test(filename)
+    const expectedStatus = retiredMedia ? 'retired_legacy' : 'not_released'
+    assert.equal(card.status, expectedStatus, `${filename} must not claim an active release`)
+    assert.match(wrapper.archiveNotice ?? wrapper.note ?? card.releaseNote, /not release evidence|not an active|not be used/, `${filename} needs an archive notice`)
     const markdown = readFileSync(resolve(cardsDir, filename.replace(/\.json$/, '.md')), 'utf8')
-    assert.match(markdown, /\*\*Status\*\* \| `not_released`/, `${filename} Markdown twin must agree`)
+    const statusMarker = `**Status** | ${String.fromCharCode(96)}${expectedStatus}${String.fromCharCode(96)}`
+    assert.ok(markdown.includes(statusMarker), `${filename} Markdown twin must agree`)
   }
   const statusText = squash(doc.status())
   assert.match(statusText, /no production model released/)

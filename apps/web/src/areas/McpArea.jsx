@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { Banner, Button, Chip, Code, EmptyState, ErrorNote, Field, Panel, SearchInput, Stat, Stats, Tabs } from '../components/ui.jsx'
+import { Button, Chip, Code, EmptyState, ErrorNote, Field, Panel, SearchInput, Stat, Stats, Tabs } from '../components/ui.jsx'
 
 /**
  * MCP: built-in and owner-connected servers, with a data-transfer approval gate for remote calls.

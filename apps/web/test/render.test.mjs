@@ -31,7 +31,6 @@ import React from 'react'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { SESSION_ENDED_NOTICE } from '../src/auth.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const WEB = resolve(HERE, '..')
@@ -90,17 +89,14 @@ async function loadComponents() {
     "export { default as PluginsArea } from '../../src/areas/PluginsArea.jsx'",
     "export { default as McpArea } from '../../src/areas/McpArea.jsx'",
     "export { default as ProviderConnectionCenter } from '../../src/components/ProviderConnectionCenter.jsx'",
+    "export { default as PaymentContact } from '../../src/components/PaymentContact.jsx'",
+    "export { default as BillingSettings } from '../../src/components/BillingSettings.jsx'",
     "export { default as ProviderSettings } from '../../src/components/ProviderSettings.jsx'",
     "export { default as ProfileSettings } from '../../src/components/ProfileSettings.jsx'",
     "export { default as ProviderCatalogue } from '../../src/components/ProviderCatalogue.jsx'",
     "export { default as KlyvaronTiers } from '../../src/components/KlyvaronTiers.jsx'",
     "export { default as UserTrainingPanel } from '../../src/components/UserTrainingPanel.jsx'",
     "export { default as App } from '../../src/App.jsx'",
-    "export { default as SignInPage } from '../../src/pages/SignInPage.jsx'",
-    "export { default as SignUpPage } from '../../src/pages/SignUpPage.jsx'",
-    "export { default as ForgotPasswordPage } from '../../src/pages/ForgotPasswordPage.jsx'",
-    "export { ResetRequestForm, ResetConfirmForm } from '../../src/pages/ForgotPasswordPage.jsx'",
-    "export { default as AccountCard } from '../../src/components/AccountCard.jsx'",
     "export { Shell, StatusCard } from '../../src/components/Shell.jsx'",
     "export * as ui from '../../src/components/ui.jsx'",
   ].join('\n'))
@@ -207,149 +203,6 @@ test('App waits for the local authentication mode before rendering account forms
   assert.doesNotMatch(markup, /type="email"|type="password"|Create your account|class="thread"|class="nav-item/)
 })
 
-test('the sign-in page is a traditional address-and-password form', () => {
-  const markup = render('SignInPage', React.createElement(components.SignInPage))
-  assert.match(markup, /<h1>Sign in<\/h1>/)
-  // Named fields and the right autoComplete values: this is what lets a password manager
-  // recognise the form, which is most of why a traditional sign-in page is worth having.
-  assert.match(markup, /name="email"/)
-  assert.match(markup, /autoComplete="username"/)
-  assert.match(markup, /name="password"/)
-  assert.match(markup, /autoComplete="current-password"/)
-  assert.match(markup, /type="submit"[^>]*>.*Sign in|Sign in<\/button>/s)
-  // The other two sign-in pages are reachable from it, and no area chrome leaks in.
-  assert.match(markup, /href="#\/signup"/)
-  assert.match(markup, /href="#\/forgot-password"/)
-  assert.doesNotMatch(markup, /class="nav-item|class="thread|Provider Settings/)
-})
-
-test('a session the server no longer recognises is reported, not swallowed', () => {
-  // Ending a session silently is what turns a cookie problem into "I signed in and can't
-  // see anything": the workspace disappears, the sign-in page comes back, and nothing on
-  // screen says the session was dropped rather than never established.
-  const plain = render('SignInPage', React.createElement(components.SignInPage))
-  assert.doesNotMatch(plain, /Your session ended/, 'an ordinary visit is not told its session ended')
-
-  const ended = render('SignInPage (session ended)', React.createElement(components.SignInPage, { notice: SESSION_ENDED_NOTICE }))
-  assert.match(ended, /Your session ended/)
-  assert.match(ended, /data-tone="info"/, 'reported as information about this installation, not as a failed sign-in')
-  assert.match(ended, /AETHERIS_COOKIE_SAMESITE=none/, 'the non-obvious cause is named where somebody can act on it')
-
-  // A dropped session and a wrong password can happen to the same person in the same
-  // minute; both must be able to appear at once.
-  const both = render('SignInPage (ended and refused)', React.createElement(components.SignInPage, {
-    notice: SESSION_ENDED_NOTICE, error: new Error('That address and password do not match an account here.'),
-  }))
-  assert.match(both, /Your session ended/)
-  assert.match(both, /data-tone="bad"/)
-  assert.equal((both.match(/class="banner"/g) ?? []).length, 2)
-})
-
-test('the create-account page states the rules before the form is submitted', () => {
-  const markup = render('SignUpPage', React.createElement(components.SignUpPage))
-  assert.match(markup, /Create your account/)
-  assert.match(markup, /At least 12 characters/)
-  assert.match(markup, /autoComplete="new-password"/)
-  assert.equal((markup.match(/type="password"/g) ?? []).length, 2, 'a password and its confirmation')
-  assert.match(markup, /Confirm password/)
-  assert.match(markup, /operator must configure the first account/, 'the operator-controlled owner bootstrap is explained')
-  assert.match(markup, /Registration is closed after owner setup/, 'member registration is clearly opt-in')
-  assert.match(markup, /href="#\/signin"/)
-})
-
-test('the reset page promises a host-delivered code and never an email', () => {
-  const markup = render('ForgotPasswordPage', React.createElement(components.ForgotPasswordPage))
-  assert.match(markup, /Reset your password/)
-  assert.match(markup, /Request a reset code/)
-  assert.match(markup, /password-resets\.json/, 'where the code actually is')
-  assert.match(markup, /sends no email/)
-  // The one thing this page must never do is claim a message is on its way.
-  assert.doesNotMatch(markup, /check your (?:email|inbox)|we(?:'ve| have) sent|sent you an (?:email|code)|reset link/i)
-  assert.match(markup, /href="#\/signin"/)
-})
-
-test('both steps of the reset page render, not only the first one', () => {
-  // The page starts on step one and only reaches step two after a successful request, so
-  // rendering the page alone leaves the password-setting form unseen by every test. Each
-  // step is exported for exactly this reason.
-  const request = render('ResetRequestForm', React.createElement(components.ResetRequestForm, {
-    email: '', onEmail: noop, busy: false, onSubmit: noop,
-  }))
-  assert.match(request, /Request a reset code/)
-  assert.match(request, /type="email"/)
-  assert.match(request, /autoComplete="username"/)
-  assert.doesNotMatch(request, /name="code"|Set new password/, 'step one must not show step two')
-
-  const confirm = render('ResetConfirmForm', React.createElement(components.ResetConfirmForm, {
-    code: '', onCode: noop, password: '', onPassword: noop, confirm: '', onConfirm: noop, busy: false, onSubmit: noop,
-  }))
-  assert.match(confirm, /Set new password/)
-  assert.match(confirm, /name="code"/)
-  assert.match(confirm, /autoComplete="one-time-code"/)
-  assert.match(confirm, /Single use/, 'the code is single-use and short-lived; say so where it is typed')
-  assert.equal((confirm.match(/type="password"/g) ?? []).length, 2, 'a password and its confirmation')
-  // autoComplete is what lets a password manager store it; name is what the browser posts.
-  assert.equal((confirm.match(/autoComplete="new-password"/g) ?? []).length, 2)
-  assert.match(confirm, /name="password"/)
-  assert.match(confirm, /name="confirm-password"/)
-  assert.match(confirm, /minLength="12"/, 'the server is authoritative, but the form states the same floor')
-  assert.doesNotMatch(confirm, /not the same|aria-invalid/, 'no error before anything is typed')
-
-  // The mismatch state is the one validation this page owns outright — the server never
-  // sees the confirmation field, so nothing downstream catches a typo in it.
-  const mismatched = render('ResetConfirmForm (mismatch)', React.createElement(components.ResetConfirmForm, {
-    code: 'a-single-use-code', onCode: noop, password: 'a-brand-new-password', onPassword: noop,
-    confirm: 'a-different-password', onConfirm: noop, busy: false, onSubmit: noop,
-  }))
-  assert.match(mismatched, /not the same/)
-  assert.match(mismatched, /aria-invalid="true"/)
-  assert.match(mismatched, /disabled/, 'the form must not submit a pair that cannot both be right')
-})
-
-test('the sidebar names the signed-in account without becoming a sixth area', () => {
-  const owner = render('Shell (owner)', React.createElement(components.Shell, { active: 'chat', onSelect: noop, account: { id: 'a1', email: 'owner@example.test', role: 'owner' }, onSignOut: noop }))
-  assert.match(owner, /owner@example\.test/)
-  assert.match(owner, /OWNER/)
-  assert.match(owner, /Change password/)
-  assert.match(owner, /Sign out/)
-  assert.equal((owner.match(/class="nav-item/g) ?? []).length, 5, 'the account card must not add a navigation entry')
-  const member = render('Shell (member)', React.createElement(components.Shell, { active: 'chat', onSelect: noop, account: { id: 'a2', email: 'member@example.test', role: 'member' }, onSignOut: noop }))
-  assert.match(member, /MEMBER/)
-  assert.doesNotMatch(member, /OWNER/)
-  // With no account there is no card at all: the shell must not invent an identity.
-  const anonymous = render('Shell (anonymous)', React.createElement(components.Shell, { active: 'chat', onSelect: noop }))
-  assert.doesNotMatch(anonymous, /Change password|Sign out|MEMBER|OWNER/)
-})
-
-test('the change-password dialog asks for the current password and warns about other sessions', () => {
-  // The dialog is in the card's markup from the start (a <dialog> is closed, not absent),
-  // so it can be rendered without clicking anything. It is worth pinning because this is
-  // the only form in the signed-in app that changes a credential, and because what it
-  // promises is a server behaviour: a successful change revokes the account's other
-  // sessions, which feels like a bug unless the form says it is about to happen.
-  const owner = { id: 'a1', email: 'owner@example.test', role: 'owner' }
-  const markup = render('AccountCard', React.createElement(components.AccountCard, { account: owner, onSignOut: noop }))
-  assert.equal((markup.match(/type="password"/g) ?? []).length, 3, 'current, new, and confirm')
-  assert.equal((markup.match(/autoComplete="current-password"/g) ?? []).length, 1, 'exactly one field is the current password')
-  assert.equal((markup.match(/autoComplete="new-password"/g) ?? []).length, 2)
-  assert.match(markup, /name="current-password"[^>]*required/, 'the current password is not optional')
-  assert.match(markup, /minLength="12"/, 'the same floor the server enforces, stated on the form')
-  assert.match(markup, /signs out every other session/, 'say what the server does before it does it')
-  assert.match(markup, /owner@example\.test/)
-  assert.doesNotMatch(markup, /not the same|aria-invalid/, 'no validation error before anything is typed')
-
-  // Three labels read "Change password": the sidebar trigger, the dialog heading, and the
-  // submit button. All three must be present, or the trigger points at nothing.
-  assert.equal((markup.match(/Change password/g) ?? []).length, 3, 'trigger, heading, and submit')
-  assert.match(markup, /aria-labelledby="change-password-title"/)
-  assert.match(markup, /id="change-password-title"/)
-
-  // Without an account there is no card at all: the sidebar must not invent an identity.
-  // `render()` rejects empty markup by design, so this one goes straight to the renderer.
-  assert.equal(renderToStaticMarkup(React.createElement(components.AccountCard, { onSignOut: noop })), '')
-  assert.equal(renderToStaticMarkup(React.createElement(components.AccountCard, { account: { id: 'local', mode: 'local', role: 'owner' } })), '')
-})
-
 test('provider settings are read-only for a member account', () => {
   const member = render('ProviderSettings (member)', React.createElement(components.ProviderSettings, { account: { id: 'a2', email: 'member@example.test', role: 'member' }, onClose: noop }))
   assert.match(member, /Only the owner account/)
@@ -389,7 +242,7 @@ test('StatusCard distinguishes loading, errors, listings and observed inference'
 test('online status removes device tiers and shows zero models honestly', () => {
   const markup=render('StatusCard',React.createElement(components.StatusCard,{readiness:READINESS_DEGRADED}))
   assert.match(markup,/0 models listed/)
-  assert.match(markup,/Online only/)
+  assert.match(markup,/Personal workspace/)
   assert.doesNotMatch(markup,/hardware|Klyvaron|training fabric/)
 
 })
@@ -680,8 +533,7 @@ test('the provider catalogue shows status, never a control, and nothing when unl
   assert.match(markup, /wire contract-tested in this build; live vendor qualification pending/)
   assert.match(markup, /tested: streaming/)
   assert.match(markup, /adapter contract-tested; live vendor verification pending/)
-  assert.match(markup, /1 pending adapters/)
-  assert.match(markup, /adapter pending; not selectable/)
+  assert.doesNotMatch(markup, /pending adapters|adapter pending; not selectable/)
   // No button, input or select: the catalogue is information, and a control that cannot work
   // would be a claim that it can.
   assert.doesNotMatch(markup, /<(button|input|select)\b/)
@@ -696,7 +548,7 @@ test('a saved catalogue connection keeps its own label rather than using a fallb
     kind: 'openai', active: 'openai', name: 'OpenAI', keyConfigured: true, configured: true,
     baseUrl: 'https://api.openai.com/v1', models: [], selectedModel: '', revision: 2,
     connections: [
-      { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', keyRequired: true, keyConfigured: true, configured: true, models: [], selectedModel: '' },
+      { id: 'openai', label: 'OpenAI', wire: 'openai_chat', baseUrl: 'https://api.openai.com/v1', keyRequired: true, keyConfigured: true, configured: true, models: [], selectedModel: '' },
     ],
   }
   const markup = render('ProviderSettings (catalogue connection)', React.createElement(components.ProviderSettings, {
@@ -713,7 +565,7 @@ test('saved connections are listed with a switch, and adding one offers no pendi
     baseUrl: 'http://ollama:11434/v1', models: ['model-a'], selectedModel: 'model-a', revision: 4,
     connections: [
       { id: 'ollama', label: 'Ollama', baseUrl: 'http://ollama:11434/v1', configured: true, keyConfigured: false, models: ['model-a'], selectedModel: 'model-a' },
-      { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', configured: true, keyConfigured: true, models: [], selectedModel: '' },
+      { id: 'openai', label: 'OpenAI', wire: 'openai_chat', baseUrl: 'https://api.openai.com/v1', configured: true, keyConfigured: true, models: [], selectedModel: '' },
     ],
   }
   const markup = render('ProviderSettings (connections)', React.createElement(components.ProviderSettings, {
@@ -721,7 +573,7 @@ test('saved connections are listed with a switch, and adding one offers no pendi
   }))
   assert.match(markup, /Saved connections \(2\)/)
   assert.match(markup, /· active/)
-  assert.match(markup, />Use</)
+  assert.match(markup, />Use for Chat</)
   assert.match(markup, /Remove/)
   // Adding a connection offers catalogue entries, not pending adapters.
   assert.match(markup, /Add a connection/)
@@ -741,7 +593,7 @@ test('Provider Settings uses a password input and separates save from connection
   assert.doesNotMatch(markup,/value="sk-/)
 })
 
-test('Provider Settings offers supported local runtimes and no LiteLLM connection', () => {
+test('Provider Settings offers supported local runtimes and separates media settings', () => {
   const markup = render('ProviderSettings (runtimes)', React.createElement(components.ProviderSettings, { account: { id: 'a1', email: 'owner@example.test', role: 'owner' }, onClose: noop }))
   assert.doesNotMatch(markup, /LiteLLM/)
   assert.match(markup, /Ollama/)
@@ -757,13 +609,14 @@ test('Provider Settings offers supported local runtimes and no LiteLLM connectio
   assert.doesNotMatch(chat, /Connect a model provider/)
   assert.match(chat, /Not used by built-in processor/)
 
-  const comfySettings = render('ProviderSettings (ComfyUI hardware)', React.createElement(components.ProviderSettings, {
+  const mediaSettings = render('ProviderSettings (modality-separated media)', React.createElement(components.ProviderSettings, {
     account: { id: 'a1', email: 'owner@example.test', role: 'owner' }, onClose: noop,
-    provider: { kind: 'comfyui', connections: [{ id: 'comfyui', label: 'ComfyUI (local)', wire: 'comfyui_images', credential: 'none', keyRequired: false, configured: true, baseUrl: 'http://comfyui:8188', models: ['checkpoint-fixture.safetensors'] }] },
+    provider: { kind: 'comfyui', baseUrl: 'http://comfyui:8188', connections: [{ id: 'comfyui', providerId: 'comfyui', label: 'ComfyUI (local)', wire: 'comfyui_images', credential: 'none', keyRequired: false, configured: true, baseUrl: 'http://comfyui:8188', models: ['checkpoint-fixture.safetensors'] }] },
   }))
-  assert.match(comfySettings, /ComfyUI hardware and checkpoints/)
-  assert.match(comfySettings, /Detect hardware/)
-  assert.match(comfySettings, /ComfyUI must be reachable from the Core container/)
+  assert.match(mediaSettings, /Ollama/)
+  assert.match(mediaSettings, /ComfyUI/)
+  assert.match(mediaSettings, /Image Studio/)
+  assert.doesNotMatch(mediaSettings, /checkpoint-fixture/, 'local checkpoint filenames must not be exposed to the settings UI')
 })
 
 test('archived Pro/Max artifacts are not selectable; provider models stay separate from the built-in processor', () => {
@@ -831,7 +684,7 @@ test('the retired training panel communicates that profiles need no weights or t
 })
 
 
-test('Provider Connection Center renders the actual catalogue with honest pending and verification states', async () => {
+test('Provider Connection Center renders the complete multimodal catalogue with modality labels', async () => {
   const { PROVIDERS, describeProvider } = await import('../../../services/core/src/providers/catalog.mjs')
   const { authenticationManifest } = await import('../../../services/core/src/providers/auth-manifest.mjs')
   const catalog = { providers: PROVIDERS.map((entry) => ({ ...describeProvider(entry.id), authentication: authenticationManifest(entry), connection: null, health: { state: entry.status === 'pending' ? 'adapter_pending' : 'not_configured' } })) }
@@ -839,7 +692,7 @@ test('Provider Connection Center renders the actual catalogue with honest pendin
   assert.match(markup, /Provider Connection Center/)
   assert.equal((markup.match(/class="cc-row"/g) ?? []).length, PROVIDERS.length)
   for (const label of ['Search providers', 'Status']) assert.ok(markup.includes(label))
-  assert.match(markup, /adapter pending/)
+  for (const label of ['ComfyUI (local)', 'Runway', 'Luma AI', 'Google Veo', 'Adobe Firefly']) assert.ok(markup.includes(label), label)
   assert.match(markup, /Opening a portal never connects a provider/)
   assert.match(markup, /Advanced/)
   assert.doesNotMatch(markup, /value="sk-|inference verified|live-connected/)
@@ -868,4 +721,46 @@ test('provider dashboard shows instructions, secret input, permission gating and
   assert.match(owner, /API documentation/)
   assert.match(owner, /Disconnect/)
   assert.match(owner, /encrypted on Core/)
+})
+
+
+test('billing setup renders owner-only model pricing with disabled collection and exact INR drafts', () => {
+  const markup = render('BillingSettings owner', React.createElement(components.BillingSettings, {
+    account: { id: 'owner-a', role: 'owner' }, connections: [{ id: 'openai', models: ['fixture-model'] }],
+    initialConfig: { revision: 1, rates: [{ provider: 'openai', model: 'fixture-model', inputPaisePerMillion: 100, outputPaisePerMillion: 200 }], customers: [{ accountId: 'owner-a', creditLimitPaise: 50000 }] },
+    initialStatement: { totalPaise: '9007199254740993123', events: 1, unratedEvents: 1, creditLimitPaise: 50000, items: [], nextCursor: null, note: 'Non-payable draft.' },
+    initialCosts: { events: 1, unknownCostEvents: 1, reportedCosts: [], note: 'Unknown is not zero.' },
+  }))
+  for (const text of ['Automatic payments and collections are disabled', 'not enforced', 'Save model rate', 'Save draft credit policy', 'fixture-model', 'INR 90071992547409931.23', 'Unknown is not zero.']) assert.ok(markup.includes(text), text)
+  assert.doesNotMatch(markup, /type="password"|Pay now|Collect payment/)
+})
+
+test('billing member view has a private draft but no model-pricing or customer-administration form', () => {
+  const markup = render('BillingSettings member', React.createElement(components.BillingSettings, {
+    account: { id: 'member-a', role: 'member' },
+    initialStatement: { totalPaise: '0', events: 0, unratedEvents: 0, creditLimitPaise: null, items: [], nextCursor: null, note: 'Non-payable draft.' },
+  }))
+  assert.match(markup, /Your token-only draft: INR 0.00/)
+  assert.match(markup, /Automatic payments and collections are disabled/)
+  assert.doesNotMatch(markup, /Save model rate|Save draft credit policy|Existing customer account ID|Separate provider cost visibility/)
+})
+
+
+test('WhatsApp contact member view opens an explicit safe external link, not a payment screen', () => {
+  const markup = render('Payment contact member', React.createElement(components.PaymentContact, {
+    account: { id: 'member-a', role: 'member' }, initialContact: { enabled: true, revision: 1, href: 'https://wa.me/12025550123' },
+  }))
+  for (const text of ['Contact on WhatsApp', 'href="https://wa.me/12025550123"', 'noopener noreferrer', 'no-referrer', 'contact only', 'No message, account details']) assert.ok(markup.includes(text), text)
+  assert.doesNotMatch(markup, /Save contact settings|QR|UTR|Submit payment claim|Confirm receipt|iframe|<script/)
+})
+
+test('contact owner view has explicit sharing and disabled or unsafe links are not rendered', () => {
+  const markup = render('Payment contact owner', React.createElement(components.PaymentContact, {
+    account: { id: 'owner-a', role: 'owner' }, initialContact: { enabled: false, revision: 1, phone: '12025550123', href: null },
+  }))
+  for (const text of ['Save contact settings', 'WhatsApp number with country code', 'Share this number with signed-in customers', 'No WhatsApp contact is currently shared']) assert.ok(markup.includes(text), text)
+  assert.doesNotMatch(markup, /href="https:\/\/wa.me/)
+  const unsafe = render('Unsafe contact', React.createElement(components.PaymentContact, { account: { role: 'member' }, initialContact: { enabled: true, href: 'javascript:alert(1)' } }))
+  assert.doesNotMatch(unsafe, /href="javascript:/)
+  assert.match(unsafe, /No WhatsApp contact is currently shared/)
 })

@@ -10,6 +10,9 @@ import assert from 'node:assert/strict'
 
 import { ApiKeyStore, ApiKeyError, API_KEY_SCOPES } from '../src/online/api-keys.mjs'
 import { AuditLedger } from '../src/audit/ledger.mjs'
+import { mkdtempSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 
 function makeStore(options = {}) {
   const ledger = new AuditLedger(':memory:')
@@ -103,7 +106,7 @@ test('API keys are issued, listed and revoked over HTTP as owner', async (t) => 
   const { mkdtempSync } = await import('node:fs')
   const { join } = await import('node:path')
   const { tmpdir } = await import('node:os')
-  const { OnlineApp } = await import('../src/online/app.mjs')
+  const { OnlineApp, fixtureAccount } = await import('./helpers/account-session.mjs')
 
   const dir = mkdtempSync(join(tmpdir(), 'ragam-api-key-routes-'))
   const app = new OnlineApp({ dataDir: dir, ownerEmail: 'owner@example.test', registrationEnabled: true, timeoutMs: 2000 })
@@ -122,7 +125,7 @@ test('API keys are issued, listed and revoked over HTTP as owner', async (t) => 
   const cookieOf = (response) => response.headers.get('set-cookie').split(';')[0]
 
   // Owner signs in, then issues a key.
-  const reg = await request('POST', '/api/auth/register', { email: 'owner@example.test', password: 'a-long-owner-password' })
+  const reg = await fixtureAccount(app, { email: 'owner@example.test', password: 'a-long-owner-password' })
   const ownerCookie = cookieOf(reg)
   assert.equal(reg.status, 201)
 
@@ -139,14 +142,14 @@ test('API keys are issued, listed and revoked over HTTP as owner', async (t) => 
   assert.doesNotMatch(JSON.stringify(listed.data), /ragam_[0-9a-f]{48}/)
 
   // A member cannot manage keys.
-  const memberReg = await request('POST', '/api/auth/register', { email: 'member@example.test', password: 'a-long-member-password' })
+  const memberReg = await fixtureAccount(app, { email: 'member@example.test', password: 'a-long-member-password' })
   const memberCookie = cookieOf(memberReg)
   const refused = await request('GET', '/api/api-keys', null, { cookie: memberCookie })
   assert.equal(refused.status, 403)
 
   // The issued key authenticates a request as its owner.
   const viaKey = await request('GET', '/api/api-keys', null, { auth: `Bearer ${created.data.secret}` })
-  assert.equal(viaKey.status, 200)
+  assert.equal(viaKey.status, 403, 'an API key cannot mint or inspect other credentials')
 
   // An unknown bearer key is refused.
   const badKey = await request('GET', '/api/usage', null, { auth: 'Bearer ragam_' + '0'.repeat(48) })
@@ -157,4 +160,19 @@ test('API keys are issued, listed and revoked over HTTP as owner', async (t) => 
   assert.equal(revoked.status, 200)
   const afterRevoke = await request('GET', '/api/api-keys', null, { auth: `Bearer ${created.data.secret}` })
   assert.equal(afterRevoke.status, 401)
+})
+
+
+test('hashed API keys survive store restart and revocation is persisted', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ragam-api-key-persistence-'))
+  const filePath = join(dir, 'api-keys.json')
+  const first = new ApiKeyStore({ filePath })
+  const issued = first.issue({ label: 'universal integration', scopes: ['universal'], accountId: 'acct-1' })
+  const restarted = new ApiKeyStore({ filePath })
+  const record = restarted.verify(issued.secret)
+  assert.equal(record?.accountId, 'acct-1')
+  assert.equal(restarted.allows(record, API_KEY_SCOPES.CHAT), true)
+  assert.equal(restarted.revoke(issued.id), true)
+  const afterRevoke = new ApiKeyStore({ filePath })
+  assert.equal(afterRevoke.verify(issued.secret), null)
 })

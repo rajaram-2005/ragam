@@ -193,3 +193,26 @@ test('the APNG file decodes back to the same frame count via its chunks', () => 
   // acTL announces the frame count.
   assert.ok(text.includes('acTL'))
 })
+
+test('storyboard timeline renders the active shot scene at exact clip boundaries', () => {
+  const timeline = {
+    fps: 30,
+    totalFrames: 30,
+    durationMs: 1000,
+    tracks: [{ kind: 'scene', clips: [
+      { startFrame: 0, duration: 15, prompt: 'a white lighthouse beside a blue ocean in daylight' },
+      { startFrame: 15, duration: 15, prompt: 'a red sports car on a neon city street at night' },
+    ] }],
+  }
+  const first = generateVideo({ prompt: 'a two-shot storyboard', tier: 'lite', seed: 17, frames: 30, fps: 30, timeline })
+  const second = generateVideo({ prompt: 'a two-shot storyboard', tier: 'lite', seed: 17, frames: 30, fps: 30, timeline })
+  const withReference = generateVideo({
+    prompt: 'a two-shot storyboard', tier: 'lite', seed: 17, frames: 30, fps: 30, timeline,
+    context: '\n\n[User-selected document reference: design-brief.txt]\nA red car on a city street at night.',
+  })
+  assert.equal(first.frameCount, 30)
+  assert.equal(first.durationMs, 1000)
+  assert.notEqual(first.frames[14].digest, first.frames[15].digest, 'the frame at the clip boundary must render the second shot scene')
+  assert.deepEqual(first.frames.map((frame) => frame.digest), second.frames.map((frame) => frame.digest), 'timeline rendering must be deterministic')
+  assert.notEqual(first.digest, withReference.digest, 'referenced document context must alter the shot scenes actually rendered')
+})

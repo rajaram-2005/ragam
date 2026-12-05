@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Generate the machine-readable release qualification report from real evidence.
+// Reconstruct the historical pre-HSG 0.2.0 qualification snapshot from its committed evidence.
+// This generator intentionally writes docs/release/qualification.json for audit regression tests.
+// Current post-migration release status lives in docs/release/qualification-current.json.
 //
 //   node scripts/release/generate-qualification.mjs
 //
@@ -378,7 +380,7 @@ add({ id: 'I14', area: 'implementation', name: 'Backup and restore verification 
 add({ id: 'L01', area: 'providers', name: 'Live call to every supported provider with an authorized test/staging credential', mandatory: true, status: 'BLOCKED', requiresLiveCredential: true,
   evidence: [{ artifact: 'docs/release/provider-register.json', measured: { providers: providers?.providers?.length ?? 0, liveCalls: 0 } }],
   liveCredentialEvidence: { callLog: null },
-  unblock: 'For each of the 45 supported providers, supply an explicitly authorized test/staging credential via the exact config field in docs/release/provider-register.json (self-hosted: PUT /api/providers/{id} apiKey; hosted BYOK: PUT /hosted/provider apiKey plus SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, AETHERIS_PROVIDER_ENCRYPTION_KEY, AETHERIS_HOSTED_ORIGINS, AETHERIS_HOSTED_SITE_URL), plus owner authorization for one real request per provider. No production key may be used.' })
+  unblock: 'For each of the 45 supported providers, supply an explicitly authorized test/staging credential via the exact config field in docs/release/provider-register.json (self-hosted: PUT /api/providers/{id} apiKey), plus owner authorization for one real request per provider. No production key may be used.' })
 add({ id: 'L02', area: 'providers', name: 'Live success schemas, invalid credentials, rate limits, timeouts, network failure, malformed responses, unavailability and retry behaviour', mandatory: true, status: 'BLOCKED', requiresLiveCredential: true,
   evidence: [{ artifact: 'docs/release/provider-register.json' }], liveCredentialEvidence: { callLog: null },
   unblock: 'Requires the same authorized test/staging credentials as L01 and a recorded per-provider call log including each error case. Isolated-service E2E covers only 401 and malformed-response refusal locally.' })

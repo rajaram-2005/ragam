@@ -8,18 +8,14 @@ services:
     image: ragam/security-core:${RAGAM_DAST_IMAGE_TAG:?set by the security runner}
     environment:
       NODE_ENV: test
-      AETHERIS_CORE_HOST: 0.0.0.0
+      AETHERIS_MODE: self_hosted
+      AETHERIS_CORE_HOST: 127.0.0.1
       AETHERIS_CORE_PORT: 8790
       AETHERIS_ONLINE_DATA_DIR: /var/lib/ragam/online
-      AETHERIS_LOCAL_SINGLE_USER: 'false'
-      AETHERIS_OWNER_EMAIL: security-owner@example.invalid
-      AETHERIS_ALLOW_ACCOUNT_REGISTRATION: 'true'
-      AETHERIS_MAX_ACCOUNTS: '2'
       AETHERIS_COOKIE_SECURE: 'true'
       AETHERIS_COOKIE_SAMESITE: strict
       AETHERIS_TRUSTED_ORIGINS: ''
       AETHERIS_TRUSTED_WEB_ORIGINS: ''
-      AETHERIS_PRINT_RESET_CODES: 'false'
       AETHERIS_TELEMETRY_ENABLED: 'false'
     read_only: true
     tmpfs:
@@ -28,7 +24,9 @@ services:
     expose:
       - '8790'
     networks:
-      - isolated
+      isolated:
+        aliases:
+          - edge
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -42,6 +40,7 @@ services:
     restart: 'no'
 
   web:
+    network_mode: "service:core"
     build:
       context: ../..
       dockerfile: Dockerfile.web
@@ -55,12 +54,6 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
-    expose:
-      - '8080'
-    networks:
-      isolated:
-        aliases:
-          - edge
     security_opt:
       - no-new-privileges:true
     cap_drop:

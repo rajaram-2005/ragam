@@ -1,3 +1,4 @@
+import { sceneToHsgScene } from '../hsg-scene.js'
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Stat, Stats } from '../components/ui.jsx'
@@ -32,7 +33,7 @@ const when = (value) => {
   return Number.isFinite(time) && time > 0 ? new Date(time).toLocaleString() : '—'
 }
 
-export default function ImageArea({ provider, readiness, refreshReadiness, onSettings, industryMode = false, localOnlyMode = false }) {
+export default function ImageArea({ provider, readiness, refreshReadiness, onSettings, industryMode = false }) {
   const [jobs, setJobs] = useState([])
   const [prompt, setPrompt] = useState('')
   const [promptHistory, setPromptHistory] = useState([])
@@ -68,7 +69,10 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     setPreviewScene(null)
   }, [])
   const [size, setSize] = useState('auto')
+  const [remoteConfirmed, setRemoteConfirmed] = useState(false)
   const [model, setModel] = useState('')
+  const [selectedConnectionId, setSelectedConnectionId] = useState(readiness?.media?.image?.connectionId ?? 'klyvaron-native')
+  useEffect(() => { setSelectedConnectionId(readiness?.media?.image?.connectionId ?? 'klyvaron-native') }, [readiness?.media?.image?.connectionId])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -77,29 +81,21 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   // controls that wire documents. Reading both from the readiness record means this area
   // cannot disagree with the route: an adapter that offers no size control simply gets no
   // size field, rather than sending a value the provider never defined.
-  const [analysisByJob, setAnalysisByJob] = useState({})
-  const [editPromptByJob, setEditPromptByJob] = useState({})
 
   const connection = useMemo(() => {
     const mediaImage = readiness?.media?.image
-    const preferred = mediaImage?.connectionId
-    if (preferred === 'klyvaron-native' && mediaImage?.models?.length) {
-      return {
-        id: 'klyvaron-native',
-        label: 'Klyvaron Native (first-party verified weights)',
-        firstParty: true,
-        configured: true,
-        models: mediaImage.models,
-        sizes: mediaImage.sizes ?? ['256x256', '512x512', '768x512', '512x768'],
-      }
-    }
-    const candidates = provider?.connections ?? []
-    return candidates.find((entry) => entry.id === preferred)
-      ?? candidates.find((entry) => entry.modality === 'image' && entry.configured)
-      ?? null
-  }, [provider, readiness])
+    const candidates = (provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured)
+    const native = mediaImage?.models?.length ? {
+      id: 'klyvaron-native', label: 'Klyvaron Native (procedural HSG)', firstParty: true,
+      configured: true, models: mediaImage.models, sizes: mediaImage.sizes ?? [],
+    } : null
+    if (selectedConnectionId === 'klyvaron-native') return native
+    if (selectedConnectionId) return candidates.find((entry) => entry.id === selectedConnectionId) ?? native
+    if (mediaImage?.connectionId === 'klyvaron-native') return native
+    return candidates.find((entry) => entry.id === mediaImage?.connectionId)
+      ?? candidates.find((entry) => entry.configured) ?? native
+  }, [provider, readiness, selectedConnectionId])
   const models = connection?.models ?? []
-  const localOnlyUnsupported = Boolean(localOnlyMode && connection && !['klyvaron-native', 'comfyui'].includes(connection.id))
   const SIZES = connection?.sizes?.length ? connection.sizes : (connection ? [] : DEFAULT_SIZES)
 
   // Referenceable documents become @ mention resources.
@@ -154,7 +150,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     if (event?.preventDefault) event.preventDefault()
     const text = (promptText ?? prompt).trim()
     if (!connection || !model || !text) return
-    if (localOnlyUnsupported) { setError(Error('Local-only mode blocked this remote image provider. Choose native Klyvaron or local ComfyUI, or turn Local-only off to use remote APIs that may bill.')); return }
+    if (!connection.firstParty && !remoteConfirmed) { setError(Error('Confirm external provider routing before generating.')); return }
     setBusy(true); setError(null); setNotice('')
     setPrompt(text)
     setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
@@ -169,7 +165,13 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
         prompt: text,
         docs,
         referencedIds: refIds,
-        base: { size: SIZES.length ? size : undefined, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
+        base: {
+          size: SIZES.length ? size : undefined,
+          model,
+          provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed },
+          ...(connection.firstParty ? { scene: sceneToHsgScene(scene) } : {}),
+          ...(industryMode ? { industryMode: 'manufacturing' } : {}),
+        },
       })
       const report = body._referenceReport
       const job = await api.generateImage(body)
@@ -207,9 +209,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
           <p>Use <strong>Test connection</strong> in Provider Settings to read the image-model list. A generation without a listed model is refused rather than guessed.</p>
         </Banner>
       : null}
-    {localOnlyMode && !connection ? <Banner tone="warn" title="No local image model is available"><p>Local-only mode blocks remote image providers. Install or configure a verified Klyvaron image model or a self-hosted ComfyUI endpoint; no remote request will be sent.</p></Banner> : null}
-    {localOnlyUnsupported ? <Banner tone="warn" title="Remote image provider blocked"><p>Local-only mode prevents this request from reaching {connection?.label ?? 'the selected provider'}. Choose local Klyvaron/ComfyUI or explicitly turn Local-only off; remote APIs may bill.</p></Banner> : null}
-    {!localOnlyMode && connection && !['klyvaron-native', 'comfyui'].includes(connection.id) ? <Banner tone="warn" title="Remote image provider may bill"><p>Local-only is off. Requests go to {connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.</p></Banner> : null}
+    {connection && !['klyvaron-native', 'comfyui'].includes(connection.id) ? <Banner tone="warn" title="Remote image provider may bill"><p>Requests go to {connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.</p></Banner> : null}
     {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><p>Guidance is appended to image prompts as advisory text. Generated images are illustrative, not evidence of actual equipment, safe operation or approved procedures.</p></Banner> : null}
 
     {connection && models.length
@@ -221,6 +221,21 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
                 </select>
               </Field>
             : null}
+          <Field label="Generation route" hint="Native HSG runs locally. External providers are used only after you select one here; remote APIs may bill.">
+            <select className="select" value={connection?.id ?? 'klyvaron-native'} onChange={async (event) => {
+              const id = event.target.value
+              setSelectedConnectionId(id); setModel(''); setRemoteConfirmed(false)
+              try {
+                const result = await api.activateProvider(id, 'image')
+                await refreshReadiness?.()
+                setNotice(id === 'klyvaron-native' ? 'Native Klyvaron HSG selected.' : 'Image provider selection saved for this workspace.')
+              } catch (e) { setError(e) }
+            }} disabled={busy}>
+              <option value="klyvaron-native">Klyvaron Native (default)</option>
+              {(provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+            </select>
+          </Field>
+          {!connection?.firstParty ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(event) => setRemoteConfirmed(event.target.checked)} /> I confirm prompts and attached context may be sent to this external provider and incur charges.</label> : null}
           <PromptComposer
             workspace="image"
             context={mentionContext}
@@ -270,44 +285,6 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
           {!TERMINAL.has(job.state)
             ? <p className="small">Waiting for the provider… {job.stage ?? job.state}. The image is not shown until its bytes pass validation.</p>
             : null}
-          {analysisByJob[job.id]
-            ? <p className="small"><strong>Vision analysis ({analysisByJob[job.id].modelId}):</strong> {analysisByJob[job.id].description ?? analysisByJob[job.id].summary}{analysisByJob[job.id].scene ? ` · scene: ${analysisByJob[job.id].scene} (${(Number(analysisByJob[job.id].confidence ?? 0) * 100).toFixed(1)}%) · layout: ${analysisByJob[job.id].layout}` : ''}</p>
-            : null}
-          {job.state === 'succeeded' && job.artifact && readiness?.capabilities?.imageEditing ? (
-            <div className="row" style={{ gap: 8, marginTop: 6 }}>
-              <input
-                className="input"
-                value={editPromptByJob[job.id] ?? ''}
-                placeholder="Edit prompt (e.g. cobalt ocean waves)…"
-                onChange={(e) => setEditPromptByJob((prev) => ({ ...prev, [job.id]: e.target.value }))}
-              />
-              <Button disabled={busy || !(editPromptByJob[job.id] ?? '').trim()} onClick={async () => {
-                setBusy(true); setError(null)
-                try {
-                  const editedJob = await api.editImage({
-                    model: model.startsWith('klyvaron-') ? model : undefined,
-                    sourceJobId: job.id,
-                    prompt: editPromptByJob[job.id].trim(),
-                    localOnly: localOnlyMode,
-                    ...(industryMode ? { industryMode: 'manufacturing' } : {}),
-                  })
-                  setJobs((current) => [editedJob, ...current])
-                } catch (e) { setError(e) } finally { setBusy(false) }
-              }}>Edit image</Button>
-              <Button disabled={busy} onClick={async () => {
-                setBusy(true); setError(null)
-                try {
-                  const res = await api.understandImage({
-                    model: model.startsWith('klyvaron-') ? model : undefined,
-                    sourceJobId: job.id,
-                    localOnly: localOnlyMode,
-                    ...(industryMode ? { industryMode: 'manufacturing' } : {}),
-                  })
-                  setAnalysisByJob((prev) => ({ ...prev, [job.id]: res }))
-                } catch (e) { setError(e) } finally { setBusy(false) }
-              }}>Understand image</Button>
-            </div>
-          ) : null}
           <div className="row">
             {job.artifact ? <a className="button" href={api.imageArtifactUrl(job.id)} download={`image-${job.id.slice(0, 8)}.${job.artifact.format === 'jpeg' ? 'jpg' : job.artifact.format}`}>Download</a> : null}
             {job.artifact ? <CopyButton text={JSON.stringify(job, null, 2)} label="Copy JSON" className="ghost small" /> : null}

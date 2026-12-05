@@ -1,7 +1,7 @@
 {
   "format": "aetheris-model-card/v1",
-  "generatedBy": "services/fabric/scripts/train_multimodal.py",
-  "reproduce": "python3 services/fabric/scripts/train_multimodal.py --modality voice --preset max",
+  "generatedBy": "services/fabric/scripts/train_voice.py",
+  "reproduce": "python3 services/fabric/scripts/train_voice.py --preset max",
   "runId": "50ed3ed517bb",
   "runStatus": "released",
   "card": {
@@ -17,7 +17,7 @@
     "parameterCount": 11257231,
     "status": "not_released",
     "metrics": {
-      "validationUtteranceAccuracy": 1.0,
+      "validationUtteranceAccuracy": 1,
       "uniformUtteranceBaseline": 0.0833,
       "validationCharacterErrorRate": 0.1914,
       "roundTripTtsToAsrCer": 0.0958,
@@ -26,9 +26,9 @@
       "initialLoss": 8.5176,
       "finalLoss": 0.7837,
       "lossImprovement": 7.734,
-      "steps": 240.0,
+      "steps": 240,
       "wallSeconds": 486.524,
-      "parameterCount": 11257231.0
+      "parameterCount": 11257231
     },
     "provenance": {
       "subject": "klyvaron-max-voice (from-scratch first-party aetheris-voice-v1)",
@@ -112,7 +112,7 @@
       "softFailures": [],
       "validatedAt": 1792776532.3356705,
       "metrics": {
-        "validationUtteranceAccuracy": 1.0,
+        "validationUtteranceAccuracy": 1,
         "uniformUtteranceBaseline": 0.0833,
         "validationCharacterErrorRate": 0.1914,
         "roundTripTtsToAsrCer": 0.0958,
@@ -121,9 +121,9 @@
         "initialLoss": 8.5176,
         "finalLoss": 0.7837,
         "lossImprovement": 7.734,
-        "steps": 240.0,
+        "steps": 240,
         "wallSeconds": 486.524,
-        "parameterCount": 11257231.0
+        "parameterCount": 11257231
       }
     },
     "artifacts": {

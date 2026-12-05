@@ -30,7 +30,7 @@ import { createVerify, generateKeyPairSync } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 import { bodyFor as anthropicBody } from '../src/providers/wires/anthropic.mjs'
 import { bodyFor as geminiBody } from '../src/providers/wires/gemini.mjs'
 import { anthropicContent, geminiParts, openAIContent } from '../src/providers/wires/common.mjs'
@@ -312,8 +312,8 @@ async function fixture(t) {
   }
   f.account = { email: 'owner@example.test', password: 'a-long-owner-password' }
   f.login = async () => {
-    let r = await f.request('POST', '/api/auth/register', f.account)
-    if (r.status !== 201) r = await f.request('POST', '/api/auth/login', f.account)
+    let r = await fixtureAccount(f.app, f.account)
+
     f.cookie = r.headers.get('set-cookie').split(';')[0]
     return r
   }

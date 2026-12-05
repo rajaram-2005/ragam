@@ -26,9 +26,7 @@ const register = PROVIDERS.map((provider) => {
     `PUT /api/providers/${provider.id} body fields: baseUrl, apiKey${provider.id === 'fireworks' ? ', options.accountId' : ''}`,
   ]
   const storedField = '.aetheris-data/online/provider.json → connections["' + provider.id + '"].key (AES-256-GCM sealed; master.key in the same 0700 directory)'
-  const hostedField = 'PUT /hosted/provider body fields: provider, apiKey, baseUrl → Supabase byok_provider_connections.credential (sealed with AETHERIS_PROVIDER_ENCRYPTION_KEY)'
 
-  const hostedEnv = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'AETHERIS_PROVIDER_ENCRYPTION_KEY', 'AETHERIS_HOSTED_ORIGINS', 'AETHERIS_HOSTED_SITE_URL']
   const pending = provider.status === 'pending'
   const status = pending ? 'NOT APPLICABLE' : 'BLOCKED'
   const justification = pending
@@ -37,7 +35,7 @@ const register = PROVIDERS.map((provider) => {
   const unblock = pending ? null : [
     `An explicitly authorized test/staging credential for ${provider.label} (never a production key) entered via ${configField[0]}.`,
     needsCredential
-      ? `For self-hosted Core: ${storedField}. For hosted BYOK: ${hostedField}; required env: ${hostedEnv.join(', ')}.`
+      ? `For personal self-hosted Core: ${storedField}.`
       : `This connection is a local/self-hosted runtime with no vendor key: start it on an operator-trusted loopback/private origin and configure it via ${configField[0]}.`,
     `Owner authorization to make one real request to ${officialEndpoint ?? 'the operator-configured endpoint'} (${provider.docsUrl}), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log.`,
   ].join(' ')
@@ -56,8 +54,6 @@ const register = PROVIDERS.map((provider) => {
     officialDocumentation: provider.docsUrl,
     configField: configField[0],
     storedField,
-    hostedConfigField: hostedField,
-    hostedEnvironmentVariables: hostedEnv,
     status,
     justification,
     liveCredentialEvidence: { callLog: null, successSchemaVerified: false, errorCasesVerified: false, routingVerified: false, credentialNonExposureVerified: false, noSilentSubstitutionVerified: false },
@@ -72,7 +68,7 @@ const register = PROVIDERS.map((provider) => {
 const report = {
   schema: 'ragam-provider-qualification/1',
   generatedAt: new Date().toISOString(),
-  source: 'services/core/src/providers/catalog.mjs (46 entries) and services/core/src/providers/wires/index.mjs',
+  source: 'services/core/src/providers/catalog.mjs (45 implemented entries) and services/core/src/providers/wires/index.mjs',
   catalogue: catalogueReport(),
   liveCallsMade: 0,
   authorizedTestCredentialsAvailable: false,

@@ -7,10 +7,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
+import { OnlineStore } from '../src/online/store.mjs'
 import { RUNTIMES, runtimeFor } from '../src/online/gateway.mjs'
 
 const listen = (s) => new Promise((done) => s.listen(0, '127.0.0.1', () => done(`http://127.0.0.1:${s.address().port}`)))
@@ -48,8 +49,8 @@ async function fixture(t, { trustedOrigins = [] } = {}) {
     return { status: response.status, data, headers: response.headers }
   }
   f.login = async (email = 'owner@example.test') => {
-    let r = await f.request('POST', '/api/auth/register', { email, password: 'a-long-owner-password' })
-    if (r.status !== 201) r = await f.request('POST', '/api/auth/login', { email, password: 'a-long-owner-password' })
+    let r = await fixtureAccount(f.app, { email, password: 'a-long-owner-password' })
+
     f.cookie = r.headers.get('set-cookie').split(';')[0]; return r
   }
   f.dir = dir
@@ -88,15 +89,13 @@ test('the runtime family is closed: unknown ids and pending adapters are refused
   assert.equal(runtimeFor('bedrock').wire, 'aws_bedrock')
   assert.equal(runtimeFor('bedrock').credential, 'aws_credentials')
 
-  // ComfyUI is an optional keyless image connection; no local service is installed by the app.
-  assert.equal(runtimeFor('comfyui').wire, 'comfyui_images')
-  assert.equal(runtimeFor('comfyui').keyRequired, false)
-  assert.equal(runtimeFor('comfyui').credential, 'none')
-  // Diffusers remains pending until a concrete service/model integration is selected.
-  assert.throws(() => runtimeFor('diffusers'), (e) => e.code === 'adapter_pending')
-  // Media vendors use their own independently tested wires.
-  assert.equal(runtimeFor('stability').wire, 'stability_images')
-  assert.equal(runtimeFor('runway').wire, 'runway_video')
+  // Chat runtime selection remains a small, explicit runtime family. Image and Video adapters
+  // are separate modality connections resolved from the same catalogue, not Chat runtimes.
+  for (const id of ['comfyui', 'openai-images', 'gemini-images', 'fal', 'veo', 'runway', 'fal-video']) {
+    const adapter = runtimeFor(id)
+    assert.ok(adapter.wire, id)
+  }
+  assert.throws(() => runtimeFor('diffusers'), (error) => error.code === 'invalid_runtime')
   // And anything the catalogue does not know is still refused rather than defaulted.
   assert.throws(() => runtimeFor('not-a-provider'), (e) => e.code === 'invalid_runtime')
   assert.throws(() => runtimeFor('__proto__'), (e) => e.code === 'invalid_runtime')
@@ -216,6 +215,33 @@ test('the active runtime survives restart and legacy LiteLLM state is discarded'
   assert.throws(() => f.app.store.config(), (e) => e.code === 'provider_not_configured')
   const migratedFile = readFileSync(join(f.dir, 'provider.json'), 'utf8')
   assert.doesNotMatch(migratedFile, /litellm|old-gateway|sealed-old-key/)
+})
+
+test('schema 5 migration preserves modality-specific media connections and selections', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'provider-store-media-migration-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const seed = new OnlineStore(dir)
+  const chatKey = seed.seal('synthetic-chat-secret')
+  const imageKey = seed.seal('synthetic-image-secret')
+  const videoKey = seed.seal('synthetic-video-secret')
+  seed.close()
+  writeFileSync(join(dir, 'provider.json'), JSON.stringify({
+    schema: 4, revision: 9, active: 'openai',
+    activeByModality: { image: 'openai-images', video: 'runway' },
+    connections: {
+      openai: { baseUrl: 'https://api.openai.com/v1', key: chatKey, models: ['gpt-4.1'] },
+      'openai-images': { baseUrl: 'https://api.openai.com/v1', key: imageKey, models: ['gpt-image-1'] },
+      runway: { baseUrl: 'https://api.runwayml.com', key: videoKey, models: ['gen4.5'] },
+    },
+  }))
+  const restored = new OnlineStore(dir)
+  assert.equal(restored.active, 'openai')
+  assert.deepEqual(restored.public().activeByModality, { image: 'openai-images', video: 'runway' })
+  assert.deepEqual(restored.public().connections.map((connection) => connection.id).sort(), ['openai', 'openai-images', 'runway'])
+  assert.equal(restored.config('openai-images').apiKey, 'synthetic-image-secret')
+  assert.equal(restored.config('runway').apiKey, 'synthetic-video-secret')
+  assert.equal(restored.config('openai').apiKey, 'synthetic-chat-secret')
+  restored.close()
 })
 
 test('readiness and model listings name the active runtime and stay unverified until inference is observed', async (t) => {

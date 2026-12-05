@@ -405,14 +405,6 @@ export class LocalTrainingWorkerManager {
       )
     }
 
-    if (!prepared.readyToAuthorize) {
-      throw new TrainingWorkerError(`Local training worker preflight blocked: ${prepared.blockers.join(' ')}`, {
-        code: 'preflight_failed',
-        status: 409,
-        detail: { blockers: prepared.blockers },
-      })
-    }
-
     const freshness = consentFreshness(consent)
     if (!freshness.valid) {
       throw new TrainingWorkerError(
@@ -429,6 +421,14 @@ export class LocalTrainingWorkerManager {
           },
         },
       )
+    }
+
+    if (!prepared.readyToAuthorize) {
+      throw new TrainingWorkerError(`Local training worker preflight blocked: ${prepared.blockers.join(' ')}`, {
+        code: 'preflight_failed',
+        status: 409,
+        detail: { blockers: prepared.blockers },
+      })
     }
 
     // Re-check live resources at job start. Harmless fluctuation in live

@@ -12,7 +12,7 @@
 // rejected), and every install is recorded in the shared audit ledger. This is
 // a catalog of what is available, not a remote code loader.
 
-import { validateManifest, compareSemver, ManifestError, PROTOCOLS } from './manifest.mjs'
+import { validateManifest, compareSemver, PROTOCOLS } from './manifest.mjs'
 
 export class MarketplaceError extends Error {
   constructor(message, { code = 'marketplace_error', offerId = null } = {}) {

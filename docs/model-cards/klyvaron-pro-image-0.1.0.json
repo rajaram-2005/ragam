@@ -1,9 +1,9 @@
 {
   "format": "aetheris-model-card/v1",
   "generatedBy": "services/fabric/scripts/train_multimodal.py",
-  "reproduce": "python3 services/fabric/scripts/train_multimodal.py --modality image --preset pro",
+  "reproduce": null,
   "runId": "c53918a3c97a",
-  "runStatus": "released",
+  "runStatus": "archived_legacy",
   "card": {
     "name": "klyvaron-pro-image",
     "version": "0.1.0",
@@ -15,20 +15,20 @@
     "configDigest": "588b647eed4a0bb777c9c11ede8b558b3656213cf482247e6021efad15436975",
     "datasetDigest": "e3e153d7fa923389222f795998f917d23e7f85d878de758d96a56884562ee6d3",
     "parameterCount": 3728352,
-    "status": "not_released",
+    "status": "retired_legacy",
     "metrics": {
-      "validationSceneAccuracy": 1.0,
+      "validationSceneAccuracy": 1,
       "uniformSceneBaseline": 0.125,
-      "validationLayoutAccuracy": 1.0,
-      "generationPromptAlignmentAccuracy": 1.0,
+      "validationLayoutAccuracy": 1,
+      "generationPromptAlignmentAccuracy": 1,
       "validationPixelL1": 0.1521,
       "meanPixelBaselineL1": 0.2477,
       "initialLoss": 5.7085,
       "finalLoss": 0.6209,
       "lossImprovement": 5.0877,
-      "steps": 160.0,
+      "steps": 160,
       "wallSeconds": 133.707,
-      "parameterCount": 3728352.0
+      "parameterCount": 3728352
     },
     "provenance": {
       "subject": "klyvaron-pro-image (from-scratch first-party aetheris-image-v1)",
@@ -105,18 +105,18 @@
       "softFailures": [],
       "validatedAt": 1792775086.7537515,
       "metrics": {
-        "validationSceneAccuracy": 1.0,
+        "validationSceneAccuracy": 1,
         "uniformSceneBaseline": 0.125,
-        "validationLayoutAccuracy": 1.0,
-        "generationPromptAlignmentAccuracy": 1.0,
+        "validationLayoutAccuracy": 1,
+        "generationPromptAlignmentAccuracy": 1,
         "validationPixelL1": 0.1521,
         "meanPixelBaselineL1": 0.2477,
         "initialLoss": 5.7085,
         "finalLoss": 0.6209,
         "lossImprovement": 5.0877,
-        "steps": 160.0,
+        "steps": 160,
         "wallSeconds": 133.707,
-        "parameterCount": 3728352.0
+        "parameterCount": 3728352
       }
     },
     "artifacts": {
@@ -163,7 +163,11 @@
         "event": "historical_release_claim_archived",
         "notes": "An older record claimed release; the corresponding weight payload is absent from this checkout. This is not current release evidence."
       }
-    ]
+    ],
+    "activeArchitecture": "klyvaron-hsg-v1",
+    "activeGenerationMode": "native-procedural",
+    "weightsRequired": false,
+    "releaseNote": "Retired legacy trained-weight experiment; not release evidence, not an active HSG model manifest, and not to be loaded or downloaded by the native runtime."
   },
-  "archiveNotice": "Archived, unverified model-card metadata. The corresponding weight payload is absent from this checkout; this record is not release evidence or a currently supported model. The active Klyvaron processor is model-independent."
+  "archiveNotice": "Retired legacy trained-weight experiment; not release evidence, not an active HSG model manifest, and not to be loaded or downloaded by the native runtime."
 }

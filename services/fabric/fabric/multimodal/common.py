@@ -1,9 +1,6 @@
-"""Shared first-party multimodal artifact packaging, hashing, text conditioning, and adaptation utilities.
+"""Shared legacy Voice artifact packaging, hashing, text conditioning, and adaptation utilities.
 
-All Klyvaron first-party multimodal models (`aetheris-image-v1`, `aetheris-video-v1`,
-`aetheris-voice-v1`) use deterministic canonical SHA-256 digests over sorted float32 parameter
-arrays AND over serialized `.npz` package bytes, atomic `tmp -> fsync -> os.replace` writes,
-and explicit provenance verification (`from_scratch`, MIT, `baseCheckpoint = None`).
+Only the retained Klyvaron Voice compatibility model uses these learned-weight packages. Image and Video generation are handled by the native HSG engines in Core and do not load or export multimodal checkpoints.
 """
 
 from __future__ import annotations

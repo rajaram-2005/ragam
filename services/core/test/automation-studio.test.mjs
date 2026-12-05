@@ -147,7 +147,7 @@ test('the Automation Studio is served over HTTP as owner', async (t) => {
   const { mkdtempSync } = await import('node:fs')
   const { join } = await import('node:path')
   const { tmpdir } = await import('node:os')
-  const { OnlineApp } = await import('../src/online/app.mjs')
+  const { OnlineApp, fixtureAccount } = await import('./helpers/account-session.mjs')
 
   const dir = mkdtempSync(join(tmpdir(), 'ragam-automation-routes-'))
   const app = new OnlineApp({ dataDir: dir, ownerEmail: 'owner@example.test', registrationEnabled: true, timeoutMs: 2000 })
@@ -164,7 +164,7 @@ test('the Automation Studio is served over HTTP as owner', async (t) => {
   }
   const cookieOf = (response) => response.headers.get('set-cookie').split(';')[0]
 
-  const reg = await request('POST', '/api/auth/register', { email: 'owner@example.test', password: 'a-long-owner-password' })
+  const reg = await fixtureAccount(app, { email: 'owner@example.test', password: 'a-long-owner-password' })
   const ownerCookie = cookieOf(reg)
   assert.equal(reg.status, 201)
 
@@ -191,7 +191,7 @@ test('the Automation Studio is served over HTTP as owner', async (t) => {
   assert.equal(run.data.providerCalls, 0)
 
   // A member cannot manage workflows.
-  const memberReg = await request('POST', '/api/auth/register', { email: 'member@example.test', password: 'a-long-member-password' })
+  const memberReg = await fixtureAccount(app, { email: 'member@example.test', password: 'a-long-member-password' })
   const memberCookie = cookieOf(memberReg)
   const refused = await request('GET', '/api/automation', null, { cookie: memberCookie })
   assert.equal(refused.status, 403)

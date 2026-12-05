@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { Banner, Button, Chip, EmptyState, ErrorNote, Field } from './ui.jsx'
+import { Button, Chip, EmptyState, ErrorNote, Field } from './ui.jsx'
 
 /** A user-operated MCP tool. Results enter chat only when the user adds them to the draft. */
 function providerFunctionName(tool) {

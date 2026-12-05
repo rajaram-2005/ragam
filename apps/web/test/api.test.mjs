@@ -554,6 +554,7 @@ function servedByOnlineRouter(path, router) {
   // rather than a literal. The router declares the family; the id and `/content` shape are
   // exercised by services/core/test/online-image.test.mjs.
   if (['image', 'video', 'media'].includes(parts[1]) && parts[2] === 'jobs' && router.includes('mediaJob =')) return true
+  if (parts[1] === 'workspace' && router.includes('const transition =') && ['apply', 'rollback'].includes(parts[2])) return true
   if (!router.includes(`segments[1] === '${parts[1]}'`)) return false
   return parts.slice(2).filter((part) => part && !part.includes('${'))
     .every((part) => router.includes(`'${part}'`))
@@ -574,7 +575,7 @@ test('every endpoint the online UI calls is served by the active online router',
   }
   assert.ok(used.size >= 30, `expected the UI to call the client, found ${used.size} methods`)
 
-  const EXCEPTIONS = new Map()
+  const EXCEPTIONS = new Map([['klyvaron', '/api/klyvaron']])
 
   const missing = []
   for (const [method, file] of used) {
@@ -597,57 +598,18 @@ test('every endpoint the online UI calls is served by the active online router',
   assert.ok(router.includes("'/api/chat/stream'"), 'the online router must serve the streaming chat route')
 })
 
-test('the sign-in payloads the client sends are the fields the online router reads', async () => {
-  const { calls, restore } = installFetch(() => fakeResponse({
-    body: { authenticated: true, account: { id: 'a1', email: 'owner@example.test', role: 'owner' }, requested: true, reset: true, changed: true },
-  }))
+test('workspace clients stay same-origin and carry explicit approval/digest payloads', async () => {
+  const { calls, restore } = installFetch(() => fakeResponse({ body: { ok: true } }))
   try {
-    await Promise.allSettled([
-      api.auth(),
-      api.login({ email: 'owner@example.test', password: 'a-long-owner-password' }),
-      api.register({ email: 'member@example.test', password: 'a-long-member-password' }),
-      api.logout(),
-      api.changePassword({ currentPassword: 'a-long-owner-password', newPassword: 'a-brand-new-password' }),
-      api.requestPasswordReset('owner@example.test'),
-      api.confirmPasswordReset({ email: 'owner@example.test', code: 'a-single-use-code', password: 'a-brand-new-password' }),
-    ])
-
-    const router = readFileSync(ONLINE_APP_MJS, 'utf8')
-    const byPath = new Map(calls.map((call) => [call.url.split('?')[0], call]))
-
-    // Every path the client produced exists in the router that is actually running.
-    for (const path of byPath.keys()) {
-      assert.ok(router.includes(`'${path}'`), `the online router does not serve ${path}`)
-    }
-
-    // And the body keys are the keys the server reads. A renamed field is a 400 with a
-    // message about a missing email, which reads like a user error and is a code defect.
-    const bodies = {
-      '/api/auth/login': ['email', 'password'],
-      '/api/auth/register': ['email', 'password'],
-      '/api/auth/password': ['currentPassword', 'newPassword'],
-      '/api/auth/password-reset/request': ['email'],
-      '/api/auth/password-reset/confirm': ['email', 'code', 'password'],
-    }
-    for (const [path, fields] of Object.entries(bodies)) {
-      const call = byPath.get(path)
-      assert.ok(call, `the client never called ${path}`)
-      assert.equal(call.method, 'POST', `${path} must be a mutation`)
-      assert.deepEqual(Object.keys(JSON.parse(call.body)).sort(), [...fields].sort(), `the ${path} body drifted`)
-      for (const field of fields) {
-        assert.ok(router.includes(`body.${field}`), `the online router no longer reads body.${field} for ${path}`)
-      }
-      // Mutations carry the CSRF header the router requires, or they are refused.
-      assert.equal(call.headers['x-aetheris-request'], '1', `${path} must send the non-simple header`)
-      assert.equal(call.headers['content-type'], 'application/json')
-    }
-
-    // The status check is a read: no body, and no credential of any kind in it.
-    assert.equal(byPath.get('/api/auth').method, 'GET')
-    assert.equal(byPath.get('/api/auth').body, null)
-    const sent = calls.map((call) => call.body).filter(Boolean).join(' ')
-    assert.doesNotMatch(sent, /"token"|access[-_ ]?token/i, 'the client must not offer the removed token sign-in')
-  } finally {
-    restore()
-  }
+    await api.readWorkspace('src/file with spaces.js')
+    await api.previewWorkspace({ path: 'src/app.js', content: 'replacement' })
+    await api.applyWorkspace('approval-id', { approved: true, expectedDigest: 'reviewed-digest' })
+    await api.rollbackWorkspace('approval-id', { approved: true, expectedDigest: 'current-digest' })
+    assert.ok(calls.every((call) => call.url.startsWith('/api/')))
+    assert.equal(calls[0].method, 'GET')
+    assert.equal(new URL(calls[0].url, 'http://local').searchParams.get('path'), 'src/file with spaces.js')
+    for (const call of calls.filter((call) => call.method === 'POST')) assert.equal(call.headers['x-aetheris-request'], '1')
+    assert.deepEqual(JSON.parse(calls[2].body), { approved: true, expectedDigest: 'reviewed-digest' })
+    assert.deepEqual(JSON.parse(calls[3].body), { approved: true, expectedDigest: 'current-digest' })
+  } finally { restore() }
 })

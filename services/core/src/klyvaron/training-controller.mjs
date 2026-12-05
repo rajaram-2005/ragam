@@ -1,4 +1,4 @@
-// User-Computer-First Training Controller for Klyvaron Pro, Klyvaron Max, and Klyvaron checkpoints.
+// User-Computer-First Training Controller for explicitly authorized Klyvaron Chat and retained Voice research.
 //
 // Core architectural guarantees:
 //   1. Never defaults to the coding agent's / server's own host (`executionEnvironment = 'user_local_worker'`,
@@ -59,18 +59,20 @@ function safeEquals(a, b) {
   return timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest())
 }
 
-const MULTIMODAL_MODEL_SPECS = Object.freeze({
-  'klyvaron-pro-image': { tier: 'pro', modality: 'image', parameterCount: 2_250_000, dModel: 128, nLayers: 6, seqLen: 64 },
-  'klyvaron-max-image': { tier: 'max', modality: 'image', parameterCount: 9_800_000, dModel: 256, nLayers: 10, seqLen: 64 },
-  'klyvaron-pro-video': { tier: 'pro', modality: 'video', parameterCount: 1_850_000, dModel: 128, nLayers: 6, seqLen: 64 },
-  'klyvaron-max-video': { tier: 'max', modality: 'video', parameterCount: 6_600_000, dModel: 224, nLayers: 9, seqLen: 64 },
+const VOICE_MODEL_SPECS = Object.freeze({
   'klyvaron-pro-voice': { tier: 'pro', modality: 'voice', parameterCount: 1_150_000, dModel: 128, nLayers: 6, seqLen: 48 },
   'klyvaron-max-voice': { tier: 'max', modality: 'voice', parameterCount: 4_300_000, dModel: 224, nLayers: 8, seqLen: 48 },
 })
 
 function resolveModelSpec(modelId, inspectedModel = null) {
-  if (MULTIMODAL_MODEL_SPECS[modelId]) {
-    const mm = MULTIMODAL_MODEL_SPECS[modelId]
+  if (['klyvaron-pro-image', 'klyvaron-max-image', 'klyvaron-pro-video', 'klyvaron-max-video'].includes(modelId)) {
+    throw new UserTrainingControllerError(
+      'Image and Video model-weight training is retired; native HSG generation is procedural and does not train checkpoints.',
+      { code: 'modality_training_retired', status: 410 },
+    )
+  }
+  if (VOICE_MODEL_SPECS[modelId]) {
+    const mm = VOICE_MODEL_SPECS[modelId]
     return {
       modelId,
       preset: mm.tier,
@@ -244,7 +246,6 @@ export class UserTrainingController {
   constructor({
     root,
     nativeKlyvaron = null,
-    multimodalHost = null,
     qualificationRegistry = null,
     ledger = null,
     contextFor = null,
@@ -253,7 +254,6 @@ export class UserTrainingController {
     this.stateDir = join(this.root, 'user-training-controller')
     this.statePath = join(this.stateDir, 'state.json')
     this.nativeKlyvaron = nativeKlyvaron
-    this.multimodalHost = multimodalHost
     this.qualificationRegistry = qualificationRegistry
     this.ledger = ledger
     this.contextFor = contextFor
@@ -1052,8 +1052,8 @@ export class UserTrainingController {
         baseModelId: tracked.modelId,
       })
       tracked.validationReport = validation
-      const isMultimodal = ['image', 'video', 'voice'].includes(tracked.spec.modality)
-      hist.evaluationPassed = isMultimodal
+      const isVoiceModel = tracked.spec.modality === 'voice'
+      hist.evaluationPassed = isVoiceModel
         ? Boolean(validation.valid && Number(live.result?.finalLoss) <= Number(live.result?.initialLoss))
         : Boolean(validation.valid && live.result?.metrics?.allRegressionsPassed === true)
 
@@ -1069,7 +1069,7 @@ export class UserTrainingController {
         maxNewTokens: 16,
       })
       tracked.postTrainingInference = inferResult
-      hist.nativeInferencePassed = isMultimodal
+      hist.nativeInferencePassed = isVoiceModel
         ? Boolean(inferResult.ok)
         : Boolean(inferResult.generatedTokens >= 1)
       this.modelGateHistory.set(tracked.modelId, hist)
@@ -1098,15 +1098,12 @@ export class UserTrainingController {
         },
       })
 
-      // Gate 3: Activate on `NativeKlyvaronHost` or `NativeMultimodalHost` ONLY when all gates succeeded!
-      if (hist.evaluationPassed && hist.nativeInferencePassed && tracked.mode === 'lightweight_adapter') {
-        if (this.nativeKlyvaron?.isKnownFirstPartyId(tracked.modelId)) {
-          this.nativeKlyvaron.activateAdapter(tracked.modelId, live.outputArtifactDir)
-          tracked.promotedToChat = true
-        } else if (this.multimodalHost?.isFirstPartyMultimodalModel(tracked.modelId)) {
-          this.multimodalHost.activateAdapter(tracked.modelId, live.outputArtifactDir)
-          tracked.promotedToMultimodal = true
-        }
+      // Gate 3: only the active Chat host can promote a verified adapter. Voice training
+      // remains an offline compatibility workflow and has no online model host in this build.
+      if (hist.evaluationPassed && hist.nativeInferencePassed && tracked.mode === 'lightweight_adapter'
+        && this.nativeKlyvaron?.isKnownFirstPartyId(tracked.modelId)) {
+        this.nativeKlyvaron.activateAdapter(tracked.modelId, live.outputArtifactDir)
+        tracked.promotedToChat = true
       }
       this.#saveState()
     }
@@ -1140,12 +1137,9 @@ export class UserTrainingController {
     const rb = await this.#workerRpc('checkpoint.manage', { action: 'rollback', jobId })
     if (this.nativeKlyvaron?.isKnownFirstPartyId(tracked.modelId)) {
       this.nativeKlyvaron.rollbackAdapter(tracked.modelId)
-    } else if (this.multimodalHost?.isFirstPartyMultimodalModel(tracked.modelId)) {
-      this.multimodalHost.rollbackAdapter(tracked.modelId)
     }
     tracked.state = 'rolled_back'
     tracked.promotedToChat = false
-    tracked.promotedToMultimodal = false
     tracked.rollbackReport = rb
     tracked.adaptiveEvaluation = evaluateAdaptiveTraining({
       mode: tracked.mode,
@@ -1200,22 +1194,15 @@ export class UserTrainingController {
     return structuredClone(entry)
   }
 
-  /** Build the exact 9-field release gate structure required per model across all modalities. */
+  /** Build the exact 9-field release-gate structure for the active Chat host and research modalities. */
   releaseGatesFor(modelId) {
     const tierKey = modelId.includes('-max-') ? 'max' : 'pro'
     const hostRecord = this.nativeKlyvaron?.records?.get(modelId) ?? null
-    const mmRecord = this.multimodalHost?.records?.get(modelId) ?? null
-    const ready = Boolean(
-      (hostRecord && hostRecord.status === 'ready' && hostRecord.selectorEnabled)
-      || (mmRecord && mmRecord.status === 'ready' && mmRecord.verified),
-    )
+    const ready = Boolean(hostRecord && hostRecord.status === 'ready' && hostRecord.selectorEnabled)
     const hist = this.modelGateHistory.get(modelId) ?? {}
     const workerConnected = this.isLocalWorkerConnected()
 
     const chatRec = this.nativeKlyvaron?.records?.get(`klyvaron-${tierKey}-lm`) ?? null
-    const imgRec = this.multimodalHost?.records?.get(`klyvaron-${tierKey}-image`) ?? null
-    const vidRec = this.multimodalHost?.records?.get(`klyvaron-${tierKey}-video`) ?? null
-    const vocRec = this.multimodalHost?.records?.get(`klyvaron-${tierKey}-voice`) ?? null
     const gpuQual = Boolean(
       this.qualificationRegistry
       && this.qualificationRegistry.list().some((q) => q.qualified && ['cuda', 'rocm', 'mps'].includes(q.backend)),
@@ -1224,14 +1211,13 @@ export class UserTrainingController {
     const gates = {
       architectureImplemented: true,
       localWorkerConnected: workerConnected,
-      baseWeightsVerified: Boolean(ready && (hostRecord?.weightsSha256 || mmRecord?.weightsSha256)),
+      baseWeightsVerified: Boolean(ready && hostRecord?.weightsSha256),
       trainingDataAuthorized: Boolean(hist.trainingDataAuthorized || ready),
       trainingExecuted: Boolean(hist.trainingExecuted || ready),
       adapterOrCheckpointProduced: Boolean(hist.adapterOrCheckpointProduced || ready),
       evaluationPassed: Boolean(ready),
       nativeInferencePassed: Boolean(
-        (hostRecord && hostRecord.inferenceVerification?.generatedTokens >= 1)
-        || (mmRecord && mmRecord.verified),
+        Boolean(hostRecord && hostRecord.inferenceVerification?.generatedTokens >= 1),
       ),
       availableInRagamChat: Boolean(chatRec && chatRec.status === 'ready' && chatRec.selectorEnabled),
     }
@@ -1243,12 +1229,12 @@ export class UserTrainingController {
         chat: Boolean(chatRec && chatRec.status === 'ready' && chatRec.selectorEnabled),
         groundingVerdict: Boolean(chatRec && chatRec.status === 'ready' && chatRec.selectorEnabled),
         expressedState: Boolean(chatRec && chatRec.status === 'ready' && chatRec.selectorEnabled),
-        image: Boolean(imgRec?.verified),
-        video: Boolean(vidRec?.verified),
-        voice: Boolean(vocRec?.verified),
+        image: false,
+        video: false,
+        voice: false,
         gpuAcceleration: gpuQual,
       },
-      activeAdapter: hostRecord?.activeAdapter ?? this.multimodalHost?.activeAdapters?.get(modelId) ?? null,
+      activeAdapter: hostRecord?.activeAdapter ?? null,
     }
   }
 
@@ -1278,10 +1264,6 @@ export class UserTrainingController {
       releaseGates: {
         'klyvaron-pro-lm': this.releaseGatesFor('klyvaron-pro-lm'),
         'klyvaron-max-lm': this.releaseGatesFor('klyvaron-max-lm'),
-        'klyvaron-pro-image': this.releaseGatesFor('klyvaron-pro-image'),
-        'klyvaron-max-image': this.releaseGatesFor('klyvaron-max-image'),
-        'klyvaron-pro-video': this.releaseGatesFor('klyvaron-pro-video'),
-        'klyvaron-max-video': this.releaseGatesFor('klyvaron-max-video'),
         'klyvaron-pro-voice': this.releaseGatesFor('klyvaron-pro-voice'),
         'klyvaron-max-voice': this.releaseGatesFor('klyvaron-max-voice'),
       },

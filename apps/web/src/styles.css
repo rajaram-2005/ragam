@@ -344,8 +344,6 @@ code, pre, .mono { font-family: var(--font-mono); }
 .industry-ops-heading small { color: var(--text-faint); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; }
 .industry-ops-toggle { display: inline-flex; align-items: center; gap: 4px; color: var(--text-muted); font-size: var(--font-size-xs); }
 .industry-ops-toggle input { accent-color: var(--mint-strong); }
-.industry-ops-local-policy { display: grid; gap: 2px; padding: 6px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.industry-ops-local-policy small { color: var(--text-faint); font-size: 9px; line-height: 1.35; }
 .industry-ops-actions { display: grid; gap: 5px; }
 .industry-ops-actions .btn { min-height: 30px; padding: 5px 7px; font-size: var(--font-size-xs); text-align: left; }
 .industry-ops-note { margin: 0; color: var(--text-faint); font-size: 10px; line-height: 1.45; }
@@ -1184,77 +1182,6 @@ pre.code {
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ============================================================================
-   AUTH PAGES
-   ========================================================================== */
-
-.auth-shell {
-  min-height: 100vh;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 9vh 16px 56px;
-  position: relative;
-  overflow-x: hidden;
-}
-.auth-shell::before {
-  content: '';
-  pointer-events: none;
-  position: fixed;
-  inset: 0;
-  opacity: 0.15;
-  background-image:
-    linear-gradient(rgba(140, 181, 170, 0.02) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(140, 181, 170, 0.015) 1px, transparent 1px);
-  background-size: 52px 52px;
-  mask-image: linear-gradient(to bottom, black, transparent 70%);
-  -webkit-mask-image: linear-gradient(to bottom, black, transparent 70%);
-}
-.auth-card {
-  width: min(460px, 100%);
-  padding: 32px;
-  display: grid;
-  gap: 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-  position: relative;
-  z-index: 1;
-}
-.auth-brand { display: flex; align-items: center; gap: 10px; }
-.auth-card h1 { margin: 0; font-size: var(--font-size-2xl); letter-spacing: -0.01em; font-weight: 700; }
-.auth-subtitle { margin: 0; font-size: var(--font-size-sm); line-height: 1.6; color: var(--text-muted); }
-.auth-form { display: grid; gap: 0; }
-.auth-rules { margin: 0 0 13px; padding-left: 18px; font-size: var(--font-size-sm); line-height: 1.75; color: var(--text-muted); }
-.auth-rules li { margin-bottom: 3px; }
-.auth-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; }
-.auth-link { font-size: var(--font-size-sm); color: var(--mint); text-decoration: none; border-bottom: 1px solid rgba(181, 245, 216, 0.28); transition: color var(--motion-fast), border-color var(--motion-fast); }
-.auth-link:hover { color: var(--mint-strong); border-bottom-color: var(--mint-strong); }
-.auth-nav { display: flex; flex-wrap: wrap; gap: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
-.auth-nav-current { font-size: var(--font-size-sm); font-weight: 700; color: var(--text); }
-.auth-footer, .auth-note { margin: 0; font-size: var(--font-size-sm); line-height: 1.7; color: var(--text-muted); }
-.auth-footer code, .auth-note code { font-family: var(--font-mono); color: var(--text-soft); }
-.input.mono { font-family: var(--font-mono); letter-spacing: 0.04em; }
-
-/* ============================================================================
-   ACCOUNT CARD
-   ========================================================================== */
-
-.account-card {
-  margin-top: 10px;
-  padding: 10px;
-  display: grid;
-  gap: 8px;
-  background: rgba(255, 255, 255, 0.015);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-}
-.account-identity { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.account-email { overflow: hidden; font-size: var(--font-size-sm); color: var(--text-soft); text-overflow: ellipsis; white-space: nowrap; }
-.account-actions { display: flex; gap: 6px; }
-.account-actions .btn { flex: 1; justify-content: center; }
-
-/* ============================================================================
    DIALOGS
    ========================================================================== */
 
@@ -1355,8 +1282,6 @@ pre.code {
    ========================================================================== */
 
 @media (max-width: 700px) {
-  .auth-shell { padding: 24px 0 40px; align-items: flex-start; }
-  .auth-card { padding: 22px; border-radius: 0; border-left: 0; border-right: 0; }
   .grid.cols-2, .grid.cols-3 { grid-template-columns: 1fr; }
   .split { grid-template-columns: 1fr; }
   .topbar-title h1 { font-size: var(--font-size-md); }
@@ -1594,8 +1519,8 @@ pre.code {
 
 /* A short neutral hold state prevents sign-in/create-account forms flashing while
    the local-only workspace mode is discovered from Core. */
-.auth-check { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 12px; background: var(--bg); color: var(--text-muted); font-size: var(--font-size-sm); }
-.auth-check-mark { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid rgba(115, 223, 180, 0.34); border-radius: 14px; background: var(--mint-dim); color: var(--mint); font-size: 19px; font-weight: 750; }
+.workspace-loading { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 12px; background: var(--bg); color: var(--text-muted); font-size: var(--font-size-sm); }
+.workspace-loading-mark { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid rgba(115, 223, 180, 0.34); border-radius: 14px; background: var(--mint-dim); color: var(--mint); font-size: 19px; font-weight: 750; }
 
 /* ============================================================================
    RAGAM CHAT — original, conversation-first workspace
@@ -2006,7 +1931,7 @@ body {
   box-shadow: 0 0 0 3px rgba(184, 255, 75, 0.1), inset 1px 1px rgba(255, 255, 255, 0.05);
 }
 
-.fabric-status, .industry-ops-card, .getting-started, .chat-starter, .account-card, .stat, .provider-card {
+.fabric-status, .industry-ops-card, .getting-started, .chat-starter, .stat, .provider-card {
   border-color: rgba(211, 186, 239, 0.16);
   background: linear-gradient(145deg, rgba(33, 23, 44, 0.96), rgba(15, 11, 21, 0.96));
   box-shadow: 0 4px 0 rgba(5, 4, 8, 0.8), 0 10px 22px rgba(0, 0, 0, 0.23), inset 1px 1px rgba(255, 255, 255, 0.07);

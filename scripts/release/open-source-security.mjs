@@ -55,17 +55,65 @@ const GATE_NAMES = Object.freeze({
   sourceIntegrity: 'Exact source snapshot and working-tree integrity',
 })
 const EXPECTED_PROBES = Object.freeze({
-  'anonymous-session-is-not-authenticated': { method: 'GET', path: '/api/auth', expectedStatus: 200, expectedAuthenticated: false },
-  'anonymous-private-config-rejected': { method: 'GET', path: '/api/config', expectedStatus: 401 },
-  'synthetic-owner-bootstrap': { method: 'POST', path: '/api/auth/register', expectedStatus: 201, expectedRole: 'owner' },
-  'synthetic-owner-session-role': { method: 'GET', path: '/api/auth', expectedStatus: 200, expectedAuthenticated: true, expectedRole: 'owner' },
-  'synthetic-member-registration': { method: 'POST', path: '/api/auth/register', expectedStatus: 201, expectedRole: 'member' },
-  'synthetic-member-session-role': { method: 'GET', path: '/api/auth', expectedStatus: 200, expectedAuthenticated: true, expectedRole: 'member' },
-  'member-cannot-probe-provider-models': { method: 'POST', path: '/api/models/probe', expectedStatus: 403 },
-  'member-cannot-change-active-provider': { method: 'PUT', path: '/api/providers/active', expectedStatus: 403 },
-  'member-cannot-test-provider-connection': { method: 'POST', path: '/api/providers/ollama/test', expectedStatus: 403 },
-  'member-cannot-read-owner-provider-hardware': { method: 'GET', path: '/api/providers/ollama/hardware', expectedStatus: 403 },
-  'member-cannot-connect-owner-plugin': { method: 'POST', path: '/api/plugins/connect', expectedStatus: 403 },
+  "personal-workspace-identity": {
+    "method": "GET",
+    "path": "/api/auth",
+    "expectedStatus": 200,
+    "expectedAuthenticated": true,
+    "expectedRole": "owner"
+  },
+  "invalid-bearer-private-config-rejected": {
+    "method": "GET",
+    "path": "/api/config",
+    "expectedStatus": 401
+  },
+  "removed-account-registration": {
+    "method": "POST",
+    "path": "/api/auth/register",
+    "expectedStatus": 404
+  },
+  "personal-owner-role": {
+    "method": "GET",
+    "path": "/api/auth",
+    "expectedStatus": 200,
+    "expectedAuthenticated": true,
+    "expectedRole": "owner"
+  },
+  "removed-account-login": {
+    "method": "POST",
+    "path": "/api/auth/login",
+    "expectedStatus": 404
+  },
+  "invalid-bearer-cannot-probe-models": {
+    "method": "POST",
+    "path": "/api/models/probe",
+    "expectedStatus": 401
+  },
+  "cross-origin-provider-change-rejected": {
+    "method": "PUT",
+    "path": "/api/providers/active",
+    "expectedStatus": 403
+  },
+  "missing-csrf-provider-test-rejected": {
+    "method": "POST",
+    "path": "/api/providers/ollama/test",
+    "expectedStatus": 403
+  },
+  "invalid-bearer-cannot-read-hardware": {
+    "method": "GET",
+    "path": "/api/providers/ollama/hardware",
+    "expectedStatus": 401
+  },
+  "invalid-bearer-cannot-connect-plugin": {
+    "method": "POST",
+    "path": "/api/plugins/connect",
+    "expectedStatus": 401
+  },
+  "scoped-key-cannot-administer": {
+    "method": "POST",
+    "path": "/api/models/probe",
+    "expectedStatus": 403
+  }
 })
 const EXPECTED_PROBE_IDS = Object.freeze(Object.keys(EXPECTED_PROBES))
 const SCAN_ROOTS = [
@@ -1658,7 +1706,7 @@ export function assertDastConfig(sourceRoot) {
   if (!compose.includes(LOCK.zap.image)) errors.push('ZAP image must match the pinned version and digest in scanner-versions.json')
   if (!/^[ \t]*platform:[ \t]*\$\{RAGAM_DAST_PLATFORM:\?set by the security runner\}[ \t]*$/m.test(zap)) errors.push('ZAP platform must be set only from the scanner lock by the security runner')
   if (!/tmpfs:[\s\S]*?\/var\/lib\/ragam/m.test(compose)) errors.push('test data must use fresh ephemeral tmpfs storage')
-  if (!proxy.includes('proxy_pass http://core:8790;') || !proxy.includes('proxy_set_header Host edge:8080;') || !proxy.includes('location ^~ /api/')) errors.push('Nginx must proxy only the isolated API path to Core and preserve the expected local Host')
+  if (!proxy.includes('proxy_pass http://127.0.0.1:8790;') || !proxy.includes('proxy_set_header Host localhost:8080;') || !proxy.includes('location ^~ /api/')) errors.push('Nginx must proxy only the isolated API path to Core and preserve the expected local Host')
   if (!/aliases:\s*\n\s+- edge/.test(compose)) errors.push('The only DAST target alias must resolve to the isolated Web service')
   if (!api.includes('url: http://edge:8080')) errors.push('OpenAPI server must target only the isolated edge alias')
   for (const url of [...api.matchAll(/https?:\/\/[^\s"']+/g)].map((match) => match[0])) {

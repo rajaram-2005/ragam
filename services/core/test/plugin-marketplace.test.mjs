@@ -20,7 +20,7 @@ import { AuditLedger } from '../src/audit/ledger.mjs'
 import { createMarketplace, MarketplaceError } from '../src/plugins/marketplace.mjs'
 import { DEFAULT_MARKETPLACE_OFFERS } from '../src/plugins/catalog.mjs'
 import { PROTOCOLS } from '../src/plugins/manifest.mjs'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 
 function makeMarketplace(offers = DEFAULT_MARKETPLACE_OFFERS, options = {}) {
   const ledger = new AuditLedger(':memory:')
@@ -145,7 +145,7 @@ test('the marketplace is served over HTTP and install is owner-only', async (t) 
   const cookieOf = (response) => response.headers.get('set-cookie').split(';')[0]
 
   // Browse the marketplace (any signed-in account).
-  const ownerReg = await request('POST', '/api/auth/register', { email: 'owner@example.test', password: 'a-long-owner-password' })
+  const ownerReg = await fixtureAccount(app, { email: 'owner@example.test', password: 'a-long-owner-password' })
   const ownerCookie = cookieOf(ownerReg)
   assert.equal(ownerReg.status, 201)
 
@@ -170,7 +170,7 @@ test('the marketplace is served over HTTP and install is owner-only', async (t) 
   assert.equal(scopeRefused.status, 400)
 
   // Install is owner-only: a member is refused.
-  const memberReg = await request('POST', '/api/auth/register', { email: 'member@example.test', password: 'a-long-member-password' })
+  const memberReg = await fixtureAccount(app, { email: 'member@example.test', password: 'a-long-member-password' })
   const memberCookie = cookieOf(memberReg)
   const refused = await request('POST', '/api/plugins/marketplace/ragam.knowledge-reader/install', {}, { cookie: memberCookie })
   assert.equal(refused.status, 403)

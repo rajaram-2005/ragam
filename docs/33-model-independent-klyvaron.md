@@ -39,3 +39,8 @@ Optional BYOK/provider chat, legacy first-party model artifacts, and model relea
 ## Status
 
 The deterministic processor, authenticated route, Chat engine selector, local knowledge/memory access, and explicit-save path are implemented and covered by tests. This does not establish reliable open-ended conversation or universal understanding. Broader workflows, richer parsers, OCR/ASR, image/video understanding, and real-world task success require separate implementation and evaluation.
+
+
+## Native HSG Image and Video
+
+The Image and Video engines are separate from the model-independent Chat processor and separate from the trained Chat/Voice artifact registry. They use Hybrid Scene Generation (HSG): bounded prompt compilation, procedural geometry/materials/lighting, software rasterization and deterministic temporal motion. The six engine IDs are Lite/Pro/Max Image and Lite/Pro/Max Video. They require no pretrained generative weights, ComfyUI, Diffusers, PyAV, Pillow or hosted generation API. Their tiers are resource profiles over shared algorithms, not separate trained neural networks. The prompt compiler is bounded; the engines are not unrestricted photorealistic or cinematic generative models. Editing and media understanding remain unsupported.

@@ -67,21 +67,18 @@ async function request(method, path, body, { signal } = {}) {
 }
 
 export const api = {
-  // --- sign-in --------------------------------------------------------------
-  // One way in: an account on this installation. The operator access token, its file on
-  // the Core host and its `{ token }` login body are gone, so nothing here can offer a
-  // second sign-in method. `auth()` is the only call that works signed-out, and it says
-  // no more than whether this browser holds a session and whose it is.
+  paymentContact: () => request('GET', '/api/billing/contact'),
+  savePaymentContact: (body) => request('PUT', '/api/billing/contact', body),
+  billingConfig: () => request('GET', '/api/billing/config'),
+  saveBillingConfig: (body) => request('PUT', '/api/billing/config', body),
+  billingStatement: (period, before) => request('GET', `/api/billing/statement?${new URLSearchParams({ period, ...(before ? { before: String(before) } : {}) })}`),
+  billingProviderCosts: (period) => request('GET', `/api/billing/provider-costs?${new URLSearchParams({ period })}`),
+  readWorkspace: (path) => request('GET', `/api/workspace/read?${new URLSearchParams({ path })}`),
+  previewWorkspace: (body) => request('POST', '/api/workspace/preview', body),
+  applyWorkspace: (id, body) => request('POST', `/api/workspace/${encodeURIComponent(id)}/apply`, body),
+  rollbackWorkspace: (id, body) => request('POST', `/api/workspace/${encodeURIComponent(id)}/rollback`, body),
+  // Read the identity of this private workspace. There is no account-login API.
   auth: () => request('GET', '/api/auth'),
-  login: ({ email, password }) => request('POST', '/api/auth/login', { email, password }),
-  register: ({ email, password }) => request('POST', '/api/auth/register', { email, password }),
-  logout: () => request('POST', '/api/auth/logout', {}),
-  changePassword: ({ currentPassword, newPassword }) => request('POST', '/api/auth/password', { currentPassword, newPassword }),
-  // A reset code is never returned to the browser: it is delivered on the Core host, and
-  // this request answers identically whether or not the address has an account.
-  requestPasswordReset: (email) => request('POST', '/api/auth/password-reset/request', { email }),
-  confirmPasswordReset: ({ email, code, password }) => request('POST', '/api/auth/password-reset/confirm', { email, code, password }),
-
   provider: () => request('GET', '/api/providers'),
   // The capability catalogue is metadata about providers in general, not about this connection.
   catalog: () => request('GET', '/api/providers/catalog'),
@@ -108,7 +105,7 @@ export const api = {
   providerHardware: (kind) => request('GET', `/api/providers/${encodeURIComponent(kind)}/hardware`),
   removeProvider: (kind) => request('DELETE', `/api/providers/${encodeURIComponent(kind)}`, {}),
   activateProvider: (id, modality) => request('PUT', '/api/providers/active', { id, ...(modality ? { modality } : {}) }),
-  // Klyvaron tiers are model-independent resource profiles; external providers are selected separately.
+  // Chat uses the selected Chat connection. Image and Video default to native HSG and support an explicitly selected, separately configured modality adapter.
   klyvaron: () => request('GET', '/api/klyvaron'),
   klyvaronProcessor: () => request('GET', '/api/klyvaron/processor'),
   processKlyvaron: (body, options) => request('POST', '/api/klyvaron/process', body, options),
@@ -194,18 +191,13 @@ export const api = {
   // Generation is a job: the POST returns a record (202) and the area polls it. The bytes are
   // fetched from the job the Core validated, never from a provider-supplied URL.
   generateImage: (body) => request('POST', '/api/image/generate', body),
-  editImage: (body) => request('POST', '/api/image/edit', body),
-  understandImage: (body) => request('POST', '/api/image/understand', body),
   imageJobs: () => request('GET', '/api/image/jobs'),
   imageJob: (id) => request('GET', `/api/image/jobs/${encodeURIComponent(id)}`),
   deleteImageJob: (id) => request('DELETE', `/api/image/jobs/${encodeURIComponent(id)}`, {}),
   generateVideo: (body) => request('POST', '/api/video/generate', body),
-  understandVideo: (body) => request('POST', '/api/video/understand', body),
   videoJobs: () => request('GET', '/api/video/jobs'),
   videoJob: (id) => request('GET', `/api/video/jobs/${encodeURIComponent(id)}`),
   deleteVideoJob: (id) => request('DELETE', `/api/video/jobs/${encodeURIComponent(id)}`, {}),
-  synthesizeVoice: (body) => request('POST', '/api/voice/synthesize', body),
-  transcribeVoice: (body) => request('POST', '/api/voice/transcribe', body),
   cancelMediaJob: (jobId) => request('POST', `/api/media/jobs/${encodeURIComponent(jobId)}/cancel`, {}),
   cancelVideoJob: (jobId) => request('POST', `/api/video/jobs/${encodeURIComponent(jobId)}/cancel`, {}),
   // Direct URLs for an <img>/<video>/<audio> tag. Only valid for a succeeded job. Each is a literal

@@ -12,6 +12,7 @@ import {
   TIERS, familyReport, modalityArtifacts, modalityOf, stanceViolations, validateFamily,
 } from '../src/klyvaron/tiers.mjs'
 import { developmentPlan, GATES, GATE_STATES } from '../src/klyvaron/plan.mjs'
+import { MODALITY_MODELS } from '../src/klyvaron/architecture.mjs'
 
 const byId = (plan) => Object.fromEntries(plan.tiers.map((t) => [t.id, t]))
 const gateOf = (tier, id) => tier.gates.find((g) => g.id === id)
@@ -87,7 +88,7 @@ test('a differentiator marked available without an artifact is refused like any 
   assert.equal(gateOf(byId(plan)[TIERS.PRO], GATES.TREND_AWARENESS).status, GATE_STATES.OPEN)
 })
 
-test('image and video are separate modalities, and never the text artifact under another name', () => {
+test('Image/Video use native HSG engines and never relabel a text artifact as media', () => {
   // Every capability the family names has a modality, so a capability cannot be added
   // without deciding which artifact would have to back it.
   for (const tier of Object.values(KLYVARON)) {
@@ -106,8 +107,12 @@ test('image and video are separate modalities, and never the text artifact under
   const pro = modalityArtifacts(KLYVARON[TIERS.PRO])
   assert.deepEqual(Object.keys(pro).sort(), ['audio', 'image', 'text', 'video'])
   assert.equal(pro.text.artifact, 'klyvaron-pro-lm-0.1.0')
-  assert.equal(pro.image.artifact, 'klyvaron-pro-image-0.1.0')
-  assert.equal(pro.video.artifact, 'klyvaron-pro-video-0.1.0')
+  assert.equal(pro.image.artifact, null, 'native HSG is an engine, not a trained image checkpoint')
+  assert.equal(pro.video.artifact, null, 'native HSG is an engine, not a trained video checkpoint')
+  assert.equal(MODALITY_MODELS.image.hsg, true)
+  assert.equal(MODALITY_MODELS.video.hsg, true)
+  assert.equal(MODALITY_MODELS.image.trainer, null)
+  assert.equal(MODALITY_MODELS.video.trainer, null)
   assert.equal(pro.audio.artifact, 'klyvaron-pro-voice-0.1.0')
 
   // The refusal itself. A fixture that backs image generation with the text artifact is
@@ -144,7 +149,7 @@ test('image and video are separate modalities, and never the text artifact under
     JSON.stringify(violations))
   const plan = developmentPlan(relabelled)
   assert.equal(gateOf(byId(plan)[TIERS.PRO], GATES.MODALITY_SEPARATION).status, GATE_STATES.OPEN)
-  // An image artifact of its own moves the gate, and nothing else has to change.
+  // A separate native HSG engine satisfies modality separation; a trained media checkpoint is not required.
   const separated = {
     ...relabelled,
     [TIERS.PRO]: {
@@ -154,7 +159,7 @@ test('image and video are separate modalities, and never the text artifact under
         'image.generate': {
           state: CAPABILITY_STATES.AVAILABLE,
           backing: {
-            artifact: 'fixture-image-1', kind: 'diffusion', licence: 'Apache-2.0', provenance: 'from_scratch', baseModel: null,
+            artifact: 'fixture-image-1', kind: 'procedural_image', licence: 'MIT', provenance: 'from_scratch', baseModel: null,
             measured: { clipScore: 0.31 }, limitations: ['Fixture.'],
           },
           limitations: ['Fixture.'],

@@ -28,7 +28,7 @@ import { KlyvaronRuntime } from '../src/klyvaron/runtime.mjs'
 import { LocalCpuExecutor } from '../src/klyvaron/execution.mjs'
 import { KlyvaronProvider } from '../src/providers/klyvaron.mjs'
 import { NativeKlyvaronHost } from '../src/online/native-klyvaron.mjs'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 import { auditWording } from '../src/adaptive/wording.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -221,11 +221,7 @@ test('[Pro + Max] 8-10: real artifacts stay isolated from the active model-indep
   // Even with the real Pro/Max packages present on disk, the active app does not scan or load them.
   assert.equal(app.nativeKlyvaron.enableLegacyArtifacts, false)
   assert.equal(app.nativeKlyvaron.providers.size, 0)
-  const regRes = await fetch(`${baseUrl}/api/auth/register`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-aetheris-request': '1' },
-    body: JSON.stringify({ email: 'owner@ragam.local', password: 'correct-horse-battery-staple' }),
-  })
+  const regRes = await fixtureAccount(app, { email: 'owner@ragam.local', password: 'correct-horse-battery-staple' })
   assert.equal(regRes.status, 201)
   const cookie = regRes.headers.get('set-cookie').split(';')[0]
   const authed = (method, path, body) => fetch(`${baseUrl}${path}`, {
@@ -237,7 +233,8 @@ test('[Pro + Max] 8-10: real artifacts stay isolated from the active model-indep
   const ready = await (await authed('GET', '/api/ready')).json()
   assert.equal(ready.status, 'setup_required')
   assert.equal(ready.capabilities.chat, false)
-  assert.equal(ready.klyvaron.weightsRequired, false)
+  assert.equal(ready.klyvaron.generativeWeightsRequired, false)
+  assert.equal(ready.klyvaron.externalGenerationServicesRequired, false)
   assert.equal((await app.nativeKlyvaron.summary()).models.every((model) => model.status === 'legacy_artifacts_disabled'), true)
 
   const processor = await (await authed('GET', '/api/klyvaron/processor')).json()

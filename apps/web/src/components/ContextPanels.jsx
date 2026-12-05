@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { addChatProject, readChatOrganization, updateChatSessionOrganization, writeChatOrganization } from '../chat-organization.js'
-import { Banner, Button, Chip, Code, EmptyState, ErrorNote, Field, Kv, Panel, Stat, Stats, Table, formatValue } from './ui.jsx'
+import { Banner, Button, Chip, EmptyState, ErrorNote, Field, Panel, Stat, Stats, Table, formatValue } from './ui.jsx'
 const DATA_CLASSES = ['public', 'internal', 'confidential', 'restricted']
 export function KnowledgePanel() {
   const [stats, setStats] = useState(null)

@@ -55,6 +55,7 @@ async function startCore(coreEntry) {
       AETHERIS_CORE_HOST: '127.0.0.1',
       AETHERIS_CORE_PORT: '0',
       AETHERIS_LOCAL_SINGLE_USER: 'true',
+      AETHERIS_MODE: 'self_hosted',
       AETHERIS_ONLINE_DATA_DIR: dataDir,
       AETHERIS_COOKIE_SECURE: 'false',
     },

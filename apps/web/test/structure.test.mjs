@@ -24,8 +24,7 @@ import { dirname, join } from 'node:path'
 
 import { AREAS, AREA_IDS } from '../src/areas.js'
 import { api } from '../src/api.js'
-import { AUTH_PAGES, AUTH_PAGE_IDS, PASSWORD_MIN_LENGTH, PASSWORD_RULES, SESSION_ENDED_NOTICE } from '../src/auth.js'
-import { INDUSTRY_TASKS, readIndustryMode, writeIndustryMode, LOCAL_ONLY_MODE_KEY, readLocalOnlyMode, writeLocalOnlyMode } from '../src/industry-operations.js'
+import { INDUSTRY_TASKS, readIndustryMode, writeIndustryMode } from '../src/industry-operations.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const srcDir = join(here, '..', 'src')
@@ -102,171 +101,25 @@ test('exactly one area component exists per product area', () => {
 
 test('App renders the five areas and imports no sixth', () => {
   const app = read('App.jsx')
-  const imports = app.match(/from '\.\/areas\/([A-Za-z]+)\.jsx'/g) ?? []
+  const imports = app.match(/(?:from\s+|import\()'\.\/areas\/([A-Za-z]+)\.jsx'/g) ?? []
   assert.equal(imports.length, 5, `App.jsx imports ${imports.length} areas: ${imports.join(', ')}`)
   for (const area of AREAS) {
     assert.ok(app.includes(`area.id === '${area.id}'`), `App.jsx does not render the '${area.id}' area`)
   }
   // Internal services appear as panels inside areas, never as pages of their own, and no
-  // routing library arrives to make adding one easy. The three sign-in pages are the only
-  // pages outside the five areas, and they are selected from the hash by App itself.
+  // routing library arrives to make adding one easy. There are no account pages.
   assert.ok(!/createBrowserRouter|<Router|react-router/.test(app), 'the app must not grow a client router with extra product areas')
   assert.ok(app.includes('ChatArea') && app.includes('McpArea'))
-  // The only hashes App.jsx writes literally are area hashes; the sign-in pages come from
-  // auth.js, so growing this list means growing the product surface, not the sign-in.
+  // The only hashes App.jsx writes literally are workspace-area hashes.
   const literals = [...app.matchAll(/'#\/([a-z-]+)'/g)].map((m) => m[1])
   assert.ok(literals.length > 0, 'App.jsx addresses areas by hash')
   assert.deepEqual(literals.filter((id) => !AREA_IDS.includes(id)), [],
     `App.jsx hard-codes a page outside the five areas: ${literals.join(', ')}`)
-  assert.match(app, /authPageFromHash\(hash\(\)\)/, 'the sign-in page is chosen from the hash')
-  assert.match(app, /isAuthHash\(hash\(\)\)/, 'a signed-in visitor is sent back from a sign-in hash')
-  assert.deepEqual(AUTH_PAGES.map((page) => page.hash), ['#/signin', '#/signup', '#/forgot-password'])
 })
 
 // ---------------------------------------------------------------------------
-// Sign-in is three traditional pages, with one way in
+// Personal workspace surfaces
 // ---------------------------------------------------------------------------
-
-test('the sign-in surface is exactly three pages, each with its own file', () => {
-  assert.deepEqual(AUTH_PAGE_IDS, ['signin', 'signup', 'forgot-password'])
-  const files = readdirSync(join(srcDir, 'pages')).filter((name) => name.endsWith('.jsx')).sort()
-  assert.deepEqual(files, ['AuthLayout.jsx', 'ForgotPasswordPage.jsx', 'SignInPage.jsx', 'SignUpPage.jsx'],
-    'a sign-in page is a page: one component per page, plus the frame they share')
-  // None of them is a product area, and none of them is reachable from the navigation.
-  for (const page of AUTH_PAGES) {
-    assert.ok(!AREA_IDS.includes(page.id), `${page.id} must not double as a product area`)
-    assert.ok(!read('components/Shell.jsx').includes(page.hash), 'sign-in pages are not navigation entries')
-  }
-  assert.match(read('components/Shell.jsx'), /<AccountCard account=\{account\} onSignOut=\{onSignOut\} \/>/,
-    'the sidebar renders the signed-in identity')
-})
-
-test('one way in: the token sign-in and every third-party method are gone from the client', () => {
-  // The installation access token was a secret on the Core host that a person had to
-  // copy into a form. It is removed rather than offered as an alternative, because a
-  // second way in is a second thing to phish and a second thing to rotate.
-  //
-  // Comments are stripped first, as in the loopback-host test below: api.js explains in
-  // prose that the token body is gone, and a scan that could not tell that sentence from
-  // an implementation would fail on the note that documents the removal.
-  const code = (file) => readFileSync(file, 'utf8').split('\n')
-    .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n')
-  for (const file of walk(srcDir)) {
-    const source = code(file)
-    const name = file.replace(basePrefix(), '')
-    const providerConnectionUI = name.endsWith('/components/ProviderConnectionCenter.jsx')
-    const providerIdentityUI = providerConnectionUI || name.endsWith('/components/ProviderSettings.jsx')
-      || name.endsWith('/api.js')
-    // Provider delegation is distinct from installation login. Keep the browser
-    // storage assertions below for every file, and prohibit login API use here.
-    if (providerConnectionUI) assert.doesNotMatch(source, /api\.(?:login|register)\(/)
-    assert.doesNotMatch(source, providerIdentityUI ? /api\.login\(token|single_operator/i : /access[- ]token|installation token|api\.login\(token|single_operator/i,
-      `${name} still offers the removed token sign-in`)
-    // Named providers and passwordless mechanisms. "Sign in with" on its own is too
-    // broad a net: it also catches "Sign in with the new one", which is a sentence about
-    // a password this product does have.
-    assert.doesNotMatch(source, providerIdentityUI ? /magic link|passkey|webauthn|\bsaml\b|sign in with (?:google|github|apple|microsoft|sso|a passkey)/i : /oauth|openid connect|magic link|passkey|webauthn|\bsaml\b|sign in with (?:google|github|apple|microsoft|sso|a passkey)/i,
-      `${name} offers a sign-in method this product does not have`)
-    // Credentials belong in the request, never in storage the page can read back. The
-    // sole exception is the explicitly user-entered, non-secret profession profile: it
-    // is stored under its own versioned key and must never contain provider credentials.
-    if (name.endsWith('/profile.js')) {
-      assert.match(source, /globalThis\.localStorage/)
-      assert.match(source, /ragam\.local-profile\.v1/)
-      assert.doesNotMatch(source, /\b(?:token|password|credential|api.?key|secret)\b/i,
-        'the browser-only profile store must never hold authentication or provider secrets')
-    } else if (name.endsWith('/onboarding.js')) {
-      assert.match(source, /globalThis\.localStorage/)
-      assert.match(source, /ragam\.setup-guide\.dismissed\.v1/)
-      assert.doesNotMatch(source, /\b(?:token|password|credential|api.?key|secret)\b/i,
-        'the setup-guide preference must never hold authentication or provider secrets')
-    } else if (name.endsWith('/chat-organization.js')) {
-      assert.match(source, /globalThis\.localStorage/)
-      assert.match(source, /ragam\.chat-organization\.v1/)
-      assert.doesNotMatch(source, /\b(?:token|password|credential|api.?key|secret|prompt|turns)\b/i,
-        'chat organization may only store non-secret labels, project names and pin state')
-    } else if (name.endsWith('/industry-operations.js')) {
-      assert.match(source, /globalThis\.localStorage/)
-      assert.match(source, /ragam-industry-mode/)
-      assert.doesNotMatch(source, /\b(?:token|password|credential|api.?key|secret|turns)\b/i,
-        'industry mode may store only a non-sensitive UI preference, never credentials')
-      assert.match(source, /setItem\(INDUSTRY_MODE_KEY, enabled \? 'on' : 'off'\)/,
-        'only the on/off preference may be persisted; task prompts stay in source and Chat draft state')
-    } else if (name.endsWith('/theme.js')) {
-      // Theme mode and accent are non-secret UI preferences, stored under their
-      // own versioned keys like the other allowed preference modules. They must
-      // never hold credentials or any server-owned secret.
-      assert.match(source, /globalThis\.localStorage/)
-      assert.match(source, /ragam\.theme\.(mode|accent)\.v1/)
-      assert.doesNotMatch(source, /\b(?:token|password|credential|api.?key|secret)\b/i,
-        'the theme preference store must never hold authentication or provider secrets')
-    } else {
-      assert.doesNotMatch(source, /localStorage|sessionStorage|document\.cookie/,
-        `${name} stores something in the browser that the server should hold`)
-    }
-  }
-  assert.match(read('pages/SignInPage.jsx'), /api\.login\(\{ email: email\.trim\(\), password \}\)/)
-  assert.match(read('pages/SignUpPage.jsx'), /api\.register\(\{ email: email\.trim\(\), password \}\)/)
-  assert.match(read('pages/ForgotPasswordPage.jsx'), /api\.requestPasswordReset\(/)
-  assert.match(read('pages/ForgotPasswordPage.jsx'), /api\.confirmPasswordReset\(/)
-  assert.match(read('components/AccountCard.jsx'), /api\.changePassword\(/)
-})
-
-test('a 401 while using the app ends the session out loud, and names a variable the Core reads', () => {
-  // The silent form of this -- `if (e.status === 401) setAccount(null)` -- is what made a
-  // cross-site cookie problem indistinguishable from a broken workspace. Both halves are
-  // pinned: the reason reaches the page, and the silent drop cannot come back.
-  const app = read('App.jsx')
-  assert.match(app, /if \(e\.status === 401\) signedOut\(SESSION_ENDED_NOTICE\)/)
-  assert.doesNotMatch(app, /if \(e\.status === 401\) setAccount\(null\)/,
-    'a dropped session must say so; silently clearing the account reads as a broken app')
-  assert.match(app, /notice=\{notice\}/, 'the sign-in page is handed the reason')
-
-  // The notice tells an operator which variables to set, so it is a claim about the Core.
-  // A renamed variable would leave the advice pointing at nothing.
-  assert.match(SESSION_ENDED_NOTICE, /AETHERIS_COOKIE_SAMESITE=none/)
-  assert.match(SESSION_ENDED_NOTICE, /AETHERIS_COOKIE_SECURE=true/)
-  const entry = readFileSync(join(here, '..', '..', '..', 'services', 'core', 'src', 'server.mjs'), 'utf8')
-  for (const name of ['AETHERIS_COOKIE_SAMESITE', 'AETHERIS_COOKIE_SECURE']) {
-    assert.ok(entry.includes(`env.${name}`), `the notice names ${name}, which the Core entry point does not read`)
-  }
-  // And 'none' must be a value the service actually accepts.
-  const router = readFileSync(join(here, '..', '..', '..', 'services', 'core', 'src', 'online', 'app.mjs'), 'utf8')
-  assert.match(router, /export const COOKIE_SAME_SITE = Object\.freeze\(\['strict', 'lax', 'none'\]\)/)
-})
-
-test('the two forms that set a password refuse to submit a pair that does not match', () => {
-  // The confirmation field never reaches the server: POST /api/auth/password reads
-  // {currentPassword,newPassword} and POST /api/auth/password-reset/confirm reads
-  // {email,code,password}. A typo in "confirm" is therefore caught nowhere but here, and
-  // only if the submit is actually gated on the comparison. Server-side rendering cannot
-  // reach that state — it lives in useState behind a keystroke — so this is pinned in the
-  // source of the two forms that own it.
-  for (const file of ['pages/ForgotPasswordPage.jsx', 'components/AccountCard.jsx']) {
-    const source = read(file)
-    assert.match(source, /const mismatch = confirm\.length > 0 && confirm !== (?:password|nextPassword)/,
-      `${file} must compare the two fields, and only once something has been typed`)
-    assert.match(source, /disabled=\{[^}]*\bmismatch\b[^}]*\}/,
-      `${file} lets a mismatched pair be submitted`)
-    assert.match(source, /mismatch \? <span className="error-text">Those two passwords are not the same\.<\/span> : null/,
-      `${file} blocks the submit without saying why`)
-    assert.match(source, /aria-invalid=\{mismatch \|\| undefined\}/,
-      `${file} does not mark the field as invalid`)
-  }
-})
-
-test('the password rules the pages state are the rules the server enforces', () => {
-  // A minimum length stated in the UI and a different one enforced by the server is the
-  // classic way a form starts rejecting what it just asked for. Both sides are read here
-  // rather than trusted to agree.
-  const core = readFileSync(join(here, '..', '..', '..', 'services', 'core', 'src', 'online', 'accounts.mjs'), 'utf8')
-  const enforced = Number(/export const PASSWORD_MIN_LENGTH = (\d+)/.exec(core)[1])
-  assert.equal(PASSWORD_MIN_LENGTH, enforced, 'the client states a minimum the server does not enforce')
-  assert.ok(enforced >= 12, `the enforced minimum is ${enforced}; a traditional sign-in page needs a real one`)
-  for (const rule of PASSWORD_RULES) assert.ok(rule.length > 20, `a stated rule is too vague to help: ${rule}`)
-  assert.match(read('pages/SignUpPage.jsx'), /PASSWORD_RULES/)
-  assert.match(read('components/AccountCard.jsx'), /PASSWORD_MIN_LENGTH/)
-})
 
 test('online areas remove offline and research surfaces without removing optional context', () => {
   const chat=read('areas/ChatArea.jsx')
@@ -289,7 +142,7 @@ test('online areas remove offline and research surfaces without removing optiona
 
 test('the runtime policy is displayed, never toggled from the browser', () => {
   const shell = read('components/Shell.jsx')
-  assert.match(shell, /Online only/, 'the sidebar names the online-only policy')
+  assert.match(shell, /Personal workspace/, 'the sidebar names the online-only policy')
   // Policy comes from server config; a client-side switch would be a fake control.
   for (const file of ['App.jsx', 'components/Shell.jsx', 'api.js']) {
     const source = read(file)
@@ -600,7 +453,6 @@ test('the security controls the product added are visible in their areas', () =>
   assert.match(read('areas/PluginsArea.jsx'),/service\.external/)
   assert.match(read('areas/McpArea.jsx'),/does not execute downloaded server code/)
   assert.match(read('areas/McpArea.jsx'),/I approve sending these arguments/)
-  assert.match(read('pages/SignInPage.jsx'),/api\.login\(/)
   const settings=read('components/ProviderSettings.jsx')
   assert.match(settings,/type="password"/)
   assert.doesNotMatch(settings,/localStorage|sessionStorage/)
@@ -648,42 +500,32 @@ test('manufacturing operations mode is shared by every dashboard and keeps its l
   assert.equal(readIndustryMode(storage), true)
 })
 
-test('Local-only defaults on, persists, is threaded to inference, and blocks hosted BYOK', () => {
-  const app = read('App.jsx')
-  const shell = read('components/Shell.jsx')
-  const panel = read('components/IndustryOperationsPanel.jsx')
-  const chat = read('areas/ChatArea.jsx')
-  const image = read('areas/ImageArea.jsx')
-  const video = read('areas/VideoArea.jsx')
-  const hosted = read('HostedByokApp.jsx')
-  const data = new Map()
-  const storage = { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) }
-
-  assert.equal(readLocalOnlyMode(storage), true)
-  assert.equal(writeLocalOnlyMode(false, storage), false)
-  assert.equal(data.get(LOCAL_ONLY_MODE_KEY), 'off')
-  assert.equal(readLocalOnlyMode(storage), false)
-  assert.equal(writeLocalOnlyMode(true, storage), true)
-  assert.equal(readLocalOnlyMode(storage), true)
-  assert.match(app, /useState\(readLocalOnlyMode\)/)
-  assert.match(app, /localOnlyMode=\{localOnlyMode\}/)
-  assert.match(shell, /IndustryOperationsPanel[^>]*localOnly=\{localOnlyMode\}/)
-  assert.match(panel, /Local-only · no vendor API billing/)
-  assert.match(chat, /localOnly: localOnlyMode/)
-  assert.match(image, /localOnly: localOnlyMode/)
+test('personal workspace has no offline toggle or central hosted switch; local models stay optional connectors', () => {
+  const app = read('App.jsx'), shell = read('components/Shell.jsx'), panel = read('components/IndustryOperationsPanel.jsx')
+  assert.doesNotMatch(app, /VITE_HOSTED_BYOK|HostedByokApp|LocalRuntimePanel|readLocalOnlyMode|localOnlyMode/)
+  assert.doesNotMatch(shell + panel, /Local-only|localOnlyMode|onLocalOnlyChange/)
+  assert.match(panel, /optional local model server/)
+  for (const path of ['areas/ChatArea.jsx', 'areas/ImageArea.jsx', 'areas/VideoArea.jsx']) {
+    const source = read(path)
+    assert.doesNotMatch(source, /localOnlyMode|Local-only/)
+  }
+  const image = read('areas/ImageArea.jsx'), video = read('areas/VideoArea.jsx')
+  for (const source of [image, video]) {
+    assert.match(source, /remoteMediaConfirmed: remoteConfirmed/)
+    assert.match(source, /klyvaron-native/)
+    assert.match(source, /provider\?\.connections|provider\.connections/)
+  }
   assert.match(image, /Remote image provider may bill/)
-  assert.match(video, /localOnly: localOnlyMode/)
   assert.match(video, /Remote video provider may bill/)
-  assert.match(hosted, /localOnly: localOnlyMode/)
-  assert.match(hosted, /disabled=\{localOnlyMode \|\|/)
-  assert.match(hosted, /Hosted BYOK uses a remote AI provider/)
+  assert.match(read('components/ProviderSettings.jsx'), /Ollama, llama.cpp and ComfyUI/)
 })
 
 test('gateway models are selected explicitly and remote refresh requires an action', () => {
   const chat=read('areas/ChatArea.jsx'), settings=read('components/ProviderSettings.jsx')
   assert.match(chat,/api\.selectModel\(next\)/)
   assert.match(chat,/provider\?\.selectedModel/)
-  assert.match(settings,/Test connection & refresh models/)
+  assert.match(settings,/Test connection/)
+  assert.match(settings,/refresh models/)
   assert.match(settings,/api\.testProvider/)
   assert.doesNotMatch(chat,/router decides|ModelCatalog|ExecutionMode/)
 

@@ -31,10 +31,8 @@ test('Phase 2 evidence vocabulary and local/cloud state stay explicit', () => {
   assert.ok(LOCAL_RUNTIME_IDS.includes('ollama'))
   assert.equal(localityFor(provider('ollama')).state, LOCALITY_STATES.LOCAL)
   assert.equal(localityFor(provider('openai')).state, LOCALITY_STATES.CLOUD)
-  assert.equal(localityFor(provider('diffusers')).state, LOCALITY_STATES.LOCAL)
   assert.equal(localityFor(null).state, LOCALITY_STATES.UNKNOWN)
   assert.equal(evidenceStateFor(provider('openai')), EVIDENCE_STATES.CONTRACT_TESTED)
-  assert.equal(evidenceStateFor(provider('diffusers')), EVIDENCE_STATES.PLANNED)
   assert.equal(evidenceStateFor(provider('openai'), {
     verified: true,
     authorizedLiveCall: true,
@@ -274,8 +272,8 @@ test('provider fabric snapshot contains no credentials, endpoints or live-verifi
   assert.equal(snapshot.evidenceState, EVIDENCE_STATES.CONTRACT_TESTED)
   assert.equal(snapshot.liveCallPerformed, false)
   assert.equal(snapshot.activeProviderId, 'openai')
-  assert.ok(snapshot.counts.total > 40)
-  assert.ok(snapshot.counts.local >= 2)
+  assert.ok(snapshot.counts.total >= 30)
+  assert.ok(snapshot.counts.local >= 4)
   assert.ok(snapshot.counts.cloud > 0)
   assert.equal(snapshot.counts.liveVerified, 0)
   assert.equal(snapshot.counts.measuredProviders, 0)

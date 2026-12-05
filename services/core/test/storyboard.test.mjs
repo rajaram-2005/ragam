@@ -92,7 +92,7 @@ test('the storyboard render route validates the plan fail-closed over HTTP', asy
   const { mkdtempSync } = await import('node:fs')
   const { join } = await import('node:path')
   const { tmpdir } = await import('node:os')
-  const { OnlineApp } = await import('../src/online/app.mjs')
+  const { OnlineApp, fixtureAccount } = await import('./helpers/account-session.mjs')
 
   const dir = mkdtempSync(join(tmpdir(), 'ragam-storyboard-route-'))
   const app = new OnlineApp({ dataDir: dir, ownerEmail: 'owner@example.test', registrationEnabled: true, timeoutMs: 2000 })
@@ -109,7 +109,7 @@ test('the storyboard render route validates the plan fail-closed over HTTP', asy
   }
   const cookieOf = (response) => response.headers.get('set-cookie').split(';')[0]
 
-  const reg = await request('POST', '/api/auth/register', { email: 'owner@example.test', password: 'a-long-owner-password' })
+  const reg = await fixtureAccount(app, { email: 'owner@example.test', password: 'a-long-owner-password' })
   const ownerCookie = cookieOf(reg)
   assert.equal(reg.status, 201)
 

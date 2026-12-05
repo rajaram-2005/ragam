@@ -310,18 +310,20 @@ test('production and isolated Core/Web containers preserve non-root and read-onl
       ['security/dast/compose.yaml', '/var/lib/ragam:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=1000,gid=1000', '/var/lib/ragam:rw', 'security/dast/compose.yaml Core must preserve its expected persistent/ephemeral data mount'],
       ['security/dast/compose.yaml', '    cap_drop:\n      - ALL\n    healthcheck:', '    cap_drop:\n      - NET_BIND_SERVICE\n    healthcheck:', 'security/dast/compose.yaml Core must drop all Linux capabilities'],
       ['compose.yaml', '    init: true\n    read_only: true\n', '    init: true\n    read_only: false\n', 'compose.yaml Web root filesystem must be read-only'],
-      ['compose.yaml', '      - no-new-privileges:true\n    cap_drop:\n      - ALL\n    expose:\n      - "8080"', '      - no-new-privileges:false\n    cap_drop:\n      - ALL\n    expose:\n      - "8080"', 'compose.yaml Web must enable no-new-privileges'],
-      ['compose.yaml', '    cap_drop:\n      - ALL\n    expose:\n      - "8080"', '    cap_drop:\n      - NET_BIND_SERVICE\n    expose:\n      - "8080"', 'compose.yaml Web must drop all Linux capabilities'],
+      ['compose.yaml', '      - no-new-privileges:true\n    cap_drop:\n      - ALL\n    healthcheck:', '      - no-new-privileges:false\n    cap_drop:\n      - ALL\n    healthcheck:', 'compose.yaml Web must enable no-new-privileges'],
+      ['compose.yaml', '    cap_drop:\n      - ALL\n    healthcheck:', '    cap_drop:\n      - NET_BIND_SERVICE\n    healthcheck:', 'compose.yaml Web must drop all Linux capabilities'],
       ['compose.yaml', '      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777', '      - /tmp:rw', 'compose.yaml Web is missing its restricted ephemeral /tmp mount'],
-      ['security/dast/compose.yaml', '          - edge\n    security_opt:\n      - no-new-privileges:true\n    cap_drop:\n      - ALL\n    healthcheck:', '          - edge\n    security_opt:\n      - no-new-privileges:false\n    cap_drop:\n      - ALL\n    healthcheck:', 'security/dast/compose.yaml Web must enable no-new-privileges'],
+      ['security/dast/compose.yaml', "    security_opt:\n      - no-new-privileges:true\n    cap_drop:\n      - ALL\n    healthcheck:", "    security_opt:\n      - no-new-privileges:false\n    cap_drop:\n      - ALL\n    healthcheck:", 'security/dast/compose.yaml Web must enable no-new-privileges'],
       ['security/dast/compose.yaml', '    platform: ${RAGAM_DAST_PLATFORM:?set by the security runner}\n', '', 'ZAP platform must be set only from the scanner lock by the security runner'],
     ]
 
     for (const [relativePath, before, after, expectedError] of regressions) {
       const target = join(fixtureRoot, relativePath)
       const original = readFileSync(target, 'utf8')
-      assert.ok(original.includes(before), `regression fixture must contain ${before}`)
-      writeFileSync(target, original.replace(before, after))
+      const start = expectedError.includes(' Web ') && relativePath.endsWith('compose.yaml') ? original.indexOf('  web:') : 0
+      const prefix = original.slice(0, start), section = original.slice(start)
+      assert.ok(section.includes(before), `regression fixture must contain ${before}`)
+      writeFileSync(target, prefix + section.replace(before, after))
       try {
         assert.throws(() => assertDastConfig(fixtureRoot), (error) => error.message.includes(expectedError), `${relativePath} must fail closed: ${expectedError}`)
       } finally {

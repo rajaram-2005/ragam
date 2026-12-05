@@ -20,7 +20,7 @@
 import { failure } from '../../online/failure.mjs'
 import {
   assertPrompt, downloadMedia, firstUrl, normalisedState,
-  pollSchedule, requireSameOrigin, sleep, VIDEO_MAX_BYTES,
+  pollSchedule, sleep, VIDEO_MAX_BYTES,
 } from './media-common.mjs'
 
 export const wire = 'runway_video'

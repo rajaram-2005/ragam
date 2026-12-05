@@ -14,7 +14,7 @@ import { createServer } from 'node:http'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 import { STYLE_IDS } from '../src/online/styles.mjs'
 
 const listen = (s) => new Promise((done) => s.listen(0, '127.0.0.1', () => done(`http://127.0.0.1:${s.address().port}`)))
@@ -47,8 +47,8 @@ async function fixture(t, { styleStore = null, contextStoreFactory = null } = {}
   f.account = { email: 'style-owner@example.test', password: 'a-long-style-password' }
   f.other = { email: 'style-member@example.test', password: 'a-long-other-password' }
   f.login = async (account = f.account) => {
-    let r = await f.request('POST', '/api/auth/register', account)
-    if (r.status !== 201) r = await f.request('POST', '/api/auth/login', account)
+    let r = await fixtureAccount(f.app, account)
+
     cookie = r.headers.get('set-cookie').split(';')[0]
     return r
   }
@@ -235,7 +235,7 @@ test('a style preference survives a restart, and an unreadable one is reported r
     return { status: response.status, data, headers: response.headers }
   }
   try {
-    const login = await call('POST', '/api/auth/login', f.account)
+    const login = await fixtureAccount(again, f.account)
     assert.equal(login.status, 200)
     const cookie = login.headers.get('set-cookie').split(';')[0]
     const listed = await call('GET', '/api/styles', null, cookie)

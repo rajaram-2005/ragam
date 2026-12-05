@@ -6,7 +6,7 @@ import { createServer } from 'node:http'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 import { OnlineGateway } from '../src/online/gateway.mjs'
 
 const listen = (server) => new Promise((done) => server.listen(0, '127.0.0.1', () => done(`http://127.0.0.1:${server.address().port}`)))
@@ -44,7 +44,7 @@ async function appFixture(t) {
     return { status: response.status, data, headers: response.headers }
   }
   const account = { email: 'adapter-owner@example.test', password: 'a-long-integration-password' }
-  const auth = await request('POST', '/api/auth/register', account)
+  const auth = await fixtureAccount(app, account)
   assert.equal(auth.status, 201, JSON.stringify(auth.data))
   const sessionCookie = auth.headers.get('set-cookie').split(';')[0]
   const chat = (model, revision) => ({ prompt: 'Say hello.', model, localOnly: false, authorization: { confirmed: true, providerRevision: revision } })
