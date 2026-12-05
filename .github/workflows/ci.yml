@@ -523,7 +523,7 @@ jobs:
         with:
           node-version: '22'
       - name: Check generated contracts
-        run: node scripts/api/generate.mjs --check
+        run: npm run api:check
       - name: Validate OpenAPI 3.1 with independent parser
         run: |
           npm install --prefix "$RUNNER_TEMP/api-validation" --ignore-scripts --no-audit --no-fund @apidevtools/swagger-parser@13.1.0
@@ -552,7 +552,7 @@ jobs:
         run: npm ci
 
       - name: Generated API contract is current
-        run: node scripts/api/generate.mjs --check
+        run: npm run api:check
 
       - name: Docs accuracy suite
         working-directory: services/core

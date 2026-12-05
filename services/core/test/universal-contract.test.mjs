@@ -57,6 +57,15 @@ test('all advertised operations reject insufficient bearer keys identically over
     assert.equal(response.status, 400)
     assert.equal((await response.json()).error, 'invalid_path')
   }
+  for (const prefix of ['/api/v1', '/api/aetheris/v1']) {
+    for (const [method, suffix] of [['GET', 'not-a-capability'], ['GET', 'usage/extra'], ['POST', 'status'], ['GET', 'api-keys'], ['GET', 'providers/openai/wire/extra']]) {
+      for (const key of [none, universal]) {
+        const response = await fetch(`${f.baseUrl}${prefix}/${suffix}`, { method, headers: { authorization: `Bearer ${key}`, 'x-aetheris-request': '1', 'content-type': 'application/json' }, ...(method === 'POST' ? { body: '{}' } : {}) })
+        assert.equal(response.status, 403, `${method} ${prefix}/${suffix}`)
+        assert.equal((await response.json()).error, 'scope_denied')
+      }
+    }
+  }
   for (const op of CAPABILITY_MANIFEST) {
     if (!op.scope && !op.ownerOnly) continue
     for (const prefix of ['/api/v1', '/api/aetheris/v1']) {

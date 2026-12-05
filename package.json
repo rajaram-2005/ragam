@@ -47,8 +47,8 @@
     "release:sign": "node scripts/release/sign-release.mjs",
     "fabric:run": "curl -sS -X POST http://127.0.0.1:8791/pipeline/run -H \"content-type: application/json\" -d \"{}\"",
     "lm:quick": "cd services/fabric && ${AETHERIS_PYTHON:-python3} scripts/train_lm.py --steps 60 --d-model 48 --n-layers 2 --d-ff 128 --warmup-steps 10 --output-dir /tmp/aetheris-lite-quick",
-    "api:generate": "node scripts/api/generate.mjs",
-    "api:check": "node scripts/api/generate.mjs --check",
+    "api:generate": "node scripts/api/generate.mjs && node scripts/api/sync-inventory.mjs --write",
+    "api:check": "node scripts/api/generate.mjs --check && node scripts/api/sync-inventory.mjs --check",
     "api:test": "node --test services/core/test/universal-contract.test.mjs services/core/test/local-runtime.test.mjs"
   },
   "//": [

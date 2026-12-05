@@ -13,6 +13,7 @@
  *    disclaimer itself. `withoutDisclaimers()` strips negated sentences first.
  */
 
+import { execFileSync } from 'node:child_process'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
@@ -504,6 +505,7 @@ test('every document that restates a suite total agrees with docs/03', () => {
 })
 
 test('the documented module line counts match the filesystem', () => {
+  execFileSync(process.execPath, ['scripts/api/sync-inventory.mjs', '--check'], { cwd: REPO })
   const table = doc.architecture()
   // `[a-z/.]` silently excluded every module with a digit in its name, so
   // `knowledge/bm25.mjs` was never checked -- and its row set drifted unnoticed.
