@@ -102,7 +102,7 @@ test('exactly one area component exists per product area', () => {
 
 test('App renders the five areas and imports no sixth', () => {
   const app = read('App.jsx')
-  const imports = app.match(/from '\.\/areas\/([A-Za-z]+)\.jsx'/g) ?? []
+  const imports = app.match(/(?:from\s+|import\()'\.\/areas\/([A-Za-z]+)\.jsx'/g) ?? []
   assert.equal(imports.length, 5, `App.jsx imports ${imports.length} areas: ${imports.join(', ')}`)
   for (const area of AREAS) {
     assert.ok(app.includes(`area.id === '${area.id}'`), `App.jsx does not render the '${area.id}' area`)
@@ -648,7 +648,7 @@ test('manufacturing operations mode is shared by every dashboard and keeps its l
   assert.equal(readIndustryMode(storage), true)
 })
 
-test('Local-only defaults on, persists, is threaded to inference, and blocks hosted BYOK', () => {
+test('Local-only defaults on for Chat; native HSG is the media default and remote adapters are explicit', () => {
   const app = read('App.jsx')
   const shell = read('components/Shell.jsx')
   const panel = read('components/IndustryOperationsPanel.jsx')
@@ -671,9 +671,19 @@ test('Local-only defaults on, persists, is threaded to inference, and blocks hos
   assert.match(panel, /Local-only · no vendor API billing/)
   assert.match(chat, /localOnly: localOnlyMode/)
   assert.match(image, /localOnly: localOnlyMode/)
-  assert.match(image, /Remote image provider may bill/)
   assert.match(video, /localOnly: localOnlyMode/)
+  assert.match(image, /Remote image provider may bill/)
   assert.match(video, /Remote video provider may bill/)
+  assert.match(image, /klyvaron-native/)
+  assert.match(video, /klyvaron-native/)
+  assert.match(image, /api\.generateImage\(/)
+  assert.match(video, /api\.generateVideo\(/)
+  assert.match(image, /provider\?\.connections|provider\.connections/)
+  assert.match(image, /connectionId|selectedConnectionId|api\.generateImage/)
+  assert.match(video, /provider\?\.connections|provider\.connections/)
+  assert.match(video, /connectionId|selectedConnectionId|api\.generateVideo/)
+  assert.match(image, /localOnly: localOnlyMode/)
+  assert.match(video, /localOnly: localOnlyMode/)
   assert.match(hosted, /localOnly: localOnlyMode/)
   assert.match(hosted, /disabled=\{localOnlyMode \|\|/)
   assert.match(hosted, /Hosted BYOK uses a remote AI provider/)
@@ -683,7 +693,8 @@ test('gateway models are selected explicitly and remote refresh requires an acti
   const chat=read('areas/ChatArea.jsx'), settings=read('components/ProviderSettings.jsx')
   assert.match(chat,/api\.selectModel\(next\)/)
   assert.match(chat,/provider\?\.selectedModel/)
-  assert.match(settings,/Test connection & refresh models/)
+  assert.match(settings,/Test connection/)
+  assert.match(settings,/refresh models/)
   assert.match(settings,/api\.testProvider/)
   assert.doesNotMatch(chat,/router decides|ModelCatalog|ExecutionMode/)
 

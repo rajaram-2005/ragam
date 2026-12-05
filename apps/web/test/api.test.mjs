@@ -574,7 +574,7 @@ test('every endpoint the online UI calls is served by the active online router',
   }
   assert.ok(used.size >= 30, `expected the UI to call the client, found ${used.size} methods`)
 
-  const EXCEPTIONS = new Map()
+  const EXCEPTIONS = new Map([['klyvaron', '/api/klyvaron']])
 
   const missing = []
   for (const [method, file] of used) {

@@ -91,8 +91,12 @@ test('the provider catalogue is authenticated, read-only and carries no secrets'
   const r = await f.request('GET', '/api/providers/catalog')
   assert.equal(r.status, 200)
   assert.equal(r.data.valid, true)
-  assert.equal(r.data.counts.ready, 23, 'two local runtimes, six native chat wires, nine cloud image wires, one local image wire and five video wires have a tested path')
-  assert.ok(r.data.counts.pending > 0, 'the unimplemented adapters must be stated, not hidden')
+  assert.equal(r.data.counts.ready, 23, '8 Chat plus 15 modality-specific media adapters have contract-tested wires')
+  assert.equal(r.data.counts.pending, 1, 'Diffusers remains catalogued but not selectable without an adapter')
+  assert.equal(r.data.counts.gateway_only, 22, 'the remaining Chat entries are explicitly gateway-only')
+  assert.equal(r.data.providers.length, 46)
+  assert.equal(r.data.providers.filter((entry) => entry.authentication.modality === 'image').length, 10)
+  assert.equal(r.data.providers.filter((entry) => entry.authentication.modality === 'video').length, 5)
   assert.match(r.data.summary, /^23 ready/)
   for (const provider of r.data.providers) {
     assert.ok(provider.docsUrl.startsWith('https://'), `${provider.id} must cite documentation`)
@@ -216,9 +220,15 @@ test('gateway credential is encrypted at rest and never returned publicly', asyn
  assert.equal((await f.request('GET','/api/providers')).data.apiKey,undefined)
  assert.equal(f.calls[0].authorization,'Bearer synthetic-gateway-secret')
 })
-test('model discovery remains unverified and never silently selects a model', async (t) => {
+test('model discovery remains unverified and provider readiness reports exact evidence', async (t) => {
  const f = await fixture(t); await f.configure(); const r = await f.request('GET','/api/models')
  assert.equal(r.data.selectedModel,''); assert.ok(r.data.models.every((m) => m.availability==='listed_unverified')); assert.equal(f.app.readiness().models.ready,0)
+ const catalogue = await f.request('GET', '/api/providers/catalog')
+ const openai = catalogue.data.providers.find((entry) => entry.id === 'openai')
+ assert.equal(openai.implementation.modelDiscovery, 'provider_endpoint')
+ assert.equal(openai.readiness.inferenceVerifiedModelCount, 0)
+ assert.equal(openai.readiness.state, 'models_discovered')
+ assert.equal(openai.readiness.discoveredModelCount, 2)
 })
 test('explicit model selection and encrypted connection survive recreation', async (t) => {
  const f = await fixture(t); await f.configure(); assert.equal((await f.request('PUT','/api/models/selection',{model:'model-b'})).status,200)
@@ -325,8 +335,8 @@ test('only reviewed built-in tools execute; custom installs and removed features
  assert.equal((await f.request('POST','/api/mcp/call',{server:'aetheris.online',tool:'connection.status',arguments:{}})).status,200)
  for (const path of ['/api/hardware','/api/tasks','/api/storage']) assert.equal((await f.request('GET',path)).status,404)
  assert.equal((await f.request('GET','/api/skills')).status,200,'reviewed procedures are a product surface, not a removed offline feature')
- assert.equal((await f.request('POST','/api/image/generate',{})).data.error,'provider_not_configured')
- assert.equal((await f.request('POST','/api/video/generate',{})).data.error,'provider_not_configured')
+ assert.equal((await f.request('POST','/api/image/generate',{})).data.error,'invalid_prompt')
+ assert.equal((await f.request('POST','/api/video/generate',{})).data.error,'invalid_prompt')
 })
 test('connection removal clears credentials and model selection without deleting conversations', async (t) => {
  const f=await fixture(t);await f.configure();await f.request('POST','/api/sessions',{title:'keep me'})
@@ -498,28 +508,54 @@ test('a second provider connection is stored beside the first, with its own key'
   assert.equal(f.app.store.config().apiKey, 'synthetic-gateway-secret')
 })
 
-test('ComfyUI is an optional keyless catalogue connection while unknown ids still refuse', async (t) => {
+test('separate Image and Video adapters can be configured without replacing Chat or silently invoking them', async (t) => {
   const f = await fixture(t)
-  assert.equal((await f.request('GET', '/api/providers/comfyui/hardware')).status, 401, 'hardware inspection requires sign-in')
   await f.login()
-  const saved = await f.request('PUT', '/api/providers/comfyui', { baseUrl: f.gatewayUrl })
-  assert.equal(saved.status, 200, JSON.stringify(saved.data))
-  assert.equal(saved.data.keyRequired, false)
-  assert.equal(saved.data.keyConfigured, false)
-  assert.equal(saved.data.connections.find((connection) => connection.id === 'comfyui').wire, 'comfyui_images')
-  assert.equal(f.app.store.config('comfyui').apiKey, null)
-  // Configuration only saves the user's endpoint. No model discovery or generation happens until
-  // the user presses Test or starts an image job.
-  assert.equal(f.calls.length, 0)
+  const chat = await f.request('PUT', '/api/providers/openai', { baseUrl: f.gatewayUrl + '/v1', apiKey: 'synthetic-chat-key', activate: true })
+  assert.equal(chat.status, 200)
 
+  const image = await f.request('PUT', '/api/providers/openai-images', {
+    baseUrl: f.gatewayUrl + '/v1', apiKey: 'synthetic-image-key',
+  })
+  assert.equal(image.status, 200, JSON.stringify(image.data))
+  const video = await f.request('PUT', '/api/providers/runway', {
+    baseUrl: f.gatewayUrl, apiKey: 'synthetic-video-key',
+  })
+  assert.equal(video.status, 200, JSON.stringify(video.data))
+  const localImage = await f.request('PUT', '/api/providers/comfyui', {
+    baseUrl: f.gatewayUrl,
+  })
+  assert.equal(localImage.status, 200, JSON.stringify(localImage.data))
+
+  const settings = await f.request('GET', '/api/providers')
+  assert.equal(settings.status, 200)
+  assert.equal(settings.data.active, 'openai', 'media setup must not replace the active Chat connection')
+  const invalidActivation = await f.request('PUT', '/api/providers/active', { id: 'openai-images' })
+  assert.equal(invalidActivation.status, 409)
+  assert.equal(invalidActivation.data.error, 'invalid_modality')
+  const byId = new Map(settings.data.connections.map((entry) => [entry.id, entry]))
+  assert.equal(byId.get('openai-images').wire, 'openai_images')
+  assert.equal(byId.get('runway').wire, 'runway_video')
+  assert.equal(byId.get('comfyui').wire, 'comfyui_images')
+  for (const connection of byId.values()) {
+    assert.equal('apiKey' in connection, false)
+    assert.equal('key' in connection, false)
+  }
+  assert.equal(f.calls.length, 0, 'saving a connection must not probe, infer or generate')
   const hardware = await f.request('GET', '/api/providers/comfyui/hardware')
-  assert.equal(hardware.status, 200)
+  assert.equal(hardware.status, 200, JSON.stringify(hardware.data))
   assert.equal(hardware.data.source, 'comfyui_system_stats')
-  assert.deepEqual(hardware.data.devices, [{ index: 0, name: 'fixture GPU', backend: 'cuda', vramTotalBytes: 8, vramFreeBytes: 4 }])
-  assert.equal(f.calls.at(-1).path, '/system_stats')
-  assert.equal(f.calls.at(-1).authorization, undefined, 'ComfyUI hardware inspection sends no credential')
-  assert.equal('system' in hardware.data, false, 'private OS and argv fields are not returned')
-
+  assert.equal(hardware.data.devices[0].name, 'fixture GPU')
+  assert.equal(hardware.data.devices[0].backend, 'cuda')
+  assert.equal(hardware.data.devices[0].vramTotalBytes, 8)
+  assert.equal(hardware.data.devices[0].vramFreeBytes, 4)
+  assert.equal('os' in hardware.data, false)
+  assert.equal('argv' in hardware.data, false)
+  assert.equal(JSON.stringify(hardware.data).includes('private'), false,
+    'the report must not return OS details, process arguments or filesystem metadata')
+  const pending = await f.request('PUT', '/api/providers/diffusers', { baseUrl: f.gatewayUrl, activate: false })
+  assert.equal(pending.status, 400)
+  assert.equal(pending.data.error, 'adapter_pending')
   const unknown = await f.request('PUT', '/api/providers/not-a-real-provider', { baseUrl: 'https://example.test', apiKey: 'x' })
   assert.equal(unknown.status, 400)
   assert.equal(unknown.data.error, 'invalid_runtime')

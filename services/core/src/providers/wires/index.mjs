@@ -136,6 +136,22 @@ export function normaliseCredential(wire, value) {
 /** Wires the gateway's transport can speak. */
 export const IMPLEMENTED = Object.freeze(Object.keys(WIRES))
 
+/**
+ * Adapter capability metadata. This describes implemented code paths only; it is not a live
+ * vendor availability or credential-verification claim.
+ */
+export function wireCapabilities(name) {
+  const wire = wireFor(name)
+  return Object.freeze({
+    modality: wire.modality ?? 'chat',
+    modelDiscovery: Array.isArray(wire.MODELS) ? 'adapter_catalogue' : 'provider_endpoint',
+    authenticationProbe: typeof wire.verifyAuthentication === 'function' ? 'provider_probe' : 'not_separately_qualified',
+    inference: typeof wire.chat === 'function' ? 'chat' : typeof wire.generate === 'function' ? 'generation' : 'not_implemented',
+    streaming: wire.streaming === true || typeof wire.stream === 'function',
+    cancellation: wire.cancellation === true || typeof wire.cancel === 'function',
+  })
+}
+
 export function wireFor(name) {
   const wire = Object.hasOwn(WIRES, name) ? WIRES[name] : null
   if (!wire) throw failure('wire_not_implemented', `No adapter for wire '${name}' in this build.`, 400)

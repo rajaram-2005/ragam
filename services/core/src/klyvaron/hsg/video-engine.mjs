@@ -185,25 +185,93 @@ export function generateVideo(options = {}) {
   }
   const tierProfile = videoTier(tier)
 
-  // PROMPT → SCENE SPECIFICATION
-  const { spec, report } = compilePrompt(prompt, { seed, maxObjects: tierProfile.maxObjects })
-
-  // Apply the tier's geometry detail, layout jitter and seeded motion.
-  applyGeometryDetail(spec, tierProfile.geometryDetail)
-  applySeededJitter(spec, seed)
-
-  const frameCount = Math.max(1, Math.min(1000, Math.floor(Number(options.frames ?? tierProfile.frames))))
+  // A storyboard is a sequence of bounded scene prompts and frame ranges.
+  // Single-prompt generation retains the original one-scene temporal pipeline.
+  // Preserve the established bounded clamping behavior for ordinary clips.
+  // Timeline renders are then checked strictly against their exact frame ranges.
+  let frameCount = Math.max(1, Math.min(1000, Math.floor(Number(options.frames ?? tierProfile.frames))))
   const fps = Math.max(1, Math.min(1000, Math.floor(Number(options.fps ?? tierProfile.fps))))
-  const durationMs = Math.round((frameCount / fps) * 1000)
-  applyVideoMotion(spec, seed, durationMs)
+  let durationMs = Math.round(frameCount * 1000 / fps)
+  let timelineClips = null
 
-  // SCENE SPECIFICATION → validated scene
-  const scene = validateScene(spec)
+  if (options.timeline !== undefined && options.timeline !== null) {
+    const timeline = options.timeline
+    if (!Number.isInteger(timeline.durationMs) || timeline.durationMs < 1 || timeline.durationMs > 600_000
+      || !Number.isInteger(timeline.totalFrames) || timeline.totalFrames < 1 || timeline.totalFrames > 1000
+      || !Array.isArray(timeline.tracks) || timeline.tracks.length !== 1
+      || timeline.tracks[0]?.kind !== 'scene' || !Array.isArray(timeline.tracks[0].clips)) {
+      throw new Error('timeline must contain one normalized scene track and bounded duration/frame metadata')
+    }
+    timelineClips = timeline.tracks[0].clips
+    if (!timelineClips.length || timelineClips.length > 24) throw new Error('timeline must contain 1 to 24 scene clips')
+    if (timeline.durationMs !== Math.round(timeline.totalFrames * 1000 / fps)) throw new Error('timeline durationMs does not match totalFrames and fps')
+    if (options.frames !== undefined && options.frames !== timeline.totalFrames) throw new Error('frames must match timeline totalFrames')
+    frameCount = timeline.totalFrames
+    durationMs = timeline.durationMs
+    let cursor = 0
+    for (let i = 0; i < timelineClips.length; i += 1) {
+      const clip = timelineClips[i]
+      if (!Number.isInteger(clip.startFrame) || !Number.isInteger(clip.duration)
+        || clip.startFrame !== cursor || clip.duration < 1 || clip.duration > 1800
+        || typeof clip.prompt !== 'string' || !clip.prompt.trim() || clip.prompt.length > 4000) {
+        throw new Error(`timeline.tracks[0].clips[${i}] must be contiguous and have a bounded prompt/duration`)
+      }
+      cursor += clip.duration
+    }
+    if (cursor !== frameCount) throw new Error('timeline clip durations must sum to totalFrames')
+  }
 
-  // TEMPORAL WORLD → sample frames → render each → OUTPUT
+  const compileScene = (scenePrompt, sceneSeed, { includeContext = false } = {}) => {
+    const enrichedPrompt = includeContext && typeof options.context === 'string' && options.context
+      ? `${scenePrompt}\n\n${options.context}`
+      : scenePrompt
+    const compiled = compilePrompt(enrichedPrompt, { seed: sceneSeed, maxObjects: tierProfile.maxObjects })
+    applyGeometryDetail(compiled.spec, tierProfile.geometryDetail)
+    applySeededJitter(compiled.spec, sceneSeed)
+    applyVideoMotion(compiled.spec, sceneSeed, durationMs)
+    return compiled.spec
+  }
+
+  let baseScene
+  let report
+  if (options.scene !== undefined && options.scene !== null) {
+    if (!options.scene || !Array.isArray(options.scene.objects) || options.scene.objects.length > tierProfile.maxObjects) throw new Error(`The ${tier} video tier supports at most ${tierProfile.maxObjects} scene objects.`)
+    baseScene = structuredClone(options.scene)
+    report = { source: 'user_scene', objectCount: baseScene.objects.length }
+  } else {
+    baseScene = compileScene(prompt, seed)
+    report = { source: timelineClips ? 'storyboard_timeline' : 'prompt', shotCount: timelineClips?.length ?? 1 }
+  }
+
+  const clipScenes = timelineClips
+    ? timelineClips.map((clip, index) => ({
+      startFrame: clip.startFrame,
+      endFrame: clip.startFrame + clip.duration,
+      scene: validateScene(compileScene(clip.prompt, seed + index + 1, { includeContext: true })),
+    }))
+    : null
+
+  baseScene.timeline = timelineClips
+    ? {
+      durationMs,
+      tracks: timelineClips.map((clip) => ({
+        kind: 'scene', startFrame: clip.startFrame, duration: clip.duration, prompt: clip.prompt,
+      })),
+    }
+    : { durationMs, tracks: [] }
+
+  const scene = validateScene(baseScene)
   const frames = sampleFrames(scene, { frames: frameCount, fps, durationMs })
-  const rendered = frames.map((frame) => {
-    const image = renderScene(frame.scene, {
+  const rendered = frames.map((frame, index) => {
+    let frameScene = frame.scene
+    if (clipScenes) {
+      const active = clipScenes.find((clip) => index >= clip.startFrame && index < clip.endFrame)
+      if (!active) throw new Error(`no timeline scene is active at frame ${index}`)
+      const clipLocalFrame = index - active.startFrame
+      const frameTime = clipLocalFrame * 1000 / fps
+      frameScene = evaluateScene(active.scene, frameTime)
+    }
+    const image = renderScene(frameScene, {
       width: tierProfile.resolution.width,
       height: tierProfile.resolution.height,
       shadows: tierProfile.shadows,
@@ -267,6 +335,7 @@ export function generateVideoFile(options = {}) {
     fps: video.fps,
     durationMs: video.durationMs,
     mp4,
+    frameDigests: video.frames.map((frame) => frame.digest),
     format: 'mp4',
     mimeType: 'video/mp4',
     digest: video.digest,

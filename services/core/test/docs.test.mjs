@@ -772,21 +772,21 @@ test('the status doc reports the real test totals', () => {
   // If a suite file is added or removed, the counts in docs/03-status.md and README.md have
   // to move with it.
   assert.equal(count('services/core/test', /\.test\.mjs$/), 109)
-  assert.equal(count('apps/web/test', /\.test\.mjs$/), 21)
+  assert.equal(count('apps/web/test', /\.test\.mjs$/), 22)
   assert.equal(count('services/fabric/tests', /^test_.*\.py$/), 43)
 
   const status = squash(doc.status())
-  assert.ok(status.includes('**1465 tests**'), 'current core test inventory must be stated')
+  assert.ok(status.includes('**1456 tests**'), 'current core test inventory must be stated')
   assert.ok(status.includes('**837 tests**'), 'fabric test inventory must be stated')
-  assert.ok(status.includes('**312 tests**'), 'web test inventory must be stated')
-  assert.ok(status.includes('2614 cases across the three suites'), 'the grand total must equal the current suite inventory')
+  assert.ok(status.includes('**315 tests**'), 'web test inventory must be stated')
+  assert.ok(status.includes('2608 cases across the three suites'), 'the grand total must equal the current suite inventory')
   // README and docs/03 must state the *same* total.
-  assert.ok(squash(doc.readme()).includes('2614 tests: core 1465, web 312, fabric 837'),
+  assert.ok(squash(doc.readme()).includes('2608 tests: core 1456, web 315, fabric 837'),
     'README must state the current inventory as docs/03 does')
   assert.ok(squash(doc.readme()).includes('An earlier full CI run')
     && squash(doc.readme()).includes('41394564087')
     && squash(doc.readme()).includes('1,916 tests (Core 985, Web 109, Fabric 822)')
-    && squash(doc.readme()).includes('Before Provider Connection Center, the tree had 2,061 tests (Core 1,086, Web 143, Fabric 832). The full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed locally; the acceptance test remains intact. Core test files run serially in CI and an in-flight acceptance run is not cancelled by a newer commit. Legacy weights are used only by that compatibility test, never by app startup or desktop packaging. Web passed 143/143 and the production bundle built. On the current Arena branch, Fabric passed 837/837 with NumPy, JAX, PyAV and Pillow installed from the committed lock in an isolated venv.')
+    && squash(doc.readme()).includes('Before Provider Connection Center, the tree had 2,061 tests (Core 1,086, Web 143, Fabric 832). The full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed locally; the acceptance test remains intact. Core test files run serially in CI and an in-flight acceptance run is not cancelled by a newer commit. Legacy weights are used only by that compatibility test, never by app startup or desktop packaging. Web passed 143/143 and the production bundle built. On the historical Arena branch, Fabric passed 837/837 with NumPy, JAX, PyAV and Pillow installed. That run predates native HSG; the current Fabric lock excludes PyAV and Pillow and retains Chat/Voice compatibility dependencies.')
     && squash(doc.readme()).includes('Documentation/release consistency tests passed 67/67, and the security regression passed 16/16.') && squash(doc.readme()).includes('Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](docs/release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The Compose smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished.')
     && squash(doc.readme()).includes('loopback-only Compose persistence/restore smoke') && squash(doc.status()).includes('Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157]'),
   'README must distinguish the last full CI run from the current full local suite')
@@ -795,14 +795,14 @@ test('the status doc reports the real test totals', () => {
   const perComponent = [...doc.status().matchAll(/^### `[^`]+` [^(]*\((\d+) tests?\)/gm)].map((m) => Number(m[1]))
   assert.equal(perComponent.length, 3, `expected three component headings, found ${JSON.stringify(perComponent)}`)
   const fromHeadings = perComponent
-  assert.ok(fromHeadings.includes(1465), `core heading must say 1465, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(1456), `core heading must say 1456, found ${JSON.stringify(fromHeadings)}`)
   assert.ok(fromHeadings.includes(837), `fabric heading must say 837, found ${JSON.stringify(fromHeadings)}`)
-  assert.ok(fromHeadings.includes(312), `web heading must say 148, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(315), `web heading must say 148, found ${JSON.stringify(fromHeadings)}`)
   // And the headings must sum to the stated grand total, not merely contain it.
   assert.equal(
     fromHeadings.reduce((a, b) => a + b, 0),
-    2614,
-    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2614`,
+    2608,
+    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2608`,
   )
 })
 
@@ -815,7 +815,7 @@ test('the setup guide describes built-in processing and optional provider paths'
     'built-in, model-independent deterministic text processor',
     'default **Klyvaron built-in** engine works without a model or provider',
     'Optional connected AI provider',
-    'AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11434 npm run core',
+    'AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11431 npm run core',
     '**exact origin**',
     'endpoint_blocked',
     'Aetheris online-only API listening',
@@ -1351,7 +1351,7 @@ test('the documented fabric line counts match the filesystem', () => {
       for (const entry of readdirSync(current, { withFileTypes: true })) {
         const full = resolve(current, entry.name)
         if (entry.isDirectory()) {
-          if (entry.name !== '.render-build' && entry.name !== 'node_modules') walk(full)
+          if (!['.render-build', '.a11y-build', 'node_modules'].includes(entry.name)) walk(full)
         } else if (extensions.some((e) => entry.name.endsWith(e))) {
           total += readFileSync(full, 'utf8').split('\n').length - 1
         }
@@ -1382,7 +1382,7 @@ test('the README component table matches the filesystem and docs/02', () => {
       for (const entry of readdirSync(current, { withFileTypes: true })) {
         const full = resolve(current, entry.name)
         if (entry.isDirectory()) {
-          if (!['node_modules', '__pycache__', '.render-build'].includes(entry.name)) walk(full)
+          if (!['node_modules', '__pycache__', '.render-build', '.a11y-build'].includes(entry.name)) walk(full)
         } else if (extensions.some((e) => entry.name.endsWith(e))) {
           total += readFileSync(full, 'utf8').split('\n').length - 1
         }
@@ -2131,22 +2131,24 @@ test('docs/22 states the stance and the two differentiators the family record de
   }
 })
 
-test('docs/22 keeps image, video, and audio as separate models with dedicated artifacts where released', () => {
+test('docs/22 separates native HSG Image/Video engines from trained Voice artifacts', () => {
   const text = squash(doc.differentiation())
-  assert.ok(text.includes('Image and video are different models, not different prompts'))
-  assert.ok(text.includes('refuses rather than substituting a text answer'),
-    'the refusal that stands in for an unbacked modality must be stated')
+  assert.ok(text.includes('procedural HSG engines, not trained checkpoints'))
+  assert.ok(text.includes('retired_legacy'))
+  assert.ok(text.includes('no media provider, API key, model download or checkpoint'))
 
-  // Lite has no image/audio artifact; Pro and Max each own separate non-text artifacts per modality.
+  // Family capability counts remain Chat-family evidence. HSG media engine identity is
+  // separately asserted against the modality architecture registry, not trained artifacts.
   const tiers = Object.fromEntries(familyReport().tiers.map((t) => [t.id, t]))
-  assert.equal(tiers.lite.modalityArtifacts.image.artifact, null)
-  assert.equal(tiers.lite.modalityArtifacts.audio.artifact, null)
-  for (const id of ['pro', 'max']) {
-    assert.equal(tiers[id].modalityArtifacts.image.artifact, `klyvaron-${id}-image-0.1.0`)
-    assert.equal(tiers[id].modalityArtifacts.video.artifact, `klyvaron-${id}-video-0.1.0`)
-    assert.equal(tiers[id].modalityArtifacts.audio.artifact, `klyvaron-${id}-voice-0.1.0`)
-  }
-  assert.ok(text.includes('no artifact'), 'docs/22 still records Lite empty modality cells as "no artifact"')
+  assert.ok(tiers.lite && tiers.pro && tiers.max)
+  assert.equal(MODALITY_MODELS.image.hsg, true)
+  assert.equal(MODALITY_MODELS.video.hsg, true)
+  assert.equal(MODALITY_MODELS.image.trainer, null)
+  assert.equal(MODALITY_MODELS.video.trainer, null)
+  assert.equal(MODALITY_MODELS.image.implemented, true)
+  assert.equal(MODALITY_MODELS.video.implemented, true)
+  assert.equal(MODALITY_MODELS.audio.trainer, 'services/fabric/fabric/multimodal/voice_model.py')
+  assert.ok(text.includes('klyvaron-lite-image') && text.includes('klyvaron-max-video'))
 })
 
 test('docs/23 keeps the composed path as a technique this family refused, and says why', () => {
@@ -2227,7 +2229,7 @@ test('docs/24 states what the own models of this family are, and quotes the prot
   assert.ok(text.includes('mechanism prototype'), 'the prototype must be labelled as one')
   assert.ok(text.includes('not a model artifact'))
 
-  // Image, video, and audio are separate first-party designs with dedicated trainers.
+  // The architecture aliases remain documented; HSG Image/Video are procedural and have no trainer.
   for (const modality of ['image', 'video', 'audio']) {
     assert.ok(text.includes(MODALITY_MODELS[modality].modelId), `docs/24 must name the ${modality} model`)
     assert.equal(MODALITY_MODELS[modality].implemented, true)
@@ -2362,12 +2364,11 @@ test('the provider matrix in docs/27 is the catalogue, not a retyped copy', () =
 
   const landscape = read('docs/31-provider-landscape.md')
   assert.equal(RECOMMENDED_PROVIDER_IDS.length, 45)
-  assert.match(landscape, /curated set of 45 entries: 40 major hosted model providers and API platforms/)
-  assert.match(landscape, /five selected self-hosted runtimes intended for Local-only use/)
+  assert.match(landscape, /curated set of 45 Chat\/Image\/Video\/local entries/)
   assert.match(landscape, /not a live verification, quality\/reliability ranking, capability guarantee, or price endorsement/)
   assert.match(landscape, /All 46 catalogue entries remain available/)
-  assert.match(landscape, /Self-hosted runtimes for Local-only use:\*\* Ollama, llama\.cpp, vLLM, LocalAI, and ComfyUI/)
-  for (const label of ['OpenAI', 'Anthropic Claude', 'OpenRouter', 'Hugging Face Inference Providers', 'Baidu Qianfan', 'Alibaba Cloud Model Studio', 'Sarvam AI', 'SiliconFlow', 'SambaNova', 'Recraft', 'Ideogram', 'fal.ai Video', 'Replicate Video', 'Ollama', 'llama.cpp', 'vLLM', 'LocalAI', 'ComfyUI']) {
+  assert.match(landscape, /Self-hosted runtimes for Chat:\*\* Ollama, llama\.cpp, vLLM, and LocalAI/)
+  for (const label of ['OpenAI', 'Anthropic Claude', 'OpenRouter', 'Hugging Face Inference Providers', 'Baidu Qianfan', 'Alibaba Cloud Model Studio', 'Sarvam AI', 'SiliconFlow', 'SambaNova', 'Ollama', 'llama.cpp', 'vLLM', 'LocalAI']) {
     assert.ok(landscape.includes(label), `docs/31 must include recommended ${label}`)
   }
 })
@@ -2387,10 +2388,13 @@ test('all archived model-card records are explicitly not release evidence', () =
   for (const filename of readdirSync(cardsDir).filter((name) => name.endsWith('.json'))) {
     const wrapper = JSON.parse(readFileSync(resolve(cardsDir, filename), 'utf8'))
     const card = wrapper.card ?? wrapper
-    assert.equal(card.status, 'not_released', `${filename} must not claim a current release`)
-    assert.match(wrapper.archiveNotice ?? wrapper.note, /not release evidence/, `${filename} needs an archive notice`)
+    const retiredMedia = /klyvaron-(pro|max)-(image|video)/.test(filename)
+    const expectedStatus = retiredMedia ? 'retired_legacy' : 'not_released'
+    assert.equal(card.status, expectedStatus, `${filename} must not claim an active release`)
+    assert.match(wrapper.archiveNotice ?? wrapper.note ?? card.releaseNote, /not release evidence|not an active|not be used/, `${filename} needs an archive notice`)
     const markdown = readFileSync(resolve(cardsDir, filename.replace(/\.json$/, '.md')), 'utf8')
-    assert.match(markdown, /\*\*Status\*\* \| `not_released`/, `${filename} Markdown twin must agree`)
+    const statusMarker = `**Status** | ${String.fromCharCode(96)}${expectedStatus}${String.fromCharCode(96)}`
+    assert.ok(markdown.includes(statusMarker), `${filename} Markdown twin must agree`)
   }
   const statusText = squash(doc.status())
   assert.match(statusText, /no production model released/)

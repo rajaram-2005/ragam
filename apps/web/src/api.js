@@ -108,7 +108,7 @@ export const api = {
   providerHardware: (kind) => request('GET', `/api/providers/${encodeURIComponent(kind)}/hardware`),
   removeProvider: (kind) => request('DELETE', `/api/providers/${encodeURIComponent(kind)}`, {}),
   activateProvider: (id, modality) => request('PUT', '/api/providers/active', { id, ...(modality ? { modality } : {}) }),
-  // Klyvaron tiers are model-independent resource profiles; external providers are selected separately.
+  // Chat uses the selected Chat connection. Image and Video default to native HSG and support an explicitly selected, separately configured modality adapter.
   klyvaron: () => request('GET', '/api/klyvaron'),
   klyvaronProcessor: () => request('GET', '/api/klyvaron/processor'),
   processKlyvaron: (body, options) => request('POST', '/api/klyvaron/process', body, options),

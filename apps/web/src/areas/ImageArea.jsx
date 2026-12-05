@@ -1,3 +1,4 @@
+import { sceneToHsgScene } from '../hsg-scene.js'
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Stat, Stats } from '../components/ui.jsx'
@@ -68,7 +69,10 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     setPreviewScene(null)
   }, [])
   const [size, setSize] = useState('auto')
+  const [remoteConfirmed, setRemoteConfirmed] = useState(false)
   const [model, setModel] = useState('')
+  const [selectedConnectionId, setSelectedConnectionId] = useState(readiness?.media?.image?.connectionId ?? 'klyvaron-native')
+  useEffect(() => { setSelectedConnectionId(readiness?.media?.image?.connectionId ?? 'klyvaron-native') }, [readiness?.media?.image?.connectionId])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -82,22 +86,17 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
 
   const connection = useMemo(() => {
     const mediaImage = readiness?.media?.image
-    const preferred = mediaImage?.connectionId
-    if (preferred === 'klyvaron-native' && mediaImage?.models?.length) {
-      return {
-        id: 'klyvaron-native',
-        label: 'Klyvaron Native (first-party verified weights)',
-        firstParty: true,
-        configured: true,
-        models: mediaImage.models,
-        sizes: mediaImage.sizes ?? ['256x256', '512x512', '768x512', '512x768'],
-      }
-    }
-    const candidates = provider?.connections ?? []
-    return candidates.find((entry) => entry.id === preferred)
-      ?? candidates.find((entry) => entry.modality === 'image' && entry.configured)
-      ?? null
-  }, [provider, readiness])
+    const candidates = (provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured)
+    const native = mediaImage?.models?.length ? {
+      id: 'klyvaron-native', label: 'Klyvaron Native (procedural HSG)', firstParty: true,
+      configured: true, models: mediaImage.models, sizes: mediaImage.sizes ?? [],
+    } : null
+    if (selectedConnectionId === 'klyvaron-native') return native
+    if (selectedConnectionId) return candidates.find((entry) => entry.id === selectedConnectionId) ?? native
+    if (mediaImage?.connectionId === 'klyvaron-native') return native
+    return candidates.find((entry) => entry.id === mediaImage?.connectionId)
+      ?? candidates.find((entry) => entry.configured) ?? native
+  }, [provider, readiness, selectedConnectionId])
   const models = connection?.models ?? []
   const localOnlyUnsupported = Boolean(localOnlyMode && connection && !['klyvaron-native', 'comfyui'].includes(connection.id))
   const SIZES = connection?.sizes?.length ? connection.sizes : (connection ? [] : DEFAULT_SIZES)
@@ -155,6 +154,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     const text = (promptText ?? prompt).trim()
     if (!connection || !model || !text) return
     if (localOnlyUnsupported) { setError(Error('Local-only mode blocked this remote image provider. Choose native Klyvaron or local ComfyUI, or turn Local-only off to use remote APIs that may bill.')); return }
+    if (!connection.firstParty && !remoteConfirmed) { setError(Error('Confirm external provider routing before generating.')); return }
     setBusy(true); setError(null); setNotice('')
     setPrompt(text)
     setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
@@ -169,7 +169,14 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
         prompt: text,
         docs,
         referencedIds: refIds,
-        base: { size: SIZES.length ? size : undefined, model, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
+        base: {
+          size: SIZES.length ? size : undefined,
+          model,
+          provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed },
+          localOnly: localOnlyMode,
+          ...(connection.firstParty ? { scene: sceneToHsgScene(scene) } : {}),
+          ...(industryMode ? { industryMode: 'manufacturing' } : {}),
+        },
       })
       const report = body._referenceReport
       const job = await api.generateImage(body)
@@ -221,6 +228,21 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
                 </select>
               </Field>
             : null}
+          <Field label="Generation route" hint="Native HSG runs locally. External providers are used only after you select one here; remote APIs may bill.">
+            <select className="select" value={connection?.id ?? 'klyvaron-native'} onChange={async (event) => {
+              const id = event.target.value
+              setSelectedConnectionId(id); setModel(''); setRemoteConfirmed(false)
+              try {
+                const result = await api.activateProvider(id, 'image')
+                await refreshReadiness?.()
+                setNotice(id === 'klyvaron-native' ? 'Native Klyvaron HSG selected.' : 'Image provider selection saved for this workspace.')
+              } catch (e) { setError(e) }
+            }} disabled={busy}>
+              <option value="klyvaron-native">Klyvaron Native (default)</option>
+              {(provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured && (!localOnlyMode || entry.id === 'comfyui')).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+            </select>
+          </Field>
+          {!connection?.firstParty ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(event) => setRemoteConfirmed(event.target.checked)} /> I confirm prompts and attached context may be sent to this external provider and incur charges.</label> : null}
           <PromptComposer
             workspace="image"
             context={mentionContext}

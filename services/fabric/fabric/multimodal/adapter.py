@@ -1,4 +1,4 @@
-"""User-computer adaptation and fine-tuning engine for Klyvaron Image, Video, and Voice models.
+"""User-computer adaptation and fine-tuning engine for the retained Klyvaron Voice model. Image and Video use native HSG and have no trainable checkpoint.
 
 Enforces:
   - Hard 120,000 ms wall-clock ceiling INCLUDING finalization/checkpoint write when `mode == "lightweight_adapter"`.
@@ -28,24 +28,6 @@ from fabric.multimodal.common import (
     sha256_file,
     sha256_weights,
 )
-from fabric.multimodal.image_model import (
-    IMAGE_PRESETS,
-    ImageModelConfig,
-    SCENE_SPECS,
-    decode_image_bytes,
-    encode_image_np,
-    render_procedural_scene,
-    train_and_export_image_preset,
-)
-from fabric.multimodal.video_model import (
-    MOTION_CLASSES,
-    VIDEO_PRESETS,
-    VideoModelConfig,
-    decode_video_bytes,
-    encode_video_np,
-    render_procedural_clip,
-    train_and_export_video_preset,
-)
 from fabric.multimodal.voice_model import (
     SPOKEN_UTTERANCES,
     VOICE_PRESETS,
@@ -65,10 +47,6 @@ INTERACTIVE_LIMIT_MS = 120_000.0
 def _target_keys_for_modality(modality: str, mode: str, params: dict[str, np.ndarray]) -> list[str]:
     if mode == "full_fine_tune":
         return sorted(params.keys())
-    if modality == "image":
-        return [k for k in sorted(params.keys()) if k.startswith(("scene_", "layout_", "film_", "patch_dec_"))]
-    if modality == "video":
-        return [k for k in sorted(params.keys()) if k.startswith(("motion_", "env_", "gen_film_", "frame_dec_"))]
     if modality == "voice":
         return [k for k in sorted(params.keys()) if k.startswith(("char_head_", "utt_head_", "mel_out_", "f0_out_"))]
     raise ValueError(f"Unsupported multimodal modality: {modality}")
@@ -117,6 +95,10 @@ def run_multimodal_training_job(
     started_monotonic = time.perf_counter()
     mode = spec.get("mode", "lightweight_adapter")
     modality = spec["modality"]
+    if modality in {"image", "video"}:
+        raise ValueError("Image/Video training is retired; native HSG engines handle media generation")
+    if modality != "voice":
+        raise ValueError("only retained Voice compatibility training is supported")
     max_duration_ms = float(spec.get("maxDurationMs", INTERACTIVE_LIMIT_MS))
     if mode == "lightweight_adapter":
         max_duration_ms = min(max_duration_ms, INTERACTIVE_LIMIT_MS)
@@ -136,14 +118,9 @@ def run_multimodal_training_job(
         install_root = Path(spec["outputDir"])
         steps_override = int(spec.get("maxSteps", 40))
         check_limits()
-        if modality == "image":
-            out_manifest = train_and_export_image_preset(preset, install_root, steps_override=steps_override)
-        elif modality == "video":
-            out_manifest = train_and_export_video_preset(preset, install_root, steps_override=steps_override)
-        elif modality == "voice":
-            out_manifest = train_and_export_voice_preset(preset, install_root, steps_override=steps_override)
-        else:
-            raise ValueError(f"Unsupported foundation modality: {modality}")
+        if modality != "voice":
+            raise ValueError("Image and Video foundation model training is retired; use native HSG.")
+        out_manifest = train_and_export_voice_preset(preset, install_root, steps_override=steps_override)
         elapsed_ms = (time.perf_counter() - started_monotonic) * 1000.0
         ready_marker = install_root / out_manifest["id"] / ".ready"
         ready_marker.write_text("ok\n", encoding="utf-8")
@@ -160,7 +137,10 @@ def run_multimodal_training_job(
             "peakRssBytes": peak_rss_bytes(),
         }
 
-    # `lightweight_adapter` or `full_fine_tune` against a verified installed multimodal checkpoint
+    if modality != "voice":
+        raise ValueError("Image and Video model-weight adaptation is retired; use native HSG.")
+
+    # Voice-only legacy adapter against a verified installed voice checkpoint.
     import jax
     import jax.numpy as jnp
 
@@ -181,85 +161,7 @@ def run_multimodal_training_job(
     trainable_keys = set(_target_keys_for_modality(modality, mode, base_params))
     rng = np.random.default_rng(int(spec.get("seed", 42)))
 
-    if modality == "image":
-        cfg = ImageModelConfig(**manifest["architecture"]["config"])
-        imgs, scenes = [], []
-        scene_ids = [s["id"] for s in SCENE_SPECS]
-        for ex in examples:
-            target_label = str(ex.get("target", "sunset_horizon")).strip().lower()
-            s_idx = scene_ids.index(target_label) if target_label in scene_ids else 0
-            if ex.get("imageBase64"):
-                arr, _ = decode_image_bytes(base64.b64decode(ex["imageBase64"]), target_size=cfg.image_size)
-            else:
-                arr = render_procedural_scene(s_idx, rng, size=cfg.image_size)
-            imgs.append(arr)
-            scenes.append(s_idx)
-        x_arr = jnp.asarray(np.stack(imgs, axis=0), dtype=jnp.float32)
-        y_arr = jnp.asarray(scenes, dtype=jnp.int32)
-
-        def loss_fn(trainable, frozen):
-            full = {**frozen, **trainable}
-            B = x_arr.shape[0]
-            gh, ps = cfg.grid_size, cfg.patch_size
-            patches = x_arr.reshape(B, gh, ps, gh, ps, 3).transpose(0, 1, 3, 2, 4, 5).reshape(B, cfg.n_patches, cfg.patch_dim)
-            tok = patches @ full["patch_proj_w"] + full["patch_proj_b"]
-            cls = jnp.broadcast_to(full["cls_token"], (B, 1, cfg.d_model))
-            h = jnp.concatenate([cls, tok], axis=1) + full["patch_pos"]
-            keys = ("ln1_g", "ln1_b", "wq", "wk", "wv", "wo", "ln2_g", "ln2_b", "w1", "w2")
-            enc_s = {k: jnp.stack([full[f"enc{i}.{k}"] for i in range(cfg.n_enc_layers)], axis=0) for k in keys}
-
-            def blk(carry, lp):
-                m = jnp.mean(carry, axis=-1, keepdims=True)
-                a = (carry - m) * jax.lax.rsqrt(jnp.mean((carry - m) ** 2, axis=-1, keepdims=True) + 1e-5) * lp["ln1_g"] + lp["ln1_b"]
-                hd = cfg.head_dim
-                q = (a @ lp["wq"]).reshape(B, -1, cfg.n_heads, hd).transpose(0, 2, 1, 3)
-                k = (a @ lp["wk"]).reshape(B, -1, cfg.n_heads, hd).transpose(0, 2, 1, 3)
-                v = (a @ lp["wv"]).reshape(B, -1, cfg.n_heads, hd).transpose(0, 2, 1, 3)
-                att = jax.nn.softmax((q @ k.transpose(0, 1, 3, 2)) / (hd**0.5), axis=-1)
-                carry = carry + (att @ v).transpose(0, 2, 1, 3).reshape(B, -1, cfg.d_model) @ lp["wo"]
-                m2 = jnp.mean(carry, axis=-1, keepdims=True)
-                b = (carry - m2) * jax.lax.rsqrt(jnp.mean((carry - m2) ** 2, axis=-1, keepdims=True) + 1e-5) * lp["ln2_g"] + lp["ln2_b"]
-                bx = b @ lp["w1"]
-                g = 0.5 * bx * (1.0 + jnp.tanh(0.79788456 * (bx + 0.044715 * (bx**3))))
-                return carry + g @ lp["w2"], None
-
-            h, _ = jax.lax.scan(blk, h, enc_s)
-            mf = jnp.mean(h, axis=-1, keepdims=True)
-            pooled = ((h - mf) * jax.lax.rsqrt(jnp.mean((h - mf) ** 2, axis=-1, keepdims=True) + 1e-5) * full["enc_ln_g"] + full["enc_ln_b"])[:, 0, :]
-            lp = jax.nn.log_softmax(pooled @ full["scene_w"] + full["scene_b"], axis=-1)
-            return -jnp.mean(lp[jnp.arange(B), y_arr])
-
-    elif modality == "video":
-        cfg = VideoModelConfig(**manifest["architecture"]["config"])
-        clips, motions = [], []
-        for ex in examples:
-            target_label = str(ex.get("target", "pan_right")).strip().lower()
-            m_idx = MOTION_CLASSES.index(target_label) if target_label in MOTION_CLASSES else 0
-            if ex.get("videoBase64"):
-                sampled, _ = decode_video_bytes(base64.b64decode(ex["videoBase64"]), target_frames=cfg.n_frames, target_size=cfg.frame_size)
-            else:
-                sampled = render_procedural_clip(m_idx, 0, rng, n_frames=cfg.n_frames, size=cfg.frame_size)
-            clips.append(sampled)
-            motions.append(m_idx)
-        x_np = np.stack(clips, axis=0)
-        y_arr = jnp.asarray(motions, dtype=jnp.int32)
-        # Pre-extract trunk representation cleanly when adapting head/projection layers
-        _, _ = encode_video_np(x_np, base_params, cfg)
-        x_arr = jnp.asarray(x_np, dtype=jnp.float32)
-
-        def loss_fn(trainable, frozen):
-            full = {**frozen, **trainable}
-            B, T = x_arr.shape[0], x_arr.shape[1]
-            gh, ps = cfg.grid_size, cfg.patch_size
-            patches = x_arr.reshape(B, T, gh, ps, gh, ps, 3).transpose(0, 1, 2, 4, 3, 5, 6).reshape(B, T, cfg.n_patches, cfg.patch_dim)
-            diffs = jnp.concatenate([jnp.zeros_like(patches[:, :1]), patches[:, 1:] - patches[:, :-1]], axis=1)
-            h_spa = (patches @ full["patch_proj_w"] + full["patch_proj_b"] + diffs @ full["diff_proj_w"]).reshape(B * T, cfg.n_patches, cfg.d_model)
-            ft = jnp.mean(h_spa, axis=1).reshape(B, T, cfg.d_model) + full["temporal_pos"][:T][None, :, :]
-            s_vec = jnp.concatenate([jnp.mean(ft, axis=1), ft[:, -1, :] - ft[:, 0, :]], axis=-1)
-            lp = jax.nn.log_softmax(s_vec @ full["motion_w"] + full["motion_b"], axis=-1)
-            return -jnp.mean(lp[jnp.arange(B), y_arr])
-
-    elif modality == "voice":
+    if modality == "voice":
         cfg = VoiceModelConfig(**manifest["architecture"]["config"])
         mels, char_targets = [], []
         for ex in examples:
