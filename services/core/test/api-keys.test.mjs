@@ -10,6 +10,9 @@ import assert from 'node:assert/strict'
 
 import { ApiKeyStore, ApiKeyError, API_KEY_SCOPES } from '../src/online/api-keys.mjs'
 import { AuditLedger } from '../src/audit/ledger.mjs'
+import { mkdtempSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 
 function makeStore(options = {}) {
   const ledger = new AuditLedger(':memory:')
@@ -146,7 +149,7 @@ test('API keys are issued, listed and revoked over HTTP as owner', async (t) => 
 
   // The issued key authenticates a request as its owner.
   const viaKey = await request('GET', '/api/api-keys', null, { auth: `Bearer ${created.data.secret}` })
-  assert.equal(viaKey.status, 200)
+  assert.equal(viaKey.status, 403, 'an API key cannot mint or inspect other credentials')
 
   // An unknown bearer key is refused.
   const badKey = await request('GET', '/api/usage', null, { auth: 'Bearer ragam_' + '0'.repeat(48) })
@@ -157,4 +160,19 @@ test('API keys are issued, listed and revoked over HTTP as owner', async (t) => 
   assert.equal(revoked.status, 200)
   const afterRevoke = await request('GET', '/api/api-keys', null, { auth: `Bearer ${created.data.secret}` })
   assert.equal(afterRevoke.status, 401)
+})
+
+
+test('hashed API keys survive store restart and revocation is persisted', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ragam-api-key-persistence-'))
+  const filePath = join(dir, 'api-keys.json')
+  const first = new ApiKeyStore({ filePath })
+  const issued = first.issue({ label: 'universal integration', scopes: ['universal'], accountId: 'acct-1' })
+  const restarted = new ApiKeyStore({ filePath })
+  const record = restarted.verify(issued.secret)
+  assert.equal(record?.accountId, 'acct-1')
+  assert.equal(restarted.allows(record, API_KEY_SCOPES.CHAT), true)
+  assert.equal(restarted.revoke(issued.id), true)
+  const afterRevoke = new ApiKeyStore({ filePath })
+  assert.equal(afterRevoke.verify(issued.secret), null)
 })

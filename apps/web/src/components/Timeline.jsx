@@ -239,7 +239,11 @@ export function Timeline({ timeline, onTimelineChange, shots, onError }) {
           : active.map(({ track, clip }) => (
             <span key={clip.id} className="timeline-active-chip">{track.name}: {clip.name}</span>
           ))}
-        {shots?.length ? <button type="button" className="btn small" onClick={() => addShot(shots[0])}>Add first shot</button> : null}
+        {shots?.map((shot, index) => (
+          <button key={index} type="button" className="btn small" onClick={() => addShot(shot)} disabled={!shot.prompt?.trim()}>
+            + Add shot {index + 1}
+          </button>
+        ))}
       </div>
     </div>
   )

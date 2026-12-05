@@ -385,7 +385,7 @@ test('the cookie SameSite policy is an operator choice, and the unusable combina
 test('self-hosted entrypoint fails closed until the configured owner signs up, then closes registration', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'aetheris-bootstrap-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const baseEnv = {
+  const baseEnv = { AETHERIS_MODE: 'hosted',
     AETHERIS_ONLINE_DATA_DIR: dir,
     AETHERIS_CORE_HOST: '127.0.0.1',
     AETHERIS_CORE_PORT: '0',
@@ -500,7 +500,7 @@ test('the production entrypoint binds the managed PORT and Core sign-in/API rema
   const dir = mkdtempSync(join(tmpdir(), 'aetheris-entry-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const frontendOrigin = 'https://ragam.example'
-  const env = {
+  const env = { AETHERIS_MODE: 'hosted',
     AETHERIS_ONLINE_DATA_DIR: dir, AETHERIS_CORE_HOST: '127.0.0.1', PORT: '0',
     AETHERIS_COOKIE_SECURE: 'true', AETHERIS_COOKIE_SAMESITE: 'strict',
     AETHERIS_TRUSTED_WEB_ORIGINS: frontendOrigin,

@@ -67,6 +67,11 @@ async function request(method, path, body, { signal } = {}) {
 }
 
 export const api = {
+  probeLocalRuntime: () => request('POST', '/api/runtime/probe', {}),
+  readWorkspace: (path) => request('GET', `/api/workspace/read?${new URLSearchParams({ path })}`),
+  previewWorkspace: (body) => request('POST', '/api/workspace/preview', body),
+  applyWorkspace: (id, body) => request('POST', `/api/workspace/${encodeURIComponent(id)}/apply`, body),
+  rollbackWorkspace: (id, body) => request('POST', `/api/workspace/${encodeURIComponent(id)}/rollback`, body),
   // --- sign-in --------------------------------------------------------------
   // One way in: an account on this installation. The operator access token, its file on
   // the Core host and its `{ token }` login body are gone, so nothing here can offer a
@@ -108,7 +113,7 @@ export const api = {
   providerHardware: (kind) => request('GET', `/api/providers/${encodeURIComponent(kind)}/hardware`),
   removeProvider: (kind) => request('DELETE', `/api/providers/${encodeURIComponent(kind)}`, {}),
   activateProvider: (id, modality) => request('PUT', '/api/providers/active', { id, ...(modality ? { modality } : {}) }),
-  // Klyvaron tiers are model-independent resource profiles; external providers are selected separately.
+  // Chat uses the selected Chat connection. Image and Video default to native HSG and support an explicitly selected, separately configured modality adapter.
   klyvaron: () => request('GET', '/api/klyvaron'),
   klyvaronProcessor: () => request('GET', '/api/klyvaron/processor'),
   processKlyvaron: (body, options) => request('POST', '/api/klyvaron/process', body, options),

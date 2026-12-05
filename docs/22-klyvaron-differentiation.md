@@ -1,6 +1,6 @@
 # 22 — What the Klyvaron family is for: the present, and the person
 
-> **Model archive notice:** model-training, weight, evaluation and release statements below describe historical experiments or plans only. Matching payloads are absent from this checkout; these records do not establish any current model release. Active Klyvaron uses deterministic model-independent processing, with Lite/Pro/Max as resource/workflow profiles.
+> **Model archive notice:** model-training, weight, evaluation and release statements below describe historical experiments or plans only. Matching payloads are absent from this checkout; these records do not establish any current model release. Active Klyvaron Chat uses a deterministic model-independent processor; Image and Video use six native HSG procedural engine profiles. Pro/Max trained Chat/Voice records are historical research, not production releases.
 
 **Status, stated first.** Lite exists and is released ([11 — Klyvaron family](11-klyvaron-family.md)).
 **Pro and Max have no artifacts and no model has been trained for them.** The two capabilities that
@@ -123,40 +123,29 @@ negative cases: a session with no expressed state must score as an abstention, a
 never be produced for a user who did not consent. `affect.history` stays `unavailable` until those
 scores exist.
 
-## 4. Image and video are different models, not different prompts
+## 4. Image and Video are procedural HSG engines, not trained checkpoints
 
-A text model answering "describe an image you cannot see" is not an image model, and relabelling a
-text checkpoint as one is the same defect as a tier label implying a capability. So the rule is
-structural: an artifact is bound to one modality, and a tier's capability may only be `available`
-behind an artifact of its own modality. `validateFamily()` refuses a family in which an image or
-video capability is backed by the artifact that backs the text capabilities, and
-`MODALITY_ROLES` makes "which modality is this capability?" a question with an answer for every
-capability the family names.
+Image and Video are distinct first-party generation engines, not prompt aliases for Chat and not learned checkpoint models.
 
-| Tier | Text | Image | Video | Audio |
-| --- | --- | --- | --- | --- |
-| Lite | `aetheris-lite-lm-0.1.1` (completion and extraction only) | no artifact; `vision.understand` is `unavailable` | not named at this tier | no artifact; `speech.transcribe` and `speech.synthesize` are `unavailable` |
-| Pro | `klyvaron-pro-lm-0.1.0` | `klyvaron-pro-image-0.1.0` | `klyvaron-pro-video-0.1.0` | `klyvaron-pro-voice-0.1.0` |
-| Max | `klyvaron-max-lm-0.1.0` | `klyvaron-max-image-0.1.0` | `klyvaron-max-video-0.1.0` | `klyvaron-max-voice-0.1.0` |
+| Modality | Architecture alias | Active engine IDs | Trained media artifact | Runtime |
+|---|---|---|---|---|
+| Image | `aetheris-image-v1` / `klyvaron-hsg-image` | `klyvaron-lite-image`, `klyvaron-pro-image`, `klyvaron-max-image` | None; historical trained-weight cards are `retired_legacy` | HSG scene compiler, geometry/material/lighting and PNG renderer |
+| Video | `aetheris-video-v1` / `klyvaron-hsg-video` | `klyvaron-lite-video`, `klyvaron-pro-video`, `klyvaron-max-video` | None; historical trained-weight cards are `retired_legacy` | HSG temporal scene animation and MP4 encoder |
+| Voice | `aetheris-voice-v1` | Retained Voice compatibility research only | Historical Pro/Max cards; not production releases | Fabric Voice training/worker path; no online first-party inference claim |
 
-Where a modality cell has no artifact (such as Lite image and audio), the capability remains
-`unavailable` and the route refuses rather than substituting a text answer.
+The HSG engine IDs are resource profiles over shared algorithms, not six separately trained neural networks. Lite/Pro/Max select documented resolution, frame and concurrency budgets. HSG uses no media provider, API key, model download or checkpoint.
 
-The architecture record says the same thing in the terms a build needs: `MODALITY_MODELS` names
-`aetheris-image-v1` (a patch-latent conditional denoising transformer), `aetheris-video-v1` (a
-factorised spatial-temporal video transformer), and `aetheris-voice-v1` (a bidirectional mel/CTC +
-neural spectrogram voice transformer) as **separate designs** with their own trainers and checkpoints,
-alongside the text architecture `aetheris-core-v1`. They are not configurations of the text model,
-and the core refuses an image, video, or audio capability backed by a text preset
-([24 §8](24-own-models.md)).
+The current prompt compiler has a bounded scene vocabulary. It creates deterministic procedural scenes and motion; it is not unrestricted photorealistic image synthesis or general-purpose cinematic text-to-video. Image editing, image understanding, video understanding and cross-modal fusion remain unsupported. A failed prompt or renderer must fail visibly; it must never substitute a still image for a video or a Chat answer for a media artifact.
+
+The architecture aliases above are design identifiers only. The six `klyvaron-*-image` and `klyvaron-*-video` IDs are the active HSG engine identities. Historical learned-weight experiment records are preserved for audit and are not loaded by the runtime.
 
 ## 5. The tiers
 
 | Tier | Hardware | Status | Backed capabilities | What it would take to move |
 | --- | --- | --- | --- | --- |
 | **Klyvaron Lite** | CPU-only computers and supported phones | **Partial** | 2 of 13 | An instruction-tuned artifact (chat), a vision or speech artifact where it claims one, and an artifact behind each differentiator |
-| **Klyvaron Pro** | GPU-qualified laptops and desktops | **Partial** | 10 of 15 | Full real-world differentiator benchmarks (`trend.awareness`, `affect.history`), GPU accelerator runtime qualification, and open workflow/multilingual capabilities |
-| **Klyvaron Max** | Qualified high-performance GPU computers | **Partial** | 10 of 14 | Full real-world differentiator benchmarks (`trend.awareness`, `affect.history`), GPU accelerator runtime qualification, and open workflow/long-horizon capabilities |
+| **Klyvaron Pro** | GPU-qualified laptops and desktops | **Partial** | 5 of 15 | Full real-world differentiator benchmarks (`trend.awareness`, `affect.history`), GPU accelerator runtime qualification, and open workflow/multilingual capabilities |
+| **Klyvaron Max** | Qualified high-performance GPU computers | **Partial** | 5 of 14 | Full real-world differentiator benchmarks (`trend.awareness`, `affect.history`), GPU accelerator runtime qualification, and open workflow/long-horizon capabilities |
 
 Nothing in this repository trains Pro or Max. The path recorded for them needs **no training at
 all**: an unmodified, licence-checked third-party base, running on the user's own accelerator
@@ -168,14 +157,14 @@ capabilities, and a tier with no artifact has none.
 
 ## 6. What is not claimed
 
-* No Pro or Max artifact, no Pro or Max training run, and no date for one.
-* No image or video model. `/api/image` and `/api/video` refuse, and no text model is offered in
-  their place.
-* No model-level trend awareness or affect understanding: both mechanisms are libraries with tests,
-  not capabilities with artifacts, and both gates are open at every tier.
-* No competitive benchmark result of any kind, and no comparison against another vendor's model.
-* No quality claim for Lite beyond its card: perplexity 4.8932 against a bigram baseline of
-  15.7588 on its own held-out split, and the stated fact that it does not follow instructions.
+- No production trained Chat or Voice model release is claimed for Pro or Max. Historical training experiments and model cards are not release evidence.
+- No trained Image or Video checkpoint is claimed. Native HSG procedural generation is implemented separately and uses no learned media weights.
+- No unrestricted photorealistic image quality, cinematic text-to-video quality, image editing, image understanding, video understanding or unified cross-modal fusion is claimed.
+- No third-party base is relabelled as Klyvaron. The HSG path has no external provider fallback.
+- No benchmark win, inference speed or resource claim is made without a measured run on the exact engine and host.
+- No model size, parameter count or training status is inferred from Lite/Pro/Max tier names.
+- The family still does not compete on unsupported claims. Its differentiators remain explicit requirements, not delivered learned-model capabilities.
+- A mechanism is not a model. A procedural renderer is not a trained neural checkpoint. A historical experiment is not a production release.
 
 ## Where the code is
 

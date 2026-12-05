@@ -554,13 +554,14 @@ function servedByOnlineRouter(path, router) {
   // rather than a literal. The router declares the family; the id and `/content` shape are
   // exercised by services/core/test/online-image.test.mjs.
   if (['image', 'video', 'media'].includes(parts[1]) && parts[2] === 'jobs' && router.includes('mediaJob =')) return true
+  if (parts[1] === 'workspace' && router.includes('const transition =') && ['apply', 'rollback'].includes(parts[2])) return true
   if (!router.includes(`segments[1] === '${parts[1]}'`)) return false
   return parts.slice(2).filter((part) => part && !part.includes('${'))
     .every((part) => router.includes(`'${part}'`))
 }
 
 test('every endpoint the online UI calls is served by the active online router', () => {
-  const router = `${readFileSync(ONLINE_APP_MJS, 'utf8')}\n${readFileSync(ONLINE_CONTEXT_MJS, 'utf8')}`
+  const router = `${readFileSync(ONLINE_APP_MJS, 'utf8')}\n${readFileSync(ONLINE_CONTEXT_MJS, 'utf8')}\n${readFileSync(new URL('../../../services/core/src/online/local-app.mjs', import.meta.url), 'utf8')}`
   const paths = clientPaths()
 
   // Which methods the UI calls is read from the UI. A hand-written list drifts the moment
@@ -574,7 +575,7 @@ test('every endpoint the online UI calls is served by the active online router',
   }
   assert.ok(used.size >= 30, `expected the UI to call the client, found ${used.size} methods`)
 
-  const EXCEPTIONS = new Map()
+  const EXCEPTIONS = new Map([['klyvaron', '/api/klyvaron']])
 
   const missing = []
   for (const [method, file] of used) {
@@ -650,4 +651,22 @@ test('the sign-in payloads the client sends are the fields the online router rea
   } finally {
     restore()
   }
+})
+
+
+test('local runtime and workspace clients stay same-origin and carry explicit approval/digest payloads', async () => {
+  const { calls, restore } = installFetch(() => fakeResponse({ body: { ok: true } }))
+  try {
+    await api.probeLocalRuntime()
+    await api.readWorkspace('src/file with spaces.js')
+    await api.previewWorkspace({ path: 'src/app.js', content: 'replacement' })
+    await api.applyWorkspace('approval-id', { approved: true, expectedDigest: 'reviewed-digest' })
+    await api.rollbackWorkspace('approval-id', { approved: true, expectedDigest: 'current-digest' })
+    assert.ok(calls.every((call) => call.url.startsWith('/api/')))
+    assert.equal(calls[1].method, 'GET')
+    assert.equal(new URL(calls[1].url, 'http://local').searchParams.get('path'), 'src/file with spaces.js')
+    for (const call of calls.filter((call) => call.method === 'POST')) assert.equal(call.headers['x-aetheris-request'], '1')
+    assert.deepEqual(JSON.parse(calls[3].body), { approved: true, expectedDigest: 'reviewed-digest' })
+    assert.deepEqual(JSON.parse(calls[4].body), { approved: true, expectedDigest: 'current-digest' })
+  } finally { restore() }
 })

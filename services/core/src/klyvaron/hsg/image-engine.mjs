@@ -11,6 +11,7 @@
 // Pipeline: PROMPT → semantic compiler → scene spec → world representation →
 // procedural construction → rendering → quality evaluation → OUTPUT.
 
+import { createHash } from 'node:crypto'
 import { compilePrompt } from './semantic-compiler.mjs'
 import { createSceneRng } from './core.mjs'
 import { validateScene } from './schema.mjs'
@@ -85,14 +86,24 @@ export function generateImage(options = {}) {
   }
   const tierProfile = imageTier(tier)
 
-  // PROMPT → SCENE SPECIFICATION
-  const { spec, report } = compilePrompt(prompt, { seed, maxObjects: tierProfile.maxObjects })
-
-  // Apply the tier's geometry detail and a seeded position jitter to the spec.
-  // The jitter makes the seed genuinely affect the rendered layout: the same
-  // prompt + seed reproduces the same image, and a different seed changes it.
-  applyGeometryDetail(spec, tierProfile.geometryDetail)
-  applySeededJitter(spec, seed)
+  // PROMPT → SCENE SPECIFICATION, or an explicitly edited scene supplied by Image Studio.
+  // A supplied scene is authoritative: do not silently replace it with a prompt-derived scene
+  // or apply random jitter to the user's committed transforms.
+  const suppliedScene = options.scene && typeof options.scene === 'object' ? options.scene : null
+  const compiled = suppliedScene
+    ? { spec: structuredClone(suppliedScene), report: { source: 'user_scene_graph', recognisedTerms: [], absent: [] } }
+    : compilePrompt(prompt, { seed, maxObjects: tierProfile.maxObjects })
+  const { spec, report } = compiled
+  if (!suppliedScene) {
+    applyGeometryDetail(spec, tierProfile.geometryDetail)
+    applySeededJitter(spec, seed)
+  } else {
+    if (!Array.isArray(spec.objects) || spec.objects.length > tierProfile.maxObjects) {
+      throw new Error(`the selected ${tier} tier supports at most ${tierProfile.maxObjects} scene objects`)
+    }
+    spec.world = { ...(spec.world ?? {}), seed }
+    spec.render = { ...(spec.render ?? {}), width: tierProfile.resolution.width, height: tierProfile.resolution.height }
+  }
 
   // SCENE SPECIFICATION → validated scene
   const scene = validateScene(spec)
@@ -157,7 +168,7 @@ function applySeededJitter(spec, seed) {
 
 /** A digest over the validated scene for traceability. */
 function sceneDigest(scene) {
-  return JSON.stringify(scene)
+  return createHash('sha256').update(JSON.stringify(scene)).digest('hex')
 }
 
 /**

@@ -7,7 +7,7 @@
 | **Family** | `klyvaron-pro` |
 | **Modality** | `image` |
 | **Architecture** | `aetheris-image-v1` (`3,728,352` parameters) |
-| **Status** | `not_released` — archived metadata; payload absent from current checkout |
+| **Status** | `retired_legacy` — historical training artifact; not used by active HSG runtime |
 | **Licence** | MIT — trained from random initialisation (`baseCheckpoint: null`) |
 | **Weights SHA-256** | `c53918a3c97a762552c639a32d7d58fdada4c56728636df8b768097731f5fd0f` |
 | **Package SHA-256** | `be4f4d8c4d6aece3d2f9768f2464a41e70f7203d0ef282cff95228e6db7a50fa` (`6,904,693` bytes) |

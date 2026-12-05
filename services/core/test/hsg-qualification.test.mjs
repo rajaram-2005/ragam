@@ -35,7 +35,7 @@ test('the report carries an honest scope statement and an explicit not-establish
   // The not-established list must not claim more than is measured.
   assert.match(report.notEstablished, /not a general-purpose/)
   assert.match(report.notEstablished, /local measurements/)
-  assert.match(report.notEstablished, /disabled/)
+  assert.match(report.notEstablished, /No third-party Image\/Video provider is present/)
 })
 
 test('the report includes a timestamp and a digest', () => {
@@ -162,23 +162,29 @@ test('PERFORMANCE_BUDGETS is defined for every image and video tier', () => {
 })
 
 test('qualifyImagePerformance measures all three tiers within budget', () => {
-  const records = qualifyImagePerformance()
+  const records = qualifyImagePerformance({ warmupRuns: 0, measuredRuns: 2 })
   assert.equal(records.length, 3)
   for (const r of records) {
-    assert.ok(r.renderMs > 0, `${r.tier} render time should be positive`)
-    assert.ok(r.renderMs <= r.budgetMs, `${r.tier} render ${r.renderMs}ms should be within ${r.budgetMs}ms budget`)
+    assert.ok(r.p50Ms > 0, `${r.tier} median render time should be positive`)
+    assert.ok(r.p95Ms <= r.budgetMs, `${r.tier} p95 render ${r.p95Ms}ms should be within ${r.budgetMs}ms budget`)
+    assert.ok(r.outputBytes > 100)
+    assert.equal(r.pngSignatureValid, true)
+    assert.equal(r.deterministic, true)
     assert.equal(r.withinBudget, true)
     assert.ok(r.width > 0 && r.height > 0)
   }
 })
 
 test('qualifyVideoPerformance measures all three tiers per-frame within budget', () => {
-  const records = qualifyVideoPerformance()
+  const records = qualifyVideoPerformance({ warmupRuns: 0, measuredRuns: 2, sampleFrames: 3 })
   assert.equal(records.length, 3)
   for (const r of records) {
-    assert.ok(r.totalMs > 0)
-    assert.ok(r.perFrameMs > 0)
-    assert.ok(r.perFrameMs <= r.budgetMs, `${r.tier} frame ${r.perFrameMs}ms should be within ${r.budgetMs}ms budget`)
+    assert.ok(r.p50TotalMs > 0)
+    assert.ok(r.p50PerFrameMs > 0)
+    assert.ok(r.p95PerFrameMs <= r.budgetMsPerFrame, `${r.tier} p95 frame ${r.p95PerFrameMs}ms should be within ${r.budgetMsPerFrame}ms budget`)
+    assert.ok(r.outputBytes > 100)
+    assert.equal(r.mp4SignatureValid, true)
+    assert.equal(r.deterministic, true)
     assert.equal(r.withinBudget, true)
   }
 })

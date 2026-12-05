@@ -32,8 +32,8 @@ for (const name of cards) {
     licence: card.card?.licence ?? null,
     architecture: 'from-scratch pure-NumPy TransformerLM (archived experiment)',
     parameterCount: card.card?.parameterCount ?? null,
-    generateCommand: card.reproduce ?? null,
-    note: card.note ?? null,
+    generateCommand: card.card?.status === 'retired_legacy' ? null : (card.reproduce ?? null),
+    note: card.archiveNotice ?? card.note ?? card.card?.releaseNote ?? null,
     artifacts,
   })
 }
@@ -45,7 +45,7 @@ const found = []
 const walk = (dir, depth = 0) => {
   if (depth > 5) return
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (['node_modules', '.git', '.venv', 'dist', 'build', '__pycache__', 'docs'].includes(entry.name)) continue
+    if (['node_modules', '.git', '.venv', 'dist', 'build', '__pycache__', 'docs', '.aetheris-data'].includes(entry.name)) continue
     const full = join(dir, entry.name)
     if (entry.isDirectory()) walk(full, depth + 1)
     else if (WEIGHT_EXT.test(entry.name)) found.push(full.replace(`${atRoot('')}/`, ''))
@@ -56,13 +56,13 @@ walk(atRoot(''))
 const tier = (id, label, family) => ({
   id,
   label,
-  architecture: 'Model-independent deterministic Klyvaron processor (no separate trained model per tier)',
+  architecture: 'Model-independent deterministic Chat processor; native HSG Image/Video engines are separate procedural algorithms with no learned checkpoints',
   tokenizer: 'Deterministic text tokenizer in services/core/src/knowledge/text.mjs; no model tokenizer is loaded',
   tierSemantics: 'processing/resource/context/orchestration profile of one shared engine, not a distinct model',
   archivedCards: byFamily[family],
   trackedWeightFiles: [],
   actualWeightsPresent: false,
-  artifactSourceAndLicensing: 'Archived model cards claim MIT and a from-scratch first-party pure-NumPy TransformerLM, but every card is status not_released and states that the weight payload is absent. No licence can be verified against bytes that do not exist.',
+  artifactSourceAndLicensing: 'Historical learned-weight cards are retained as audit records. Media cards marked retired_legacy are not active models or release evidence. The active HSG engines use no trained weights.',
   qualification: {
     architectureAndTokenizer: { status: 'NOT TESTED', reason: 'The active processor is model-independent; no trained architecture/tokenizer artifact is installed to inspect.' },
     weightsPresent: { status: 'FAIL', reason: 'No weight payload is tracked or installed in this checkout.' },
@@ -72,25 +72,40 @@ const tier = (id, label, family) => ({
     outputLatencyResourceErrorHandling: { status: 'BLOCKED', reason: 'Requires a loaded model and a runtime run.' },
     chatSelection: { status: 'PASS', evidence: 'docs/release/evidence/e2e-qualification.json → chat.model_selection_no_substitution (isolated test service); explicit provider model selection and refusal of unlisted models' },
     tierModelSeparation: { status: 'PASS', evidence: 'services/core/test/online.test.mjs and docs/33-model-independent-klyvaron.md; /api/klyvaron/{lite,pro,max} and tier→model mappings are refused with 410' },
-    unavailableReporting: { status: 'PASS', evidence: 'docs/release/evidence/e2e-qualification.json → chat.model_selection_no_substitution returns coded 409 model_unavailable; unconfigured image/video providers return 503 provider_not_configured' },
-    multimodal: { status: 'NOT APPLICABLE', justification: 'No first-party image/audio/video weights exist in this release; native multimodal model requests are explicitly refused with 410 model_independent_architecture.' },
+    unavailableReporting: { status: 'PASS', evidence: 'services/core/test/online-klyvaron-hsg.test.mjs verifies native Image/Video PNG/MP4 generation without provider credentials; unsupported editing and media understanding remain explicitly unavailable.' },
+    multimodal: { status: 'NOT APPLICABLE', justification: 'This register qualifies learned model artifacts only. Native HSG Image/Video generation is procedural and uses no trained media weights; image editing and media understanding are unsupported. The six HSG engines are qualified separately by benchmark evidence.' },
   },
-  unblock: [
-    `Provide an authorized, licensed weight payload for the archived ${label} architecture (expected filenames and digests listed under archivedCards).`,
-    'Publish a trusted download source with a SHA-256 manifest, then independently verify the downloaded bytes.',
-    'Provide compatible hardware/runtime (CPU memory for the fp32/int8 NumPy artifacts) and an installation procedure that does not place weights in Git.',
-    'Record real load, inference, latency, resource and error-handling logs for the exact verified bytes; do not classify metadata as an operational model.',
-  ].join(' '),
+  unblock: 'For any future trained Chat or Voice release, provide an authorized licensed payload, trusted immutable source, SHA-256 manifest, hardware/runtime requirements and real load/inference/latency/resource/error logs. Do not create or imply trained Image/Video checkpoints; the active media engines are HSG procedural algorithms.',
   notFirstPartyClaim: false,
 })
 
 const report = {
-  schema: 'ragam-model-qualification/1',
+  schema: 'ragam-model-qualification/2',
   generatedAt: new Date().toISOString(),
-  stance: 'Klyvaron Lite/Pro/Max are processing/resource/context profiles of one shared model-independent engine. Separate trained Pro/Max models are not part of this release. Third-party provider models are never represented as first-party Klyvaron.',
+  stance: 'Klyvaron Lite/Pro/Max Chat remain deterministic resource profiles; retained Chat/Voice learned artifacts are separate compatibility/research records. Image and Video are active first-party HSG procedural engines with no trained media weights. Historical Image/Video checkpoint experiments are retired_legacy. Third-party providers are never represented as first-party Klyvaron.',
   weightFilesFoundInWorkspace: found,
   weightFilesTrackedInGit: 0,
   models: [tier('lite', 'Klyvaron Lite', 'lite'), tier('pro', 'Klyvaron Pro', 'pro'), tier('max', 'Klyvaron Max', 'max')],
+  nativeHsgEngines: {
+    architecture: 'Hybrid Scene Generation (HSG), bounded semantic compilation, procedural scene construction, software rasterization and deterministic temporal animation',
+    weightsRequired: false,
+    externalGenerationServicesRequired: false,
+    engineIds: [
+      { id: 'klyvaron-lite-image', modality: 'image', tier: 'lite', status: 'active_procedural_engine' },
+      { id: 'klyvaron-pro-image', modality: 'image', tier: 'pro', status: 'active_procedural_engine' },
+      { id: 'klyvaron-max-image', modality: 'image', tier: 'max', status: 'active_procedural_engine' },
+      { id: 'klyvaron-lite-video', modality: 'video', tier: 'lite', status: 'active_procedural_engine' },
+      { id: 'klyvaron-pro-video', modality: 'video', tier: 'pro', status: 'active_procedural_engine' },
+      { id: 'klyvaron-max-video', modality: 'video', tier: 'max', status: 'active_procedural_engine' },
+    ],
+    qualification: {
+      status: 'PENDING_BENCHMARK',
+      implementation: 'services/core/src/klyvaron/hsg/qualification.mjs',
+      benchmarkCommand: 'node services/core/scripts/benchmark-klyvaron-hsg.mjs',
+      requiredEvidence: ['all six engine IDs', 'PNG/MP4 signature validation', 'deterministic output digest', 'p50/p95 latency', 'output dimensions and byte length', 'CPU and Node environment metadata'],
+      limitation: 'Procedural bounded scene generation; not unrestricted photorealistic image synthesis or general-purpose cinematic text-to-video.',
+    },
+  },
   operationalModelsVerified: 0,
 }
 for (const model of report.models) {

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// Active product entry: online inference only, signed in with an account. Legacy research is not imported.
+// Active entry: local-first by default; hosted BYOK requires explicit AETHERIS_MODE=hosted.
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { LocalRuntimeApp } from './online/local-app.mjs'
+import { installOfflineBoundary, isLoopback } from './policy/offline-boundary.mjs'
 import { OnlineApp } from './online/app.mjs'
 
 function safeErrorCode(error) {
@@ -86,7 +88,10 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
     log({ event: 'configuration_invalid', variable: 'AETHERIS_MAX_ACCOUNTS', errorCode: 'invalid_max_accounts' })
     throw new Error('AETHERIS_MAX_ACCOUNTS must be a whole number from 1 to 10000.')
   }
-  const localSingleUser = env.AETHERIS_LOCAL_SINGLE_USER === 'true'
+  const mode = env.AETHERIS_MODE || 'local'
+  if (!['local', 'hosted'].includes(mode)) throw new Error('AETHERIS_MODE must be local or hosted.')
+  if (mode === 'local' && env.AETHERIS_CORE_HOST && !isLoopback(env.AETHERIS_CORE_HOST)) throw new Error('Local mode must bind to a loopback host.')
+  const localSingleUser = mode === 'local' || env.AETHERIS_LOCAL_SINGLE_USER === 'true'
   const config = {
     localSingleUser,
     providerPublicOrigin: env.AETHERIS_PROVIDER_PUBLIC_ORIGIN?.trim() || null,
@@ -125,18 +130,18 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
   }
   let app
   try {
-    app = new OnlineApp({
+    const App = mode === 'local' ? LocalRuntimeApp : OnlineApp
+    app = new App({
+      ...(mode === 'local' ? { runtime: env.AETHERIS_LOCAL_RUNTIME || 'ollama', runtimeUrl: env.AETHERIS_LOCAL_RUNTIME_URL || undefined, workspaceRoot: env.AETHERIS_WORKSPACE_ROOT || null } : {}),
       ...config,
       timeoutMs: Number(env.AETHERIS_ONLINE_TIMEOUT_MS || 120_000),
-      // Optional Python workers use the explicitly configured interpreter when
-      // the Fabric dependencies are not installed on the default python3.
-      pythonBinary: env.AETHERIS_PYTHON?.trim() || 'python3',
       logger: (record) => log(record),
     })
   } catch (error) {
     log({ event: 'core_startup_failed', stage: 'initialize', errorCode: safeErrorCode(error) })
     throw error
   }
+  const restoreNetwork = mode === 'local' ? installOfflineBoundary() : () => {}
   const server = app.server()
   // Render (and other managed web hosts) inject PORT. AETHERIS_CORE_PORT remains the
   // explicit override for local installs; PORT is the deployment-platform fallback.
@@ -144,12 +149,13 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
   try {
     await new Promise((done, reject) => { server.once('error', reject); server.listen(port, host, done) })
   } catch (error) {
+    restoreNetwork()
     app.close()
     log({ event: 'core_startup_failed', stage: 'listen', errorCode: safeErrorCode(error) })
     throw error
   }
   log({ event: 'core_started', host, port: server.address().port, dataDir: config.dataDir, nodeVersion: process.versions.node })
-  stdout(`Aetheris online-only API listening on ${host}:${server.address().port}`)
+  stdout(`Aetheris ${mode === 'local' ? 'local-first' : 'online-only'} API listening on ${host}:${server.address().port}`)
   stdout(`  data dir   ${config.dataDir}`)
   if (localSingleUser) stdout('  access     single-user workspace, localhost only; no account or email login')
   else {
@@ -163,7 +169,8 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
   if (config.cookieSameSite !== 'strict') {
     stdout(`  cookie     SameSite=${config.cookieSameSite}${config.secureCookie ? ' + Secure' : ''} — the session is sent on cross-site requests, so this app can be embedded in another site; mutations still require the x-aetheris-request header`)
   }
-  stdout('Configure a supported provider in Provider Settings. Model ids are fetched from its configured account; no local inference, guessed model list or automatic fallback.')
+  if (mode === 'local') stdout('Local strict-offline mode: start your runtime, probe /api/runtime/probe, and select an exact installed model. No automatic downloads, external search or cloud fallback.')
+  else stdout('Configure a supported provider in Provider Settings. Model ids are fetched from its configured account; no local inference, guessed model list or automatic fallback.')
   let closed = false
   const shutdown = async () => {
     if (closed) return
@@ -172,6 +179,7 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
     server.closeAllConnections()
     await new Promise((done) => server.close(done))
     app.close()
+    restoreNetwork()
     log({ event: 'core_shutdown_complete' })
   }
   return { app, server, config, shutdown, exitCode: 0 }

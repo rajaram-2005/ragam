@@ -31,9 +31,10 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
+import os from 'node:os'
 
-import { generateImage, IMAGE_TIERS, IMAGE_TIER_IDS } from './image-engine.mjs'
-import { generateVideo, VIDEO_TIERS, VIDEO_TIER_IDS } from './video-engine.mjs'
+import { generateImage, generateImagePng, IMAGE_TIERS, IMAGE_TIER_IDS } from './image-engine.mjs'
+import { generateVideo, generateVideoFile, VIDEO_TIERS, VIDEO_TIER_IDS } from './video-engine.mjs'
 import { validateScene, SceneSchemaError } from './schema.mjs'
 import { MAX_WIDTH, MAX_HEIGHT } from './render.mjs'
 import { defineHsgPlugin } from './plugin.mjs'
@@ -42,7 +43,7 @@ import { RISK } from '../../mcp/layer.mjs'
 import { ELEVATED_SCOPES, FORBIDDEN_SCOPES, SCOPES } from '../../plugins/manifest.mjs'
 
 /** Qualification report schema version. */
-export const HSG_QUALIFICATION_VERSION = 1
+export const HSG_QUALIFICATION_VERSION = 2
 
 /** Generous performance budgets (local measurements, not vendor benchmarks). */
 export const PERFORMANCE_BUDGETS = Object.freeze({
@@ -324,49 +325,113 @@ export function qualifySecurity() {
  * Measure the real render cost of each Image tier. Returns one record per
  * tier with the measured render time and whether it is within budget.
  */
-export function qualifyImagePerformance() {
+function percentile(values, fraction) {
+  const sorted = [...values].sort((a, b) => a - b)
+  if (!sorted.length) return 0
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil(fraction * sorted.length) - 1))
+  return sorted[index]
+}
+
+const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+
+/**
+ * Measure each native Image engine with one warm-up and repeated real renders.
+ * The reported p95 is the observed maximum for the default five samples.
+ */
+export function qualifyImagePerformance(options = {}) {
+  const { warmupRuns = 1, measuredRuns = 5, prompt = 'a mountain scene with trees', seed = 1 } = options
   const records = []
   for (const id of IMAGE_TIER_IDS) {
     const tier = IMAGE_TIERS[id]
-    const started = process.hrtime.bigint()
-    generateImage({ prompt: 'a mountain scene with trees', tier: id, seed: 1 })
-    const renderMs = Number(process.hrtime.bigint() - started) / 1e6
+    for (let i = 0; i < warmupRuns; i++) generateImagePng({ prompt, tier: id, seed })
+    const durations = []
+    const digests = []
+    let last = null
+    for (let i = 0; i < measuredRuns; i++) {
+      const started = process.hrtime.bigint()
+      last = generateImagePng({ prompt, tier: id, seed })
+      durations.push(Number(process.hrtime.bigint() - started) / 1e6)
+      digests.push(last.digest)
+    }
+    const p50Ms = percentile(durations, 0.50)
+    const p95Ms = percentile(durations, 0.95)
+    const deterministic = new Set(digests).size === 1
+    const png = Buffer.from(last.png)
+    const pngSignatureValid = png.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)
     const budget = PERFORMANCE_BUDGETS.imageRenderMs[id]
     records.push({
+      modelId: tier.modelId,
       tier: id,
       width: tier.resolution.width,
       height: tier.resolution.height,
-      renderMs: +renderMs.toFixed(2),
+      warmupRuns,
+      measuredRuns,
+      minMs: +Math.min(...durations).toFixed(2),
+      p50Ms: +p50Ms.toFixed(2),
+      p95Ms: +p95Ms.toFixed(2),
+      maxMs: +Math.max(...durations).toFixed(2),
+      outputBytes: png.byteLength,
+      outputSha256: last.digest,
+      deterministic,
+      pngSignatureValid,
       budgetMs: budget,
-      withinBudget: renderMs <= budget,
+      withinBudget: p95Ms <= budget && deterministic && pngSignatureValid && png.byteLength > 100,
     })
   }
   return records
 }
 
 /**
- * Measure the real per-frame render cost of each Video tier (a small frame
- * count, to keep qualification fast). Returns one record per tier.
+ * Measure each native Video engine at its real tier resolution. Four frames
+ * are sampled for comparable CI cost; the full native tier frame budget is
+ * recorded separately and never inferred from the sample.
  */
-export function qualifyVideoPerformance() {
+export function qualifyVideoPerformance(options = {}) {
+  const { warmupRuns = 1, measuredRuns = 5, sampleFrames = 4, prompt = 'a mountain scene with trees', seed = 1 } = options
   const records = []
   for (const id of VIDEO_TIER_IDS) {
     const tier = VIDEO_TIERS[id]
-    const frameCount = Math.min(3, tier.frames)
-    const started = process.hrtime.bigint()
-    generateVideo({ prompt: 'a mountain scene with trees', tier: id, seed: 1, frames: frameCount, fps: frameCount })
-    const totalMs = Number(process.hrtime.bigint() - started) / 1e6
-    const perFrameMs = totalMs / frameCount
+    const frameCount = Math.min(sampleFrames, tier.frames)
+    for (let i = 0; i < warmupRuns; i++) generateVideoFile({ prompt, tier: id, seed, frames: frameCount, fps: tier.fps })
+    const durations = []
+    const frameSequences = []
+    let last = null
+    for (let i = 0; i < measuredRuns; i++) {
+      const started = process.hrtime.bigint()
+      last = generateVideoFile({ prompt, tier: id, seed, frames: frameCount, fps: tier.fps })
+      durations.push(Number(process.hrtime.bigint() - started) / 1e6)
+      frameSequences.push(last.frameDigests.join(':'))
+    }
+    const p50TotalMs = percentile(durations, 0.50)
+    const p95TotalMs = percentile(durations, 0.95)
+    const p50PerFrameMs = p50TotalMs / frameCount
+    const p95PerFrameMs = p95TotalMs / frameCount
+    const deterministic = new Set(frameSequences).size === 1
+    const mp4 = Buffer.from(last.mp4)
+    const mp4SignatureValid = mp4.length > 12 && mp4.subarray(4, 8).toString('ascii') === 'ftyp'
     const budget = PERFORMANCE_BUDGETS.videoFrameMs[id]
     records.push({
+      modelId: tier.modelId,
       tier: id,
       width: tier.resolution.width,
       height: tier.resolution.height,
-      frameCount,
-      totalMs: +totalMs.toFixed(2),
-      perFrameMs: +perFrameMs.toFixed(2),
-      budgetMs: budget,
-      withinBudget: perFrameMs <= budget,
+      nativeFrameBudget: tier.frames,
+      nativeFps: tier.fps,
+      measuredFrameCount: frameCount,
+      warmupRuns,
+      measuredRuns,
+      minTotalMs: +Math.min(...durations).toFixed(2),
+      p50TotalMs: +p50TotalMs.toFixed(2),
+      p95TotalMs: +p95TotalMs.toFixed(2),
+      maxTotalMs: +Math.max(...durations).toFixed(2),
+      p50PerFrameMs: +p50PerFrameMs.toFixed(2),
+      p95PerFrameMs: +p95PerFrameMs.toFixed(2),
+      outputBytes: mp4.byteLength,
+      frameDigests: last.frameDigests,
+      deterministic,
+      mp4SignatureValid,
+      budgetMsPerFrame: budget,
+      withinBudget: p95PerFrameMs <= budget && deterministic && mp4SignatureValid && mp4.byteLength > 100,
     })
   }
   return records
@@ -385,12 +450,12 @@ export function qualifyVideoPerformance() {
  * @returns {object} the qualification report
  */
 export function qualifyHsgEngine(options = {}) {
-  const { runPerformance = true } = options
+  const { runPerformance = true, warmupRuns = 1, measuredRuns = 5, sampleFrames = 4 } = options
 
   const performance = runPerformance
     ? {
-      image: qualifyImagePerformance(),
-      video: qualifyVideoPerformance(),
+      image: qualifyImagePerformance({ warmupRuns, measuredRuns }),
+      video: qualifyVideoPerformance({ warmupRuns, measuredRuns, sampleFrames }),
     }
     : null
 
@@ -408,6 +473,15 @@ export function qualifyHsgEngine(options = {}) {
   return {
     version: HSG_QUALIFICATION_VERSION,
     generatedAt: new Date().toISOString(),
+    environment: {
+      node: process.version,
+      platform: process.platform,
+      architecture: process.arch,
+      cpuModel: os.cpus()[0]?.model ?? 'unknown',
+      cpuCount: os.cpus().length,
+      totalMemoryBytes: os.totalmem(),
+    },
+    benchmarkProtocol: { warmupRuns, measuredRuns, videoSampleFrames: sampleFrames },
     status,
     performance,
     security,
@@ -426,9 +500,8 @@ export function qualifyHsgEngine(options = {}) {
       'procedural scene rendering bounded by the engine lexicon and resource tiers.',
       'It does not promise arbitrary text-to-video beyond what the temporal motion',
       'engine has been validated to produce.',
-      'Performance figures are local measurements on this host, not vendor benchmarks.',
-      'No third-party model is integrated; optional external integration remains disabled',
-      'by default and is not part of this qualification.',
+      'Performance figures are local measurements on this host, not vendor benchmarks. Video timing uses a four-frame sample at the tier native resolution; it does not claim full-length export latency.',
+      'No third-party Image/Video provider is present in the active provider catalogue.',
     ].join(' '),
   }
 }
