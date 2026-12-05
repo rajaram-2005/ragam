@@ -1513,7 +1513,7 @@ export class OnlineApp {
           throw failure('local_only', 'This single-user workspace is restricted to localhost.', 403)
         }
         if (this.executionMode === 'local' && /^\/api\/(?:provider-auth|auth\/(?:microsoft-entra|cloudflare-access))(?:\/|$)/.test(path)) throw failure('local_mode_only', 'Cloud identity is not available in local mode.', 403)
-        if (req.method === 'GET' && path === '/api/health') return sendJson(res, 200, { status: 'ok', policy: 'online_only' })
+        if (req.method === 'GET' && path === '/api/health') return sendJson(res, 200, { status: 'ok', policy: this.executionMode === 'local' ? 'strict_offline' : 'online_only' })
         if (req.method === 'GET' && path === '/api/provider-auth/openrouter/callback') {
           await this.throttleAuth('provider_callback', 'callback', req.socket.remoteAddress, { perAddress: 60, perSource: 30, perInstallation: 60 })
           res.setHeader('referrer-policy', 'no-referrer')

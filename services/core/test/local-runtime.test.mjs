@@ -159,6 +159,7 @@ test('dedicated local launch installs a process-wide boundary blocking external 
       const socket = dgram.createSocket('udp4'); assert.throws(() => socket.send('data',53,'192.0.2.1'), blocked); socket.close();
       const base = 'http://127.0.0.1:' + running.server.address().port;
       assert.equal((await fetch(base + '/api/auth')).status, 200);
+      assert.equal((await fetch(base + '/api/health').then(r=>r.json())).policy, 'strict_offline');
       assert.equal((await fetch(base + '/api/config').then(r=>r.json())).offlineEnforced, true);
     } finally { await running.shutdown() }
   `
