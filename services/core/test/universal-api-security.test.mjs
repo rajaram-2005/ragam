@@ -80,7 +80,7 @@ test('capability manifest scope declarations agree with the central route author
     }
   }
   for (const item of CAPABILITY_MANIFEST.filter((entry) => entry.ownerOnly)) {
-    assert.deepEqual(apiKeyScopesFor('GET', item.path.replace('{...}', '')), [], item.id)
+    assert.deepEqual(apiKeyScopesFor(item.method, item.path.replace(/\{[^}]+\}|\{\.\.\.\}/g, '')), [], item.id)
   }
 })
 
