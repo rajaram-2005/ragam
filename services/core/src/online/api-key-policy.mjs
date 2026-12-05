@@ -3,7 +3,7 @@
 export function apiKeyScopesFor(method, path) {
   const read = method === 'GET' || method === 'HEAD'
   if (['/api/ready', '/api/config', '/api/v1/status', '/api/v1/ready'].includes(path)) return null
-  if (/^\/api\/v1\/(usage|providers|api-keys)(?:\/|$)/.test(path)) return null // dispatcher authorizes these
+  if (/^\/api\/(?:aetheris\/)?v1\/(usage|providers|api-keys|capabilities)(?:\/|$)/.test(path)) return null // dispatcher authorizes these
   if (/^\/api\/(auth|api-keys|provider-auth)(?:\/|$)/.test(path)) return []
   if (/^\/api\/providers(?:\/|$)/.test(path)) return read ? ['provider.read', 'model.read'] : []
   if (/^\/api\/models(?:\/|$)/.test(path)) return read ? ['model.read'] : []
