@@ -41,7 +41,13 @@ Keys receive only the scopes selected at issue time. Relevant scopes include:
 - Reserved scope names such as `agent.read`, `task.read`, `task.control` do not enable unimplemented routes; unknown routes fail closed.
 - Administration: `api_keys.manage` (key management remains restricted to an interactive owner session).
 
-## Capability discovery\n\n`GET /api/v1/capabilities` returns the versioned machine-readable capability manifest. The same payload is available at `/api/aetheris/v1/capabilities`. Each entry records its real operation path, method, modality, required scope, streaming/job semantics, availability and whether it is restricted to an interactive owner session. The manifest describes implemented routes; it does not claim that every provider supports every modality or that fixture-tested adapters are live-qualified.\n\nThe manifest source is `services/core/src/online/capability-manifest.mjs`. It intentionally separates read-only discovery endpoints from inference/media/context/tool routes, which reuse the existing guarded native handlers. Owner-only credential and API-key management operations are visible in discovery but cannot be performed by universal bearer keys.\n\n## Common v1 endpoints
+## Capability discovery
+
+`GET /api/v1/capabilities` returns the versioned machine-readable capability manifest. The same payload is available at `/api/aetheris/v1/capabilities`. Each entry records its real operation path, method, modality, required scope, streaming/job semantics, availability and whether it is restricted to an interactive owner session. The manifest describes implemented routes; it does not claim that every provider supports every modality or that fixture-tested adapters are live-qualified.
+
+The manifest source is `services/core/src/online/capability-manifest.mjs`. It intentionally separates read-only discovery endpoints from inference/media/context/tool routes, which reuse the existing guarded native handlers. Owner-only credential and API-key management operations are visible in discovery but cannot be performed by universal bearer keys.
+
+## Common v1 endpoints
 
 | Method | Path | Required scope |
 |---|---|---|
