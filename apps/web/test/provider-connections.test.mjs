@@ -49,3 +49,20 @@ test('official link rendering refuses script, relative, HTTP and credential-bear
   assert.equal(officialLink('https://developer.example.test/docs'), 'https://developer.example.test/docs')
   assert.equal(readableState('models_discovered'), 'models discovered')
 })
+
+
+test('manual UPI INR amounts are converted to paise exactly without float rounding', async () => {
+  const { manualAmountPaise } = await import('../src/manual-upi.js')
+  assert.equal(manualAmountPaise('0.29'), 29)
+  assert.equal(manualAmountPaise('12.3'), 1230)
+  assert.equal(manualAmountPaise('1000000.00'), 100000000)
+  for (const input of ['', '0', '-1', '1.005', 'NaN', 'Infinity', '1e3', '1000000.01', ' 1.00', null]) assert.throws(() => manualAmountPaise(input))
+})
+
+test('manual UPI status labels never infer payment success from a pending or unknown claim', async () => {
+  const { manualPaymentState } = await import('../src/manual-upi.js')
+  assert.match(manualPaymentState('pending_owner_review'), /not confirmed/)
+  assert.match(manualPaymentState('paid'), /Unknown.*not confirmed/)
+  assert.match(manualPaymentState('owner_confirmed'), /manually.*not gateway verified/)
+  assert.match(manualPaymentState('owner_rejected'), /Rejected/)
+})

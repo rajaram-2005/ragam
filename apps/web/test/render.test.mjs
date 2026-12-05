@@ -90,6 +90,7 @@ async function loadComponents() {
     "export { default as PluginsArea } from '../../src/areas/PluginsArea.jsx'",
     "export { default as McpArea } from '../../src/areas/McpArea.jsx'",
     "export { default as ProviderConnectionCenter } from '../../src/components/ProviderConnectionCenter.jsx'",
+    "export { default as ManualUpiPayments } from '../../src/components/ManualUpiPayments.jsx'",
     "export { default as BillingSettings } from '../../src/components/BillingSettings.jsx'",
     "export { default as ProviderSettings } from '../../src/components/ProviderSettings.jsx'",
     "export { default as ProfileSettings } from '../../src/components/ProfileSettings.jsx'",
@@ -881,7 +882,7 @@ test('billing setup renders owner-only model pricing with disabled collection an
     initialStatement: { totalPaise: '9007199254740993123', events: 1, unratedEvents: 1, creditLimitPaise: 50000, items: [], nextCursor: null, note: 'Non-payable draft.' },
     initialCosts: { events: 1, unknownCostEvents: 1, reportedCosts: [], note: 'Unknown is not zero.' },
   }))
-  for (const text of ['Payments and collections are disabled', 'not enforced', 'Save model rate', 'Save draft credit policy', 'fixture-model', 'INR 90071992547409931.23', 'Unknown is not zero.']) assert.ok(markup.includes(text), text)
+  for (const text of ['Automatic payments and collections are disabled', 'not enforced', 'Save model rate', 'Save draft credit policy', 'fixture-model', 'INR 90071992547409931.23', 'Unknown is not zero.']) assert.ok(markup.includes(text), text)
   assert.doesNotMatch(markup, /type="password"|Pay now|Collect payment/)
 })
 
@@ -891,6 +892,25 @@ test('billing member view has a private draft but no model-pricing or customer-a
     initialStatement: { totalPaise: '0', events: 0, unratedEvents: 0, creditLimitPaise: null, items: [], nextCursor: null, note: 'Non-payable draft.' },
   }))
   assert.match(markup, /Your token-only draft: INR 0.00/)
-  assert.match(markup, /Payments and collections are disabled/)
+  assert.match(markup, /Automatic payments and collections are disabled/)
   assert.doesNotMatch(markup, /Save model rate|Save draft credit policy|Existing customer account ID|Separate provider cost visibility/)
+})
+
+
+test('manual UPI member rendering shows private instructions and a claim, never a confirmation action', () => {
+  const markup = render('Manual UPI member', React.createElement(components.ManualUpiPayments, {
+    account: { id: 'member-a', role: 'member' }, initialSettings: { enabled: true, revision: 1, recipientName: 'Fixture recipient' },
+    initialClaims: { claims: [{ id: 'claim-1', status: 'pending_owner_review', amountPaise: 1234, reference: 'SYNTHETICREF1', recipientName: 'Fixture recipient', recipientRevision: 1 }], nextCursor: null },
+  }))
+  for (const text of ['No automatic payment confirmation', 'Pending owner bank check', 'Submit payment claim', '/api/billing/manual-upi/qr?revision=1', 'Fixture recipient']) assert.ok(markup.includes(text), text)
+  assert.doesNotMatch(markup, /Confirm receipt after bank check|Save private QR settings|No invoice is automatically settled and no balance or model access is credited\.<.*Pay now/)
+})
+
+test('manual UPI owner rendering requires bank attestation and exposes explicit QR sharing control', () => {
+  const markup = render('Manual UPI owner', React.createElement(components.ManualUpiPayments, {
+    account: { id: 'owner-a', role: 'owner' }, initialSettings: { enabled: false, revision: 1, recipientName: 'Fixture recipient' },
+    initialClaims: { claims: [{ id: 'claim-1', status: 'pending_owner_review', revision: 0, amountPaise: 1234, reference: 'SYNTHETICREF1', recipientName: 'Fixture recipient', recipientRevision: 1, accountId: 'member-a' }], nextCursor: null },
+  }))
+  for (const text of ['Confirm receipt after bank check', 'Amount received in bank', 'Reference shown in bank statement', 'Share this QR with signed-in customers', 'Save private QR settings', 'not enabled']) assert.ok(markup.includes(text), text)
+  assert.doesNotMatch(markup, /src="https?:|src="data:|Payment successful/)
 })

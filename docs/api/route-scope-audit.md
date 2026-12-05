@@ -17,6 +17,12 @@ Unknown methods/paths deny all bearer keys. Universal never bypasses interactive
 | billing.config.read | GET | /api/v1/billing/config | authenticated | true | all |
 | billing.config.save | PUT | /api/v1/billing/config | authenticated | true | all |
 | billing.providerCosts | GET | /api/v1/billing/provider-costs | authenticated | true | all |
+| billing.manual.instructions | GET | /api/v1/billing/manual-upi | usage.read | false | all |
+| billing.manual.configure | PUT | /api/v1/billing/manual-upi | authenticated | true | all |
+| billing.manual.qr | GET | /api/v1/billing/manual-upi/qr | usage.read | false | all |
+| billing.manual.claims | GET | /api/v1/billing/manual-upi/claims | usage.read | false | all |
+| billing.manual.claim | POST | /api/v1/billing/manual-upi/claims | billing.claim | false | all |
+| billing.manual.review | POST | /api/v1/billing/manual-upi/claims/{claimId}/review | authenticated | true | all |
 | chat.complete | POST | /api/v1/chat | chat.write | false | all |
 | chat.stream | POST | /api/v1/chat/stream | chat.write | false | all |
 | image.generate | POST | /api/v1/image/generate | image.write | false | all |

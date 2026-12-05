@@ -221,7 +221,7 @@ applies — and, for Fabric voice compatibility, **Python ≥ 3.11 + NumPy + JAX
 downloaded.
 
 ```bash
-npm test          # 2639 tests: core 1484, web 318, fabric 837
+npm test          # 2653 tests: core 1494, web 322, fabric 837
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -303,13 +303,13 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 53,504 | 34,850 | **zero npm packages** | 1484 |
+| `services/core` | Node 22 ESM | 53,646 | 35,003 | **zero npm packages** | 1494 |
 | `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
-| `apps/web` | React 18 + Vite | 12,719 | 4,484 | pdfjs-dist, react, react-dom | 318 |
+| `apps/web` | React 18 + Vite | 12,816 | 4,524 | pdfjs-dist, react, react-dom | 322 |
 
 
 
-**Current suite inventory:** 2639 tests: core 1484, web 318, fabric 837.
+**Current suite inventory:** 2653 tests: core 1494, web 322, fabric 837.
 
 #### Historical CI context (pre-HSG migration)
 
@@ -572,4 +572,6 @@ Direct Core and desktop now default to loopback-only local execution; use `AETHE
 
 ### Cloud billing setup
 
-The Core-backed Provider Connection Center supports owner-managed model rates and customer credit-policy configuration for **INR postpaid setup**. Account statements are private, token-only, non-payable drafts; provider-reported costs stay separate. **No payment processor is selected, payments/collections are disabled, and credit limits are not enforced.** See [cloud configuration and billing boundaries](docs/api/cloud-billing.md).
+The Core-backed Provider Connection Center supports owner-managed model rates and customer credit-policy configuration for **INR postpaid setup**. Account statements are private, token-only, non-payable drafts; provider-reported costs stay separate. **No payment processor is selected, automatic payments/collections are disabled, and credit limits are not enforced.** See [cloud configuration and billing boundaries](docs/api/cloud-billing.md).
+
+An optional [private manual UPI panel](docs/api/manual-upi.md) lets signed-in customers view an owner-configured QR and submit payment claims. Only an interactive owner can attest to receipt after checking the bank account; no automatic balance credit or draft settlement occurs. QR images and personal payment details stay in private runtime data, never Git.

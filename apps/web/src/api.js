@@ -67,6 +67,11 @@ async function request(method, path, body, { signal } = {}) {
 }
 
 export const api = {
+  manualUpi: () => request('GET', '/api/billing/manual-upi'),
+  configureManualUpi: (body) => request('PUT', '/api/billing/manual-upi', body),
+  manualUpiClaims: (before) => request('GET', '/api/billing/manual-upi/claims' + (before ? `?${new URLSearchParams({ before: String(before) })}` : '')),
+  claimManualUpi: (body) => request('POST', '/api/billing/manual-upi/claims', body),
+  reviewManualUpi: (id, body) => request('POST', `/api/billing/manual-upi/claims/${encodeURIComponent(id)}/review`, body),
   billingConfig: () => request('GET', '/api/billing/config'),
   saveBillingConfig: (body) => request('PUT', '/api/billing/config', body),
   billingStatement: (period, before) => request('GET', `/api/billing/statement?${new URLSearchParams({ period, ...(before ? { before: String(before) } : {}) })}`),

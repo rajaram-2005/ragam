@@ -60,3 +60,7 @@ No source code or report should label live provider tests, production release ev
 ## Cloud billing setup (not payment qualification)
 
 The Core-backed connection center now exposes exact discovered-model pricing, customer draft credit policies, private monthly INR postpaid drafts and separate observed provider cost estimates. Payment processor selection is deferred by the owner: checkout, collection, tax invoices and credit-limit enforcement are disabled/unimplemented. This does not change provider consent, decrypt secrets into the browser, or establish live-provider functionality. See [cloud-billing.md](cloud-billing.md).
+
+## Manual UPI option
+
+The owner chose a private QR/manual-review flow instead of Cashfree. Authenticated instructions, bounded PNG storage, account-scoped reference claims, duplicate/revision protection and explicit owner bank-check attestations are implemented. This does not integrate a bank/gateway, verify receipt automatically, settle token drafts, issue tax invoices or credit balances. Fresh checkouts start disabled and contain no personal QR/payment details. See [manual-upi.md](manual-upi.md).

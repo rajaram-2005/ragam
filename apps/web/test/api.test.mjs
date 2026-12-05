@@ -554,6 +554,9 @@ function servedByOnlineRouter(path, router) {
   // rather than a literal. The router declares the family; the id and `/content` shape are
   // exercised by services/core/test/online-image.test.mjs.
   if (['image', 'video', 'media'].includes(parts[1]) && parts[2] === 'jobs' && router.includes('mediaJob =')) return true
+  // The manual payment review family has one UUID slot, covered by real HTTP
+  // owner/member denial and review tests; do not accept arbitrary billing suffixes.
+  if (literal === '/api/billing/manual-upi/claims/review' && router.includes(String.raw`/^\/api\/billing\/manual-upi\/claims\/([a-f0-9-]{36})\/review$/`)) return true
   if (parts[1] === 'workspace' && router.includes('const transition =') && ['apply', 'rollback'].includes(parts[2])) return true
   if (!router.includes(`segments[1] === '${parts[1]}'`)) return false
   return parts.slice(2).filter((part) => part && !part.includes('${'))

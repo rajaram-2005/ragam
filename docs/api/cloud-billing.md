@@ -1,12 +1,14 @@
 # Cloud provider configuration and INR postpaid billing setup
 
+> Optional [manual UPI instructions and owner-reviewed payment claims](manual-upi.md) are now available separately. They do not turn token drafts into payable invoices or enable automatic collection.
+
 ## Selected scope
 
 - Customer currency: **INR**.
 - Customer billing model: **postpaid**.
 - Payment processor: **not selected**; setup only.
 
-This implementation cannot create a payable invoice, collect payment, charge a card, enable checkout, enforce credit limits, calculate GST/tax, or automatically convert provider currencies. A configured credit limit is a **draft policy**, not a provider-spending safeguard. Existing provider-account billing continues independently. Do not offer a commercial paid service based on these drafts alone.
+The draft-rating implementation cannot create a payable invoice, initiate/automatically confirm a transfer, charge a card, enable gateway checkout, enforce credit limits, calculate GST/tax, or automatically convert provider currencies. A configured credit limit is a **draft policy**, not a provider-spending safeguard. Existing provider-account billing continues independently. Do not offer a commercial paid service based on these drafts alone.
 
 ## Configure real model access
 
@@ -53,7 +55,7 @@ Read config, then replace its complete `rates` and `customers` arrays using the 
 
 Each rate contains `provider` (exact saved connection ID), `model` (exact discovered model ID), `inputPaisePerMillion`, and `outputPaisePerMillion`. Each customer policy contains an existing installation `accountId` and `creditLimitPaise`. Use the UI to avoid guessing connection/model IDs. Integer prices/limits are bounded to 0–100000000; at most 200 rates and 1000 customer policies are supported. A stale revision returns 409. Client attempts to enable payments or select a processor cannot change the fixed setup-only flags.
 
-There is no public usage-ingestion, balance-adjustment, payment, invoice-finalization or webhook endpoint. Clients cannot submit their own token counts or draft charges.
+There is no public usage-ingestion, balance-adjustment, gateway-payment, invoice-finalization or webhook endpoint. Authenticated manual UPI instructions and receipt-claim endpoints are documented separately; they never settle this draft. Clients cannot submit their own token counts or draft charges.
 
 ## Durability and security
 
