@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 53,334 source lines, 34,652 test lines
+### `services/core` — 53,336 source lines, 34,665 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -285,7 +285,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/hsg/qualification.mjs` | 519 | Native HSG Image/Video qualification, repeated latency samples, PNG/MP4 signatures, deterministic artifact digests and host metadata |
 | `klyvaron/tiers.mjs` | 998 | Chat resource profiles, six native HSG Image/Video engine identities and capability/release boundaries |
 | `klyvaron/training-controller.mjs` | 1,273 | Owner-consented training orchestration for retained Chat/Voice research; not used by HSG media engines |
-| `online/app.mjs` | 1,999 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
+| `online/app.mjs` | 2,001 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
 | `providers/auth-manifest.mjs` | 102 | Catalogue-derived authentication, modality and capability metadata for Chat, Image and Video adapters; no independent provider list |
 | `providers/catalog.mjs` | 435 | Curated 46-entry Chat/Image/Video/local provider catalogue; 23 ready, 22 gateway-only Chat and one pending Diffusers entry; fixture evidence is not live vendor qualification |
 | `providers/endpoint-instructions.mjs` | 31 | Safe endpoint setup instructions for retained Chat/local provider connections |
@@ -300,7 +300,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/provider-qualification.mjs` | 16 | All-provider evidence inventory with live and hardware status separated |
 | `online/workspace.mjs` | 76 | Bounded account-bound preview, approval, atomic apply and guarded rollback |
 | `policy/offline-boundary.mjs` | 56 | Dedicated-process Node loopback egress and DNS boundary |
-| **Source module total** | **53,334 total** | Counted from all 224 source-module rows above |
+| **Source module total** | **53,336 total** | Counted from all 224 source-module rows above |
 
 ### `services/fabric` — 15,757 source lines, 10,880 test lines
 

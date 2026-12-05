@@ -52,6 +52,11 @@ test('every exact operation drives native aliases, canonical/compatibility polic
 
 test('all advertised operations reject insufficient bearer keys identically over both HTTP namespaces', async (t) => {
   const f = await fixture(t), none = f.key([]), universal = f.key(['universal'])
+  for (const suffix of ['memory%3Fexport', 'memory%23export', '%ZZ']) {
+    const response = await fetch(f.baseUrl + '/api/v1/' + suffix, { headers: { authorization: `Bearer ${universal}` } })
+    assert.equal(response.status, 400)
+    assert.equal((await response.json()).error, 'invalid_path')
+  }
   for (const op of CAPABILITY_MANIFEST) {
     if (!op.scope && !op.ownerOnly) continue
     for (const prefix of ['/api/v1', '/api/aetheris/v1']) {

@@ -303,7 +303,7 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 53,334 | 34,652 | **zero npm packages** | 1474 |
+| `services/core` | Node 22 ESM | 53,336 | 34,665 | **zero npm packages** | 1474 |
 | `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
 | `apps/web` | React 18 + Vite | 12,639 | 4,461 | pdfjs-dist, react, react-dom | 316 |
 

@@ -1506,7 +1506,9 @@ export class OnlineApp {
       try {
         if (typeof this.store.refresh === 'function') await this.store.refresh()
         const url = new URL(req.url, 'http://core.invalid'), originalPath = url.pathname
-        let path = decodeURIComponent(originalPath).replace(/\/+$/, '') || '/'
+        let path
+        try { path = decodeURIComponent(originalPath).replace(/\/+$/, '') || '/' } catch { throw failure('invalid_path', 'Malformed API path encoding.', 400) }
+        if (/[?#\\\x00-\x1f]/.test(path)) throw failure('invalid_path', 'API path contains reserved delimiters or control characters.', 400)
         if (this.localSingleUser && !isLoopbackWebHost(req.headers.host)) {
           throw failure('local_only', 'This single-user workspace is restricted to localhost.', 403)
         }

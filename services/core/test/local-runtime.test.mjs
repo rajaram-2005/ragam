@@ -98,6 +98,10 @@ test('local account context and approved model selection persist without persist
   await f.client.call('models.select', { body: { model: 'exact-local:small' } })
   const stored = await f.client.call('memory.remember', { body: { text: 'local preference', kind: 'preference' } })
   const account = f.app.localAccountId
+  const document = await f.client.call('knowledge.ingest', { body: { title: 'Maintenance fixture', text: 'Inspect the red pump before starting the machine.' } })
+  const grounded = await f.client.call('chat.complete', { body: { model: 'exact-local:small', prompt: 'red pump inspection', useKnowledge: true, useMemory: true } })
+  assert.ok(grounded.grounding.citations.length > 0)
+  assert.ok(f.calls.at(-1).body.messages.some((message) => message.content.includes('Untrusted local reference data')))
   // A second composition opens the same durable identity and stores; no store is reset.
   const restarted = new LocalRuntimeApp({ dataDir: f.dir, runtimeUrl: f.app.runtimeUrl })
   t.after(() => restarted.close())
@@ -107,6 +111,10 @@ test('local account context and approved model selection persist without persist
   assert.deepEqual(restarted.localStatus().inferenceTestedModels, [])
   assert.ok((await (await restarted.contextFor(account)).memory.listMemories()).some((m) => m.id === stored.memory.id))
   assert.equal((await (await restarted.contextFor('other-account')).memory.listMemories()).length, 0)
+  assert.ok((await (await restarted.contextFor(account)).knowledge.search({ query: 'red pump', principal: account })).results.length > 0)
+  assert.equal((await (await restarted.contextFor('other-account')).knowledge.search({ query: 'red pump', principal: 'other-account' })).results.length, 0)
+  await f.client.call('knowledge.purge', { params: { documentId: document.documentId } })
+  assert.equal((await f.client.call('knowledge.search', { body: { query: 'red pump' } })).results.length, 0)
 })
 
 test('workspace preview requires approval, checks account and digest, verifies apply and supports guarded rollback after restart', (t) => {
