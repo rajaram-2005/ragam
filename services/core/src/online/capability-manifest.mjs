@@ -26,6 +26,9 @@ export const CAPABILITY_MANIFEST = Object.freeze([
   entry('providers.list', 'GET', '/api/v1/providers', 'model.read', 'discovery', { versioned: true, compatibility: true, description: 'Provider catalogue, adapter state and qualification status.' }),
   entry('providers.detail', 'GET', '/api/v1/providers/{providerId}', 'model.read', 'discovery', { versioned: true, compatibility: true, description: 'One provider and its current adapter/readiness metadata.' }),
   entry('providers.wire', 'GET', '/api/v1/providers/{providerId}/wire', 'model.read', 'discovery', { versioned: true, compatibility: true, description: 'Implemented wire contract; pending wires return an explicit conflict.' }),
+  entry('providers.connection.read', 'GET', '/api/providers/{providerId}/health', 'provider.read', 'administration', { auth: 'owner_session', description: 'Read details for a previously saved provider connection.' }),
+  entry('providers.connection.configure', 'PUT', '/api/providers/{providerId}', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', availability: 'implemented_owner_only', description: 'Create or update a provider connection and credentials.' }),
+  entry('providers.connection.remove', 'DELETE', '/api/providers/{providerId}', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', availability: 'implemented_owner_only', description: 'Remove a saved provider connection.' }),
   entry('models.list', 'GET', '/api/models', 'model.read', 'discovery', { description: 'Models returned by configured provider accounts; IDs are never invented.' }),
   entry('chat.complete', 'POST', '/api/chat', 'chat.write', 'text', { description: 'Account-scoped Chat completion.' }),
   entry('chat.stream', 'POST', '/api/chat/stream', 'chat.write', 'text', { streaming: true, description: 'Streaming Chat completion with cancellation and bounded buffering.' }),
@@ -47,7 +50,7 @@ export const CAPABILITY_MANIFEST = Object.freeze([
   entry('mcp.routes', 'ANY', '/api/mcp/{...}', 'mcp.read|mcp.execute', 'tools', { description: 'Existing MCP routes; external actions remain policy- and approval-gated.' }),
   entry('tools.routes', 'ANY', '/api/tools/{...}', 'tool.discover|tool.execute', 'tools', { description: 'Existing tool routes; execution remains bounded and authorized.' }),
   entry('workflow.routes', 'ANY', '/api/orchestration/{...}', 'workflow.read|workflow.write', 'orchestration', { description: 'Existing orchestration and automation routes.' }),
-  entry('provider.connections', 'ANY', '/api/providers/{providerId}', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', availability: 'implemented_owner_only', description: 'Connection configuration and credential mutation require interactive owner session.' }),
+  
   entry('provider.oauth', 'ANY', '/api/provider-auth/{...}', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', availability: 'implemented_owner_only', description: 'OAuth grants and provider credentials remain owner-session-only.' }),
   entry('api-keys.manage', 'ANY', '/api/api-keys{...}', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', availability: 'implemented_owner_only', description: 'Issue/list/revoke API keys from an interactive owner session.' }),
 ])
