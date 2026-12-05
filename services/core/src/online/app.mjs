@@ -1613,7 +1613,7 @@ export class OnlineApp {
         }
         if (path.startsWith('/api/providers') || path.startsWith('/api/v1/providers') || path.startsWith('/api/provider-auth') || path === '/api/models/probe') await this.throttleAuth('provider_management', session.accountId, req.socket.remoteAddress, { perAddress: 120, perSource: 180, perInstallation: 240 })
         if (session.mode === 'api_key') {
-          const scopes = apiKeyScopesFor(req.method, path)
+          const scopes = path.startsWith('/api/v1/') ? null : apiKeyScopesFor(req.method, path)
           if (scopes !== null && !scopes.some((scope) => this.apiKeys.allows(session, scope))) {
             this.ledger.record({ category: 'api_scope', action: 'deny', outcome: 'denied', subject: session.accountId, detail: { path } })
             throw failure('scope_denied', 'This API key does not authorize this operation. Use an interactive owner session for administration.', 403)
