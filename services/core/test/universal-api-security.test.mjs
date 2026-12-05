@@ -68,6 +68,21 @@ test('malformed persisted key records fail closed without resetting the store', 
   assert.throws(() => store.issue({ scopes: 'universal' }), { code: 'invalid_scope' })
 })
 
+test('capability manifest scope declarations agree with the central route authorization policy', () => {
+  const paired = CAPABILITY_MANIFEST.filter((item) => item.path.startsWith('/api/') && !item.ownerOnly && item.scope && item.scope.includes('|') === false && item.method !== 'ANY')
+  for (const item of paired) {
+    // The policy is evaluated on the native operation route. Null is reserved
+    // for explicitly public readiness or routes dispatched by the versioned API.
+    const expected = apiKeyScopesFor(item.method, item.path)
+    if (expected !== null && expected.length > 0) {
+      assert.ok(expected.includes(item.scope) || (item.scope === 'chat.write' && expected.includes('chat.write')), item.id)
+    }
+  }
+  for (const item of CAPABILITY_MANIFEST.filter((entry) => entry.ownerOnly)) {
+    assert.deepEqual(apiKeyScopesFor('GET', item.path.replace('{...}', '')), [], item.id)
+  }
+})
+
 test('scope policy denies unknown and administrative routes even to universal bearers', () => {
   for (const path of ['/api/api-keys', '/api/auth/password', '/api/provider-auth/catalog', '/api/unknown']) {
     assert.deepEqual(apiKeyScopesFor('GET', path), [])
