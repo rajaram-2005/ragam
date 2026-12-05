@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
-import ManualUpiPayments from './ManualUpiPayments.jsx'
+import PaymentContact from './PaymentContact.jsx'
 import { Banner, Button, Field } from './ui.jsx'
 
 // Integer paise are shown without converting potentially large totals to floats.
@@ -31,7 +31,7 @@ export default function BillingSettings({ account, connections = [], initialConf
     finally { setBusy(false) }
   }
   return <section className="panel-body" aria-label="Cloud billing setup">
-    <ManualUpiPayments account={account} />
+    <PaymentContact account={account} />
     <h3>INR postpaid billing — setup only</h3>
     <Banner tone="warn" title="Automatic payments and collections are disabled">No payment processor is selected. Credit limits are configuration only, not enforced. Statements are non-payable drafts, not tax invoices or debts. Cloud providers may still charge your provider account.</Banner>
     {error ? <Banner tone="bad" title={error.message} /> : null}

@@ -36,12 +36,8 @@ const operations = [
   entry('billing.config.read', 'GET', '/api/billing/config', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', description: 'INR model rates and customer credit policies; setup only, no processor or collection.' }),
   entry('billing.config.save', 'PUT', '/api/billing/config', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', description: 'Replace draft model pricing and customer policies using expectedRevision.' }),
   entry('billing.providerCosts', 'GET', '/api/billing/provider-costs', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', description: 'Observed provider-reported text cost estimates, separate from INR customer drafts.' }),
-  entry('billing.manual.instructions', 'GET', '/api/billing/manual-upi', 'usage.read', 'observability', { description: 'Authenticated manual UPI instructions; no automatic confirmation.' }),
-  entry('billing.manual.configure', 'PUT', '/api/billing/manual-upi', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', description: 'Privately configure manual UPI recipient and bounded PNG QR image using expectedRevision.' }),
-  entry('billing.manual.qr', 'GET', '/api/billing/manual-upi/qr', 'usage.read', 'observability', { binary: true, description: 'Private no-store PNG, only when manual UPI is enabled.' }),
-  entry('billing.manual.claims', 'GET', '/api/billing/manual-upi/claims', 'usage.read', 'observability', { description: 'Account-private payment claims; interactive owner sees review queue. Paginated by before.' }),
-  entry('billing.manual.claim', 'POST', '/api/billing/manual-upi/claims', 'billing.claim', 'observability', { description: 'Submit own unverified payment reference and amount; never settles an invoice or credits a balance.' }),
-  entry('billing.manual.review', 'POST', '/api/billing/manual-upi/claims/{claimId}/review', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', description: 'Owner bank-receipt attestation or rejection with revision protection; not gateway verification.' }),
+  entry('billing.contact.read', 'GET', '/api/billing/contact', 'usage.read', 'observability', { description: 'Authenticated WhatsApp contact link only; no automatic message or payment verification.' }),
+  entry('billing.contact.configure', 'PUT', '/api/billing/contact', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', description: 'Privately configure owner contact number and explicit sharing with signed-in customers using expectedRevision.' }),
   entry('chat.complete', 'POST', '/api/chat', 'chat.write', 'text', { description: 'Account-scoped Chat completion.' }),
   entry('chat.stream', 'POST', '/api/chat/stream', 'chat.write', 'text', { streaming: true, description: 'Streaming Chat completion with cancellation and bounded buffering.' }),
   entry('image.generate', 'POST', '/api/image/generate', 'image.write', 'image', { job: true, description: 'Native HSG by default or explicitly selected external adapter when policy allows.' }),
@@ -191,17 +187,9 @@ const billingConfigSchema = { type: 'object', required: ['expectedRevision', 'ra
   expectedRevision: { type: 'integer', minimum: 0 }, rates: { type: 'array', maxItems: 200, items: billingRateSchema },
   customers: { type: 'array', maxItems: 1000, items: { type: 'object', additionalProperties: false, required: ['accountId', 'creditLimitPaise'], properties: { accountId: { type: 'string', minLength: 1, maxLength: 240 }, creditLimitPaise: { type: 'integer', minimum: 0, maximum: 100000000 } } } },
 } }
-const manualUpiSchemas = {
-  'billing.manual.configure': { type: 'object', additionalProperties: false, required: ['expectedRevision', 'enabled', 'recipientName'], properties: {
-    expectedRevision: { type: 'integer', minimum: 0 }, enabled: { type: 'boolean' }, recipientName: { type: 'string', minLength: 1, maxLength: 120 }, qrBase64: { type: 'string', maxLength: 700000, contentEncoding: 'base64', description: 'PNG only, decoded maximum 512 KiB. Omit to retain existing QR.' },
-  } },
-  'billing.manual.claim': { type: 'object', additionalProperties: false, required: ['expectedRevision', 'amountPaise', 'reference'], properties: {
-    expectedRevision: { type: 'integer', minimum: 0 }, amountPaise: { type: 'integer', minimum: 1, maximum: 100000000 }, reference: { type: 'string', pattern: '^[A-Za-z0-9]{8,40}$' },
-  } },
-  'billing.manual.review': { type: 'object', additionalProperties: false, required: ['expectedRevision', 'decision'], properties: {
-    expectedRevision: { type: 'integer', minimum: 0 }, decision: { enum: ['confirm', 'reject'] }, bankReceiptChecked: { type: 'boolean' }, verifiedAmountPaise: { type: 'integer', minimum: 1, maximum: 100000000 }, verifiedReference: { type: 'string', pattern: '^[A-Za-z0-9]{8,40}$' },
-  }, allOf: [{ if: { properties: { decision: { const: 'confirm' } } }, then: { required: ['bankReceiptChecked', 'verifiedAmountPaise', 'verifiedReference'], properties: { bankReceiptChecked: { const: true } } } }] },
-}
+const contactRequestSchema = { type: 'object', additionalProperties: false, required: ['expectedRevision', 'enabled', 'phone'], properties: {
+  expectedRevision: { type: 'integer', minimum: 0 }, enabled: { type: 'boolean' }, phone: { type: 'string', maxLength: 16, description: 'International number with country code. Empty allowed only when disabled.' },
+} }
 const billingResponseSchema = { type: 'object', required: ['status', 'currency', 'mode', 'processor', 'paymentsEnabled', 'collectionsEnabled', 'creditLimitsEnforced'], properties: {
   status: { const: 'setup_only' }, currency: { const: 'INR' }, mode: { const: 'postpaid' }, processor: { type: 'null' },
   paymentsEnabled: { const: false }, collectionsEnabled: { const: false }, creditLimitsEnforced: { const: false },
@@ -214,10 +202,9 @@ export const CAPABILITY_MANIFEST = freeze(operations.map((operation) => ({
   nativePath: operation.path.startsWith('/api/v1/') ? null : operation.path,
   versionedPath: operation.path.startsWith('/api/v1/') ? operation.path : operation.path.replace(/^\/api\/providers(?=\/|$)/, '/api/connections').replace('/api/', '/api/v1/'),
   requestSchema: ['POST', 'PUT', 'PATCH', 'DELETE'].includes(operation.method)
-    ? (manualUpiSchemas[operation.id] ?? (operation.id === 'billing.config.save' ? billingConfigSchema : /^(chat|image|video)\./.test(operation.id) && !operation.id.includes('.job.') ? promptSchema : object)) : null,
-  responseSchema: operation.binary ? { type: 'string', format: 'binary' } : operation.id.startsWith('billing.manual.') ? object : operation.id.startsWith('billing.') ? billingResponseSchema : operation.id === 'qualification' ? { type: 'array', items: object } : object,
+    ? (operation.id === 'billing.contact.configure' ? contactRequestSchema : operation.id === 'billing.config.save' ? billingConfigSchema : /^(chat|image|video)\./.test(operation.id) && !operation.id.includes('.job.') ? promptSchema : object) : null,
+  responseSchema: operation.binary ? { type: 'string', format: 'binary' } : operation.id.startsWith('billing.contact.') ? object : operation.id.startsWith('billing.') ? billingResponseSchema : operation.id === 'qualification' ? { type: 'array', items: object } : object,
   ...(operation.id === 'billing.statement' ? { queryParameters: [billingPeriodParameter, { name: 'before', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER } }] } : operation.id === 'billing.providerCosts' ? { queryParameters: [billingPeriodParameter] } : {}),
-  ...(operation.id === 'billing.manual.claims' ? { queryParameters: [{ name: 'before', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER } }] } : {}),
   supportedVersions: ['v1'],
   deprecated: false,
 })))

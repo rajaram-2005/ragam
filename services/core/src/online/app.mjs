@@ -14,7 +14,7 @@ import { AccountStore, ROLES, DEFAULT_MAX_ACCOUNTS } from './accounts.mjs'
 import { AuditLedger } from '../audit/ledger.mjs'
 import { UsageMeter } from './usage-meter.mjs'
 import { BillingStore } from './billing.mjs'
-import { ManualUpi } from './manual-upi.mjs'
+import { PaymentContact } from './payment-contact.mjs'
 import { ApiKeyStore } from './api-keys.mjs'
 import { AutomationStudio } from '../orchestration/automation-studio.mjs'
 import { createMarketplace } from '../plugins/marketplace.mjs'
@@ -479,7 +479,7 @@ export class OnlineApp {
     this.imageStudio = new ImageStudio({ ledger: this.ledger })
     this.videoStudio = new VideoStudio({ ledger: this.ledger })
     this.billing = new BillingStore(join(this.dir, 'billing.sqlite'))
-    this.manualUpi = new ManualUpi(this.billing.db)
+    this.paymentContact = new PaymentContact(this.billing.db)
 
   }
   close() {
@@ -1673,32 +1673,12 @@ export class OnlineApp {
           requireOwner()
           if (session.mode === 'api_key') throw failure('interactive_owner_required', 'Manage API keys from the signed-in owner session.', 403)
         }
-        if (req.method === 'GET' && path === '/api/billing/manual-upi') return sendJson(res, 200, this.manualUpi.settings())
-        if (req.method === 'PUT' && path === '/api/billing/manual-upi') {
+        if (req.method === 'GET' && path === '/api/billing/contact') return sendJson(res, 200, this.paymentContact.view({ owner: session.role === ROLES.OWNER && session.mode !== 'api_key' }))
+        if (req.method === 'PUT' && path === '/api/billing/contact') {
           requireInteractiveOwner()
-          const body = await readBody(req, { principal: session.accountId, maxBytes: 710000 })
-          const settings = this.manualUpi.configure(body)
-          this.ledger.record({ category: 'billing', action: 'manual_upi_configure', outcome: 'success', subject: session.accountId, detail: { revision: settings.revision, enabled: settings.enabled } })
-          return sendJson(res, 200, settings)
-        }
-        if (req.method === 'GET' && path === '/api/billing/manual-upi/qr') {
-          const bytes = this.manualUpi.qr()
-          res.writeHead(200, { 'content-type': 'image/png', 'content-length': bytes.length, 'cache-control': 'no-store, private', 'cross-origin-resource-policy': 'same-origin', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'" })
-          res.end(bytes); return
-        }
-        if (req.method === 'GET' && path === '/api/billing/manual-upi/claims') return sendJson(res, 200, this.manualUpi.list(session.accountId, { owner: session.role === ROLES.OWNER && session.mode !== 'api_key', before: url.searchParams.has('before') ? Number(url.searchParams.get('before')) : undefined }))
-        if (req.method === 'POST' && path === '/api/billing/manual-upi/claims') {
-          await this.throttleAuth('manual_upi_claim', session.accountId, req.socket.remoteAddress, { perAddress: 40, perSource: 20, perInstallation: 120 })
-          const claim = this.manualUpi.claim(session.accountId, await readBody(req, { principal: session.accountId, maxBytes: 4096 }))
-          this.ledger.record({ category: 'billing', action: 'manual_upi_claim', outcome: 'info', subject: session.accountId, detail: { id: claim.id, status: claim.status } })
-          return sendJson(res, 200, claim)
-        }
-        const upiReview = /^\/api\/billing\/manual-upi\/claims\/([a-f0-9-]{36})\/review$/.exec(path)
-        if (req.method === 'POST' && upiReview) {
-          requireInteractiveOwner()
-          const claim = this.manualUpi.review(session.accountId, upiReview[1], await readBody(req, { principal: session.accountId, maxBytes: 4096 }))
-          this.ledger.record({ category: 'billing', action: 'manual_upi_review', outcome: 'info', subject: session.accountId, detail: { id: claim.id, status: claim.status } })
-          return sendJson(res, 200, claim)
+          const contact = this.paymentContact.configure(await readBody(req, { principal: session.accountId, maxBytes: 4096 }))
+          this.ledger.record({ category: 'billing', action: 'contact_configure', outcome: 'success', subject: session.accountId, detail: { revision: contact.revision, enabled: contact.enabled } })
+          return sendJson(res, 200, contact)
         }
         if (req.method === 'GET' && path === '/api/billing/statement') return sendJson(res, 200, this.billing.statement(session.accountId, url.searchParams.get('period') ?? undefined, url.searchParams.has('before') ? Number(url.searchParams.get('before')) : undefined))
         if (path === '/api/billing/config' && ['GET', 'PUT'].includes(req.method)) {

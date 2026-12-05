@@ -61,6 +61,6 @@ No source code or report should label live provider tests, production release ev
 
 The Core-backed connection center now exposes exact discovered-model pricing, customer draft credit policies, private monthly INR postpaid drafts and separate observed provider cost estimates. Payment processor selection is deferred by the owner: checkout, collection, tax invoices and credit-limit enforcement are disabled/unimplemented. This does not change provider consent, decrypt secrets into the browser, or establish live-provider functionality. See [cloud-billing.md](cloud-billing.md).
 
-## Manual UPI option
+## WhatsApp contact replacement
 
-The owner chose a private QR/manual-review flow instead of Cashfree. Authenticated instructions, bounded PNG storage, account-scoped reference claims, duplicate/revision protection and explicit owner bank-check attestations are implemented. This does not integrate a bank/gateway, verify receipt automatically, settle token drafts, issue tax invoices or credit balances. Fresh checkouts start disabled and contain no personal QR/payment details. See [manual-upi.md](manual-upi.md).
+The owner replaced the manual UPI flow with a signed-in **Contact on WhatsApp** button, retaining pricing, usage drafts and provider-cost visibility. The contact number is private runtime configuration. QR, claim and bank-review screens/APIs are removed; old private history is retained and QR sharing is disabled on startup. Contact does not integrate WhatsApp Pay, send messages automatically, verify a phone/account, collect money or settle drafts. See [payment-contact.md](payment-contact.md).

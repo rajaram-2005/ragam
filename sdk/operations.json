@@ -619,9 +619,9 @@
     "deprecated": false
   },
   {
-    "id": "billing.manual.instructions",
+    "id": "billing.contact.read",
     "method": "GET",
-    "path": "/api/billing/manual-upi",
+    "path": "/api/billing/contact",
     "scope": "usage.read",
     "modality": "observability",
     "versioned": true,
@@ -632,11 +632,11 @@
     "ownerOnly": false,
     "streaming": false,
     "job": false,
-    "description": "Authenticated manual UPI instructions; no automatic confirmation.",
+    "description": "Authenticated WhatsApp contact link only; no automatic message or payment verification.",
     "binary": false,
     "deployment": "all",
-    "nativePath": "/api/billing/manual-upi",
-    "versionedPath": "/api/v1/billing/manual-upi",
+    "nativePath": "/api/billing/contact",
+    "versionedPath": "/api/v1/billing/contact",
     "requestSchema": null,
     "responseSchema": {
       "type": "object",
@@ -648,9 +648,9 @@
     "deprecated": false
   },
   {
-    "id": "billing.manual.configure",
+    "id": "billing.contact.configure",
     "method": "PUT",
-    "path": "/api/billing/manual-upi",
+    "path": "/api/billing/contact",
     "scope": null,
     "modality": "administration",
     "versioned": true,
@@ -661,18 +661,18 @@
     "ownerOnly": true,
     "streaming": false,
     "job": false,
-    "description": "Privately configure manual UPI recipient and bounded PNG QR image using expectedRevision.",
+    "description": "Privately configure owner contact number and explicit sharing with signed-in customers using expectedRevision.",
     "binary": false,
     "deployment": "all",
-    "nativePath": "/api/billing/manual-upi",
-    "versionedPath": "/api/v1/billing/manual-upi",
+    "nativePath": "/api/billing/contact",
+    "versionedPath": "/api/v1/billing/contact",
     "requestSchema": {
       "type": "object",
       "additionalProperties": false,
       "required": [
         "expectedRevision",
         "enabled",
-        "recipientName"
+        "phone"
       ],
       "properties": {
         "expectedRevision": {
@@ -682,223 +682,12 @@
         "enabled": {
           "type": "boolean"
         },
-        "recipientName": {
+        "phone": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "qrBase64": {
-          "type": "string",
-          "maxLength": 700000,
-          "contentEncoding": "base64",
-          "description": "PNG only, decoded maximum 512 KiB. Omit to retain existing QR."
+          "maxLength": 16,
+          "description": "International number with country code. Empty allowed only when disabled."
         }
       }
-    },
-    "responseSchema": {
-      "type": "object",
-      "additionalProperties": true
-    },
-    "supportedVersions": [
-      "v1"
-    ],
-    "deprecated": false
-  },
-  {
-    "id": "billing.manual.qr",
-    "method": "GET",
-    "path": "/api/billing/manual-upi/qr",
-    "scope": "usage.read",
-    "modality": "observability",
-    "versioned": true,
-    "compatibility": true,
-    "evidence": "route_contract",
-    "availability": "implemented",
-    "auth": "bearer_or_session",
-    "ownerOnly": false,
-    "streaming": false,
-    "job": false,
-    "description": "Private no-store PNG, only when manual UPI is enabled.",
-    "binary": true,
-    "deployment": "all",
-    "nativePath": "/api/billing/manual-upi/qr",
-    "versionedPath": "/api/v1/billing/manual-upi/qr",
-    "requestSchema": null,
-    "responseSchema": {
-      "type": "string",
-      "format": "binary"
-    },
-    "supportedVersions": [
-      "v1"
-    ],
-    "deprecated": false
-  },
-  {
-    "id": "billing.manual.claims",
-    "method": "GET",
-    "path": "/api/billing/manual-upi/claims",
-    "scope": "usage.read",
-    "modality": "observability",
-    "versioned": true,
-    "compatibility": true,
-    "evidence": "route_contract",
-    "availability": "implemented",
-    "auth": "bearer_or_session",
-    "ownerOnly": false,
-    "streaming": false,
-    "job": false,
-    "description": "Account-private payment claims; interactive owner sees review queue. Paginated by before.",
-    "binary": false,
-    "deployment": "all",
-    "nativePath": "/api/billing/manual-upi/claims",
-    "versionedPath": "/api/v1/billing/manual-upi/claims",
-    "requestSchema": null,
-    "responseSchema": {
-      "type": "object",
-      "additionalProperties": true
-    },
-    "queryParameters": [
-      {
-        "name": "before",
-        "in": "query",
-        "required": false,
-        "schema": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 9007199254740991
-        }
-      }
-    ],
-    "supportedVersions": [
-      "v1"
-    ],
-    "deprecated": false
-  },
-  {
-    "id": "billing.manual.claim",
-    "method": "POST",
-    "path": "/api/billing/manual-upi/claims",
-    "scope": "billing.claim",
-    "modality": "observability",
-    "versioned": true,
-    "compatibility": true,
-    "evidence": "route_contract",
-    "availability": "implemented",
-    "auth": "bearer_or_session",
-    "ownerOnly": false,
-    "streaming": false,
-    "job": false,
-    "description": "Submit own unverified payment reference and amount; never settles an invoice or credits a balance.",
-    "binary": false,
-    "deployment": "all",
-    "nativePath": "/api/billing/manual-upi/claims",
-    "versionedPath": "/api/v1/billing/manual-upi/claims",
-    "requestSchema": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "expectedRevision",
-        "amountPaise",
-        "reference"
-      ],
-      "properties": {
-        "expectedRevision": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "amountPaise": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 100000000
-        },
-        "reference": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9]{8,40}$"
-        }
-      }
-    },
-    "responseSchema": {
-      "type": "object",
-      "additionalProperties": true
-    },
-    "supportedVersions": [
-      "v1"
-    ],
-    "deprecated": false
-  },
-  {
-    "id": "billing.manual.review",
-    "method": "POST",
-    "path": "/api/billing/manual-upi/claims/{claimId}/review",
-    "scope": null,
-    "modality": "administration",
-    "versioned": true,
-    "compatibility": true,
-    "evidence": "route_contract",
-    "availability": "implemented",
-    "auth": "interactive_owner",
-    "ownerOnly": true,
-    "streaming": false,
-    "job": false,
-    "description": "Owner bank-receipt attestation or rejection with revision protection; not gateway verification.",
-    "binary": false,
-    "deployment": "all",
-    "nativePath": "/api/billing/manual-upi/claims/{claimId}/review",
-    "versionedPath": "/api/v1/billing/manual-upi/claims/{claimId}/review",
-    "requestSchema": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "expectedRevision",
-        "decision"
-      ],
-      "properties": {
-        "expectedRevision": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "decision": {
-          "enum": [
-            "confirm",
-            "reject"
-          ]
-        },
-        "bankReceiptChecked": {
-          "type": "boolean"
-        },
-        "verifiedAmountPaise": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 100000000
-        },
-        "verifiedReference": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9]{8,40}$"
-        }
-      },
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "decision": {
-                "const": "confirm"
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "bankReceiptChecked",
-              "verifiedAmountPaise",
-              "verifiedReference"
-            ],
-            "properties": {
-              "bankReceiptChecked": {
-                "const": true
-              }
-            }
-          }
-        }
-      ]
     },
     "responseSchema": {
       "type": "object",

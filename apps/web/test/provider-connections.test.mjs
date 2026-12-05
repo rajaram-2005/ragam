@@ -51,18 +51,14 @@ test('official link rendering refuses script, relative, HTTP and credential-bear
 })
 
 
-test('manual UPI INR amounts are converted to paise exactly without float rounding', async () => {
-  const { manualAmountPaise } = await import('../src/manual-upi.js')
-  assert.equal(manualAmountPaise('0.29'), 29)
-  assert.equal(manualAmountPaise('12.3'), 1230)
-  assert.equal(manualAmountPaise('1000000.00'), 100000000)
-  for (const input of ['', '0', '-1', '1.005', 'NaN', 'Infinity', '1e3', '1000000.01', ' 1.00', null]) assert.throws(() => manualAmountPaise(input))
+test('WhatsApp contact accepts only a fixed HTTPS destination without prefilled data', async () => {
+  const { safeWhatsAppContact } = await import('../src/payment-contact.js')
+  assert.equal(safeWhatsAppContact('https://wa.me/12025550123'), 'https://wa.me/12025550123')
+  for (const input of [null, '', 'javascript:alert(1)', '//wa.me/12025550123', 'http://wa.me/12025550123', 'https://wa.me.evil.test/12025550123', 'https://user:secret@wa.me/12025550123', 'https://wa.me/12025550123?text=account-data', 'https://wa.me/12025550123#secret', 'https://wa.me/%31%32%30%32%35%35%35%30%31%32%33', 'https://wa.me/0123456789']) assert.equal(safeWhatsAppContact(input), null)
 })
 
-test('manual UPI status labels never infer payment success from a pending or unknown claim', async () => {
-  const { manualPaymentState } = await import('../src/manual-upi.js')
-  assert.match(manualPaymentState('pending_owner_review'), /not confirmed/)
-  assert.match(manualPaymentState('paid'), /Unknown.*not confirmed/)
-  assert.match(manualPaymentState('owner_confirmed'), /manually.*not gateway verified/)
-  assert.match(manualPaymentState('owner_rejected'), /Rejected/)
+test('contact numbers normalize international digits but never accept links or extensions', async () => {
+  const { normaliseContactPhone } = await import('../src/payment-contact.js')
+  assert.equal(normaliseContactPhone('+12025550123'), '12025550123')
+  for (const value of [null, '', '123', '0123456789', '1'.repeat(16), '12025550123 ext 4', 'https://wa.me/12025550123', '1202 5550123', '12025550123?text=message']) assert.throws(() => normaliseContactPhone(value))
 })

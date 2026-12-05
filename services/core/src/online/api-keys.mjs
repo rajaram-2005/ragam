@@ -19,7 +19,6 @@ export const API_KEY_SCOPES = Object.freeze({
   IMAGE: 'image',
   VIDEO: 'video',
   USAGE_READ: 'usage.read',
-  BILLING_CLAIM: 'billing.claim',
   PLUGIN_READ: 'plugin.read',
   MODEL_READ: 'model.read',
   KNOWLEDGE_READ: 'knowledge.read',

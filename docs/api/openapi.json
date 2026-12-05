@@ -969,10 +969,10 @@
         }
       }
     },
-    "/billing/manual-upi": {
+    "/billing/contact": {
       "get": {
-        "operationId": "billing.manual.instructions",
-        "description": "Authenticated manual UPI instructions; no automatic confirmation.",
+        "operationId": "billing.contact.read",
+        "description": "Authenticated WhatsApp contact link only; no automatic message or payment verification.",
         "deprecated": false,
         "tags": [
           "observability"
@@ -1018,8 +1018,8 @@
         }
       },
       "put": {
-        "operationId": "billing.manual.configure",
-        "description": "Privately configure manual UPI recipient and bounded PNG QR image using expectedRevision.",
+        "operationId": "billing.contact.configure",
+        "description": "Privately configure owner contact number and explicit sharing with signed-in customers using expectedRevision.",
         "deprecated": false,
         "tags": [
           "administration"
@@ -1055,7 +1055,7 @@
                 "required": [
                   "expectedRevision",
                   "enabled",
-                  "recipientName"
+                  "phone"
                 ],
                 "properties": {
                   "expectedRevision": {
@@ -1065,341 +1065,12 @@
                   "enabled": {
                     "type": "boolean"
                   },
-                  "recipientName": {
+                  "phone": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 120
-                  },
-                  "qrBase64": {
-                    "type": "string",
-                    "maxLength": 700000,
-                    "contentEncoding": "base64",
-                    "description": "PNG only, decoded maximum 512 KiB. Omit to retain existing QR."
+                    "maxLength": 16,
+                    "description": "International number with country code. Empty allowed only when disabled."
                   }
                 }
-              }
-            }
-          }
-        },
-        "responses": {
-          "2XX": {
-            "description": "Successful operation; readiness and provider policy still apply.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Fail-closed application error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/billing/manual-upi/qr": {
-      "get": {
-        "operationId": "billing.manual.qr",
-        "description": "Private no-store PNG, only when manual UPI is enabled.",
-        "deprecated": false,
-        "tags": [
-          "observability"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "ownerSession": []
-          }
-        ],
-        "x-required-scopes": [
-          "usage.read"
-        ],
-        "x-owner-only": false,
-        "x-streaming": false,
-        "x-job": false,
-        "x-evidence": "route_contract",
-        "parameters": [],
-        "responses": {
-          "2XX": {
-            "description": "Successful operation; readiness and provider policy still apply.",
-            "content": {
-              "image/png": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Fail-closed application error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/billing/manual-upi/claims": {
-      "get": {
-        "operationId": "billing.manual.claims",
-        "description": "Account-private payment claims; interactive owner sees review queue. Paginated by before.",
-        "deprecated": false,
-        "tags": [
-          "observability"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "ownerSession": []
-          }
-        ],
-        "x-required-scopes": [
-          "usage.read"
-        ],
-        "x-owner-only": false,
-        "x-streaming": false,
-        "x-job": false,
-        "x-evidence": "route_contract",
-        "parameters": [
-          {
-            "name": "before",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          }
-        ],
-        "responses": {
-          "2XX": {
-            "description": "Successful operation; readiness and provider policy still apply.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Fail-closed application error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "billing.manual.claim",
-        "description": "Submit own unverified payment reference and amount; never settles an invoice or credits a balance.",
-        "deprecated": false,
-        "tags": [
-          "observability"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "ownerSession": []
-          }
-        ],
-        "x-required-scopes": [
-          "billing.claim"
-        ],
-        "x-owner-only": false,
-        "x-streaming": false,
-        "x-job": false,
-        "x-evidence": "route_contract",
-        "parameters": [
-          {
-            "name": "x-aetheris-request",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "const": "1",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "expectedRevision",
-                  "amountPaise",
-                  "reference"
-                ],
-                "properties": {
-                  "expectedRevision": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "amountPaise": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 100000000
-                  },
-                  "reference": {
-                    "type": "string",
-                    "pattern": "^[A-Za-z0-9]{8,40}$"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "2XX": {
-            "description": "Successful operation; readiness and provider policy still apply.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Fail-closed application error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/billing/manual-upi/claims/{claimId}/review": {
-      "post": {
-        "operationId": "billing.manual.review",
-        "description": "Owner bank-receipt attestation or rejection with revision protection; not gateway verification.",
-        "deprecated": false,
-        "tags": [
-          "administration"
-        ],
-        "security": [
-          {
-            "ownerSession": []
-          }
-        ],
-        "x-required-scopes": [],
-        "x-owner-only": true,
-        "x-streaming": false,
-        "x-job": false,
-        "x-evidence": "route_contract",
-        "parameters": [
-          {
-            "name": "claimId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
-            }
-          },
-          {
-            "name": "x-aetheris-request",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "const": "1",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "expectedRevision",
-                  "decision"
-                ],
-                "properties": {
-                  "expectedRevision": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "decision": {
-                    "enum": [
-                      "confirm",
-                      "reject"
-                    ]
-                  },
-                  "bankReceiptChecked": {
-                    "type": "boolean"
-                  },
-                  "verifiedAmountPaise": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 100000000
-                  },
-                  "verifiedReference": {
-                    "type": "string",
-                    "pattern": "^[A-Za-z0-9]{8,40}$"
-                  }
-                },
-                "allOf": [
-                  {
-                    "if": {
-                      "properties": {
-                        "decision": {
-                          "const": "confirm"
-                        }
-                      }
-                    },
-                    "then": {
-                      "required": [
-                        "bankReceiptChecked",
-                        "verifiedAmountPaise",
-                        "verifiedReference"
-                      ],
-                      "properties": {
-                        "bankReceiptChecked": {
-                          "const": true
-                        }
-                      }
-                    }
-                  }
-                ]
               }
             }
           }

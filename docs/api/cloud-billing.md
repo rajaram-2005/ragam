@@ -1,6 +1,6 @@
 # Cloud provider configuration and INR postpaid billing setup
 
-> Optional [manual UPI instructions and owner-reviewed payment claims](manual-upi.md) are now available separately. They do not turn token drafts into payable invoices or enable automatic collection.
+> Optional [WhatsApp contact](payment-contact.md) lets signed-in customers discuss payment directly with the owner. The former QR/claim/review flow is removed. Contact does not turn token drafts into payable invoices or enable payment collection or verification.
 
 ## Selected scope
 
@@ -55,7 +55,7 @@ Read config, then replace its complete `rates` and `customers` arrays using the 
 
 Each rate contains `provider` (exact saved connection ID), `model` (exact discovered model ID), `inputPaisePerMillion`, and `outputPaisePerMillion`. Each customer policy contains an existing installation `accountId` and `creditLimitPaise`. Use the UI to avoid guessing connection/model IDs. Integer prices/limits are bounded to 0–100000000; at most 200 rates and 1000 customer policies are supported. A stale revision returns 409. Client attempts to enable payments or select a processor cannot change the fixed setup-only flags.
 
-There is no public usage-ingestion, balance-adjustment, gateway-payment, invoice-finalization or webhook endpoint. Authenticated manual UPI instructions and receipt-claim endpoints are documented separately; they never settle this draft. Clients cannot submit their own token counts or draft charges.
+There is no public usage-ingestion, balance-adjustment, gateway-payment, invoice-finalization or webhook endpoint. Authenticated contact settings are documented separately; contact never settles this draft. Clients cannot submit their own token counts or draft charges.
 
 ## Durability and security
 

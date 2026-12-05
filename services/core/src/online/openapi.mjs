@@ -14,14 +14,14 @@ export function generateOpenApi() {
       'x-owner-only': op.ownerOnly, 'x-streaming': op.streaming, 'x-job': op.job,
       'x-evidence': op.evidence,
       parameters: [...(op.queryParameters ?? []), ...[...op.versionedPath.matchAll(/\{([^}]+)\}/g)].map(([, name]) => ({ name, in: 'path', required: true, schema: { type: 'string', minLength: 1, maxLength: 256 } }))],
-      ...(op.requestSchema ? { requestBody: { required: op.id === 'billing.config.save' || op.id.startsWith('billing.manual.'), content: { 'application/json': { schema: op.requestSchema } } }, parameters: [
+      ...(op.requestSchema ? { requestBody: { required: op.id === 'billing.config.save' || op.id === 'billing.contact.configure', content: { 'application/json': { schema: op.requestSchema } } }, parameters: [
         ...[...op.versionedPath.matchAll(/\{([^}]+)\}/g)].map(([, name]) => ({ name, in: 'path', required: true, schema: { type: 'string', minLength: 1, maxLength: 256 } })),
         { name: 'x-aetheris-request', in: 'header', required: true, schema: { const: '1', type: 'string' } },
       ] } : {}),
       responses: {
         '2XX': {
           description: 'Successful operation; readiness and provider policy still apply.',
-          content: { [op.streaming ? 'text/event-stream' : op.id === 'billing.manual.qr' ? 'image/png' : op.binary ? 'application/octet-stream' : 'application/json']: { schema: op.responseSchema } },
+          content: { [op.streaming ? 'text/event-stream' : op.binary ? 'application/octet-stream' : 'application/json']: { schema: op.responseSchema } },
         },
         default: { description: 'Fail-closed application error', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
       },

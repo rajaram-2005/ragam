@@ -90,7 +90,7 @@ async function loadComponents() {
     "export { default as PluginsArea } from '../../src/areas/PluginsArea.jsx'",
     "export { default as McpArea } from '../../src/areas/McpArea.jsx'",
     "export { default as ProviderConnectionCenter } from '../../src/components/ProviderConnectionCenter.jsx'",
-    "export { default as ManualUpiPayments } from '../../src/components/ManualUpiPayments.jsx'",
+    "export { default as PaymentContact } from '../../src/components/PaymentContact.jsx'",
     "export { default as BillingSettings } from '../../src/components/BillingSettings.jsx'",
     "export { default as ProviderSettings } from '../../src/components/ProviderSettings.jsx'",
     "export { default as ProfileSettings } from '../../src/components/ProfileSettings.jsx'",
@@ -897,20 +897,21 @@ test('billing member view has a private draft but no model-pricing or customer-a
 })
 
 
-test('manual UPI member rendering shows private instructions and a claim, never a confirmation action', () => {
-  const markup = render('Manual UPI member', React.createElement(components.ManualUpiPayments, {
-    account: { id: 'member-a', role: 'member' }, initialSettings: { enabled: true, revision: 1, recipientName: 'Fixture recipient' },
-    initialClaims: { claims: [{ id: 'claim-1', status: 'pending_owner_review', amountPaise: 1234, reference: 'SYNTHETICREF1', recipientName: 'Fixture recipient', recipientRevision: 1 }], nextCursor: null },
+test('WhatsApp contact member view opens an explicit safe external link, not a payment screen', () => {
+  const markup = render('Payment contact member', React.createElement(components.PaymentContact, {
+    account: { id: 'member-a', role: 'member' }, initialContact: { enabled: true, revision: 1, href: 'https://wa.me/12025550123' },
   }))
-  for (const text of ['No automatic payment confirmation', 'Pending owner bank check', 'Submit payment claim', '/api/billing/manual-upi/qr?revision=1', 'Fixture recipient']) assert.ok(markup.includes(text), text)
-  assert.doesNotMatch(markup, /Confirm receipt after bank check|Save private QR settings|No invoice is automatically settled and no balance or model access is credited\.<.*Pay now/)
+  for (const text of ['Contact on WhatsApp', 'href="https://wa.me/12025550123"', 'noopener noreferrer', 'no-referrer', 'contact only', 'No message, account details']) assert.ok(markup.includes(text), text)
+  assert.doesNotMatch(markup, /Save contact settings|QR|UTR|Submit payment claim|Confirm receipt|iframe|<script/)
 })
 
-test('manual UPI owner rendering requires bank attestation and exposes explicit QR sharing control', () => {
-  const markup = render('Manual UPI owner', React.createElement(components.ManualUpiPayments, {
-    account: { id: 'owner-a', role: 'owner' }, initialSettings: { enabled: false, revision: 1, recipientName: 'Fixture recipient' },
-    initialClaims: { claims: [{ id: 'claim-1', status: 'pending_owner_review', revision: 0, amountPaise: 1234, reference: 'SYNTHETICREF1', recipientName: 'Fixture recipient', recipientRevision: 1, accountId: 'member-a' }], nextCursor: null },
+test('contact owner view has explicit sharing and disabled or unsafe links are not rendered', () => {
+  const markup = render('Payment contact owner', React.createElement(components.PaymentContact, {
+    account: { id: 'owner-a', role: 'owner' }, initialContact: { enabled: false, revision: 1, phone: '12025550123', href: null },
   }))
-  for (const text of ['Confirm receipt after bank check', 'Amount received in bank', 'Reference shown in bank statement', 'Share this QR with signed-in customers', 'Save private QR settings', 'not enabled']) assert.ok(markup.includes(text), text)
-  assert.doesNotMatch(markup, /src="https?:|src="data:|Payment successful/)
+  for (const text of ['Save contact settings', 'WhatsApp number with country code', 'Share this number with signed-in customers', 'No WhatsApp contact is currently shared']) assert.ok(markup.includes(text), text)
+  assert.doesNotMatch(markup, /href="https:\/\/wa.me/)
+  const unsafe = render('Unsafe contact', React.createElement(components.PaymentContact, { account: { role: 'member' }, initialContact: { enabled: true, href: 'javascript:alert(1)' } }))
+  assert.doesNotMatch(unsafe, /href="javascript:/)
+  assert.match(unsafe, /No WhatsApp contact is currently shared/)
 })
