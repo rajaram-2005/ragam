@@ -11,6 +11,7 @@ import { readProfile, writeProfile } from './profile.js'
 import SignInPage from './pages/SignInPage.jsx'
 import SignUpPage from './pages/SignUpPage.jsx'
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx'
+const LocalRuntimePanel = lazy(() => import('./components/LocalRuntimePanel.jsx'))
 import ChatArea from './areas/ChatArea.jsx'
 const ImageArea = lazy(() => import('./areas/ImageArea.jsx'))
 const VideoArea = lazy(() => import('./areas/VideoArea.jsx'))
@@ -116,7 +117,7 @@ function LocalApp() {
   }
   const shared = {
     provider, readiness, refreshReadiness: refresh, onSettings: () => setSettings(true), onProfile: () => setProfileOpen(true), profile, account,
-    industryMode, localOnlyMode, industryPrompt, onIndustryPromptConsumed: () => setIndustryPrompt(''),
+    industryMode, localOnlyMode: readiness?.localRuntime ? true : localOnlyMode, industryPrompt, onIndustryPromptConsumed: () => setIndustryPrompt(''),
   }
   const updateProfile = (next) => setProfile(writeProfile(next))
   return <Shell
@@ -131,18 +132,19 @@ function LocalApp() {
     onProfile={() => setProfileOpen(true)}
     industryMode={industryMode}
     onIndustryModeChange={changeIndustryMode}
-    localOnlyMode={localOnlyMode}
-    onLocalOnlyModeChange={changeLocalOnlyMode}
+    localOnlyMode={readiness?.localRuntime ? true : localOnlyMode}
+    onLocalOnlyModeChange={readiness?.localRuntime ? () => {} : changeLocalOnlyMode}
     onStartIndustryTask={startIndustryTask}
     onSignOut={async () => { try { await api.logout(); signedOut() } catch (e) { setError(e) } }}
   >
+    {readiness?.localRuntime ? <Suspense fallback={<p role="status">Loading local diagnostics…</p>}><LocalRuntimePanel runtime={readiness.localRuntime} onChanged={refresh} /></Suspense> : null}
     {error ? <Banner tone="bad" title={error.message} /> : null}
     {area.id === 'chat' ? <ChatArea {...shared} /> : null}
     {area.id === 'image' ? <Suspense fallback={<p role="status">Loading Image Studio…</p>}><ImageArea {...shared} /></Suspense> : null}
     {area.id === 'video' ? <Suspense fallback={<p role="status">Loading Video Studio…</p>}><VideoArea {...shared} /></Suspense> : null}
     {area.id === 'plugins' ? <PluginsArea {...shared} /> : null}
     {area.id === 'mcp' ? <McpArea {...shared} /> : null}
-    {settings === 'advanced' ? <ProviderSettings account={account} onClose={() => setSettings(true)} onChanged={refresh} /> : settings ? <ProviderConnectionCenter account={account} onClose={() => setSettings(false)} onChanged={refresh} onAdvanced={() => setSettings('advanced')} /> : null}
+    {settings && readiness?.localRuntime ? <section role="dialog" aria-label="Local runtime settings"><h2>Local runtime settings</h2><p>Use the local diagnostics panel to probe your configured runtime. Cloud BYOK requires a separate process with AETHERIS_MODE=hosted; this workspace never switches to cloud.</p><button onClick={() => setSettings(false)}>Close settings</button></section> : settings === 'advanced' ? <ProviderSettings account={account} onClose={() => setSettings(true)} onChanged={refresh} /> : settings ? <ProviderConnectionCenter account={account} onClose={() => setSettings(false)} onChanged={refresh} onAdvanced={() => setSettings('advanced')} /> : null}
     {profileOpen ? <ProfileSettings profile={profile} onSave={updateProfile} onClose={() => setProfileOpen(false)} /> : null}
   </Shell>
 }

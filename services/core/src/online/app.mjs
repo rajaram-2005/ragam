@@ -32,6 +32,7 @@ import { RemoteServerManager } from './remote-servers.mjs'
 import { PROVIDERS, catalogueReport, describeProvider } from '../providers/catalog.mjs'
 import { createAetherisApi } from './aetheris-api.mjs'
 import { createApiVersion } from './api-version.mjs'
+import { nativeOperationPath, resolveCapability } from './capability-manifest.mjs'
 import { apiKeyScopesFor } from './api-key-policy.mjs'
 import { buildProviderFabricSnapshot } from '../providers/fabric.mjs'
 import { authenticationManifest, validateAuthenticationManifests } from '../providers/auth-manifest.mjs'
@@ -1509,6 +1510,7 @@ export class OnlineApp {
         if (this.localSingleUser && !isLoopbackWebHost(req.headers.host)) {
           throw failure('local_only', 'This single-user workspace is restricted to localhost.', 403)
         }
+        if (this.executionMode === 'local' && /^\/api\/(?:provider-auth|auth\/(?:microsoft-entra|cloudflare-access))(?:\/|$)/.test(path)) throw failure('local_mode_only', 'Cloud identity is not available in local mode.', 403)
         if (req.method === 'GET' && path === '/api/health') return sendJson(res, 200, { status: 'ok', policy: 'online_only' })
         if (req.method === 'GET' && path === '/api/provider-auth/openrouter/callback') {
           await this.throttleAuth('provider_callback', 'callback', req.socket.remoteAddress, { perAddress: 60, perSource: 30, perInstallation: 60 })
@@ -1603,14 +1605,7 @@ export class OnlineApp {
         }
         const session = await this.sessionFor(req)
         if (!session) throw failure('unauthenticated', 'Sign in to this Aetheris installation.', 401)
-        // Both namespaces resolve to the same dispatcher or native operation and scope gate.
-        const versioned = /^\/api\/(?:aetheris\/)?v1(?:\/(.*))?$/.exec(path)
-        if (versioned) {
-          const suffix = versioned[1] ?? ''
-          if (/^(?:ready|models|chat|image|video|voice|media|klyvaron)(?:\/|$)/.test(suffix)) {
-            path = `/api/${suffix}`
-          } else path = `/api/v1/${suffix}`
-        }
+        path = nativeOperationPath(req.method, path)
         if (path.startsWith('/api/providers') || path.startsWith('/api/v1/providers') || path.startsWith('/api/provider-auth') || path === '/api/models/probe') await this.throttleAuth('provider_management', session.accountId, req.socket.remoteAddress, { perAddress: 120, perSource: 180, perInstallation: 240 })
         if (session.mode === 'api_key') {
           const scopes = apiKeyScopesFor(req.method, path)
@@ -1619,6 +1614,12 @@ export class OnlineApp {
             throw failure('scope_denied', 'This API key does not authorize this operation. Use an interactive owner session for administration.', 403)
           }
         }
+        const operation = resolveCapability(req.method, path)
+        if (operation) {
+          this.ledger.record({ category: 'api_operation', action: 'request', outcome: 'success', subject: session.accountId, detail: { operationId: operation.id, keyId: session.mode === 'api_key' ? session.token.slice(4) : null } })
+          res.once('finish', () => { try { this.ledger.record({ category: 'api_operation', action: 'response', outcome: res.statusCode < 400 ? 'success' : 'failure', subject: session.accountId, detail: { operationId: operation.id, status: res.statusCode } }) } catch { /* shutdown must not throw from a response event */ } })
+        }
+        if (await this.runtimeRoutes?.(req, res, path, session, controller.signal)) return
         if (path.startsWith('/api/v1/')) {
           const providers = createAetherisApi({ connections: this.store.public().connections, readiness: () => this.readiness(), ledger: this.ledger })
           const api = createApiVersion({ usage: this.usage, readiness: () => this.readiness(), providers, apiKeys: this.apiKeys, ledger: this.ledger })
@@ -1631,7 +1632,7 @@ export class OnlineApp {
           await this.revokeSessions(account.id, session.token)
           return sendJson(res, 200, { changed: true, account })
         }
-        if (req.method === 'GET' && path === '/api/config') return sendJson(res, 200, { policy: 'online_only', offlineEnforced: false, auth: this.localSingleUser ? { mode: 'local', account: { role: session.role } } : { mode: 'accounts', account: { email: session.email, role: session.role } } })
+        if (req.method === 'GET' && path === '/api/config') return sendJson(res, 200, { policy: this.executionMode === 'local' ? 'strict_offline' : 'online_only', offlineEnforced: this.executionMode === 'local', auth: this.localSingleUser ? { mode: 'local', account: { role: session.role } } : { mode: 'accounts', account: { email: session.email, role: session.role } } })
         if (req.method === 'GET' && path === '/api/ready') return sendJson(res, 200, this.readiness())
         if (req.method === 'GET' && path === '/api/usage') return sendJson(res, 200, this.usage.summary({ accountId: session.accountId }))
         if (req.method === 'GET' && path === '/api/usage/events') return sendJson(res, 200, { events: this.usage.list({ accountId: session.accountId, limit: 100 }) })
@@ -1883,7 +1884,7 @@ export class OnlineApp {
         const mediaStore = (await this.contextFor(session.accountId)).media
         const mediaId = mediaJob?.[1] ?? mediaCancel?.[1]
         if (mediaId && !path.startsWith('/api/media/')) {
-          const expectedKind = path.split('/')[2]
+          const expectedKind = ['voice', 'audio'].includes(path.split('/')[2]) ? 'audio' : path.split('/')[2]
           const job = await mediaStore.get(mediaId)
           if (!job || job.kind !== expectedKind) throw failure('job_not_found', 'No such media job for this modality.', 404)
         }

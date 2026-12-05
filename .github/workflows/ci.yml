@@ -514,6 +514,25 @@ jobs:
           node services/core/scripts/benchmark-adaptive.mjs
 
 
+  api-contract:
+    name: Universal API and provider fixture qualification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Check generated contracts
+        run: node scripts/api/generate.mjs --check
+      - name: Validate OpenAPI 3.1 with independent parser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/api-validation" --ignore-scripts --no-audit --no-fund @apidevtools/swagger-parser@13.1.0
+          node -e "require(process.env.RUNNER_TEMP + '/api-validation/node_modules/@apidevtools/swagger-parser').validate('docs/api/openapi.json').then(() => console.log('OpenAPI validated')).catch(error => { console.error(error.message); process.exitCode = 1 })"
+      - name: SDK, authorization and offline local-runtime contracts
+        run: npm run api:test
+      - name: Offline provider contract fixtures (no live calls)
+        run: node scripts/api/qualify-providers.mjs --output "$RUNNER_TEMP/provider-qualification.json"
+
   docs:
     name: Documentation matches implementation
     runs-on: ubuntu-latest
@@ -531,6 +550,9 @@ jobs:
       - name: Install web dependencies
         working-directory: apps/web
         run: npm ci
+
+      - name: Generated API contract is current
+        run: node scripts/api/generate.mjs --check
 
       - name: Docs accuracy suite
         working-directory: services/core

@@ -134,5 +134,5 @@ test('the versioned API is served over HTTP behind the /api/v1 prefix', async (t
 
   // A POST to the versioned surface is refused.
   const postResponse = await fetch(url + '/api/v1/usage', { method: 'POST', headers: { 'x-aetheris-request': '1', authorization: `Bearer ${usageKey.secret}`, 'content-type': 'application/json' }, body: '{}' })
-  assert.equal(postResponse.status, 405)
+  assert.equal(postResponse.status, 403)
 })

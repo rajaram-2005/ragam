@@ -44,7 +44,7 @@ export const API_KEY_SCOPES = Object.freeze({
   PROVIDER_READ: 'provider.read',
   AUDIO: 'audio',
   UNIVERSAL: 'universal',
-  MEDIA_READ: 'media.read',
+  MEDIA_READ: 'media.read', MEDIA_WRITE: 'media.write',
 })
 
 export class ApiKeyError extends Error {

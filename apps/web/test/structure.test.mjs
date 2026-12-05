@@ -666,7 +666,7 @@ test('Local-only defaults on for Chat; native HSG is the media default and remot
   assert.equal(writeLocalOnlyMode(true, storage), true)
   assert.equal(readLocalOnlyMode(storage), true)
   assert.match(app, /useState\(readLocalOnlyMode\)/)
-  assert.match(app, /localOnlyMode=\{localOnlyMode\}/)
+  assert.match(app, /localOnlyMode=\{readiness\?\.localRuntime \? true : localOnlyMode\}/)
   assert.match(shell, /IndustryOperationsPanel[^>]*localOnly=\{localOnlyMode\}/)
   assert.match(panel, /Local-only · no vendor API billing/)
   assert.match(chat, /localOnly: localOnlyMode/)

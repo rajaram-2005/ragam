@@ -38,6 +38,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
   const [offeredTools, setOfferedTools] = useState([]), [toolsConsent, setToolsConsent] = useState(false), [nativeSearchConsent, setNativeSearchConsent] = useState(false)
   const [useKnowledge, setUseKnowledge] = useState(false), [useMemory, setUseMemory] = useState(false), [allowSensitive, setAllowSensitive] = useState(false)
   const [processingMode, setProcessingMode] = useState('klyvaron')
+  useEffect(() => { if (readiness?.localRuntime) setProcessingMode('provider') }, [Boolean(readiness?.localRuntime)])
   const [processorTier, setProcessorTier] = useState('lite'), [processorTask, setProcessorTask] = useState('summarize')
   const [processorAdditionalTasks, setProcessorAdditionalTasks] = useState([])
   const processorTasks = [processorTask, ...processorAdditionalTasks.filter((task) => task !== processorTask)]

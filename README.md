@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>One workspace. Self-host it locally or use the opt-in hosted BYOK edition.</strong><br />
-  <sub>Open-source · Docker Compose · Hosted accounts · Your provider key and bill</sub>
+  <sub>Open-source · Local-first desktop/Core · Explicit hosted BYOK · No silent cloud fallback</sub>
 </p>
 
 <p align="center">
@@ -221,7 +221,7 @@ applies — and, for Fabric voice compatibility, **Python ≥ 3.11 + NumPy + JAX
 downloaded.
 
 ```bash
-npm test          # 2608 tests: core 1456, web 315, fabric 837
+npm test          # 2626 tests: core 1473, web 316, fabric 837
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -303,13 +303,13 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 52,791 | 34,294 | **zero npm packages** | 1456 |
+| `services/core` | Node 22 ESM | 53,321 | 34,639 | **zero npm packages** | 1473 |
 | `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
-| `apps/web` | React 18 + Vite | 12,602 | 4,442 | pdfjs-dist, react, react-dom | 315 |
+| `apps/web` | React 18 + Vite | 12,639 | 4,461 | pdfjs-dist, react, react-dom | 316 |
 
 
 
-**Current suite inventory:** 2608 tests: core 1456, web 315, fabric 837.
+**Current suite inventory:** 2626 tests: core 1473, web 316, fabric 837.
 
 #### Historical CI context (pre-HSG migration)
 
@@ -565,3 +565,7 @@ tracks the broader provider, agent, industry and durable-execution directive wit
 claiming those goals are already delivered. The [versioned model catalog](./docs/17-model-catalog.md)
 adds opt-in metadata discovery inside Chat, separate from model installation,
 licence approval, credentials and inference readiness.
+
+## Universal API and local-first runtime
+
+Direct Core and desktop now default to loopback-only local execution; use `AETHERIS_MODE=hosted` for a separate BYOK process. The existing Compose deployment explicitly keeps hosted transport for container networking. See the [implementation/evidence boundary](docs/api/implementation-status.md), [generated OpenAPI 3.1](docs/api/openapi.json), [route-to-scope audit](docs/api/route-scope-audit.md), [46-provider qualification inventory](docs/api/provider-qualification.json), and [SDK](sdk/README.md). Run `npm run api:check` and `npm run api:test`. Fixture results are not live-provider or signed production release evidence.
