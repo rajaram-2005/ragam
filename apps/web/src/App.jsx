@@ -16,8 +16,7 @@ const ImageArea = lazy(() => import('./areas/ImageArea.jsx'))
 const VideoArea = lazy(() => import('./areas/VideoArea.jsx'))
 import PluginsArea from './areas/PluginsArea.jsx'
 import McpArea from './areas/McpArea.jsx'
-import HostedByokApp from './HostedByokApp.jsx'
-import { readIndustryMode, writeIndustryMode, readLocalOnlyMode, writeLocalOnlyMode } from './industry-operations.js'
+import { readIndustryMode, writeIndustryMode } from './industry-operations.js'
 import { ThemeProvider } from './components/ThemeProvider.jsx'
 
 // What the address bar can say, and what the app shows for each of them.
@@ -35,7 +34,7 @@ const goTo = (target) => { if (globalThis.location) globalThis.location.hash = t
 export default function App() {
   return (
     <ThemeProvider>
-      {import.meta.env?.VITE_HOSTED_BYOK === 'true' ? <HostedByokApp /> : <LocalApp />}
+      <LocalApp />
     </ThemeProvider>
   )
 }
@@ -46,7 +45,6 @@ function LocalApp() {
   const [active, setActive] = useState(currentArea), [page, setPage] = useState(currentPage), [settings, setSettings] = useState(() => typeof window !== 'undefined' && window.location.hash === '#provider-authorization-saved'), [profileOpen, setProfileOpen] = useState(false)
   const [profile, setProfile] = useState(readProfile)
   const [industryMode, setIndustryMode] = useState(readIndustryMode)
-  const [localOnlyMode, setLocalOnlyMode] = useState(readLocalOnlyMode)
   const [industryPrompt, setIndustryPrompt] = useState('')
   const [readiness, setReadiness] = useState(null), [provider, setProvider] = useState(null), [error, setError] = useState(null)
 
@@ -107,7 +105,6 @@ function LocalApp() {
 
   const area = AREAS.find((a) => a.id === active) ?? AREAS[0]
   const changeIndustryMode = (enabled) => setIndustryMode(writeIndustryMode(enabled))
-  const changeLocalOnlyMode = (enabled) => setLocalOnlyMode(writeLocalOnlyMode(enabled))
   const startIndustryTask = (taskPrompt) => {
     changeIndustryMode(true)
     setIndustryPrompt(taskPrompt)
@@ -116,7 +113,7 @@ function LocalApp() {
   }
   const shared = {
     provider, readiness, refreshReadiness: refresh, onSettings: () => setSettings(true), onProfile: () => setProfileOpen(true), profile, account,
-    industryMode, localOnlyMode, industryPrompt, onIndustryPromptConsumed: () => setIndustryPrompt(''),
+    industryMode, industryPrompt, onIndustryPromptConsumed: () => setIndustryPrompt(''),
   }
   const updateProfile = (next) => setProfile(writeProfile(next))
   return <Shell
@@ -125,14 +122,12 @@ function LocalApp() {
     readiness={readiness}
     readinessError={error}
     title={area.label}
-    subtitle="Your gateway. Your models. Online inference only."
+    subtitle="Your device. Your data. Your chosen connectors."
     account={account}
     onSettings={() => setSettings(true)}
     onProfile={() => setProfileOpen(true)}
     industryMode={industryMode}
     onIndustryModeChange={changeIndustryMode}
-    localOnlyMode={localOnlyMode}
-    onLocalOnlyModeChange={changeLocalOnlyMode}
     onStartIndustryTask={startIndustryTask}
     onSignOut={async () => { try { await api.logout(); signedOut() } catch (e) { setError(e) } }}
   >

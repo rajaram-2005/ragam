@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Active product entry: online inference only, signed in with an account. Legacy research is not imported.
+// Active entry: private per-person self-host. Local models are optional connectors.
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isLoopback } from './policy/offline-boundary.mjs'
 import { OnlineApp } from './online/app.mjs'
 
 function safeErrorCode(error) {
@@ -86,9 +87,13 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
     log({ event: 'configuration_invalid', variable: 'AETHERIS_MAX_ACCOUNTS', errorCode: 'invalid_max_accounts' })
     throw new Error('AETHERIS_MAX_ACCOUNTS must be a whole number from 1 to 10000.')
   }
-  const localSingleUser = env.AETHERIS_LOCAL_SINGLE_USER === 'true'
+  const mode = env.AETHERIS_MODE || 'self_hosted'
+  if (!['self_hosted', 'hosted'].includes(mode)) throw new Error('Offline startup mode has been removed. Use AETHERIS_MODE=self_hosted and configure downloaded models through a local provider connection. The legacy hosted transport remains available for existing Compose installations.')
+  if (mode === 'self_hosted' && env.AETHERIS_CORE_HOST && !isLoopback(env.AETHERIS_CORE_HOST)) throw new Error('Personal self-host mode must bind to a loopback host.')
+  const localSingleUser = mode === 'self_hosted' || env.AETHERIS_LOCAL_SINGLE_USER === 'true'
   const config = {
     localSingleUser,
+    workspaceRoot: env.AETHERIS_WORKSPACE_ROOT || null,
     providerPublicOrigin: env.AETHERIS_PROVIDER_PUBLIC_ORIGIN?.trim() || null,
     providerOAuthClients,
     githubApp,
@@ -146,7 +151,7 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
     throw error
   }
   log({ event: 'core_started', host, port: server.address().port, dataDir: config.dataDir, nodeVersion: process.versions.node })
-  stdout(`Aetheris online-only API listening on ${host}:${server.address().port}`)
+  stdout(`Aetheris ${mode === 'self_hosted' ? 'personal self-host' : 'online-only'} API listening on ${host}:${server.address().port}`)
   stdout(`  data dir   ${config.dataDir}`)
   if (localSingleUser) stdout('  access     single-user workspace, localhost only; no account or email login')
   else {
@@ -160,7 +165,7 @@ export async function main({ env = process.env, stdout = console.log } = {}) {
   if (config.cookieSameSite !== 'strict') {
     stdout(`  cookie     SameSite=${config.cookieSameSite}${config.secureCookie ? ' + Secure' : ''} — the session is sent on cross-site requests, so this app can be embedded in another site; mutations still require the x-aetheris-request header`)
   }
-  stdout('Configure a supported provider in Provider Settings. Model ids are fetched from its configured account; no local inference, guessed model list or automatic fallback.')
+  stdout('Configure your own cloud or local-model connector in Provider Settings. No model downloads, provider substitution or external requests are approved automatically.')
   let closed = false
   const shutdown = async () => {
     if (closed) return

@@ -1,0 +1,5044 @@
+[
+  {
+    "id": "status",
+    "method": "GET",
+    "path": "/api/v1/status",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "Service version and measured readiness capabilities.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": null,
+    "versionedPath": "/api/v1/status",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "usage.summary",
+    "method": "GET",
+    "path": "/api/usage",
+    "scope": "usage.read",
+    "modality": "observability",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "Account-scoped usage summary.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/usage",
+    "versionedPath": "/api/v1/usage",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "providers.list",
+    "method": "GET",
+    "path": "/api/v1/providers",
+    "scope": "model.read",
+    "modality": "discovery",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "Provider catalogue, adapter state and qualification status.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": null,
+    "versionedPath": "/api/v1/providers",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "providers.detail",
+    "method": "GET",
+    "path": "/api/v1/providers/{providerId}",
+    "scope": "model.read",
+    "modality": "discovery",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "One provider and its current adapter/readiness metadata.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": null,
+    "versionedPath": "/api/v1/providers/{providerId}",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "providers.wire",
+    "method": "GET",
+    "path": "/api/v1/providers/{providerId}/wire",
+    "scope": "model.read",
+    "modality": "discovery",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "Implemented wire contract; pending wires return an explicit conflict.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": null,
+    "versionedPath": "/api/v1/providers/{providerId}/wire",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "providers.connection.read",
+    "method": "GET",
+    "path": "/api/providers/{providerId}/health",
+    "scope": "provider.read",
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "Read details for a previously saved provider connection.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/providers/{providerId}/health",
+    "versionedPath": "/api/v1/connections/{providerId}/health",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "providers.connection.configure",
+    "method": "PUT",
+    "path": "/api/providers/{providerId}",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Create or update a provider connection and credentials.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/providers/{providerId}",
+    "versionedPath": "/api/v1/connections/{providerId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "providers.connection.remove",
+    "method": "DELETE",
+    "path": "/api/providers/{providerId}",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Remove a saved provider connection.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/providers/{providerId}",
+    "versionedPath": "/api/v1/connections/{providerId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "models.list",
+    "method": "GET",
+    "path": "/api/models",
+    "scope": "model.read",
+    "modality": "discovery",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "Models returned by configured provider accounts; IDs are never invented.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/models",
+    "versionedPath": "/api/v1/models",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "billing.statement",
+    "method": "GET",
+    "path": "/api/billing/statement",
+    "scope": "usage.read",
+    "modality": "observability",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "Account-private INR postpaid non-payable draft, with unrated usage and pagination.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/billing/statement",
+    "versionedPath": "/api/v1/billing/statement",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "required": [
+        "status",
+        "currency",
+        "mode",
+        "processor",
+        "paymentsEnabled",
+        "collectionsEnabled",
+        "creditLimitsEnforced"
+      ],
+      "properties": {
+        "status": {
+          "const": "setup_only"
+        },
+        "currency": {
+          "const": "INR"
+        },
+        "mode": {
+          "const": "postpaid"
+        },
+        "processor": {
+          "type": "null"
+        },
+        "paymentsEnabled": {
+          "const": false
+        },
+        "collectionsEnabled": {
+          "const": false
+        },
+        "creditLimitsEnforced": {
+          "const": false
+        }
+      },
+      "additionalProperties": true
+    },
+    "queryParameters": [
+      {
+        "name": "period",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$"
+        },
+        "description": "UTC month; defaults to the current month."
+      },
+      {
+        "name": "before",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      }
+    ],
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "billing.config.read",
+    "method": "GET",
+    "path": "/api/billing/config",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "INR model rates and customer credit policies; setup only, no processor or collection.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/billing/config",
+    "versionedPath": "/api/v1/billing/config",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "required": [
+        "status",
+        "currency",
+        "mode",
+        "processor",
+        "paymentsEnabled",
+        "collectionsEnabled",
+        "creditLimitsEnforced"
+      ],
+      "properties": {
+        "status": {
+          "const": "setup_only"
+        },
+        "currency": {
+          "const": "INR"
+        },
+        "mode": {
+          "const": "postpaid"
+        },
+        "processor": {
+          "type": "null"
+        },
+        "paymentsEnabled": {
+          "const": false
+        },
+        "collectionsEnabled": {
+          "const": false
+        },
+        "creditLimitsEnforced": {
+          "const": false
+        }
+      },
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "billing.config.save",
+    "method": "PUT",
+    "path": "/api/billing/config",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Replace draft model pricing and customer policies using expectedRevision.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/billing/config",
+    "versionedPath": "/api/v1/billing/config",
+    "requestSchema": {
+      "type": "object",
+      "required": [
+        "expectedRevision",
+        "rates",
+        "customers"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rates": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "provider",
+              "model",
+              "inputPaisePerMillion",
+              "outputPaisePerMillion"
+            ],
+            "properties": {
+              "provider": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              },
+              "inputPaisePerMillion": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000
+              },
+              "outputPaisePerMillion": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000
+              }
+            }
+          }
+        },
+        "customers": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "accountId",
+              "creditLimitPaise"
+            ],
+            "properties": {
+              "accountId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              },
+              "creditLimitPaise": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000
+              }
+            }
+          }
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "required": [
+        "status",
+        "currency",
+        "mode",
+        "processor",
+        "paymentsEnabled",
+        "collectionsEnabled",
+        "creditLimitsEnforced"
+      ],
+      "properties": {
+        "status": {
+          "const": "setup_only"
+        },
+        "currency": {
+          "const": "INR"
+        },
+        "mode": {
+          "const": "postpaid"
+        },
+        "processor": {
+          "type": "null"
+        },
+        "paymentsEnabled": {
+          "const": false
+        },
+        "collectionsEnabled": {
+          "const": false
+        },
+        "creditLimitsEnforced": {
+          "const": false
+        }
+      },
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "billing.providerCosts",
+    "method": "GET",
+    "path": "/api/billing/provider-costs",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Observed provider-reported text cost estimates, separate from INR customer drafts.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/billing/provider-costs",
+    "versionedPath": "/api/v1/billing/provider-costs",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "required": [
+        "status",
+        "currency",
+        "mode",
+        "processor",
+        "paymentsEnabled",
+        "collectionsEnabled",
+        "creditLimitsEnforced"
+      ],
+      "properties": {
+        "status": {
+          "const": "setup_only"
+        },
+        "currency": {
+          "const": "INR"
+        },
+        "mode": {
+          "const": "postpaid"
+        },
+        "processor": {
+          "type": "null"
+        },
+        "paymentsEnabled": {
+          "const": false
+        },
+        "collectionsEnabled": {
+          "const": false
+        },
+        "creditLimitsEnforced": {
+          "const": false
+        }
+      },
+      "additionalProperties": true
+    },
+    "queryParameters": [
+      {
+        "name": "period",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$"
+        },
+        "description": "UTC month; defaults to the current month."
+      }
+    ],
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "billing.contact.read",
+    "method": "GET",
+    "path": "/api/billing/contact",
+    "scope": "usage.read",
+    "modality": "observability",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "Authenticated WhatsApp contact link only; no automatic message or payment verification.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/billing/contact",
+    "versionedPath": "/api/v1/billing/contact",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "billing.contact.configure",
+    "method": "PUT",
+    "path": "/api/billing/contact",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Privately configure owner contact number and explicit sharing with signed-in customers using expectedRevision.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/billing/contact",
+    "versionedPath": "/api/v1/billing/contact",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expectedRevision",
+        "enabled",
+        "phone"
+      ],
+      "properties": {
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "International number with country code. Empty allowed only when disabled."
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "chat.complete",
+    "method": "POST",
+    "path": "/api/chat",
+    "scope": "chat.write",
+    "modality": "text",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "Account-scoped Chat completion.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/chat",
+    "versionedPath": "/api/v1/chat",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "localOnly": {
+          "type": "boolean"
+        },
+        "messages": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "chat.stream",
+    "method": "POST",
+    "path": "/api/chat/stream",
+    "scope": "chat.write",
+    "modality": "text",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": true,
+    "job": false,
+    "description": "Streaming Chat completion with cancellation and bounded buffering.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/chat/stream",
+    "versionedPath": "/api/v1/chat/stream",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "localOnly": {
+          "type": "boolean"
+        },
+        "messages": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "image.generate",
+    "method": "POST",
+    "path": "/api/image/generate",
+    "scope": "image.write",
+    "modality": "image",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "Native HSG by default or explicitly selected external adapter when policy allows.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/image/generate",
+    "versionedPath": "/api/v1/image/generate",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "localOnly": {
+          "type": "boolean"
+        },
+        "messages": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "image.edit",
+    "method": "POST",
+    "path": "/api/image/edit",
+    "scope": "image.write",
+    "modality": "image",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "Image edit operation; implementation may refuse unsupported edit forms.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/image/edit",
+    "versionedPath": "/api/v1/image/edit",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "localOnly": {
+          "type": "boolean"
+        },
+        "messages": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "image.understand",
+    "method": "POST",
+    "path": "/api/image/understand",
+    "scope": "image.write",
+    "modality": "image",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "Image understanding only when selected provider supports it.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/image/understand",
+    "versionedPath": "/api/v1/image/understand",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "localOnly": {
+          "type": "boolean"
+        },
+        "messages": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "image.jobs",
+    "method": "GET",
+    "path": "/api/image/jobs",
+    "scope": "image.write",
+    "modality": "image",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "Account-scoped image jobs.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/image/jobs",
+    "versionedPath": "/api/v1/image/jobs",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "video.generate",
+    "method": "POST",
+    "path": "/api/video/generate",
+    "scope": "video.write",
+    "modality": "video",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "Native HSG by default or explicitly selected external adapter when policy allows.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/video/generate",
+    "versionedPath": "/api/v1/video/generate",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "localOnly": {
+          "type": "boolean"
+        },
+        "messages": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "video.storyboard",
+    "method": "POST",
+    "path": "/api/video/storyboard",
+    "scope": "video.write",
+    "modality": "video",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "Storyboard and video planning.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/video/storyboard",
+    "versionedPath": "/api/v1/video/storyboard",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "localOnly": {
+          "type": "boolean"
+        },
+        "messages": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "video.understand",
+    "method": "POST",
+    "path": "/api/video/understand",
+    "scope": "video.write",
+    "modality": "video",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "Video understanding only when selected provider supports it.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/video/understand",
+    "versionedPath": "/api/v1/video/understand",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "localOnly": {
+          "type": "boolean"
+        },
+        "messages": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "video.jobs",
+    "method": "GET",
+    "path": "/api/video/jobs",
+    "scope": "video.write",
+    "modality": "video",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "Account-scoped video jobs.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/video/jobs",
+    "versionedPath": "/api/v1/video/jobs",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "voice.synthesize",
+    "method": "POST",
+    "path": "/api/voice/synthesize",
+    "scope": "audio.write",
+    "modality": "audio",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "Voice synthesis when a configured provider exposes the capability.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/voice/synthesize",
+    "versionedPath": "/api/v1/voice/synthesize",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "voice.transcribe",
+    "method": "POST",
+    "path": "/api/voice/transcribe",
+    "scope": "audio.write",
+    "modality": "audio",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "Voice transcription when a configured provider exposes the capability.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/voice/transcribe",
+    "versionedPath": "/api/v1/voice/transcribe",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "media.jobs",
+    "method": "GET",
+    "path": "/api/media/jobs",
+    "scope": "media.read",
+    "modality": "media",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "Account-scoped media job listing.",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/media/jobs",
+    "versionedPath": "/api/v1/media/jobs",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "capabilities",
+    "method": "GET",
+    "path": "/api/v1/capabilities",
+    "scope": null,
+    "modality": "discovery",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "capabilities",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": null,
+    "versionedPath": "/api/v1/capabilities",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "openapi",
+    "method": "GET",
+    "path": "/api/v1/openapi.json",
+    "scope": null,
+    "modality": "discovery",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "openapi",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": null,
+    "versionedPath": "/api/v1/openapi.json",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "qualification",
+    "method": "GET",
+    "path": "/api/v1/providers-qualification",
+    "scope": null,
+    "modality": "discovery",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "qualification",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": null,
+    "versionedPath": "/api/v1/providers-qualification",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "config",
+    "method": "GET",
+    "path": "/api/config",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "config",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/config",
+    "versionedPath": "/api/v1/config",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "readiness",
+    "method": "GET",
+    "path": "/api/ready",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "readiness",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/ready",
+    "versionedPath": "/api/v1/ready",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "usage.events",
+    "method": "GET",
+    "path": "/api/usage/events",
+    "scope": "usage.read",
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "usage.events",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/usage/events",
+    "versionedPath": "/api/v1/usage/events",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "connections.list",
+    "method": "GET",
+    "path": "/api/providers",
+    "scope": "model.read",
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "connections.list",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/providers",
+    "versionedPath": "/api/v1/connections",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "connections.catalog",
+    "method": "GET",
+    "path": "/api/providers/catalog",
+    "scope": "model.read",
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "connections.catalog",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/providers/catalog",
+    "versionedPath": "/api/v1/connections/catalog",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "klyvaron.status",
+    "method": "GET",
+    "path": "/api/klyvaron",
+    "scope": "model.read",
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "klyvaron.status",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/klyvaron",
+    "versionedPath": "/api/v1/klyvaron",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "klyvaron.processor",
+    "method": "GET",
+    "path": "/api/klyvaron/processor",
+    "scope": "model.read",
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "klyvaron.processor",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/klyvaron/processor",
+    "versionedPath": "/api/v1/klyvaron/processor",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "klyvaron.process",
+    "method": "POST",
+    "path": "/api/klyvaron/process",
+    "scope": "chat.write",
+    "modality": "text",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "klyvaron.process",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/klyvaron/process",
+    "versionedPath": "/api/v1/klyvaron/process",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "memory.list",
+    "method": "GET",
+    "path": "/api/memory",
+    "scope": "memory.read",
+    "modality": "memory",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "memory.list",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/memory",
+    "versionedPath": "/api/v1/memory",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "memory.remember",
+    "method": "POST",
+    "path": "/api/memory",
+    "scope": "memory.write",
+    "modality": "memory",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "memory.remember",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/memory",
+    "versionedPath": "/api/v1/memory",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "memory.export",
+    "method": "GET",
+    "path": "/api/memory/export",
+    "scope": "memory.read",
+    "modality": "memory",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "memory.export",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/memory/export",
+    "versionedPath": "/api/v1/memory/export",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "memory.search",
+    "method": "GET",
+    "path": "/api/memory/search",
+    "scope": "memory.read",
+    "modality": "memory",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "memory.search",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/memory/search",
+    "versionedPath": "/api/v1/memory/search",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "memory.propose",
+    "method": "POST",
+    "path": "/api/memory/candidates",
+    "scope": "memory.write",
+    "modality": "memory",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "memory.propose",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/memory/candidates",
+    "versionedPath": "/api/v1/memory/candidates",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "memory.decide",
+    "method": "POST",
+    "path": "/api/memory/candidates/{candidateId}/decide",
+    "scope": "memory.write",
+    "modality": "memory",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "memory.decide",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/memory/candidates/{candidateId}/decide",
+    "versionedPath": "/api/v1/memory/candidates/{candidateId}/decide",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "memory.forgetAll",
+    "method": "DELETE",
+    "path": "/api/memory/forget-all",
+    "scope": "memory.write",
+    "modality": "memory",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "memory.forgetAll",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/memory/forget-all",
+    "versionedPath": "/api/v1/memory/forget-all",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "memory.update",
+    "method": "PATCH",
+    "path": "/api/memory/{memoryId}",
+    "scope": "memory.write",
+    "modality": "memory",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "memory.update",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/memory/{memoryId}",
+    "versionedPath": "/api/v1/memory/{memoryId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "memory.forget",
+    "method": "DELETE",
+    "path": "/api/memory/{memoryId}",
+    "scope": "memory.write",
+    "modality": "memory",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "memory.forget",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/memory/{memoryId}",
+    "versionedPath": "/api/v1/memory/{memoryId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "knowledge.ingest",
+    "method": "POST",
+    "path": "/api/knowledge/ingest",
+    "scope": "knowledge.write",
+    "modality": "knowledge",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "knowledge.ingest",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/knowledge/ingest",
+    "versionedPath": "/api/v1/knowledge/ingest",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "knowledge.search",
+    "method": "POST",
+    "path": "/api/knowledge/search",
+    "scope": "knowledge.read",
+    "modality": "knowledge",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "knowledge.search",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/knowledge/search",
+    "versionedPath": "/api/v1/knowledge/search",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "knowledge.reindex",
+    "method": "POST",
+    "path": "/api/knowledge/reindex",
+    "scope": "knowledge.write",
+    "modality": "knowledge",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "knowledge.reindex",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/knowledge/reindex",
+    "versionedPath": "/api/v1/knowledge/reindex",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "knowledge.stats",
+    "method": "GET",
+    "path": "/api/knowledge/stats",
+    "scope": "knowledge.read",
+    "modality": "knowledge",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "knowledge.stats",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/knowledge/stats",
+    "versionedPath": "/api/v1/knowledge/stats",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "knowledge.documents",
+    "method": "GET",
+    "path": "/api/knowledge/documents",
+    "scope": "knowledge.read",
+    "modality": "knowledge",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "knowledge.documents",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/knowledge/documents",
+    "versionedPath": "/api/v1/knowledge/documents",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "knowledge.purge",
+    "method": "DELETE",
+    "path": "/api/knowledge/documents/{documentId}",
+    "scope": "knowledge.write",
+    "modality": "knowledge",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "knowledge.purge",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/knowledge/documents/{documentId}",
+    "versionedPath": "/api/v1/knowledge/documents/{documentId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "sessions.create",
+    "method": "POST",
+    "path": "/api/sessions",
+    "scope": "chat.write",
+    "modality": "sessions",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "sessions.create",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/sessions",
+    "versionedPath": "/api/v1/sessions",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "sessions.list",
+    "method": "GET",
+    "path": "/api/sessions",
+    "scope": "chat.write",
+    "modality": "sessions",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "sessions.list",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/sessions",
+    "versionedPath": "/api/v1/sessions",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "sessions.recall",
+    "method": "GET",
+    "path": "/api/sessions/recall",
+    "scope": "chat.write",
+    "modality": "sessions",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "sessions.recall",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/sessions/recall",
+    "versionedPath": "/api/v1/sessions/recall",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "sessions.get",
+    "method": "GET",
+    "path": "/api/sessions/{sessionId}",
+    "scope": "chat.write",
+    "modality": "sessions",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "sessions.get",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/sessions/{sessionId}",
+    "versionedPath": "/api/v1/sessions/{sessionId}",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "sessions.delete",
+    "method": "DELETE",
+    "path": "/api/sessions/{sessionId}",
+    "scope": "chat.write",
+    "modality": "sessions",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "sessions.delete",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/sessions/{sessionId}",
+    "versionedPath": "/api/v1/sessions/{sessionId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "styles.list",
+    "method": "GET",
+    "path": "/api/styles",
+    "scope": "chat.write",
+    "modality": "styles",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "styles.list",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/styles",
+    "versionedPath": "/api/v1/styles",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "styles.set",
+    "method": "PUT",
+    "path": "/api/styles",
+    "scope": "chat.write",
+    "modality": "styles",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "styles.set",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/styles",
+    "versionedPath": "/api/v1/styles",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "plugins.list",
+    "method": "GET",
+    "path": "/api/plugins",
+    "scope": "plugin.read",
+    "modality": "tools",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "plugins.list",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/plugins",
+    "versionedPath": "/api/v1/plugins",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "plugins.capabilities",
+    "method": "GET",
+    "path": "/api/plugins/capabilities",
+    "scope": "plugin.read",
+    "modality": "tools",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "plugins.capabilities",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/plugins/capabilities",
+    "versionedPath": "/api/v1/plugins/capabilities",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "plugins.marketplace",
+    "method": "GET",
+    "path": "/api/plugins/marketplace",
+    "scope": "plugin.read",
+    "modality": "tools",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "plugins.marketplace",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/plugins/marketplace",
+    "versionedPath": "/api/v1/plugins/marketplace",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "plugins.offer",
+    "method": "GET",
+    "path": "/api/plugins/marketplace/{offerId}",
+    "scope": "plugin.read",
+    "modality": "tools",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "plugins.offer",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/plugins/marketplace/{offerId}",
+    "versionedPath": "/api/v1/plugins/marketplace/{offerId}",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "plugins.validate",
+    "method": "POST",
+    "path": "/api/plugins/validate",
+    "scope": "plugin.read",
+    "modality": "tools",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "plugins.validate",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/plugins/validate",
+    "versionedPath": "/api/v1/plugins/validate",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "plugins.discover",
+    "method": "POST",
+    "path": "/api/plugins/discover",
+    "scope": "plugin.read",
+    "modality": "tools",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "plugins.discover",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/plugins/discover",
+    "versionedPath": "/api/v1/plugins/discover",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "plugins.preflight",
+    "method": "POST",
+    "path": "/api/plugins/{pluginId}/preflight",
+    "scope": "tool.execute",
+    "modality": "tools",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "plugins.preflight",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/plugins/{pluginId}/preflight",
+    "versionedPath": "/api/v1/plugins/{pluginId}/preflight",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "plugins.invoke",
+    "method": "POST",
+    "path": "/api/plugins/{pluginId}/invoke",
+    "scope": "tool.execute",
+    "modality": "tools",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "plugins.invoke",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/plugins/{pluginId}/invoke",
+    "versionedPath": "/api/v1/plugins/{pluginId}/invoke",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "mcp.servers",
+    "method": "GET",
+    "path": "/api/mcp/servers",
+    "scope": "mcp.read",
+    "modality": "tools",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "mcp.servers",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/mcp/servers",
+    "versionedPath": "/api/v1/mcp/servers",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "mcp.tools",
+    "method": "GET",
+    "path": "/api/mcp/tools",
+    "scope": "mcp.read",
+    "modality": "tools",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "mcp.tools",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/mcp/tools",
+    "versionedPath": "/api/v1/mcp/tools",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "mcp.resources",
+    "method": "GET",
+    "path": "/api/mcp/resources",
+    "scope": "mcp.read",
+    "modality": "tools",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "mcp.resources",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/mcp/resources",
+    "versionedPath": "/api/v1/mcp/resources",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "mcp.prompts",
+    "method": "GET",
+    "path": "/api/mcp/prompts",
+    "scope": "mcp.read",
+    "modality": "tools",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "mcp.prompts",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/mcp/prompts",
+    "versionedPath": "/api/v1/mcp/prompts",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "mcp.preflight",
+    "method": "POST",
+    "path": "/api/mcp/preflight",
+    "scope": "mcp.execute",
+    "modality": "tools",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "mcp.preflight",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/mcp/preflight",
+    "versionedPath": "/api/v1/mcp/preflight",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "mcp.call",
+    "method": "POST",
+    "path": "/api/mcp/call",
+    "scope": "mcp.execute",
+    "modality": "tools",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "mcp.call",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/mcp/call",
+    "versionedPath": "/api/v1/mcp/call",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "workflow.plan",
+    "method": "POST",
+    "path": "/api/orchestration/plan",
+    "scope": "workflow.read",
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "workflow.plan",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/orchestration/plan",
+    "versionedPath": "/api/v1/orchestration/plan",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "workflow.execute",
+    "method": "POST",
+    "path": "/api/orchestration/execute",
+    "scope": "workflow.write",
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "workflow.execute",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/orchestration/execute",
+    "versionedPath": "/api/v1/orchestration/execute",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "keys.list",
+    "method": "GET",
+    "path": "/api/api-keys",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "keys.list",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/api-keys",
+    "versionedPath": "/api/v1/api-keys",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "api-keys.manage",
+    "method": "POST",
+    "path": "/api/api-keys",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "api-keys.manage",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/api-keys",
+    "versionedPath": "/api/v1/api-keys",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "keys.revoke",
+    "method": "DELETE",
+    "path": "/api/api-keys/{keyId}",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "keys.revoke",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/api-keys/{keyId}",
+    "versionedPath": "/api/v1/api-keys/{keyId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "connections.active",
+    "method": "PUT",
+    "path": "/api/providers/active",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "connections.active",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/providers/active",
+    "versionedPath": "/api/v1/connections/active",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "models.select",
+    "method": "PUT",
+    "path": "/api/models/selection",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "models.select",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/models/selection",
+    "versionedPath": "/api/v1/models/selection",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "models.probe",
+    "method": "POST",
+    "path": "/api/models/probe",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "models.probe",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/models/probe",
+    "versionedPath": "/api/v1/models/probe",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "connections.test",
+    "method": "POST",
+    "path": "/api/providers/{providerId}/test",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "connections.test",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/providers/{providerId}/test",
+    "versionedPath": "/api/v1/connections/{providerId}/test",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "connections.hardware",
+    "method": "GET",
+    "path": "/api/providers/{providerId}/hardware",
+    "scope": "model.read",
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "connections.hardware",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/providers/{providerId}/hardware",
+    "versionedPath": "/api/v1/connections/{providerId}/hardware",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "connections.verify",
+    "method": "POST",
+    "path": "/api/providers/{providerId}/verify-inference",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "connections.verify",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/providers/{providerId}/verify-inference",
+    "versionedPath": "/api/v1/connections/{providerId}/verify-inference",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "connections.accounts",
+    "method": "GET",
+    "path": "/api/providers/{providerId}/accounts",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "connections.accounts",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/providers/{providerId}/accounts",
+    "versionedPath": "/api/v1/connections/{providerId}/accounts",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "connections.addAccount",
+    "method": "POST",
+    "path": "/api/providers/{providerId}/accounts",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "connections.addAccount",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/providers/{providerId}/accounts",
+    "versionedPath": "/api/v1/connections/{providerId}/accounts",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "image.job.get",
+    "method": "GET",
+    "path": "/api/image/jobs/{jobId}",
+    "scope": "image.write",
+    "modality": "image",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "image.job.get",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/image/jobs/{jobId}",
+    "versionedPath": "/api/v1/image/jobs/{jobId}",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "image.job.content",
+    "method": "GET",
+    "path": "/api/image/jobs/{jobId}/content",
+    "scope": "image.write",
+    "modality": "image",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "image.job.content",
+    "binary": true,
+    "deployment": "all",
+    "nativePath": "/api/image/jobs/{jobId}/content",
+    "versionedPath": "/api/v1/image/jobs/{jobId}/content",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "string",
+      "format": "binary"
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "image.job.delete",
+    "method": "DELETE",
+    "path": "/api/image/jobs/{jobId}",
+    "scope": "image.write",
+    "modality": "image",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "image.job.delete",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/image/jobs/{jobId}",
+    "versionedPath": "/api/v1/image/jobs/{jobId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "image.job.cancel",
+    "method": "POST",
+    "path": "/api/image/jobs/{jobId}/cancel",
+    "scope": "image.write",
+    "modality": "image",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "image.job.cancel",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/image/jobs/{jobId}/cancel",
+    "versionedPath": "/api/v1/image/jobs/{jobId}/cancel",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "video.job.get",
+    "method": "GET",
+    "path": "/api/video/jobs/{jobId}",
+    "scope": "video.write",
+    "modality": "video",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "video.job.get",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/video/jobs/{jobId}",
+    "versionedPath": "/api/v1/video/jobs/{jobId}",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "video.job.content",
+    "method": "GET",
+    "path": "/api/video/jobs/{jobId}/content",
+    "scope": "video.write",
+    "modality": "video",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "video.job.content",
+    "binary": true,
+    "deployment": "all",
+    "nativePath": "/api/video/jobs/{jobId}/content",
+    "versionedPath": "/api/v1/video/jobs/{jobId}/content",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "string",
+      "format": "binary"
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "video.job.delete",
+    "method": "DELETE",
+    "path": "/api/video/jobs/{jobId}",
+    "scope": "video.write",
+    "modality": "video",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "video.job.delete",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/video/jobs/{jobId}",
+    "versionedPath": "/api/v1/video/jobs/{jobId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "video.job.cancel",
+    "method": "POST",
+    "path": "/api/video/jobs/{jobId}/cancel",
+    "scope": "video.write",
+    "modality": "video",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "video.job.cancel",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/video/jobs/{jobId}/cancel",
+    "versionedPath": "/api/v1/video/jobs/{jobId}/cancel",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "voice.job.get",
+    "method": "GET",
+    "path": "/api/voice/jobs/{jobId}",
+    "scope": "audio.write",
+    "modality": "voice",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "voice.job.get",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/voice/jobs/{jobId}",
+    "versionedPath": "/api/v1/voice/jobs/{jobId}",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "voice.job.content",
+    "method": "GET",
+    "path": "/api/voice/jobs/{jobId}/content",
+    "scope": "audio.write",
+    "modality": "voice",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "voice.job.content",
+    "binary": true,
+    "deployment": "all",
+    "nativePath": "/api/voice/jobs/{jobId}/content",
+    "versionedPath": "/api/v1/voice/jobs/{jobId}/content",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "string",
+      "format": "binary"
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "voice.job.delete",
+    "method": "DELETE",
+    "path": "/api/voice/jobs/{jobId}",
+    "scope": "audio.write",
+    "modality": "voice",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "voice.job.delete",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/voice/jobs/{jobId}",
+    "versionedPath": "/api/v1/voice/jobs/{jobId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "voice.job.cancel",
+    "method": "POST",
+    "path": "/api/voice/jobs/{jobId}/cancel",
+    "scope": "audio.write",
+    "modality": "voice",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "voice.job.cancel",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/voice/jobs/{jobId}/cancel",
+    "versionedPath": "/api/v1/voice/jobs/{jobId}/cancel",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "audio.job.get",
+    "method": "GET",
+    "path": "/api/audio/jobs/{jobId}",
+    "scope": "audio.write",
+    "modality": "audio",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "audio.job.get",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/audio/jobs/{jobId}",
+    "versionedPath": "/api/v1/audio/jobs/{jobId}",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "audio.job.content",
+    "method": "GET",
+    "path": "/api/audio/jobs/{jobId}/content",
+    "scope": "audio.write",
+    "modality": "audio",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "audio.job.content",
+    "binary": true,
+    "deployment": "all",
+    "nativePath": "/api/audio/jobs/{jobId}/content",
+    "versionedPath": "/api/v1/audio/jobs/{jobId}/content",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "string",
+      "format": "binary"
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "audio.job.delete",
+    "method": "DELETE",
+    "path": "/api/audio/jobs/{jobId}",
+    "scope": "audio.write",
+    "modality": "audio",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "audio.job.delete",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/audio/jobs/{jobId}",
+    "versionedPath": "/api/v1/audio/jobs/{jobId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "audio.job.cancel",
+    "method": "POST",
+    "path": "/api/audio/jobs/{jobId}/cancel",
+    "scope": "audio.write",
+    "modality": "audio",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "audio.job.cancel",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/audio/jobs/{jobId}/cancel",
+    "versionedPath": "/api/v1/audio/jobs/{jobId}/cancel",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "media.job.get",
+    "method": "GET",
+    "path": "/api/media/jobs/{jobId}",
+    "scope": "media.read",
+    "modality": "media",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "media.job.get",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/media/jobs/{jobId}",
+    "versionedPath": "/api/v1/media/jobs/{jobId}",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "media.job.content",
+    "method": "GET",
+    "path": "/api/media/jobs/{jobId}/content",
+    "scope": "media.read",
+    "modality": "media",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "media.job.content",
+    "binary": true,
+    "deployment": "all",
+    "nativePath": "/api/media/jobs/{jobId}/content",
+    "versionedPath": "/api/v1/media/jobs/{jobId}/content",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "string",
+      "format": "binary"
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "media.job.delete",
+    "method": "DELETE",
+    "path": "/api/media/jobs/{jobId}",
+    "scope": "media.write",
+    "modality": "media",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "media.job.delete",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/media/jobs/{jobId}",
+    "versionedPath": "/api/v1/media/jobs/{jobId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "media.job.cancel",
+    "method": "POST",
+    "path": "/api/media/jobs/{jobId}/cancel",
+    "scope": "media.write",
+    "modality": "media",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": true,
+    "description": "media.job.cancel",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/media/jobs/{jobId}/cancel",
+    "versionedPath": "/api/v1/media/jobs/{jobId}/cancel",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "automation.list",
+    "method": "GET",
+    "path": "/api/automation",
+    "scope": null,
+    "modality": "orchestration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "automation.list",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/automation",
+    "versionedPath": "/api/v1/automation",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "automation.create",
+    "method": "POST",
+    "path": "/api/automation",
+    "scope": null,
+    "modality": "orchestration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "automation.create",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/automation",
+    "versionedPath": "/api/v1/automation",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "automation.get",
+    "method": "GET",
+    "path": "/api/automation/{workflowId}",
+    "scope": null,
+    "modality": "orchestration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "automation.get",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/automation/{workflowId}",
+    "versionedPath": "/api/v1/automation/{workflowId}",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "automation.plan",
+    "method": "POST",
+    "path": "/api/automation/{workflowId}/plan",
+    "scope": null,
+    "modality": "orchestration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "automation.plan",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/automation/{workflowId}/plan",
+    "versionedPath": "/api/v1/automation/{workflowId}/plan",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "automation.run",
+    "method": "POST",
+    "path": "/api/automation/{workflowId}/run",
+    "scope": null,
+    "modality": "orchestration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "automation.run",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/automation/{workflowId}/run",
+    "versionedPath": "/api/v1/automation/{workflowId}/run",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "automation.delete",
+    "method": "DELETE",
+    "path": "/api/automation/{workflowId}",
+    "scope": null,
+    "modality": "orchestration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "automation.delete",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/automation/{workflowId}",
+    "versionedPath": "/api/v1/automation/{workflowId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "plugins.admin.connect",
+    "method": "POST",
+    "path": "/api/plugins/connect",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "plugins.admin.connect",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/plugins/connect",
+    "versionedPath": "/api/v1/plugins/connect",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "plugins.admin.marketplace.offerId.install",
+    "method": "POST",
+    "path": "/api/plugins/marketplace/{offerId}/install",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "plugins.admin.marketplace.offerId.install",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/plugins/marketplace/{offerId}/install",
+    "versionedPath": "/api/v1/plugins/marketplace/{offerId}/install",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "plugins.admin.pluginId.enable",
+    "method": "POST",
+    "path": "/api/plugins/{pluginId}/enable",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "plugins.admin.pluginId.enable",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/plugins/{pluginId}/enable",
+    "versionedPath": "/api/v1/plugins/{pluginId}/enable",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "plugins.admin.pluginId.disable",
+    "method": "POST",
+    "path": "/api/plugins/{pluginId}/disable",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "plugins.admin.pluginId.disable",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/plugins/{pluginId}/disable",
+    "versionedPath": "/api/v1/plugins/{pluginId}/disable",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "plugins.admin.pluginId.uninstall",
+    "method": "POST",
+    "path": "/api/plugins/{pluginId}/uninstall",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "plugins.admin.pluginId.uninstall",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/plugins/{pluginId}/uninstall",
+    "versionedPath": "/api/v1/plugins/{pluginId}/uninstall",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "mcp.admin.servers.connect",
+    "method": "POST",
+    "path": "/api/mcp/servers/connect",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "mcp.admin.servers.connect",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/mcp/servers/connect",
+    "versionedPath": "/api/v1/mcp/servers/connect",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "mcp.admin.servers.serverId.toggle",
+    "method": "POST",
+    "path": "/api/mcp/servers/{serverId}/toggle",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "mcp.admin.servers.serverId.toggle",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/mcp/servers/{serverId}/toggle",
+    "versionedPath": "/api/v1/mcp/servers/{serverId}/toggle",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "auth.catalog",
+    "method": "GET",
+    "path": "/api/provider-auth/catalog",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "auth.catalog",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/provider-auth/catalog",
+    "versionedPath": "/api/v1/provider-auth/catalog",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "auth.openrouter.start",
+    "method": "POST",
+    "path": "/api/provider-auth/openrouter/start",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "auth.openrouter.start",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/provider-auth/openrouter/start",
+    "versionedPath": "/api/v1/provider-auth/openrouter/start",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "auth.google.adc",
+    "method": "POST",
+    "path": "/api/provider-auth/google/adc",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "auth.google.adc",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/provider-auth/google/adc",
+    "versionedPath": "/api/v1/provider-auth/google/adc",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "auth.entra.cli",
+    "method": "POST",
+    "path": "/api/provider-auth/microsoft-entra/azure-cli",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "auth.entra.cli",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/provider-auth/microsoft-entra/azure-cli",
+    "versionedPath": "/api/v1/provider-auth/microsoft-entra/azure-cli",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "auth.github.status",
+    "method": "GET",
+    "path": "/api/provider-auth/github-app/status",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "auth.github.status",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/provider-auth/github-app/status",
+    "versionedPath": "/api/v1/provider-auth/github-app/status",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "auth.github.probe",
+    "method": "POST",
+    "path": "/api/provider-auth/github-app/installations/{installationId}/probe",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "auth.github.probe",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/provider-auth/github-app/installations/{installationId}/probe",
+    "versionedPath": "/api/v1/provider-auth/github-app/installations/{installationId}/probe",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "auth.github.revoke",
+    "method": "POST",
+    "path": "/api/provider-auth/github-app/installations/{installationId}/revoke-tokens",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "auth.github.revoke",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/provider-auth/github-app/installations/{installationId}/revoke-tokens",
+    "versionedPath": "/api/v1/provider-auth/github-app/installations/{installationId}/revoke-tokens",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "auth.cloudflare.revoke",
+    "method": "POST",
+    "path": "/api/provider-auth/cloudflare-access/revoke-user",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "auth.cloudflare.revoke",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/provider-auth/cloudflare-access/revoke-user",
+    "versionedPath": "/api/v1/provider-auth/cloudflare-access/revoke-user",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "provider.oauth",
+    "method": "POST",
+    "path": "/api/provider-auth/{providerId}/start",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "provider.oauth",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/provider-auth/{providerId}/start",
+    "versionedPath": "/api/v1/provider-auth/{providerId}/start",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "auth.oauth.accounts",
+    "method": "GET",
+    "path": "/api/provider-auth/{providerId}/accounts",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "auth.oauth.accounts",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/provider-auth/{providerId}/accounts",
+    "versionedPath": "/api/v1/provider-auth/{providerId}/accounts",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "auth.oauth.probe",
+    "method": "POST",
+    "path": "/api/provider-auth/{providerId}/accounts/{accountId}/probe",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "auth.oauth.probe",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/provider-auth/{providerId}/accounts/{accountId}/probe",
+    "versionedPath": "/api/v1/provider-auth/{providerId}/accounts/{accountId}/probe",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "auth.oauth.refresh",
+    "method": "POST",
+    "path": "/api/provider-auth/{providerId}/accounts/{accountId}/refresh",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "auth.oauth.refresh",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/provider-auth/{providerId}/accounts/{accountId}/refresh",
+    "versionedPath": "/api/v1/provider-auth/{providerId}/accounts/{accountId}/refresh",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "auth.oauth.revoke",
+    "method": "DELETE",
+    "path": "/api/provider-auth/{providerId}/accounts/{accountId}",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "auth.oauth.revoke",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/provider-auth/{providerId}/accounts/{accountId}",
+    "versionedPath": "/api/v1/provider-auth/{providerId}/accounts/{accountId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "auth.entra.revoke",
+    "method": "POST",
+    "path": "/api/provider-auth/microsoft-entra/accounts/{accountId}/revoke-all-sessions",
+    "scope": null,
+    "modality": "administration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "auth.entra.revoke",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/provider-auth/microsoft-entra/accounts/{accountId}/revoke-all-sessions",
+    "versionedPath": "/api/v1/provider-auth/microsoft-entra/accounts/{accountId}/revoke-all-sessions",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "skills.list",
+    "method": "GET",
+    "path": "/api/skills",
+    "scope": "chat.write",
+    "modality": "text",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "skills.list",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/skills",
+    "versionedPath": "/api/v1/skills",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "skills.install",
+    "method": "POST",
+    "path": "/api/skills",
+    "scope": null,
+    "modality": "text",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "skills.install",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/skills",
+    "versionedPath": "/api/v1/skills",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "skills.get",
+    "method": "GET",
+    "path": "/api/skills/{skillId}",
+    "scope": "chat.write",
+    "modality": "text",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "skills.get",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/skills/{skillId}",
+    "versionedPath": "/api/v1/skills/{skillId}",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "skills.validate",
+    "method": "POST",
+    "path": "/api/skills/{skillId}/validate",
+    "scope": null,
+    "modality": "text",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "skills.validate",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/skills/{skillId}/validate",
+    "versionedPath": "/api/v1/skills/{skillId}/validate",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "local.status",
+    "method": "GET",
+    "path": "/api/runtime",
+    "scope": "model.read",
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "bearer_or_session",
+    "ownerOnly": false,
+    "streaming": false,
+    "job": false,
+    "description": "local.status",
+    "binary": false,
+    "deployment": "local",
+    "nativePath": "/api/runtime",
+    "versionedPath": "/api/v1/runtime",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "local.probe",
+    "method": "POST",
+    "path": "/api/runtime/probe",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "local.probe",
+    "binary": false,
+    "deployment": "local",
+    "nativePath": "/api/runtime/probe",
+    "versionedPath": "/api/v1/runtime/probe",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "local.workspace.read",
+    "method": "GET",
+    "path": "/api/workspace/read",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "local.workspace.read",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/workspace/read",
+    "versionedPath": "/api/v1/workspace/read",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "local.workspace.preview",
+    "method": "POST",
+    "path": "/api/workspace/preview",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "local.workspace.preview",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/workspace/preview",
+    "versionedPath": "/api/v1/workspace/preview",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "local.workspace.apply",
+    "method": "POST",
+    "path": "/api/workspace/{approvalId}/apply",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "local.workspace.apply",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/workspace/{approvalId}/apply",
+    "versionedPath": "/api/v1/workspace/{approvalId}/apply",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "local.workspace.rollback",
+    "method": "POST",
+    "path": "/api/workspace/{approvalId}/rollback",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "local.workspace.rollback",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/workspace/{approvalId}/rollback",
+    "versionedPath": "/api/v1/workspace/{approvalId}/rollback",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "owner.mcp.remove",
+    "method": "DELETE",
+    "path": "/api/mcp/servers/{serverId}",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "owner.mcp.remove",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/mcp/servers/{serverId}",
+    "versionedPath": "/api/v1/mcp/servers/{serverId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "owner.skills.measure",
+    "method": "POST",
+    "path": "/api/skills/{skillId}/measure",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "owner.skills.measure",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/skills/{skillId}/measure",
+    "versionedPath": "/api/v1/skills/{skillId}/measure",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "owner.skills.rollback",
+    "method": "POST",
+    "path": "/api/skills/{skillId}/rollback",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "owner.skills.rollback",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/skills/{skillId}/rollback",
+    "versionedPath": "/api/v1/skills/{skillId}/rollback",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "owner.skills.update",
+    "method": "PATCH",
+    "path": "/api/skills/{skillId}",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "owner.skills.update",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/skills/{skillId}",
+    "versionedPath": "/api/v1/skills/{skillId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "owner.skills.remove",
+    "method": "DELETE",
+    "path": "/api/skills/{skillId}",
+    "scope": null,
+    "modality": "platform",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented_owner_only",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "owner.skills.remove",
+    "binary": false,
+    "deployment": "all",
+    "nativePath": "/api/skills/{skillId}",
+    "versionedPath": "/api/v1/skills/{skillId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  }
+]

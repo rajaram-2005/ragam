@@ -295,9 +295,8 @@ test('manufacturing operations guidance reaches the selected gateway; retired na
  assert.equal(f.calls.length,requestCount,'Local-only must block before contacting a remote gateway')
  const defaultBody=f.chat(); delete defaultBody.localOnly
  const defaultBlocked=await f.request('POST','/api/chat',defaultBody)
- assert.equal(defaultBlocked.status,409,'omitted mode defaults to Local-only on the server')
- assert.equal(defaultBlocked.data.error,'local_only_blocked')
- assert.equal(f.calls.length,requestCount)
+ assert.equal(defaultBlocked.status,200,'omitted mode uses the chosen connector without an offline gate')
+ assert.equal(f.calls.length,requestCount+1)
  const external=await f.request('POST','/api/chat',f.chat({industryMode:'manufacturing'}))
  assert.equal(external.status,200,JSON.stringify(external.data))
  const sent=f.calls.at(-1).body.messages

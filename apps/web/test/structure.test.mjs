@@ -25,7 +25,7 @@ import { dirname, join } from 'node:path'
 import { AREAS, AREA_IDS } from '../src/areas.js'
 import { api } from '../src/api.js'
 import { AUTH_PAGES, AUTH_PAGE_IDS, PASSWORD_MIN_LENGTH, PASSWORD_RULES, SESSION_ENDED_NOTICE } from '../src/auth.js'
-import { INDUSTRY_TASKS, readIndustryMode, writeIndustryMode, LOCAL_ONLY_MODE_KEY, readLocalOnlyMode, writeLocalOnlyMode } from '../src/industry-operations.js'
+import { INDUSTRY_TASKS, readIndustryMode, writeIndustryMode } from '../src/industry-operations.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const srcDir = join(here, '..', 'src')
@@ -648,45 +648,24 @@ test('manufacturing operations mode is shared by every dashboard and keeps its l
   assert.equal(readIndustryMode(storage), true)
 })
 
-test('Local-only defaults on for Chat; native HSG is the media default and remote adapters are explicit', () => {
-  const app = read('App.jsx')
-  const shell = read('components/Shell.jsx')
-  const panel = read('components/IndustryOperationsPanel.jsx')
-  const chat = read('areas/ChatArea.jsx')
-  const image = read('areas/ImageArea.jsx')
-  const video = read('areas/VideoArea.jsx')
-  const hosted = read('HostedByokApp.jsx')
-  const data = new Map()
-  const storage = { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) }
-
-  assert.equal(readLocalOnlyMode(storage), true)
-  assert.equal(writeLocalOnlyMode(false, storage), false)
-  assert.equal(data.get(LOCAL_ONLY_MODE_KEY), 'off')
-  assert.equal(readLocalOnlyMode(storage), false)
-  assert.equal(writeLocalOnlyMode(true, storage), true)
-  assert.equal(readLocalOnlyMode(storage), true)
-  assert.match(app, /useState\(readLocalOnlyMode\)/)
-  assert.match(app, /localOnlyMode=\{localOnlyMode\}/)
-  assert.match(shell, /IndustryOperationsPanel[^>]*localOnly=\{localOnlyMode\}/)
-  assert.match(panel, /Local-only · no vendor API billing/)
-  assert.match(chat, /localOnly: localOnlyMode/)
-  assert.match(image, /localOnly: localOnlyMode/)
-  assert.match(video, /localOnly: localOnlyMode/)
+test('personal workspace has no offline toggle or central hosted switch; local models stay optional connectors', () => {
+  const app = read('App.jsx'), shell = read('components/Shell.jsx'), panel = read('components/IndustryOperationsPanel.jsx')
+  assert.doesNotMatch(app, /VITE_HOSTED_BYOK|HostedByokApp|LocalRuntimePanel|readLocalOnlyMode|localOnlyMode/)
+  assert.doesNotMatch(shell + panel, /Local-only|localOnlyMode|onLocalOnlyChange/)
+  assert.match(panel, /optional local model server/)
+  for (const path of ['areas/ChatArea.jsx', 'areas/ImageArea.jsx', 'areas/VideoArea.jsx']) {
+    const source = read(path)
+    assert.doesNotMatch(source, /localOnlyMode|Local-only/)
+  }
+  const image = read('areas/ImageArea.jsx'), video = read('areas/VideoArea.jsx')
+  for (const source of [image, video]) {
+    assert.match(source, /remoteMediaConfirmed: remoteConfirmed/)
+    assert.match(source, /klyvaron-native/)
+    assert.match(source, /provider\?\.connections|provider\.connections/)
+  }
   assert.match(image, /Remote image provider may bill/)
   assert.match(video, /Remote video provider may bill/)
-  assert.match(image, /klyvaron-native/)
-  assert.match(video, /klyvaron-native/)
-  assert.match(image, /api\.generateImage\(/)
-  assert.match(video, /api\.generateVideo\(/)
-  assert.match(image, /provider\?\.connections|provider\.connections/)
-  assert.match(image, /connectionId|selectedConnectionId|api\.generateImage/)
-  assert.match(video, /provider\?\.connections|provider\.connections/)
-  assert.match(video, /connectionId|selectedConnectionId|api\.generateVideo/)
-  assert.match(image, /localOnly: localOnlyMode/)
-  assert.match(video, /localOnly: localOnlyMode/)
-  assert.match(hosted, /localOnly: localOnlyMode/)
-  assert.match(hosted, /disabled=\{localOnlyMode \|\|/)
-  assert.match(hosted, /Hosted BYOK uses a remote AI provider/)
+  assert.match(read('components/ProviderSettings.jsx'), /Ollama, llama.cpp and ComfyUI/)
 })
 
 test('gateway models are selected explicitly and remote refresh requires an action', () => {

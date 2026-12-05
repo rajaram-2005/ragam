@@ -13,6 +13,7 @@
  *    disclaimer itself. `withoutDisclaimers()` strips negated sentences first.
  */
 
+import { execFileSync } from 'node:child_process'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
@@ -204,7 +205,9 @@ test('.env.example states the real defaults, not plausible ones', async () => {
   }
 
   assert.equal(documented('AETHERIS_CORE_PORT'), String(loaded.port))
-  assert.equal(documented('AETHERIS_CORE_HOST'), loaded.host)
+  // The active personal entry is loopback-only; loaded.host belongs to the retained library server.
+  assert.equal(documented('AETHERIS_MODE'), 'self_hosted')
+  assert.equal(documented('AETHERIS_CORE_HOST'), '127.0.0.1')
   assert.equal(documented('AETHERIS_RUNTIME_POLICY'), loaded.policy)
   assert.equal(documented('AETHERIS_EXTERNAL_DATA_CEILING'), loaded.externalCeiling)
   assert.equal(documented('OLLAMA_BASE_URL'), loaded.ollama.baseUrl)
@@ -504,6 +507,7 @@ test('every document that restates a suite total agrees with docs/03', () => {
 })
 
 test('the documented module line counts match the filesystem', () => {
+  execFileSync(process.execPath, ['scripts/api/sync-inventory.mjs', '--check'], { cwd: REPO })
   const table = doc.architecture()
   // `[a-z/.]` silently excluded every module with a digit in its name, so
   // `knowledge/bm25.mjs` was never checked -- and its row set drifted unnoticed.
@@ -771,17 +775,17 @@ test('the status doc reports the real test totals', () => {
   // media workflow, the industry packs, the benchmark harness and the release verifier.
   // If a suite file is added or removed, the counts in docs/03-status.md and README.md have
   // to move with it.
-  assert.equal(count('services/core/test', /\.test\.mjs$/), 109)
+  assert.equal(count('services/core/test', /\.test\.mjs$/), 113)
   assert.equal(count('apps/web/test', /\.test\.mjs$/), 22)
   assert.equal(count('services/fabric/tests', /^test_.*\.py$/), 43)
 
   const status = squash(doc.status())
-  assert.ok(status.includes('**1456 tests**'), 'current core test inventory must be stated')
+  assert.ok(status.includes('**1494 tests**'), 'current core test inventory must be stated')
   assert.ok(status.includes('**837 tests**'), 'fabric test inventory must be stated')
-  assert.ok(status.includes('**315 tests**'), 'web test inventory must be stated')
-  assert.ok(status.includes('2608 cases across the three suites'), 'the grand total must equal the current suite inventory')
+  assert.ok(status.includes('**322 tests**'), 'web test inventory must be stated')
+  assert.ok(status.includes('2653 cases across the three suites'), 'the grand total must equal the current suite inventory')
   // README and docs/03 must state the *same* total.
-  assert.ok(squash(doc.readme()).includes('2608 tests: core 1456, web 315, fabric 837'),
+  assert.ok(squash(doc.readme()).includes('2653 tests: core 1494, web 322, fabric 837'),
     'README must state the current inventory as docs/03 does')
   assert.ok(squash(doc.readme()).includes('An earlier full CI run')
     && squash(doc.readme()).includes('41394564087')
@@ -790,19 +794,19 @@ test('the status doc reports the real test totals', () => {
     && squash(doc.readme()).includes('Documentation/release consistency tests passed 67/67, and the security regression passed 16/16.') && squash(doc.readme()).includes('Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](docs/release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The Compose smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished.')
     && squash(doc.readme()).includes('loopback-only Compose persistence/restore smoke') && squash(doc.status()).includes('Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157]'),
   'README must distinguish the last full CI run from the current full local suite')
-  assert.ok(status.includes('(109 files'), 'the file count must move with the suite')
+  assert.ok(status.includes('(113 files'), 'the file count must move with the suite')
 
   const perComponent = [...doc.status().matchAll(/^### `[^`]+` [^(]*\((\d+) tests?\)/gm)].map((m) => Number(m[1]))
   assert.equal(perComponent.length, 3, `expected three component headings, found ${JSON.stringify(perComponent)}`)
   const fromHeadings = perComponent
-  assert.ok(fromHeadings.includes(1456), `core heading must say 1456, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(1494), `core heading must say 1494, found ${JSON.stringify(fromHeadings)}`)
   assert.ok(fromHeadings.includes(837), `fabric heading must say 837, found ${JSON.stringify(fromHeadings)}`)
-  assert.ok(fromHeadings.includes(315), `web heading must say 148, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(322), `web heading must say 322, found ${JSON.stringify(fromHeadings)}`)
   // And the headings must sum to the stated grand total, not merely contain it.
   assert.equal(
     fromHeadings.reduce((a, b) => a + b, 0),
-    2608,
-    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2608`,
+    2653,
+    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2653`,
   )
 })
 
@@ -818,7 +822,7 @@ test('the setup guide describes built-in processing and optional provider paths'
     'AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11431 npm run core',
     '**exact origin**',
     'endpoint_blocked',
-    'Aetheris online-only API listening',
+    'Aetheris personal self-host API listening',
     'AETHERIS_COOKIE_SAMESITE=none',
   ]) {
     assert.ok(setup.includes(squash(claim)), `docs/04 must state ${claim}`)
@@ -1739,7 +1743,7 @@ test('the CI workflow is valid YAML with the structure it claims', () => {
   // the hyphenated self-hosted integration job.
   const jobsBlock = workflow.slice(workflow.indexOf('\njobs:'))
   const jobs = [...jobsBlock.matchAll(/^  ([a-z-]+):$/gm)].map((m) => m[1])
-  assert.deepEqual(jobs, ['core', 'fabric', 'web', 'self-hosted', 'klyvaron-production-release-gate', 'release', 'docs'], `unexpected job list: ${jobs.join(', ')}`)
+  assert.deepEqual(jobs, ['core', 'fabric', 'web', 'self-hosted', 'klyvaron-production-release-gate', 'release', 'api-contract', 'docs'], `unexpected job list: ${jobs.join(', ')}`)
   assert.ok(workflow.includes("tags: ['klyvaron-lite-v*', 'klyvaron-pro-v*', 'klyvaron-max-v*']"), 'CI must trigger production Klyvaron tags')
   assert.ok(jobsBlock.includes('--registry-record "$KLYVARON_REGISTRY_RECORD"'), 'production tag CI must bind to the approved registry record')
   assert.ok(jobsBlock.includes('verify-klyvaron-release.mjs'), 'production tag CI must run the evidence verifier')
@@ -1752,7 +1756,7 @@ test('the CI workflow is valid YAML with the structure it claims', () => {
 
   // Every job must check the code out before doing anything with it.
   const perJob = jobsBlock.split(/^  [a-z-]+:$/m).slice(1)
-  assert.equal(perJob.length, 7)
+  assert.equal(perJob.length, jobs.length)
   for (const [index, body] of perJob.entries()) {
     assert.ok(body.includes('actions/checkout@'), `job ${jobs[index]} must check out the repository`)
     assert.ok(body.includes('run:'), `job ${jobs[index]} must actually run something`)

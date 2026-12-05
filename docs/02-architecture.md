@@ -1,6 +1,6 @@
 # 02 — Architecture
 
-> **Active product: online-only (Phase 2), with local and hosted deployment modes.** The default Docker Compose stack is a loopback-only single-user workspace with no account/email flow; an opt-in LAN overlay adds shared Caddy Basic Auth and internal HTTPS for a private network. See [the deployment guide](22-self-hosted-deployment.md). A separate opt-in hosted BYOK web/API edition uses Supabase Auth/Postgres and Vercel functions; its scope and launch gates are in [30 — Hosted BYOK](30-hosted-byok.md). Legacy local/research **service** code remains for regression tests. Suite totals include retained coverage.
+> **Active execution: independent per-person self-host with cloud or optional downloaded-model connectors.** There is no offline startup or toggle in the active product. See [personal setup](personal-self-host.md). Offline policy libraries and the central hosted edition described historically below are retained code, not current product modes. Existing vault, workspace, HSG and model data are preserved.
 
 How the three upstream repositories became one system, what each component owns,
 and where the enforcement points are.
@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 52,791 source lines, 34,294 test lines
+### `services/core` — 53,560 source lines, 34,984 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -99,9 +99,12 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/http.mjs` | 33 | Bounded streamed JSON requests and no-store responses |
 | `online/klyvaron.mjs` | 25 | Read-only Klyvaron tier labels and architecture note; external provider/model selection is deliberately not tier-bound |
 | `online/store.mjs` | 456 | Multi-connection encrypted local store (schema 5): isolated provider credentials and model discovery per connection, one active Chat id, a store-wide revision, and safe schema migration |
+| `online/payment-contact.mjs` | 35 | Private owner-managed WhatsApp contact settings, authenticated contact links and non-destructive retirement of former QR sharing; no messaging/payment API |
+| `online/billing.mjs` | 122 | Private durable INR postpaid draft setup, exact model pricing, separate observed provider costs and account-isolated non-payable statements; no payment processor or collection |
 | `online/usage-meter.mjs` | 131 | Usage metering and billing-readiness foundation: records account-scoped inference/generation events in the shared append-only audit ledger under a `usage` category, aggregates them by provider/model/modality, and exposes cost estimates for readiness — never a charge or credential |
 | `online/api-keys.mjs` | 232 | Developer-platform API key store: issues scoped keys shown once and stored only as a salted hash, verifies them exact-match fail-closed, enforces scope gating, supports revocation, and audits every issue/verify/revoke — a program credential separate from an interactive session |
-| `online/api-version.mjs` | 115 | Versioned developer API surface (`/api/v1`): a stable, version-pinned GET-only HTTP surface whose endpoints are scope-gated and audited, so programmatic clients can pin a version while the API evolves |
+| `online/api-version.mjs` | 96 | Versioned developer API surface (`/api/v1`): a stable, version-pinned GET-only HTTP surface whose endpoints are scope-gated and audited, so programmatic clients can pin a version while the API evolves |
+| `online/capability-manifest.mjs` | 233 | Versioned machine-readable capability inventory for canonical and compatibility API discovery, including scope, auth, modality, availability, streaming and job metadata |
 | `online/remote-servers.mjs` | 299 | Owner-managed MCP Streamable HTTP and Ragam plugin endpoints, encrypted credentials, schema-checked discovery, per-call consent, bounded transport and persisted enable state |
 | `app.mjs` | 1,953 | Online composition root, authenticated routes, native HSG media jobs, explicit modality-specific Image/Video provider dispatch, Chat dispatch and readiness |
 | `godcore/lifecycle.mjs` | 738 | The eight-phase lifecycle, budgets, retries, checkpoints, pause/resume/cancel/approve, verification |
@@ -284,17 +287,22 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/hsg/qualification.mjs` | 519 | Native HSG Image/Video qualification, repeated latency samples, PNG/MP4 signatures, deterministic artifact digests and host metadata |
 | `klyvaron/tiers.mjs` | 998 | Chat resource profiles, six native HSG Image/Video engine identities and capability/release boundaries |
 | `klyvaron/training-controller.mjs` | 1,273 | Owner-consented training orchestration for retained Chat/Voice research; not used by HSG media engines |
-| `online/app.mjs` | 1,998 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
+| `online/app.mjs` | 2,051 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
 | `providers/auth-manifest.mjs` | 102 | Catalogue-derived authentication, modality and capability metadata for Chat, Image and Video adapters; no independent provider list |
 | `providers/catalog.mjs` | 435 | Curated 46-entry Chat/Image/Video/local provider catalogue; 23 ready, 22 gateway-only Chat and one pending Diffusers entry; fixture evidence is not live vendor qualification |
 | `providers/endpoint-instructions.mjs` | 31 | Safe endpoint setup instructions for retained Chat/local provider connections |
 | `providers/fabric.mjs` | 485 | Chat/local provider fabric: capability metadata, health/evidence states, cost/latency scaffolding and fail-closed live qualification |
 | `providers/wires/index.mjs` | 159 | Modality-aware registry for Chat, Image and Video wires; adapters share guarded transport while retaining separate request/response contracts |
-| `server.mjs` | 180 | Active Core server entry point and lifecycle |
+| `server.mjs` | 185 | Active Core server entry point and lifecycle |
 
-| `online/aetheris-api.mjs` | 88 | Secret-free provider discovery over the shared catalogue |
-| `online/api-key-policy.mjs` | 30 | Fail-closed runtime scope boundary for native and versioned bearer requests |
-| **Source module total** | **52,791 total** | Counted from all 218 source-module rows above |
+| `online/aetheris-api.mjs` | 93 | Secret-free provider discovery over the shared catalogue |
+| `online/api-key-policy.mjs` | 7 | Fail-closed runtime scope boundary for native and versioned bearer requests |
+| `online/local-app.mjs` | 171 | Local single-user adapter composition, exact runtime discovery, streaming and isolated account context |
+| `online/openapi.mjs` | 39 | Deterministic OpenAPI 3.1 generation from the exact route manifest |
+| `online/provider-qualification.mjs` | 16 | All-provider evidence inventory with live and hardware status separated |
+| `online/workspace.mjs` | 76 | Bounded account-bound preview, approval, atomic apply and guarded rollback |
+| `policy/offline-boundary.mjs` | 56 | Dedicated-process Node loopback egress and DNS boundary |
+| **Source module total** | **53,560 total** | Counted from all 226 source-module rows above |
 
 ### `services/fabric` — 15,757 source lines, 10,880 test lines
 
@@ -306,9 +314,9 @@ dual encoder whose **five parameter gradients all match central finite differenc
 and a prototype that trains the two differentiator parts in the same loss as the language objective.
 See its own [`README`](../services/fabric/README.md).
 
-### `apps/web` — 12,602 source lines, 4,442 test lines
+### `apps/web` — 12,694 source lines, 4,497 test lines
 
-Five local-workspace area components, three retained direct-Core account pages, the separate opt-in `HostedByokApp`, a local-first app shell, shared primitives and an API client. The Direct-Core account pages are not used by the standard Docker deployment; the hosted account flow and its security boundary are documented in [30 — Hosted BYOK](30-hosted-byok.md). The Web suite has nine test files. Design tokens and the shell's visual structure come from upstream Aetheris
+Five local-workspace area components, three retained direct-Core account pages, the retained but unselected historical `HostedByokApp`, a personal self-host app shell, shared primitives and an API client. The Direct-Core account pages are not used by the standard Docker deployment; the hosted account flow and its security boundary are documented in [30 — Hosted BYOK](30-hosted-byok.md). The Web suite has nine test files. Design tokens and the shell's visual structure come from upstream Aetheris
 (see [`../third-party/NOTICES.md`](../third-party/NOTICES.md) §1.1).
 
 ---

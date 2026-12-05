@@ -49,3 +49,16 @@ test('official link rendering refuses script, relative, HTTP and credential-bear
   assert.equal(officialLink('https://developer.example.test/docs'), 'https://developer.example.test/docs')
   assert.equal(readableState('models_discovered'), 'models discovered')
 })
+
+
+test('WhatsApp contact accepts only a fixed HTTPS destination without prefilled data', async () => {
+  const { safeWhatsAppContact } = await import('../src/payment-contact.js')
+  assert.equal(safeWhatsAppContact('https://wa.me/12025550123'), 'https://wa.me/12025550123')
+  for (const input of [null, '', 'javascript:alert(1)', '//wa.me/12025550123', 'http://wa.me/12025550123', 'https://wa.me.evil.test/12025550123', 'https://user:secret@wa.me/12025550123', 'https://wa.me/12025550123?text=account-data', 'https://wa.me/12025550123#secret', 'https://wa.me/%31%32%30%32%35%35%35%30%31%32%33', 'https://wa.me/0123456789']) assert.equal(safeWhatsAppContact(input), null)
+})
+
+test('contact numbers normalize international digits but never accept links or extensions', async () => {
+  const { normaliseContactPhone } = await import('../src/payment-contact.js')
+  assert.equal(normaliseContactPhone('+12025550123'), '12025550123')
+  for (const value of [null, '', '123', '0123456789', '1'.repeat(16), '12025550123 ext 4', 'https://wa.me/12025550123', '1202 5550123', '12025550123?text=message']) assert.throws(() => normaliseContactPhone(value))
+})

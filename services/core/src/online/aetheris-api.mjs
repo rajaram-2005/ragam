@@ -31,7 +31,12 @@ export function createAetherisApi({ catalogue = PROVIDERS, connections = [], rea
         const implemented = provider.wire !== null && IMPLEMENTED.includes(provider.wire)
         return {
           ...describeProvider(provider.id),
+          catalogueStatus: provider.status,
           adapterImplemented: implemented,
+          credentialReadiness: connection ? (connection.keyConfigured ? 'configured_not_necessarily_valid' : 'no_stored_key') : 'not_configured',
+          inferenceTestedModelCount: Object.keys(connection?.verified ?? {}).length,
+          liveAuthentication: connection?.connectionCheck?.authentication ?? 'not_tested',
+          liveInference: Object.keys(connection?.verified ?? {}).length > 0 ? 'connection_has_inference_evidence' : 'not_tested',
           connection: connection ? {
             id: connection.id,
             status: connection.status ?? 'configured',

@@ -13,6 +13,9 @@ import { contextRoutes } from './context-routes.mjs'
 import { AccountStore, ROLES, DEFAULT_MAX_ACCOUNTS } from './accounts.mjs'
 import { AuditLedger } from '../audit/ledger.mjs'
 import { UsageMeter } from './usage-meter.mjs'
+import { BillingStore } from './billing.mjs'
+import { PaymentContact } from './payment-contact.mjs'
+import { Workspace } from './workspace.mjs'
 import { ApiKeyStore } from './api-keys.mjs'
 import { AutomationStudio } from '../orchestration/automation-studio.mjs'
 import { createMarketplace } from '../plugins/marketplace.mjs'
@@ -32,6 +35,7 @@ import { RemoteServerManager } from './remote-servers.mjs'
 import { PROVIDERS, catalogueReport, describeProvider } from '../providers/catalog.mjs'
 import { createAetherisApi } from './aetheris-api.mjs'
 import { createApiVersion } from './api-version.mjs'
+import { nativeOperationPath, resolveCapability } from './capability-manifest.mjs'
 import { apiKeyScopesFor } from './api-key-policy.mjs'
 import { buildProviderFabricSnapshot } from '../providers/fabric.mjs'
 import { authenticationManifest, validateAuthenticationManifests } from '../providers/auth-manifest.mjs'
@@ -205,7 +209,8 @@ function requestedLocalOnly(body) {
   if (body?.localOnly !== undefined && typeof body.localOnly !== 'boolean') {
     throw failure('invalid_local_only_mode', 'Local-only mode must be a boolean.', 400)
   }
-  return body?.localOnly !== false
+  // Legacy API callers may still explicitly constrain a request; there is no product offline mode.
+  return body?.localOnly === true
 }
 
 function localOnlyAllows(config, modality) {
@@ -320,7 +325,7 @@ export function readInstallationDoc(name) {
 
 
 export class OnlineApp {
-  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, telemetry = null, apiKeyStore = null, automationStudio = null }) {
+  constructor({ dataDir, workspaceRoot = null, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, telemetry = null, apiKeyStore = null, automationStudio = null }) {
     // Checked before anything is created on disk: a configuration this service refuses
     // should refuse without leaving a half-written data directory behind.
     const sameSite = String(cookieSameSite ?? 'strict').trim().toLowerCase()
@@ -475,7 +480,20 @@ export class OnlineApp {
     // model weights, or external generation service is required.
     this.imageStudio = new ImageStudio({ ledger: this.ledger })
     this.videoStudio = new VideoStudio({ ledger: this.ledger })
+    this.billing = new BillingStore(join(this.dir, 'billing.sqlite'))
+    this.paymentContact = new PaymentContact(this.billing.db)
+    this.workspace = workspaceRoot ? new Workspace({ root: workspaceRoot, stateDir: join(this.dir, 'workspace-approvals'), ledger: this.ledger }) : null
 
+  }
+  async runtimeRoutes(req, res, path, session, signal) {
+    if (!path.startsWith('/api/workspace/')) return false
+    if (session.mode === 'api_key' || session.role !== ROLES.OWNER) throw failure('owner_required', 'Workspace operations require an interactive owner.', 403)
+    if (!this.workspace) throw failure('workspace_disabled', 'Set AETHERIS_WORKSPACE_ROOT explicitly to enable bounded workspace operations.', 409)
+    if (req.method === 'GET' && path === '/api/workspace/read') return sendJson(res, 200, this.workspace.read(new URL(req.url, 'http://local').searchParams.get('path')))
+    if (req.method === 'POST' && path === '/api/workspace/preview') return sendJson(res, 200, this.workspace.preview(await readBody(req, { principal: session.accountId }), session.accountId))
+    const transition = /^\/api\/workspace\/([a-f0-9-]{36})\/(apply|rollback)$/.exec(path)
+    if (req.method === 'POST' && transition) return sendJson(res, 200, this.workspace.transition(transition[1], { ...await readBody(req, { principal: session.accountId }), signal }, session.accountId, transition[2] === 'rollback'))
+    return false
   }
   close() {
     void this.nativeKlyvaron.close()
@@ -496,6 +514,7 @@ export class OnlineApp {
     }
     this.contexts.clear()
     this.accounts.close()
+    this.billing.close()
     this.ledger.close()
   }
   /**
@@ -1208,6 +1227,7 @@ export class OnlineApp {
       const attempted = new Date().toISOString()
       try {
         const result = await wire.chat(this.gateway.request.bind(this.gateway), config, { model: body.model, messages: [{ role: 'user', content: 'Reply OK.' }], maxTokens: 16, temperature: 0, signal })
+        this.billing.recordUsage({ eventId: randomUUID(), accountId: session.accountId, provider: config.id, model: body.model, usage: result?.usage, kind: 'verification', providerKind: config.kind })
         if (typeof result?.text !== 'string' || !result.text.trim()) throw failure('invalid_completion', 'The provider returned no verification text.', 502)
         if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed during inference verification. Result discarded.', 409)
         const now = new Date().toISOString()
@@ -1239,7 +1259,7 @@ export class OnlineApp {
   }
   async performChat(body, { signal, emit, session } = {}) {
     if (!session?.accountId) throw failure('unauthenticated', 'Sign in to this Aetheris installation.', 401)
-    if (body.executionMode && body.executionMode !== 'online') throw failure('online_only', 'Local and hybrid inference are not available.', 400)
+    if (body.executionMode && body.executionMode !== 'online') throw failure('online_only', 'Choose a configured cloud or local-model connector; there is no separate inference execution mode.', 400)
     const localOnly = requestedLocalOnly(body)
     if (body.industryMode !== undefined && body.industryMode !== null && body.industryMode !== false
       && body.industryMode !== '' && body.industryMode !== MANUFACTURING_MODE) {
@@ -1322,6 +1342,7 @@ export class OnlineApp {
     const nativeSearch = body.nativeSearch === true
     if (nativeSearch && body.authorization?.nativeSearchConfirmed !== true) throw failure('search_consent_required', 'Explicitly approve provider-native search for this request.', 403)
     if (nativeSearch && wire.chatNativeSearch !== true) throw failure('capability_unavailable', `${config.label ?? config.id} does not expose provider-native search through this Chat wire. No fallback is performed.`, 409)
+    const billingRate = this.billing.rateFor(config.id, model)
     const result = await wire.chat(gatewayTransport(this.gateway, localOnly), config, {
       model,
       messages: redacted.value,
@@ -1333,6 +1354,8 @@ export class OnlineApp {
       nativeSearch,
       onText: emit ? (delta) => emit('delta', { text: delta }) : null,
     })
+    // Capture observed provider usage even if later response/policy validation refuses it.
+    this.billing.recordUsage({ eventId: randomUUID(), accountId: session.accountId, provider: config.id, model, usage: result.usage, rate: billingRate, providerKind: config.kind })
     const proposedToolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : []
     const offeredNames = new Set(tools.map((tool) => tool.name))
     if (proposedToolCalls.length > 8 || proposedToolCalls.some((call) => !offeredNames.has(call?.name)
@@ -1505,11 +1528,14 @@ export class OnlineApp {
       try {
         if (typeof this.store.refresh === 'function') await this.store.refresh()
         const url = new URL(req.url, 'http://core.invalid'), originalPath = url.pathname
-        let path = decodeURIComponent(originalPath).replace(/\/+$/, '') || '/'
+        let path
+        try { path = decodeURIComponent(originalPath).replace(/\/+$/, '') || '/' } catch { throw failure('invalid_path', 'Malformed API path encoding.', 400) }
+        if (/[?#\\\x00-\x1f]/.test(path)) throw failure('invalid_path', 'API path contains reserved delimiters or control characters.', 400)
         if (this.localSingleUser && !isLoopbackWebHost(req.headers.host)) {
           throw failure('local_only', 'This single-user workspace is restricted to localhost.', 403)
         }
-        if (req.method === 'GET' && path === '/api/health') return sendJson(res, 200, { status: 'ok', policy: 'online_only' })
+        if (this.executionMode === 'local' && /^\/api\/(?:provider-auth|auth\/(?:microsoft-entra|cloudflare-access))(?:\/|$)/.test(path)) throw failure('local_mode_only', 'Cloud identity is not available in local mode.', 403)
+        if (req.method === 'GET' && path === '/api/health') return sendJson(res, 200, { status: 'ok', policy: this.executionMode === 'local' ? 'strict_offline' : 'online_only' })
         if (req.method === 'GET' && path === '/api/provider-auth/openrouter/callback') {
           await this.throttleAuth('provider_callback', 'callback', req.socket.remoteAddress, { perAddress: 60, perSource: 30, perInstallation: 60 })
           res.setHeader('referrer-policy', 'no-referrer')
@@ -1603,14 +1629,7 @@ export class OnlineApp {
         }
         const session = await this.sessionFor(req)
         if (!session) throw failure('unauthenticated', 'Sign in to this Aetheris installation.', 401)
-        // Both namespaces resolve to the same dispatcher or native operation and scope gate.
-        const versioned = /^\/api\/(?:aetheris\/)?v1(?:\/(.*))?$/.exec(path)
-        if (versioned) {
-          const suffix = versioned[1] ?? ''
-          if (/^(?:ready|models|chat|image|video|voice|media|klyvaron)(?:\/|$)/.test(suffix)) {
-            path = `/api/${suffix}`
-          } else path = `/api/v1/${suffix}`
-        }
+        path = nativeOperationPath(req.method, path)
         if (path.startsWith('/api/providers') || path.startsWith('/api/v1/providers') || path.startsWith('/api/provider-auth') || path === '/api/models/probe') await this.throttleAuth('provider_management', session.accountId, req.socket.remoteAddress, { perAddress: 120, perSource: 180, perInstallation: 240 })
         if (session.mode === 'api_key') {
           const scopes = apiKeyScopesFor(req.method, path)
@@ -1619,6 +1638,12 @@ export class OnlineApp {
             throw failure('scope_denied', 'This API key does not authorize this operation. Use an interactive owner session for administration.', 403)
           }
         }
+        const operation = resolveCapability(req.method, path)
+        if (operation) {
+          this.ledger.record({ category: 'api_operation', action: 'request', outcome: 'success', subject: session.accountId, detail: { operationId: operation.id, keyId: session.mode === 'api_key' ? session.token.slice(4) : null } })
+          res.once('finish', () => { try { this.ledger.record({ category: 'api_operation', action: 'response', outcome: res.statusCode < 400 ? 'success' : 'failure', subject: session.accountId, detail: { operationId: operation.id, status: res.statusCode } }) } catch { /* shutdown must not throw from a response event */ } })
+        }
+        if (await this.runtimeRoutes?.(req, res, path, session, controller.signal)) return
         if (path.startsWith('/api/v1/')) {
           const providers = createAetherisApi({ connections: this.store.public().connections, readiness: () => this.readiness(), ledger: this.ledger })
           const api = createApiVersion({ usage: this.usage, readiness: () => this.readiness(), providers, apiKeys: this.apiKeys, ledger: this.ledger })
@@ -1631,7 +1656,7 @@ export class OnlineApp {
           await this.revokeSessions(account.id, session.token)
           return sendJson(res, 200, { changed: true, account })
         }
-        if (req.method === 'GET' && path === '/api/config') return sendJson(res, 200, { policy: 'online_only', offlineEnforced: false, auth: this.localSingleUser ? { mode: 'local', account: { role: session.role } } : { mode: 'accounts', account: { email: session.email, role: session.role } } })
+        if (req.method === 'GET' && path === '/api/config') return sendJson(res, 200, { policy: this.executionMode === 'local' ? 'strict_offline' : 'online_only', offlineEnforced: this.executionMode === 'local', auth: this.localSingleUser ? { mode: 'local', account: { role: session.role } } : { mode: 'accounts', account: { email: session.email, role: session.role } } })
         if (req.method === 'GET' && path === '/api/ready') return sendJson(res, 200, this.readiness())
         if (req.method === 'GET' && path === '/api/usage') return sendJson(res, 200, this.usage.summary({ accountId: session.accountId }))
         if (req.method === 'GET' && path === '/api/usage/events') return sendJson(res, 200, { events: this.usage.list({ accountId: session.accountId, limit: 100 }) })
@@ -1660,6 +1685,34 @@ export class OnlineApp {
         const requireInteractiveOwner = () => {
           requireOwner()
           if (session.mode === 'api_key') throw failure('interactive_owner_required', 'Manage API keys from the signed-in owner session.', 403)
+        }
+        if (req.method === 'GET' && path === '/api/billing/contact') return sendJson(res, 200, this.paymentContact.view({ owner: session.role === ROLES.OWNER && session.mode !== 'api_key' }))
+        if (req.method === 'PUT' && path === '/api/billing/contact') {
+          requireInteractiveOwner()
+          const contact = this.paymentContact.configure(await readBody(req, { principal: session.accountId, maxBytes: 4096 }))
+          this.ledger.record({ category: 'billing', action: 'contact_configure', outcome: 'success', subject: session.accountId, detail: { revision: contact.revision, enabled: contact.enabled } })
+          return sendJson(res, 200, contact)
+        }
+        if (req.method === 'GET' && path === '/api/billing/statement') return sendJson(res, 200, this.billing.statement(session.accountId, url.searchParams.get('period') ?? undefined, url.searchParams.has('before') ? Number(url.searchParams.get('before')) : undefined))
+        if (path === '/api/billing/config' && ['GET', 'PUT'].includes(req.method)) {
+          requireInteractiveOwner()
+          if (req.method === 'GET') return sendJson(res, 200, this.billing.config())
+          const body = await readBody(req, { principal: session.accountId, maxBytes: 128 * 1024 })
+          if (!Array.isArray(body.rates) || !Array.isArray(body.customers)) throw failure('invalid_billing_configuration', 'Supply model rates and customer policies.', 400)
+          const accounts = new Set((await this.accounts.list()).map((a) => a.id))
+          if (this.localAccountId) accounts.add(this.localAccountId)
+          for (const r of body.rates) {
+            const connection = this.store.public().connections.find((c) => c.id === r?.provider)
+            if (!connection?.models?.includes(r?.model)) throw failure('billing_model_unavailable', 'Rates require an exact saved connection and discovered model. Configure and test the connection first.', 409)
+          }
+          if (body.customers.some((c) => !accounts.has(c?.accountId))) throw failure('billing_account_unavailable', 'Credit policies require existing installation accounts.', 409)
+          const config = this.billing.configure(body)
+          this.ledger.record({ category: 'billing', action: 'configure', outcome: 'success', subject: session.accountId, detail: { revision: config.revision, rates: config.rates.length, customers: config.customers.length, setupOnly: true } })
+          return sendJson(res, 200, config)
+        }
+        if (req.method === 'GET' && path === '/api/billing/provider-costs') {
+          requireInteractiveOwner()
+          return sendJson(res, 200, this.billing.providerCosts(url.searchParams.get('period') ?? undefined))
         }
         if (req.method === 'GET' && path === '/api/api-keys') {
           requireInteractiveOwner()
@@ -1883,7 +1936,7 @@ export class OnlineApp {
         const mediaStore = (await this.contextFor(session.accountId)).media
         const mediaId = mediaJob?.[1] ?? mediaCancel?.[1]
         if (mediaId && !path.startsWith('/api/media/')) {
-          const expectedKind = path.split('/')[2]
+          const expectedKind = ['voice', 'audio'].includes(path.split('/')[2]) ? 'audio' : path.split('/')[2]
           const job = await mediaStore.get(mediaId)
           if (!job || job.kind !== expectedKind) throw failure('job_not_found', 'No such media job for this modality.', 404)
         }
