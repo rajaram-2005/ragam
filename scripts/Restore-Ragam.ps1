@@ -27,7 +27,7 @@ try {
   $warning = "Restore replaces the current Ragam data volume. A safety copy of the current volume will first be saved beside the selected archive. The archive contains private conversation history and provider credentials.`n`nContinue with this restore?"
   if ([System.Windows.Forms.MessageBox]::Show($warning, 'Confirm Ragam restore', 'YesNo', 'Warning') -ne [System.Windows.Forms.DialogResult]::Yes) { exit 0 }
 
-  Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'stop', 'core')
+  Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'down')
   $stopped = $true
   $directory = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($archive))
   $safetyArchive = Join-Path $directory "ragam-before-restore-$((Get-Date).ToString('yyyyMMdd-HHmmss-fff')).tar.gz"
@@ -36,7 +36,7 @@ try {
 
   $modified = $true
   Restore-RagamVolumeArchive -Path $archive
-  Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'start', 'core')
+  Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'up', '-d', '--wait', '--wait-timeout', '180')
   $stopped = $false
   Wait-RagamLocalWorkspace -ExpectedId $expectedArchive.accountId
   $success = $true
@@ -45,9 +45,9 @@ try {
   if ($modified -and $safetyArchive -and (Test-Path -LiteralPath $safetyArchive)) {
     try {
       $running = Get-RagamRunningServices
-      if ($running -contains 'core') { Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'stop', 'core') }
+      if ($running -contains 'core') { Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'down') }
       Restore-RagamVolumeArchive -Path $safetyArchive
-      Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'start', 'core')
+      Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'up', '-d', '--wait', '--wait-timeout', '180')
       $stopped = $false
       Wait-RagamLocalWorkspace -ExpectedId $expectedBefore.accountId
       $failure += "`n`nThe restore failed; the previous workspace was restored from its safety copy."
@@ -57,10 +57,10 @@ try {
     }
   } elseif ($stopped) {
     try {
-      Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'start', 'core')
+      Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'up', '-d', '--wait', '--wait-timeout', '180')
       $stopped = $false
     } catch {
-      $failure += "`n`nCore could not be restarted: $($_.Exception.Message). Keep the volume unchanged."
+      $failure += "`n`nThe application could not be restarted: $($_.Exception.Message). Keep the volume unchanged."
     }
   }
 }

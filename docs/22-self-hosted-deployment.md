@@ -134,14 +134,15 @@ host and the directory containing `compose.yaml`:
 
 ```sh
 mkdir -p backups
-# Stop only Core; Caddy and the static web container can remain up.
-docker compose -f compose.yaml stop core
+# Stop/remove the shared-network containers, but retain all named volumes.
+# Never add --volumes: this is a container lifecycle change, not data deletion.
+docker compose -f compose.yaml down
 # Create a cold archive without mounting the data volume read/write in the helper.
 docker run --rm \
   -v ragam-data:/source:ro \
   -v "$PWD/backups:/backup" \
   busybox:1.36 tar -czf /backup/ragam-data.tar.gz -C /source .
-docker compose -f compose.yaml start core
+docker compose -f compose.yaml up -d --wait --wait-timeout 180
 ```
 
 In default loopback mode, Caddy state is regenerable and the app data that matters is in

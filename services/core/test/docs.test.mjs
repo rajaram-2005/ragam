@@ -175,6 +175,15 @@ test('.env.example documents active deployment variables without exposing accoun
   assert.deepEqual(missing, [], `.env.example omits active deployment variables: ${missing.join(', ')}`)
   const compose = readFileSync(resolve(REPO, 'compose.yaml'), 'utf8')
   assert.match(compose, /AETHERIS_MODE:\s*self_hosted/, 'Compose must force the account-free mode')
+  const lifecycle = read('.github/workflows/ci.yml')
+  assert.match(lifecycle, /docker compose -f compose.yaml down\n/)
+  assert.match(lifecycle, /docker compose -f compose.yaml up -d --wait --wait-timeout 180/)
+  for (const launcher of ['scripts/Backup-Ragam.ps1', 'scripts/Restore-Ragam.ps1']) {
+    assert.match(read(launcher), /'compose', '-f', 'compose.yaml', 'down'/)
+    assert.match(read(launcher), /'up', '-d', '--wait'/)
+    assert.doesNotMatch(read(launcher), /'stop', 'core'|'start', 'core'/)
+  }
+
   assert.match(compose, /127\.0\.0\.1:80:80/, 'the no-login app must default to loopback-only')
   const lanCompose = readFileSync(resolve(REPO, 'compose.lan.yaml'), 'utf8')
   assert.doesNotMatch(lanCompose, /^\s+ports\s*:/m, 'tracked LAN Compose overlay must never publish a host port')

@@ -21,18 +21,18 @@ try {
   if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { exit 0 }
   $archive = $dialog.FileName
 
-  $warning = 'This archive contains private conversation history, provider settings and the provider-encryption key. Save it only in a location protected by device encryption (such as BitLocker). Core will pause briefly during the cold backup. Continue?'
+  $warning = 'This archive contains private conversation history, provider settings and the provider-encryption key. Save it only in a location protected by device encryption (such as BitLocker). The application will pause briefly during the cold backup. Continue?'
   if ([System.Windows.Forms.MessageBox]::Show($warning, 'Sensitive Ragam backup', 'YesNo', 'Warning') -ne [System.Windows.Forms.DialogResult]::Yes) { exit 0 }
 
-  Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'stop', 'core')
+  Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'down')
   $stopped = $true
   $hash = Save-RagamVolumeArchive -Path $archive
 } catch {
   $failure = $_.Exception.Message
 } finally {
   if ($stopped) {
-    try { Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'start', 'core') }
-    catch { $failure = @($failure, "Core could not be restarted: $($_.Exception.Message)") -join "`n" }
+    try { Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'up', '-d', '--wait', '--wait-timeout', '180') }
+    catch { $failure = @($failure, "The application could not be restarted: $($_.Exception.Message)") -join "`n" }
   }
 }
 
