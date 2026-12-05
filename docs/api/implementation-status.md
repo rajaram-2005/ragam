@@ -64,3 +64,16 @@ The Core-backed connection center now exposes exact discovered-model pricing, cu
 ## WhatsApp contact replacement
 
 The owner replaced the manual UPI flow with a signed-in **Contact on WhatsApp** button, retaining pricing, usage drafts and provider-cost visibility. The contact number is private runtime configuration. QR, claim and bank-review screens/APIs are removed; old private history is retained and QR sharing is disabled on startup. Contact does not integrate WhatsApp Pay, send messages automatically, verify a phone/account, collect money or settle drafts. See [payment-contact.md](payment-contact.md).
+
+## Repeatable cross-feature functional smoke
+
+The API-contract CI job now executes `scripts/release/e2e-qualification.mjs` on every push/PR, rather than relying only on the archived release-evidence JSON. Its temporary report and exit code reflect the actual current implementation. To reproduce without changing archived evidence:
+
+```sh
+node scripts/release/e2e-qualification.mjs --out /tmp/ragam-e2e-current.json
+node scripts/api/qualify-providers.mjs --output /tmp/ragam-provider-current.json
+```
+
+The cross-feature runner checks authentication, exact Chat model routing, SSE, cancellation, history after restart, safe provider errors, native HSG PNG/MP4 artifacts without external calls, explicit external media consent, missing-provider refusal, isolated external image success/failure, video failure/cancellation, INR usage drafts and separate provider costs, WhatsApp link-only configuration/disable, retired payment URLs, member billing isolation, plugin permissions and in-process MCP invocation/recovery.
+
+The media fixture requests explicitly select their provider and consent. Omitting a provider intentionally selects native HSG; a cloud model name alone is not a cloud-selection instruction. Native output is procedural rendering, not learned photorealistic generation. The smoke runner never uses real provider credentials, sends WhatsApp messages, collects payments or performs deployment. This complements—not replaces—the Core, Web, Fabric, offline/security and desktop suites. Live provider accounts, installed local model weights/runtime, remote MCP endpoints, hosted deployment and confirmed private contact settings remain separate installation/qualification steps. Diffusers is still pending; this audit does not relabel it implemented.
