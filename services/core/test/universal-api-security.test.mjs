@@ -107,3 +107,40 @@ test('media bearer keys cannot cross modality boundaries using another route pre
   assert.equal((await f.request(`/api/media/jobs/${video.data.id}`, image)).status, 403)
   assert.equal((await f.request(`/api/aetheris/v1/video/jobs/${video.data.id}`, universal)).status, 200)
 })
+
+import { CAPABILITY_MANIFEST, CAPABILITY_MANIFEST_VERSION, capabilityReport, listCapabilities } from '../src/online/capability-manifest.mjs'
+
+test('capability manifest is versioned, unique and documents real guarded operations', () => {
+  assert.equal(CAPABILITY_MANIFEST_VERSION, '1.0.0')
+  const ids = CAPABILITY_MANIFEST.map((item) => item.id)
+  assert.equal(new Set(ids).size, ids.length)
+  for (const item of CAPABILITY_MANIFEST) {
+    assert.ok(item.id && item.method && item.path && item.modality)
+    assert.ok(['implemented', 'implemented_owner_only', 'unsupported', 'experimental'].includes(item.availability))
+    if (item.ownerOnly) {
+      assert.equal(item.auth, 'interactive_owner')
+      assert.equal(item.scope, null)
+    } else if (item.scope) {
+      assert.ok(item.scope.split('|').every((scope) => scope.length > 0))
+    }
+  }
+  assert.equal(getCapability('not.real'), null)
+  assert.equal(getCapability('provider.oauth').ownerOnly, true)
+  assert.equal(listCapabilities({ includeOwnerOnly: false }).some((item) => item.ownerOnly), false)
+  assert.equal(capabilityReport().count, CAPABILITY_MANIFEST.length)
+})
+
+test('capability discovery is identical through canonical and Aetheris compatibility prefixes', async (t) => {
+  const f = await fixture(t), universal = f.issue(['universal']), chat = f.issue(['chat.write'])
+  const canonical = await f.request('/api/v1/capabilities', universal)
+  const compatibility = await f.request('/api/aetheris/v1/capabilities', universal)
+  assert.equal(canonical.status, 200)
+  assert.equal(compatibility.status, 200)
+  assert.deepEqual(compatibility.data, canonical.data)
+  assert.equal(canonical.data.manifestVersion, CAPABILITY_MANIFEST_VERSION)
+  assert.ok(canonical.data.capabilities.some((item) => item.id === 'chat.stream' && item.streaming))
+  assert.ok(canonical.data.capabilities.some((item) => item.id === 'video.generate' && item.job))
+  assert.ok(canonical.data.capabilities.some((item) => item.id === 'api-keys.manage' && item.ownerOnly))
+  assert.equal((await f.request('/api/v1/capabilities', chat)).status, 200)
+  assert.equal((await f.request('/api/v1/capabilities', 'invalid')).status, 401)
+})
