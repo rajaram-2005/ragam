@@ -253,7 +253,7 @@ test('the app has only the local PDF parser as an additional runtime dependency'
   const pkg = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8'))
   assert.deepEqual(Object.keys(pkg.dependencies ?? {}).sort(), ['pdfjs-dist', 'react', 'react-dom'])
   // Build tooling only, and pinned exactly so a surprise major cannot slip in.
-  assert.deepEqual(Object.keys(pkg.devDependencies ?? {}).sort(), ['@vitejs/plugin-react', 'vite'])
+  assert.deepEqual(Object.keys(pkg.devDependencies ?? {}).sort(), ['@vitejs/plugin-react', 'react-test-renderer', 'vite'])
   for (const [name, version] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) {
     assert.match(version, /^\d+\.\d+\.\d+$/, `${name} must be pinned to an exact version, got ${version}`)
   }
@@ -522,7 +522,7 @@ test('personal workspace has no offline toggle or central hosted switch; local m
 
 test('gateway models are selected explicitly and remote refresh requires an action', () => {
   const chat=read('areas/ChatArea.jsx'), settings=read('components/ProviderSettings.jsx')
-  assert.match(chat,/api\.selectModel\(next\)/)
+  assert.match(chat,/api\.selectModel\(next, \{ providerId: provider\?\.kind, providerRevision: provider\?\.revision \}\)/)
   assert.match(chat,/provider\?\.selectedModel/)
   assert.match(settings,/Test connection/)
   assert.match(settings,/refresh models/)

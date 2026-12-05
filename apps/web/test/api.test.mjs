@@ -277,7 +277,7 @@ test('streamChat surfaces an in-stream error frame', async () => {
   const { restore } = installFetch(() => fakeStream(frames, { chunkEvery: 3 }))
   const seen = []
   try {
-    await streamChat({ prompt: 'hi' }, { onEvent: (event) => seen.push(event) })
+    await assert.rejects(streamChat({ prompt: 'hi' }, { onEvent: (event) => seen.push(event) }), { code: 'provider_error' })
     assert.equal(seen.at(-1).name, 'error')
     assert.equal(seen.at(-1).data.error, 'provider_error')
     assert.equal(seen.at(-1).data.status, 502)
@@ -307,14 +307,13 @@ test('a stream that fails before it starts becomes an ApiError with the server c
   }
 })
 
-test('a malformed data payload degrades to raw text instead of throwing', async () => {
+test('a malformed Chat event fails closed instead of becoming assistant text', async () => {
   const frames = ['event: delta\ndata: {not json}\n\n', 'event: done\ndata: {}\n\n']
   const { restore } = installFetch(() => fakeStream(frames, { chunkEvery: 2 }))
   const seen = []
   try {
-    await streamChat({ prompt: 'hi' }, { onEvent: (event) => seen.push(event) })
-    assert.equal(seen.length, 2)
-    assert.deepEqual(seen[0].data, { text: '{not json}' })
+    await assert.rejects(streamChat({ prompt: 'hi' }, { onEvent: (event) => seen.push(event) }), { code: 'stream_invalid' })
+    assert.equal(seen.length, 0)
   } finally {
     restore()
   }
@@ -624,4 +623,76 @@ test('exact model selection can bind the reviewed provider and revision without 
     assert.deepEqual(JSON.parse(calls[0].body), { model: 'exact-id', providerId: 'openai', providerRevision: 12 })
     assert.deepEqual(JSON.parse(calls[1].body), { model: 'legacy-exact-id' })
   } finally { restore() }
+})
+
+
+test('Chat SSE handles CRLF, multiline JSON, comments and split Unicode without retries', async () => {
+  const frames = [': keepalive\r\n\r\n', 'event: extension\r\ndata: ignored\r\n\r\n', 'event: delta\r\ndata: {"text":\r\ndata: "தமிழ் 🌱"}\r\n\r\n', 'event: done\r\ndata: {"text":"தமிழ் 🌱"}\r\n\r\n']
+  const { calls, restore } = installFetch(() => fakeStream(frames, { chunkEvery: 1000 }))
+  const seen = []
+  try {
+    await streamChat({}, { onEvent: event => seen.push(event) })
+    assert.deepEqual(seen.map(event => event.name), ['delta', 'done'])
+    assert.equal(seen[0].data.text, 'தமிழ் 🌱')
+    assert.equal(calls.length, 1)
+  } finally { restore() }
+  const cr = installFetch(() => fakeStream(['event: done\rdata: {"text":"CR-only"}\r\r'], { chunkEvery: 100 }))
+  const crSeen = []
+  try {
+    await streamChat({}, { onEvent: event => crSeen.push(event) })
+    assert.equal(crSeen.at(-1).data.text, 'CR-only')
+  } finally { cr.restore() }
+})
+
+test('invalid terminal Chat events never report successful completion', async () => {
+  for (const payload of ['null', '[]', '{}', '{"text":42}', '{"text":null}']) {
+    const { calls, restore } = installFetch(() => fakeStream([`event: done\ndata: ${payload}\n\n`]))
+    try {
+      await assert.rejects(streamChat({}, { onEvent() { assert.fail('invalid done must not reach the transcript') } }), { code: 'stream_invalid' })
+      assert.equal(calls.length, 1)
+    } finally { restore() }
+  }
+})
+
+test('oversized unfinished Chat events are bounded and release the body', async () => {
+  const { calls, restore } = installFetch(() => fakeStream(['data: ' + 'x'.repeat(4 * 1024 * 1024 + 1)]))
+  try {
+    await assert.rejects(streamChat({}), { code: 'stream_invalid' })
+    assert.equal(calls.length, 1)
+  } finally { restore() }
+})
+
+test('stopping during a chunk prevents a later done in the same chunk', async () => {
+  const controller = new AbortController(), seen = []
+  const { calls, restore } = installFetch(() => fakeStream(['event: delta\ndata: {"text":"partial"}\n\nevent: done\ndata: {"text":"finished"}\n\n']))
+  try {
+    await assert.rejects(streamChat({}, { signal: controller.signal, onEvent(event) { seen.push(event.name); controller.abort() } }), { name: 'AbortError' })
+    assert.deepEqual(seen, ['delta'])
+    assert.equal(calls.length, 1)
+  } finally { restore() }
+})
+
+test('stopping cancels a pending body read even if fetch does not wire its signal', async () => {
+  let cancelled = 0
+  const body = new ReadableStream({ cancel() { cancelled++ } })
+  const controller = new AbortController()
+  const { restore } = installFetch(() => ({ ok: true, body }))
+  try {
+    const pending = streamChat({}, { signal: controller.signal })
+    setImmediate(() => controller.abort())
+    await assert.rejects(pending, { name: 'AbortError' })
+    assert.equal(cancelled, 1)
+    assert.equal(body.locked, false)
+  } finally { restore() }
+})
+
+test('HTML responses and invalid UTF-8 cannot become completed Chat replies', async () => {
+  let cancelled = 0
+  const { restore } = installFetch(() => ({ ok: true, headers: new Headers({ 'content-type': 'text/html' }), body: new ReadableStream({ cancel() { cancelled++ } }) }))
+  try {
+    await assert.rejects(streamChat({}), { code: 'stream_invalid' })
+    assert.equal(cancelled, 1)
+  } finally { restore() }
+  const next = installFetch(() => ({ ok: true, body: new ReadableStream({ start(c) { c.enqueue(new Uint8Array([0xff])); c.close() } }) }))
+  try { await assert.rejects(streamChat({}), { code: 'stream_invalid' }) } finally { next.restore() }
 })

@@ -44,8 +44,56 @@ or manual browser interaction was performed. SSR and API fixtures do not establi
 live model access or a trained-model production release. Windows launchers have
 static/parse checks, not an interactive Windows restore qualification.
 
-## Phase 2 — Not started
+## Phase 2 — Chat workflow
 
-Choose the next capability after Phase 1 review. Image editing and voice are possible
-separate phases, not implemented or advertised by this plan. Vendor credentials,
-paid-call permission and real hardware evidence must be obtained separately when needed.
+User-selected scope: requests, streaming, stopping, recovery and clear transfer/cost
+approvals. No new cloud capability or provider fallback is introduced.
+
+- Review the displayed recipient, endpoint and exact model; approve one request
+  explicitly before Send. Draft edits, provider/revision/model changes, attachments,
+  history/context and request-option changes invalidate that approval. Checking the
+  box does not send anything. Built-in deterministic processing needs no provider
+  approval; binary, search, tools and sensitive-context approvals remain separate.
+- Chat's model dropdown now submits the same reviewed provider/revision selection
+  guard as Connection Center. No implicit substitution or automatic retries.
+- A synchronous in-flight guard prevents duplicate submissions before React's next
+  render. IME composition Enter is not mistaken for Send. Stop is a non-submit
+  control and cancels pending reads even if fetch does not wire its signal to the
+  response body. Provider processing/billing may already have happened; stopping
+  does not promise otherwise.
+- SSE handles LF/CRLF/CR, split UTF-8, multiline data and comments. Unknown extension
+  events are ignored. Malformed JSON, invalid terminal payloads, oversized unfinished
+  events (4 MiB character bound), wrong content types and truncated streams cannot
+  become successful assistant replies. Cancellation releases the body reader.
+- Failures retain the draft, selected attachments and partial transcript. **Restore
+  draft** restores text only, retaining earlier output; reattach any files and review
+  again. It never sends a request. Failed/partial turns are excluded from future
+  provider context. Recovery advice is bounded rather than raw upstream error text.
+- Request status and per-message redaction disclosure are visible. Pending/failed
+  replies keep their requested provider/model label instead of acquiring a new label
+  when settings change.
+
+### Validation — 2026-12-04
+
+- Full Web: **322 passed, 0 failed**, including real mounted React interaction tests
+  for approval invalidation, duplicate-send prevention, composition Enter, stop,
+  partial-output/draft retention and manual resubmission without failed history.
+- Focused Core documentation/release/provider/API suite: **123 passed, 0 failed**.
+- Production build and API/SDK inventory consistency checks passed; repository
+  security/syntax scan **10 passed, 0 failed**. Full npm audit: **0 vulnerabilities**.
+- Added pinned **development-only** react-test-renderer 18.3.1 (four new MIT lockfile
+  entries including transitive packages); no new production/Core dependency. Notices
+  and dependency inventories updated.
+- Phase 1 head `3fc0b6a` passed Core, Web, Fabric, release, API, Docker restore,
+  desktop-platform and OSS-security CI. Phase 2's fresh CI is independent; those
+  earlier results are not represented as current-head qualification.
+
+No live vendor request, paid inference, model download, payment, message, deployment
+or manual browser/Windows interaction was performed. Mounted React and deterministic
+SSE/API tests are not real vendor access or signed/production qualification. Full
+Core/Fabric reruns are deferred to fresh CI for this frontend-only implementation.
+
+## Phase 3 — Not started
+
+Select the next bounded capability only after reviewing Phase 2. Image/voice
+restoration and real-provider/hardware qualification remain separate work.

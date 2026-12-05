@@ -292,33 +292,69 @@ export async function streamChat(body, { onEvent, signal } = {}) {
     })
   }
 
+  const contentType = response.headers?.get('content-type')
+  if (contentType && !/^text\/event-stream(?:;|$)/i.test(contentType)) {
+    await response.body.cancel().catch(() => {})
+    throw new ApiError('Core returned an unexpected stream format.', { code: 'stream_invalid' })
+  }
   const reader = response.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  const limit = 4 * 1024 * 1024 // bounded incomplete event, including multiline data
+  let buffer = '', eventName = '', dataLines = [], frameSize = 0
+  const invalid = () => new ApiError('Core returned an unreadable Chat event. Keep the draft and review before resending.', { code: 'stream_invalid' })
+  const dispatch = () => {
+    if (!dataLines.length) { eventName = ''; frameSize = 0; return false }
+    const name = eventName || 'message'
+    const raw = dataLines.join('\n')
+    eventName = ''; dataLines = []; frameSize = 0
+    // SSE allows extensions; only the documented Chat events affect the transcript.
+    if (!['delta', 'done', 'error', 'redaction'].includes(name)) return false
+    let data
+    try { data = JSON.parse(raw) } catch { throw invalid() }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw invalid()
+    if (['delta', 'done'].includes(name) && typeof data.text !== 'string') throw invalid()
+    if (name === 'redaction' && !Array.isArray(data.findings)) throw invalid()
+    signal?.throwIfAborted()
+    onEvent?.({ name, data })
+    if (name === 'error') throw new ApiError('The Chat provider request failed.', { code: typeof data.error === 'string' ? data.error : 'request_failed', status: Number.isInteger(data.status) ? data.status : 0 })
+    return name === 'done'
+  }
+  // An explicit listener also stops a pending read if a fetch implementation does
+  // not propagate AbortSignal into the response body.
+  const cancel = () => { void reader.cancel().catch(() => {}) }
+  signal?.addEventListener('abort', cancel, { once: true })
   try {
     for (;;) {
+      signal?.throwIfAborted()
       const { done, value } = await reader.read()
-      if (done) throw new ApiError('stream ended before a completion or error; keep the draft and retry', { code: 'stream_interrupted' })
-      buffer += decoder.decode(value, { stream: true })
-      let boundary = buffer.indexOf('\n\n')
-      while (boundary !== -1) {
-        const frame = buffer.slice(0, boundary)
-        buffer = buffer.slice(boundary + 2)
-        boundary = buffer.indexOf('\n\n')
-        if (!frame.trim()) continue
-        const name = /^event:\s*(.+)$/m.exec(frame)?.[1]?.trim() ?? 'message'
-        const raw = /^data:\s*(.+)$/m.exec(frame)?.[1]
-        let data = null
-        if (raw) {
-          try { data = JSON.parse(raw) } catch { data = { text: raw } }
-        }
-        onEvent?.({ name, data })
-        if (name === 'done' || name === 'error') return
+      signal?.throwIfAborted()
+      if (done) {
+        try { buffer += decoder.decode() } catch { throw invalid() }
+        if (buffer === '\r' && dispatch()) return
+        throw new ApiError('stream ended before a completion or error; keep the draft and retry', { code: 'stream_interrupted' })
       }
+      try { buffer += decoder.decode(value, { stream: true }) } catch { throw invalid() }
+      for (;;) {
+        const boundary = buffer.search(/[\r\n]/)
+        if (boundary === -1) break
+        // A trailing CR may be the first half of CRLF across network chunks.
+        if (buffer[boundary] === '\r' && boundary === buffer.length - 1) break
+        const line = buffer.slice(0, boundary)
+        buffer = buffer.slice(boundary + (buffer.slice(boundary, boundary + 2) === '\r\n' ? 2 : 1))
+        frameSize += line.length
+        if (frameSize > limit) throw invalid()
+        if (!line) { if (dispatch()) return; continue }
+        if (line.startsWith(':')) continue
+        const colon = line.indexOf(':')
+        const field = colon === -1 ? line : line.slice(0, colon)
+        const raw = colon === -1 ? '' : line.slice(colon + 1).replace(/^ /, '')
+        if (field === 'event') eventName = raw
+        if (field === 'data') dataLines.push(raw)
+      }
+      if (buffer.length + frameSize > limit) throw invalid()
     }
   } finally {
-    // Breaking/aborting consumption must close the body and release its reader.
+    signal?.removeEventListener('abort', cancel)
     await reader.cancel().catch(() => {})
     reader.releaseLock()
   }

@@ -93,3 +93,18 @@ The active Web app always opens the full personal workspace; `VITE_HOSTED_BYOK` 
 ## Evidence boundary
 
 Automated tests exercise launcher lifecycle, per-person persistence/isolation, all three OS path conventions, Host/Origin/CSRF rejection, missing builds, private SQLite permissions, startup cleanup and an optional local-model wire using a synthetic loopback fixture. Cross-platform CI packaging must also pass. These are not live-vendor qualification, a useful trained-model release, signed installer approval or certification of every laptop/phone. See [implementation status](api/implementation-status.md) for unfinished adapters and qualification boundaries.
+
+
+### Sending and recovering Chat requests
+
+The optional provider engine requires a one-request review in the composer: verify
+the recipient, endpoint, exact model and included context, then approve possible
+provider charges and press Send. Changes to the draft or request options invalidate
+approval. The built-in deterministic processor still uses no provider. Binary media,
+search, tool schemas and sensitive transfers keep their independent approvals.
+
+Stopping retains your draft and partial output, but cannot guarantee that the vendor
+has not processed or billed the request. If a connection drops, check saved history
+before resending. **Restore draft** never sends: it restores text only and keeps the
+failed output visible. Reattach files if needed, review and approve a new request.
+There is no automatic retry or fallback. See [feature phases](feature-phases.md).

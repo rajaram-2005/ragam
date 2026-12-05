@@ -157,7 +157,7 @@ for f in (d.files or []):
 
 ## 3. Development and build dependencies (not shipped)
 
-All other lockfile entries are build-time tooling or platform-specific optional packages. Since the Vite 8 upgrade
+All other lockfile entries are development/test tooling or platform-specific optional packages. Since the Vite 8 upgrade
 the chain is **Vite 8 → rolldown (bundler) → oxc (JSX/TS transform) → lightningcss
 (CSS)**, plus PostCSS. Vite 5 used Rollup, esbuild and Babel; those are gone, which
 is why the entry count below is less than half what it was.
@@ -169,10 +169,10 @@ inventory becomes wrong on someone else's machine.
 
 | Measure | Count | Portable? |
 |---|---|---|
-| Entries in the committed `package-lock.json` | **59** | yes |
-| …of which platform-independent | 21 | yes |
+| Entries in the committed `package-lock.json` | **63** | yes |
+| …of which platform-independent | 25 | yes |
 | …of which platform-specific native binaries | 38 | yes |
-| Actually installed on this host (linux/x64, glibc) | 27 | **no** |
+| Actually installed on this host (linux/x64, glibc) | 31 | **no** |
 
 The installed figure is host-specific because 38 entries are per-platform native
 binaries (`@rolldown/binding-darwin-arm64`, `lightningcss-win32-x64-msvc`, …) and
@@ -185,14 +185,22 @@ both gnu and musl variants of each are installed; a different host may install a
 different subset. The lockfile counts are therefore the ones stated as fact, and
 the installed count is stated as a property of this machine.
 
+Phase 2 adds **react-test-renderer 18.3.1** (MIT, Copyright (c) Facebook, Inc.
+and its affiliates) as a **development-only** dependency for mounted Chat interaction
+tests. Its new development-only transitive entries are react-is 18.3.1 and
+react-shallow-renderer 16.15.0 (same MIT copyright), plus object-assign 4.1.1
+(MIT, Copyright (c) Sindre Sorhus). Their installed licence files were reviewed;
+none is imported by production code or shipped in the browser bundle. Scheduler
+was already present. The four new entries account for the inventory change.
+
 ### Licence distribution
 
-Across all **59** lockfile entries, read from each package's own metadata — so it
+Across all **63** lockfile entries, read from each package's own metadata — so it
 covers packages that are not installed on this host but would be on another:
 
 | Licence | Count | Packages |
 |---|---|---|
-| MIT | 43 | vite, rolldown, @rolldown/binding-* (16), @napi-rs/canvas and its platform packages (13), @rolldown/pluginutils, @oxc-project/types, @vitejs/plugin-react, postcss, react, react-dom, scheduler, loose-envify, js-tokens, nanoid, picomatch, fdir, tinyglobby, fsevents |
+| MIT | 47 | vite, rolldown, @rolldown/binding-* (16), @napi-rs/canvas and its platform packages (13), @rolldown/pluginutils, @oxc-project/types, @vitejs/plugin-react, postcss, react, react-dom, scheduler, loose-envify, js-tokens, nanoid, picomatch, fdir, tinyglobby, fsevents, react-test-renderer, react-shallow-renderer, react-is, object-assign |
 | **MPL-2.0** | **12** | **lightningcss** and its 11 platform binaries |
 | Apache-2.0 | 2 | detect-libc, pdfjs-dist |
 | ISC | 1 | picocolors |
