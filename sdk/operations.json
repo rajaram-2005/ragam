@@ -928,8 +928,11 @@
     "versionedPath": "/api/v1/providers-qualification",
     "requestSchema": null,
     "responseSchema": {
-      "type": "object",
-      "additionalProperties": true
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
     },
     "supportedVersions": [
       "v1"

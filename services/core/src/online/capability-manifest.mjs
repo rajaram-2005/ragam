@@ -181,7 +181,7 @@ export const CAPABILITY_MANIFEST = freeze(operations.map((operation) => ({
   versionedPath: operation.path.startsWith('/api/v1/') ? operation.path : operation.path.replace(/^\/api\/providers(?=\/|$)/, '/api/connections').replace('/api/', '/api/v1/'),
   requestSchema: ['POST', 'PUT', 'PATCH', 'DELETE'].includes(operation.method)
     ? (/^(chat|image|video)\./.test(operation.id) && !operation.id.includes('.job.') ? promptSchema : object) : null,
-  responseSchema: operation.binary ? { type: 'string', format: 'binary' } : object,
+  responseSchema: operation.id === 'qualification' ? { type: 'array', items: object } : operation.binary ? { type: 'string', format: 'binary' } : object,
   supportedVersions: ['v1'],
   deprecated: false,
 })))

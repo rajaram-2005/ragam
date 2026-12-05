@@ -24,7 +24,7 @@ async function fixture(t, runtime = 'ollama', options = {}) {
     if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [{ id: 'exact-local:small' }] }))
     if (options.stall) { res.writeHead(200); res.flushHeaders(); return }
     if (body?.stream) {
-      if (runtime === 'ollama') return res.end(JSON.stringify({ message: { content: 'Local ' }, done: false }) + '\n' + JSON.stringify({ message: { content: 'reply.' }, done: true }) + '\n')
+      if (runtime === 'ollama') return res.end(JSON.stringify({ message: { content: 'Local ' }, done: false }) + '\n' + JSON.stringify({ message: { content: 'reply.' }, done: !options.truncated }) + '\n')
       res.setHeader('content-type', 'text/event-stream')
       return res.end('data: {"choices":[{"delta":{"content":"Local reply."}}]}\n\ndata: [DONE]\n\n')
     }
@@ -155,4 +155,17 @@ test('dedicated local launch installs a process-wide boundary blocking external 
     } finally { await running.shutdown() }
   `
   execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd: new URL('../../../', import.meta.url), timeout: 10000, stdio: 'pipe' })
+})
+
+
+test('a truncated local stream never records inference qualification or partial conversation turns', async (t) => {
+  const f = await fixture(t, 'ollama', { truncated: true })
+  await f.client.call('local.probe')
+  const session = await f.client.call('sessions.create', { body: { title: 'not completed' } })
+  const frames = []
+  for await (const frame of f.client.stream('chat.stream', { body: { model: 'exact-local:small', prompt: 'hello', sessionId: session.id } })) frames.push(frame)
+  assert.equal(frames.at(-1).event, 'error')
+  assert.equal(frames.at(-1).data.error, 'local_inference_failed')
+  assert.deepEqual(f.app.localStatus().inferenceTestedModels, [])
+  assert.equal((await f.client.call('sessions.get', { params: { sessionId: session.id } })).turns.length, 0)
 })

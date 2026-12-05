@@ -39,11 +39,24 @@ export class LocalRuntimeApp extends OnlineApp {
       const combined = AbortSignal.any([AbortSignal.timeout(this.runtimeTimeoutMs), ...[signal, init.signal].filter(Boolean)])
       const response = await fetch(url, { ...init, signal: combined, redirect: 'error' })
       if (!response.body) return response
-      let bytes = 0
+      let bytes = 0, lineBuffer = '', terminal = false
+      const decoder = new TextDecoder()
+      const streaming = (() => { try { return JSON.parse(init.body ?? '{}').stream === true } catch { return false } })()
+      const observe = (line) => {
+        const text = line.trim().replace(/^data:\s*/, '')
+        if (text === '[DONE]') { terminal = true; return }
+        try { if (JSON.parse(text).done === true) terminal = true } catch { /* comments, SSE metadata and incomplete lines are not terminal */ }
+      }
       const limited = response.body.pipeThrough(new TransformStream({ transform(chunk, controller) {
         bytes += chunk.byteLength
         if (bytes > 2 * 1024 * 1024) throw failure('payload_too_large', 'Runtime response exceeds 2 MiB.', 502)
+        if (streaming) {
+          lineBuffer += decoder.decode(chunk, { stream: true })
+          const lines = lineBuffer.split('\n'); lineBuffer = lines.pop(); lines.forEach(observe)
+        }
         controller.enqueue(chunk)
+      }, flush() {
+        if (streaming) { observe(lineBuffer + decoder.decode()); if (!terminal) throw failure('incomplete_stream', 'Local runtime stream ended without its terminal marker.', 502) }
       } }))
       return new Response(limited, { status: response.status, headers: response.headers })
     } }

@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 53,321 source lines, 34,639 test lines
+### `services/core` — 53,334 source lines, 34,652 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -295,12 +295,12 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
 | `online/aetheris-api.mjs` | 93 | Secret-free provider discovery over the shared catalogue |
 | `online/api-key-policy.mjs` | 7 | Fail-closed runtime scope boundary for native and versioned bearer requests |
-| `online/local-app.mjs` | 158 | Local single-user adapter composition, exact runtime discovery, streaming and isolated account context |
+| `online/local-app.mjs` | 171 | Local single-user adapter composition, exact runtime discovery, streaming and isolated account context |
 | `online/openapi.mjs` | 39 | Deterministic OpenAPI 3.1 generation from the exact route manifest |
 | `online/provider-qualification.mjs` | 16 | All-provider evidence inventory with live and hardware status separated |
 | `online/workspace.mjs` | 76 | Bounded account-bound preview, approval, atomic apply and guarded rollback |
 | `policy/offline-boundary.mjs` | 56 | Dedicated-process Node loopback egress and DNS boundary |
-| **Source module total** | **53,321 total** | Counted from all 224 source-module rows above |
+| **Source module total** | **53,334 total** | Counted from all 224 source-module rows above |
 
 ### `services/fabric` — 15,757 source lines, 10,880 test lines
 
