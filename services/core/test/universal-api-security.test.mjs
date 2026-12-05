@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { ApiKeyStore } from '../src/online/api-keys.mjs'
 import { OnlineApp } from '../src/online/app.mjs'
 import { apiKeyScopesFor } from '../src/online/api-key-policy.mjs'
+import { CAPABILITY_MANIFEST, CAPABILITY_MANIFEST_VERSION, capabilityReport, getCapability, listCapabilities } from '../src/online/capability-manifest.mjs'
 
 function temporary(t) {
   const dir = mkdtempSync(join(tmpdir(), 'ragam-universal-security-'))
@@ -123,7 +124,6 @@ test('media bearer keys cannot cross modality boundaries using another route pre
   assert.equal((await f.request(`/api/aetheris/v1/video/jobs/${video.data.id}`, universal)).status, 200)
 })
 
-import { CAPABILITY_MANIFEST, CAPABILITY_MANIFEST_VERSION, capabilityReport, listCapabilities } from '../src/online/capability-manifest.mjs'
 
 test('capability manifest is versioned, unique and documents real guarded operations', () => {
   assert.equal(CAPABILITY_MANIFEST_VERSION, '1.0.0')
