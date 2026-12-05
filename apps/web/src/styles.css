@@ -2433,3 +2433,9 @@ body {
 .layers-name:hover { background: var(--bg-elevated); }
 .layers-actions { display: flex; gap: 4px; }
 .layers-empty { font-size: 12px; color: var(--text-muted); padding: 12px; text-align: center; }
+
+/* Phase 1: local-only connector setup guidance, separate from explicit checks. */
+.cc-setup { padding: 14px; margin: 12px 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.cc-setup h4 { margin: 0 0 10px; }
+.cc-setup ol { padding-left: 20px; margin: 0; display: grid; gap: 8px; font-size: var(--font-size-sm); line-height: 1.6; }
+.cc-setup code { overflow-wrap: anywhere; }

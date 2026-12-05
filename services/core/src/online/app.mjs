@@ -1810,7 +1810,13 @@ export class OnlineApp {
         }
         if (req.method === 'GET' && path === '/api/models') return sendJson(res, 200, { models: this.models(), selectedModel: this.defaultSelectedModel() })
         if (req.method === 'PUT' && path === '/api/models/selection') {
-          const { model } = await readBody(req, { principal: session.accountId })
+          const { model, providerId, providerRevision } = await readBody(req, { principal: session.accountId })
+          // Connection Center binds selection to the connection/revision the person reviewed.
+          // Reject a stale tab even when another provider advertises the same model ID.
+          if ((providerId !== undefined || providerRevision !== undefined)
+            && (providerId !== this.store.kind() || providerRevision !== this.store.state.revision)) {
+            throw failure('provider_changed', 'The active provider or its settings changed. Refresh and review the connection before selecting a model.', 409)
+          }
           if (this.nativeKlyvaron.isKnownFirstPartyId(model)) {
             throw failure('model_independent_architecture', 'Tier-specific native weights are retired. Select a listed provider model instead.', 410)
           }

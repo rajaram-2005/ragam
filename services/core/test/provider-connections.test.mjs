@@ -894,3 +894,22 @@ test('ADC supports the global endpoint and streamed Vertex completions through t
   assert.deepEqual(parts, ['OK'])
   assert.equal(requests, 1)
 })
+
+test('reviewed Chat model selection rejects stale provider/revision without network calls or fallback', async (t) => {
+  const f = await apiFixture(t)
+  await f.save('openai')
+  assert.equal(f.calls.length, 0, 'saving must not contact any provider endpoint')
+  await f.request('POST', '/api/providers/openai/test', {})
+  await f.request('PUT', '/api/providers/active', { id: 'openai', modality: 'chat' })
+  const revision = f.app.store.state.revision, before = f.calls.length
+  const guard = { model: 'fixture-model', providerId: 'openai', providerRevision: revision }
+  assert.equal((await f.request('PUT', '/api/models/selection', { ...guard, providerRevision: revision - 1 })).data.error, 'provider_changed')
+  assert.equal((await f.request('PUT', '/api/models/selection', { ...guard, providerId: 'other' })).data.error, 'provider_changed')
+  assert.equal((await f.request('PUT', '/api/models/selection', { model: 'fixture-model', providerId: 'openai' })).data.error, 'provider_changed')
+  assert.equal(f.app.store.state.selectedModel, '')
+  assert.equal((await f.request('PUT', '/api/models/selection', { ...guard, model: 'invented-model' })).data.error, 'model_unavailable')
+  assert.equal((await f.request('PUT', '/api/models/selection', guard)).status, 200)
+  assert.equal(f.app.store.state.selectedModel, 'fixture-model')
+  assert.equal((await f.request('PUT', '/api/models/selection', guard)).data.error, 'provider_changed')
+  assert.equal(f.calls.length, before)
+})

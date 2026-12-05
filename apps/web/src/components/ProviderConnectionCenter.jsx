@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, lazy, Suspense } from 'react'
 const BillingSettings = lazy(() => import('./BillingSettings.jsx'))
 import { api } from '../api.js'
-import { filterConnections, officialLink, readableState } from '../provider-connections.js'
+import { filterConnections, officialLink, readableState, chatConnectionSetup } from '../provider-connections.js'
 import { Banner, Button, Field } from './ui.jsx'
 
 const time = (value) => value ? new Date(value).toLocaleString() : '—'
@@ -26,9 +26,21 @@ function Chip({ label, value }) {
   </span>
 }
 
-function DetailBody({ selected, owner, busy, saved, auth, connection, health, credentialForm, url, timeoutMs, accountId, model, consent, act, setUrl, setTimeoutMs, setAccountId, setModel, setConsent }) {
+function DetailBody({ selected, owner, busy, saved, auth, connection, health, chatModel, setChatModel, credentialForm, url, timeoutMs, accountId, model, consent, act, setUrl, setTimeoutMs, setAccountId, setModel, setConsent }) {
 
+  const setup = chatConnectionSetup(selected, saved)
+  const chosenModel = chatModel ?? setup.selectedModel
   return <>
+    {auth?.modality === 'chat' ? <section className="cc-setup" data-next-step={setup.nextStep} aria-label="Chat connection setup">
+      <h4>Set up Chat, one step at a time</h4>
+      <ol>
+        <li><strong>Save your connection</strong> — {setup.configured ? 'Saved on Core.' : 'Enter your endpoint and credential below.'}</li>
+        <li><strong>Test and review model IDs</strong> — {setup.discoveryNote}</li>
+        <li><strong>Select provider and exact model</strong> — {setup.selectedModel ? <code>{setup.selectedModel}</code> : 'No listed model selected for this provider.'}</li>
+      </ol>
+      {setup.recovery ? <Banner tone="warn" title="Connection needs attention"><p>{setup.recovery}</p></Banner> : null}
+      <p className="small">{setup.verified ? 'Inference was previously observed for this exact model; current quota and availability can still change.' : 'Inference has not been verified for this selected model.'} Every Chat transfer still requires its own approval.</p>
+    </section> : null}
     {auth?.oauth ? <div className="cc-authorization">
       <Button variant="primary" disabled={!owner || busy || !auth.browserAuthorizationEnabled} onClick={() => act(async () => {
         if (connection && !window.confirm('Authorize a replacement key? The saved OpenRouter key will be replaced. Revoke the old key in the provider portal if no longer needed.')) return
@@ -47,7 +59,7 @@ function DetailBody({ selected, owner, busy, saved, auth, connection, health, cr
       const value = new FormData(form).get('credential')
       const body = { baseUrl: url, activate: false, timeoutMs: Number(timeoutMs), ...(value ? { apiKey: value } : {}), ...(auth?.configurationFields?.includes('accountId') ? { options: { accountId } } : {}) }
       form.reset() // remove the secret from the DOM immediately, even if save fails
-      void act(async () => { await api.saveProvider(selected.id, body); await api.testProvider(selected.id) }, 'Credential saved and the available non-inference checks completed. Review each verification stage above.')
+      void act(() => api.saveProvider(selected.id, body), 'Connection saved on Core. No provider test or inference request was made. Choose Test connection when ready.')
     }}>
       <Field label="API endpoint URL" hint={auth?.endpoint?.hint ?? 'Enter the documented Core-reachable API base. Private origins require operator approval.'}>
         <input className="input" type="url" required value={url} onChange={(e) => setUrl(e.target.value)} disabled={!owner || busy} placeholder={auth?.endpoint?.placeholder ?? ''} />
@@ -59,16 +71,31 @@ function DetailBody({ selected, owner, busy, saved, auth, connection, health, cr
       {auth?.credentialType !== 'none' ? <Field label={auth?.credentialType === 'api_key' ? 'API key' : `${readableState(auth?.credentialType)} JSON`} hint={connection?.keyConfigured ? 'A credential is encrypted on Core. Leave blank to keep it, or enter a replacement.' : 'Encrypted on Core, never returned to this browser. Paste only an official API credential.'}>
         {auth?.credentialType === 'api_key' ? <input className="input" name="credential" type="password" autoComplete="new-password" maxLength={8192} disabled={!owner || busy} /> : <textarea className="textarea" name="credential" autoComplete="off" spellCheck={false} rows={5} maxLength={16384} disabled={!owner || busy} />}
       </Field> : null}
-      <Button variant="primary" type="submit" busy={busy} disabled={!owner || !url}>{connection ? 'Replace & test' : 'Save & test'}</Button>
+      <Button variant="primary" type="submit" busy={busy} disabled={!owner || !url}>{connection ? 'Save changes' : 'Save connection'}</Button>
     </form>
 
     <div className="cc-actions">
-      <Button disabled={!owner || busy || !connection} onClick={() => act(() => api.testProvider(selected.id), 'Non-inference checks complete. Curated model lists do not establish authentication.')}>Test</Button>
+      <Button disabled={!owner || busy || !connection} onClick={() => act(() => api.testProvider(selected.id), 'Non-inference checks complete. Curated model lists do not establish authentication.')}>Test connection</Button>
       <Button disabled={!owner || busy || !connection || (auth?.modality === 'chat' ? saved?.active : saved?.preferred?.[auth?.modality]) === selected.id} onClick={() => act(() => api.activateProvider(selected.id, auth?.modality), `${selected.label} selected for ${auth?.modality}.`)}>Use for {readableState(auth?.modality)}</Button>
       <Button variant="danger" disabled={!owner || busy || !connection} onClick={() => {
         if (window.confirm('Delete this encrypted connection from Core? Other providers and conversations are kept. This does not revoke the credential at the vendor.')) void act(() => api.removeProvider(selected.id), 'Connection and its encrypted credential deleted from Core. Revoke it in the official portal as well.')
       }}>Disconnect</Button>
     </div>
+
+    <p className="small">Saving does not test the endpoint. Test connection contacts your configured provider or local runtime to check discovery/authentication where supported; review its pricing first. It does not run text inference or download models.</p>
+    {auth?.modality === 'chat' && setup.models.length ? <form className="cc-form" aria-label="Chat model selection" onSubmit={(event) => {
+      event.preventDefault()
+      if (!setup.active || !setup.models.includes(chosenModel)) return
+      void act(() => api.selectModel(chosenModel, { providerId: selected.id, providerRevision: saved?.revision }), 'Exact Chat model selected. No inference request was made; review the recipient and approve each Chat request separately.')
+    }}>
+      <Field label="Chat model" hint={setup.active ? 'Choose an exact listed ID. This does not send a prompt.' : 'Select Use for chat first. Other providers and models are never activated automatically.'}>
+        <select className="select" value={chosenModel} required onChange={(event) => setChatModel(event.target.value)} disabled={!owner || busy || !setup.active}>
+          <option value="">Choose an exact listed model</option>
+          {setup.models.map(id => <option key={id} value={id}>{id}</option>)}
+        </select>
+      </Field>
+      <Button type="submit" disabled={!owner || busy || !setup.active || !setup.models.includes(chosenModel)}>Select Chat model</Button>
+    </form> : null}
 
     <p className="small">Disconnecting does not revoke the credential at the vendor — revoke it in the official portal too. Credentials are not implicitly shared across modalities or accounts.</p>
 
@@ -95,10 +122,21 @@ export default function ProviderConnectionCenter({ account, onClose, onChanged, 
   const [filters, setFilters] = useState({ search: '', status: '' })
   const [selectedId, setSelectedId] = useState(initialProviderId), [busy, setBusy] = useState(false)
   const [error, setError] = useState(null), [notice, setNotice] = useState('')
-  const [url, setUrl] = useState(''), [timeoutMs, setTimeoutMs] = useState(30000)
-  const [accountId, setAccountId] = useState(''), [model, setModel] = useState(''), [consent, setConsent] = useState(false)
+  const initialConnection = loaded?.providers?.find(entry => entry.id === initialProviderId)
+  const [url, setUrl] = useState(initialConnection?.connection?.baseUrl ?? initialConnection?.authentication?.apiBaseUrl ?? ''), [timeoutMs, setTimeoutMs] = useState(initialConnection?.connection?.timeoutMs ?? 30000)
+  const [chatModel, setChatModel] = useState(null)
+  const [accountId, setAccountId] = useState(initialConnection?.connection?.options?.accountId ?? ''), [model, setModel] = useState(''), [consent, setConsent] = useState(false)
   const providers = catalog?.providers ?? []
   const selected = providers.find((entry) => entry.id === selectedId)
+  // Hydrate a deep-linked selection once its catalogue arrives, without overwriting
+  // edits on a background refresh of the same connection.
+  const selectedAvailable = Boolean(selected)
+  useEffect(() => {
+    if (!selected) return
+    setUrl(selected.connection?.baseUrl ?? selected.authentication?.apiBaseUrl ?? '')
+    setTimeoutMs(selected.connection?.timeoutMs ?? 30000)
+    setAccountId(selected.connection?.options?.accountId ?? '')
+  }, [selectedId, selectedAvailable])
   const visible = filterConnections(providers, filters)
   const states = [...new Set(providers.map((entry) => entry.health?.state).filter(Boolean))].sort()
 
@@ -120,7 +158,7 @@ export default function ProviderConnectionCenter({ account, onClose, onChanged, 
   const choose = (provider) => {
     setSelectedId(provider.id); setUrl(provider.connection?.baseUrl ?? provider.authentication?.apiBaseUrl ?? '')
     setTimeoutMs(provider.connection?.timeoutMs ?? 30000); setAccountId(provider.connection?.options?.accountId ?? '')
-    setModel(''); setConsent(false); setError(null); setNotice(''); credentialForm.current?.reset()
+    setModel(''); setChatModel(null); setConsent(false); setError(null); setNotice(''); credentialForm.current?.reset()
     // Focus the detail so keyboard and mobile users land on the result of their choice.
     requestAnimationFrame(() => detailTitle.current?.focus())
   }
@@ -212,7 +250,7 @@ export default function ProviderConnectionCenter({ account, onClose, onChanged, 
 
           <DetailBody
             selected={selected} owner={owner} busy={busy} saved={saved} auth={auth} connection={connection}
-            health={health} credentialForm={credentialForm} url={url} timeoutMs={timeoutMs} accountId={accountId}
+            health={health} chatModel={chatModel} setChatModel={setChatModel} credentialForm={credentialForm} url={url} timeoutMs={timeoutMs} accountId={accountId}
             model={model} consent={consent} act={act} setUrl={setUrl} setTimeoutMs={setTimeoutMs} setAccountId={setAccountId}
             setModel={setModel} setConsent={setConsent}
           />

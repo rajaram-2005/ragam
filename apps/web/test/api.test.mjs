@@ -613,3 +613,15 @@ test('workspace clients stay same-origin and carry explicit approval/digest payl
     assert.deepEqual(JSON.parse(calls[3].body), { approved: true, expectedDigest: 'current-digest' })
   } finally { restore() }
 })
+
+test('exact model selection can bind the reviewed provider and revision without contacting inference', async () => {
+  const { calls, restore } = installFetch(() => fakeResponse({ body: { selectedModel: 'exact-id' } }))
+  try {
+    await api.selectModel('exact-id', { providerId: 'openai', providerRevision: 12 })
+    await api.selectModel('legacy-exact-id')
+    assert.equal(calls.length, 2)
+    assert.ok(calls.every(call => call.url === '/api/models/selection' && call.method === 'PUT'))
+    assert.deepEqual(JSON.parse(calls[0].body), { model: 'exact-id', providerId: 'openai', providerRevision: 12 })
+    assert.deepEqual(JSON.parse(calls[1].body), { model: 'legacy-exact-id' })
+  } finally { restore() }
+})

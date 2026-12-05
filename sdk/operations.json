@@ -2691,7 +2691,25 @@
     "versionedPath": "/api/v1/models/selection",
     "requestSchema": {
       "type": "object",
-      "additionalProperties": true
+      "required": [
+        "model"
+      ],
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "providerId": {
+          "type": "string",
+          "description": "Optional reviewed active connection ID; send together with providerRevision."
+        },
+        "providerRevision": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Optional reviewed connection revision; stale or partial guards are rejected with provider_changed."
+        }
+      }
     },
     "responseSchema": {
       "type": "object",

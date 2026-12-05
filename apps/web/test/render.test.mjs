@@ -721,6 +721,10 @@ test('provider dashboard shows instructions, secret input, permission gating and
   assert.match(owner, /API documentation/)
   assert.match(owner, /Disconnect/)
   assert.match(owner, /encrypted on Core/)
+  assert.match(owner, /Set up Chat, one step at a time/)
+  assert.match(owner, /Select Chat model/)
+  assert.match(owner, /Saving does not test the endpoint/)
+  assert.match(member, /aria-label="Chat model selection"/)
 })
 
 

@@ -47,7 +47,16 @@ Stop the instance before backing up the complete private directory/volume, inclu
 
 ## Cloud and downloaded local models use the same settings
 
-Open **Provider Settings / Provider Connection Center**. Configure your own provider, explicitly test model discovery, and choose an exact returned model ID. Chat, Image and Video have separate connections. Discovery and inference verification are distinct actions; remote checks/inference may cost money.
+Open **Provider Settings / Provider Connection Center**:
+
+1. Choose the Chat connector and **Save connection** (or **Save changes**). Saving encrypts the credential on Core; it does not test, run inference or download models.
+2. Choose **Test connection** deliberately. This contacts the configured endpoint for discovery/authentication where supported. Review provider pricing first. Curated lists are labelled and do not establish account access.
+3. Choose **Use for chat**, then select an exact listed **Chat model** and press **Select Chat model**. Selection is bound to the provider/revision you reviewed. A stale tab is refused; refresh and review it instead of selecting a fallback.
+4. Optional: **Verify text inference** sends the disclosed minimal prompt only after separate possibly-billable consent. A previous success for a different model never verifies this selection.
+
+The checklist provides bounded recovery advice for expired credentials, quota, rate limiting, endpoints, timeouts and invalid responses without displaying raw provider errors. Chat transfers continue to require their own approvals.
+
+Configure your own provider and choose an exact returned model ID. Chat, Image and Video have separate connections. Discovery and inference verification are distinct actions; remote checks/inference may cost money.
 
 For optional downloaded models:
 

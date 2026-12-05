@@ -60,3 +60,48 @@ test('contact numbers normalize international digits but never accept links or e
   assert.equal(normaliseContactPhone('+12025550123'), '12025550123')
   for (const value of [null, '', '123', '0123456789', '1'.repeat(16), '12025550123 ext 4', 'https://wa.me/12025550123', '1202 5550123', '12025550123?text=message']) assert.throws(() => normaliseContactPhone(value))
 })
+
+test('Chat setup advances only from saved evidence and exact active model selection', async () => {
+  const { chatConnectionSetup } = await import('../src/provider-connections.js')
+  assert.equal(chatConnectionSetup(null).nextStep, 'save')
+  const provider = { id: 'openai', connection: { configured: true, models: [], verified: {} }, health: {} }
+  assert.equal(chatConnectionSetup(provider).nextStep, 'test')
+  provider.connection.models = ['exact-model', 'other-model']
+  assert.equal(chatConnectionSetup(provider, { active: 'other' }).nextStep, 'activate')
+  assert.equal(chatConnectionSetup(provider, { active: 'openai', selectedModel: 'not-listed' }).nextStep, 'select')
+  const selected = chatConnectionSetup(provider, { active: 'openai', selectedModel: 'exact-model' })
+  assert.equal(selected.readyForApproval, true)
+  assert.equal(selected.verified, false)
+  provider.connection.verified['other-model'] = '2026-12-01T00:00:00Z'
+  assert.equal(chatConnectionSetup(provider, { active: 'openai', selectedModel: 'exact-model' }).verified, false)
+  provider.connection.verified['exact-model'] = '2026-12-01T00:00:00Z'
+  assert.equal(chatConnectionSetup(provider, { active: 'openai', selectedModel: 'exact-model' }).verified, true)
+})
+
+test('setup diagnostics do not turn curated lists or failed/expired checks into live verification', async () => {
+  const { chatConnectionSetup } = await import('../src/provider-connections.js')
+  const provider = { id: 'openai', connection: { configured: true, models: ['model'], verified: { model: true } }, health: { state: 'expired', discovery: 'adapter_catalogue', errorCategory: 'secret-provider-text' } }
+  const saved = { active: 'openai', selectedModel: 'model' }
+  let setup = chatConnectionSetup(provider, saved)
+  assert.equal(setup.verified, false); assert.equal(setup.readyForApproval, false)
+  assert.match(setup.discoveryNote, /account access and inference are not established/)
+  assert.doesNotMatch(JSON.stringify(setup), /secret-provider-text/)
+  for (const category of ['authentication', 'quota', 'rate_limit', 'endpoint', 'timeout', 'invalid_response', 'configuration', 'cancelled', 'provider', 'unknown-secret']) {
+    provider.health = { state: 'connection_failed', errorCategory: category }
+    setup = chatConnectionSetup(provider, saved)
+    assert.equal(setup.verified, false); assert.equal(setup.nextStep, 'recover')
+    assert.ok(setup.recovery); assert.doesNotMatch(setup.recovery, /unknown-secret/)
+  }
+})
+
+test('Connection Center credential saving and model selection never trigger implicit discovery or inference', () => {
+  const source = readFileSync(new URL('../src/components/ProviderConnectionCenter.jsx', import.meta.url), 'utf8')
+  const saveForm = source.slice(source.indexOf('<form key={selected.id}'), source.indexOf('<div className="cc-actions">'))
+  assert.match(saveForm, /api\.saveProvider\(selected.id, body\)/)
+  assert.doesNotMatch(saveForm, /api\.(testProvider|verifyProviderInference|chat)\(/)
+  assert.match(source, /Test connection contacts your configured provider or local runtime/)
+  assert.match(source, /api\.selectModel\(chosenModel, \{ providerId: selected.id, providerRevision: saved\?\.revision \}\)/)
+  assert.match(source, /!setup\.active \|\| !setup\.models\.includes\(chosenModel\)/)
+  assert.match(source, /initialConnection\?\.connection\?\.baseUrl/ )
+  assert.doesNotMatch(source, /Save &amp; test|Save & test|Replace & test/)
+})
