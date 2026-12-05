@@ -15,6 +15,7 @@ import { AuditLedger } from '../audit/ledger.mjs'
 import { UsageMeter } from './usage-meter.mjs'
 import { BillingStore } from './billing.mjs'
 import { PaymentContact } from './payment-contact.mjs'
+import { Workspace } from './workspace.mjs'
 import { ApiKeyStore } from './api-keys.mjs'
 import { AutomationStudio } from '../orchestration/automation-studio.mjs'
 import { createMarketplace } from '../plugins/marketplace.mjs'
@@ -208,7 +209,8 @@ function requestedLocalOnly(body) {
   if (body?.localOnly !== undefined && typeof body.localOnly !== 'boolean') {
     throw failure('invalid_local_only_mode', 'Local-only mode must be a boolean.', 400)
   }
-  return body?.localOnly !== false
+  // Legacy API callers may still explicitly constrain a request; there is no product offline mode.
+  return body?.localOnly === true
 }
 
 function localOnlyAllows(config, modality) {
@@ -323,7 +325,7 @@ export function readInstallationDoc(name) {
 
 
 export class OnlineApp {
-  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, telemetry = null, apiKeyStore = null, automationStudio = null }) {
+  constructor({ dataDir, workspaceRoot = null, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, telemetry = null, apiKeyStore = null, automationStudio = null }) {
     // Checked before anything is created on disk: a configuration this service refuses
     // should refuse without leaving a half-written data directory behind.
     const sameSite = String(cookieSameSite ?? 'strict').trim().toLowerCase()
@@ -480,7 +482,18 @@ export class OnlineApp {
     this.videoStudio = new VideoStudio({ ledger: this.ledger })
     this.billing = new BillingStore(join(this.dir, 'billing.sqlite'))
     this.paymentContact = new PaymentContact(this.billing.db)
+    this.workspace = workspaceRoot ? new Workspace({ root: workspaceRoot, stateDir: join(this.dir, 'workspace-approvals'), ledger: this.ledger }) : null
 
+  }
+  async runtimeRoutes(req, res, path, session, signal) {
+    if (!path.startsWith('/api/workspace/')) return false
+    if (session.mode === 'api_key' || session.role !== ROLES.OWNER) throw failure('owner_required', 'Workspace operations require an interactive owner.', 403)
+    if (!this.workspace) throw failure('workspace_disabled', 'Set AETHERIS_WORKSPACE_ROOT explicitly to enable bounded workspace operations.', 409)
+    if (req.method === 'GET' && path === '/api/workspace/read') return sendJson(res, 200, this.workspace.read(new URL(req.url, 'http://local').searchParams.get('path')))
+    if (req.method === 'POST' && path === '/api/workspace/preview') return sendJson(res, 200, this.workspace.preview(await readBody(req, { principal: session.accountId }), session.accountId))
+    const transition = /^\/api\/workspace\/([a-f0-9-]{36})\/(apply|rollback)$/.exec(path)
+    if (req.method === 'POST' && transition) return sendJson(res, 200, this.workspace.transition(transition[1], { ...await readBody(req, { principal: session.accountId }), signal }, session.accountId, transition[2] === 'rollback'))
+    return false
   }
   close() {
     void this.nativeKlyvaron.close()
@@ -1246,7 +1259,7 @@ export class OnlineApp {
   }
   async performChat(body, { signal, emit, session } = {}) {
     if (!session?.accountId) throw failure('unauthenticated', 'Sign in to this Aetheris installation.', 401)
-    if (body.executionMode && body.executionMode !== 'online') throw failure('online_only', 'Local and hybrid inference are not available.', 400)
+    if (body.executionMode && body.executionMode !== 'online') throw failure('online_only', 'Choose a configured cloud or local-model connector; there is no separate inference execution mode.', 400)
     const localOnly = requestedLocalOnly(body)
     if (body.industryMode !== undefined && body.industryMode !== null && body.industryMode !== false
       && body.industryMode !== '' && body.industryMode !== MANUFACTURING_MODE) {

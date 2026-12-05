@@ -11,14 +11,12 @@ import { readProfile, writeProfile } from './profile.js'
 import SignInPage from './pages/SignInPage.jsx'
 import SignUpPage from './pages/SignUpPage.jsx'
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx'
-const LocalRuntimePanel = lazy(() => import('./components/LocalRuntimePanel.jsx'))
 import ChatArea from './areas/ChatArea.jsx'
 const ImageArea = lazy(() => import('./areas/ImageArea.jsx'))
 const VideoArea = lazy(() => import('./areas/VideoArea.jsx'))
 import PluginsArea from './areas/PluginsArea.jsx'
 import McpArea from './areas/McpArea.jsx'
-import HostedByokApp from './HostedByokApp.jsx'
-import { readIndustryMode, writeIndustryMode, readLocalOnlyMode, writeLocalOnlyMode } from './industry-operations.js'
+import { readIndustryMode, writeIndustryMode } from './industry-operations.js'
 import { ThemeProvider } from './components/ThemeProvider.jsx'
 
 // What the address bar can say, and what the app shows for each of them.
@@ -36,7 +34,7 @@ const goTo = (target) => { if (globalThis.location) globalThis.location.hash = t
 export default function App() {
   return (
     <ThemeProvider>
-      {import.meta.env?.VITE_HOSTED_BYOK === 'true' ? <HostedByokApp /> : <LocalApp />}
+      <LocalApp />
     </ThemeProvider>
   )
 }
@@ -47,7 +45,6 @@ function LocalApp() {
   const [active, setActive] = useState(currentArea), [page, setPage] = useState(currentPage), [settings, setSettings] = useState(() => typeof window !== 'undefined' && window.location.hash === '#provider-authorization-saved'), [profileOpen, setProfileOpen] = useState(false)
   const [profile, setProfile] = useState(readProfile)
   const [industryMode, setIndustryMode] = useState(readIndustryMode)
-  const [localOnlyMode, setLocalOnlyMode] = useState(readLocalOnlyMode)
   const [industryPrompt, setIndustryPrompt] = useState('')
   const [readiness, setReadiness] = useState(null), [provider, setProvider] = useState(null), [error, setError] = useState(null)
 
@@ -108,7 +105,6 @@ function LocalApp() {
 
   const area = AREAS.find((a) => a.id === active) ?? AREAS[0]
   const changeIndustryMode = (enabled) => setIndustryMode(writeIndustryMode(enabled))
-  const changeLocalOnlyMode = (enabled) => setLocalOnlyMode(writeLocalOnlyMode(enabled))
   const startIndustryTask = (taskPrompt) => {
     changeIndustryMode(true)
     setIndustryPrompt(taskPrompt)
@@ -117,7 +113,7 @@ function LocalApp() {
   }
   const shared = {
     provider, readiness, refreshReadiness: refresh, onSettings: () => setSettings(true), onProfile: () => setProfileOpen(true), profile, account,
-    industryMode, localOnlyMode: readiness?.localRuntime ? true : localOnlyMode, industryPrompt, onIndustryPromptConsumed: () => setIndustryPrompt(''),
+    industryMode, industryPrompt, onIndustryPromptConsumed: () => setIndustryPrompt(''),
   }
   const updateProfile = (next) => setProfile(writeProfile(next))
   return <Shell
@@ -126,25 +122,22 @@ function LocalApp() {
     readiness={readiness}
     readinessError={error}
     title={area.label}
-    subtitle="Your gateway. Your models. Online inference only."
+    subtitle="Your device. Your data. Your chosen connectors."
     account={account}
     onSettings={() => setSettings(true)}
     onProfile={() => setProfileOpen(true)}
     industryMode={industryMode}
     onIndustryModeChange={changeIndustryMode}
-    localOnlyMode={readiness?.localRuntime ? true : localOnlyMode}
-    onLocalOnlyModeChange={readiness?.localRuntime ? () => {} : changeLocalOnlyMode}
     onStartIndustryTask={startIndustryTask}
     onSignOut={async () => { try { await api.logout(); signedOut() } catch (e) { setError(e) } }}
   >
-    {readiness?.localRuntime ? <Suspense fallback={<p role="status">Loading local diagnostics…</p>}><LocalRuntimePanel runtime={readiness.localRuntime} onChanged={refresh} /></Suspense> : null}
     {error ? <Banner tone="bad" title={error.message} /> : null}
     {area.id === 'chat' ? <ChatArea {...shared} /> : null}
     {area.id === 'image' ? <Suspense fallback={<p role="status">Loading Image Studio…</p>}><ImageArea {...shared} /></Suspense> : null}
     {area.id === 'video' ? <Suspense fallback={<p role="status">Loading Video Studio…</p>}><VideoArea {...shared} /></Suspense> : null}
     {area.id === 'plugins' ? <PluginsArea {...shared} /> : null}
     {area.id === 'mcp' ? <McpArea {...shared} /> : null}
-    {settings && readiness?.localRuntime ? <section role="dialog" aria-label="Local runtime settings"><h2>Local runtime settings</h2><p>Use the local diagnostics panel to probe your configured runtime. Cloud BYOK requires a separate process with AETHERIS_MODE=hosted; this workspace never switches to cloud.</p><button onClick={() => setSettings(false)}>Close settings</button></section> : settings === 'advanced' ? <ProviderSettings account={account} onClose={() => setSettings(true)} onChanged={refresh} /> : settings ? <ProviderConnectionCenter account={account} onClose={() => setSettings(false)} onChanged={refresh} onAdvanced={() => setSettings('advanced')} /> : null}
+    {settings === 'advanced' ? <ProviderSettings account={account} onClose={() => setSettings(true)} onChanged={refresh} /> : settings ? <ProviderConnectionCenter account={account} onClose={() => setSettings(false)} onChanged={refresh} onAdvanced={() => setSettings('advanced')} /> : null}
     {profileOpen ? <ProfileSettings profile={profile} onSave={updateProfile} onClose={() => setProfileOpen(false)} /> : null}
   </Shell>
 }

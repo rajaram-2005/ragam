@@ -3,23 +3,23 @@
 </p>
 
 <p align="center">
-  <strong>One workspace. Self-host it locally or use the opt-in hosted BYOK edition.</strong><br />
-  <sub>Open-source · Local-first desktop/Core · Explicit hosted BYOK · No silent cloud fallback</sub>
+  <strong>Your workspace, on your own device. Self-host independently.</strong><br />
+  <sub>Open-source · Private per-person installs · Your cloud or local-model connectors · No offline mode</sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/rajaram-2005/ragam/archive/refs/heads/arena/e51ae7e1-ragam.zip"><img src="assets/cta-download.gif" alt="Download the Aetheris Omni source ZIP" width="280" /></a>
+  <a href="https://github.com/rajaram-2005/ragam/archive/refs/heads/arena/132a266b-ragam.zip"><img src="assets/cta-download.gif" alt="Download the Aetheris Omni source ZIP" width="280" /></a>
   <a href="#download-and-run-on-windows"><img src="assets/cta-setup.gif" alt="Open the Windows setup guide" width="280" /></a>
   <a href="docs/27-provider-framework.md"><img src="assets/cta-providers.gif" alt="Explore the provider API catalogue" width="280" /></a>
 </p>
 
 <p align="center">
-  <sub><a href="https://github.com/rajaram-2005/ragam/archive/refs/heads/arena/e51ae7e1-ragam.zip">Download ZIP</a> · <a href="#download-and-run-on-windows">Windows setup steps</a> · <a href="docs/27-provider-framework.md">Provider catalogue</a></sub>
+  <sub><a href="https://github.com/rajaram-2005/ragam/archive/refs/heads/arena/132a266b-ragam.zip">Download ZIP</a> · <a href="#download-and-run-on-windows">Windows setup steps</a> · <a href="docs/27-provider-framework.md">Provider catalogue</a></sub>
 </p>
 
 # Aetheris Omni
 
-Aetheris Omni is an AI workspace, not a model. Run the default single-user workspace locally with Docker at **http://localhost**, or deploy the opt-in hosted BYOK web edition for per-user accounts. In hosted mode, each person supplies an API key, Ragam encrypts it for that account, and the chosen provider bills that person directly. Public hosted registration requires a production email-delivery service; see [hosted BYOK setup](docs/30-hosted-byok.md).
+Aetheris Omni is an AI workspace, not a model. **Each person runs their own private installation on a laptop or another supported computer.** No central Ragam server, account, Vercel project or Supabase database is required. Use the desktop app, the [cross-platform personal launcher](docs/personal-self-host.md), or Docker at **http://localhost**. There is **no product offline mode**: choose your own cloud connector or optionally run downloaded models in Ollama, llama.cpp or another supported local runtime. Cloud use still needs your own credentials and explicit request approval; the provider bills your account.
 
 **Klyvaron's built-in Chat path is model-independent.** It uses deterministic parsing, extractive summaries, lexical comparison, local BM25 retrieval and bounded workflows; it does not require model training, model weights, a download, provider credentials or network access. Lite, Pro and Max change context and workflow limits, not model identity. This is not open-ended language reasoning; unsupported inference is not implied. See [model-independent Klyvaron](docs/33-model-independent-klyvaron.md).
 
@@ -38,20 +38,20 @@ Aetheris Omni takes a deliberately user-controlled, provider-connected approach.
 
 | Design choice | What it means in practice |
 |---|---|
-| **Choose the deployment boundary** | The default Docker setup runs a private single-user workspace locally. The separate hosted BYOK build serves account-backed Chat through Vercel and Supabase; it stores per-user encrypted provider settings, not hosted conversation history. |
+| **Independent per-person deployment** | Desktop, the personal Node launcher and Docker keep a private single-user workspace on your computer. The older Vercel/Supabase edition is retained as historical code, not an active Web build option. |
 | **You choose the AI connection** | Connect a supported provider and explicitly select a model it returns. Aetheris Omni does not silently switch providers or invent model listings. Provider API use may cost money; the app does not include or pay for it. |
 | **Local mode stays private** | Default Compose binds to `127.0.0.1`. Optional LAN mode adds one shared Caddy password and private HTTPS for a trusted home network; it is still one user, not individual accounts. Never expose it to the public internet. |
-| **External tools require deliberate approval** | In the local workspace, remote MCP and plugin calls are shown as external actions and require per-call approval; Ragam does not download and execute remote plugin code. The hosted BYOK scope currently exposes neither MCP nor Plugins. |
+| **External tools require deliberate approval** | In the local workspace, remote MCP and plugin calls are shown as external actions and require per-call approval; Ragam does not download and execute remote plugin code. The historical hosted BYOK scope exposes neither MCP nor Plugins. |
 | **Status is kept honest** | Contract-tested adapters and synthetic fixtures are not presented as live vendor verification or proof of model performance. |
-| **Five clear local-workspace areas** | The local Docker edition has Chat, Image, Video, Plugins and MCP. Its Provider Settings is a dialog, not a sixth area. Hosted BYOK currently provides account-backed Chat and Provider Settings only. |
+| **Five clear local-workspace areas** | The local Docker edition has Chat, Image, Video, Plugins and MCP. Its Provider Settings is a dialog, not a sixth area. The historical hosted BYOK edition provides account-backed Chat and Provider Settings only. |
 
 ### Where the app, data and prompts go
 
 - **Local deployment:** app, conversation/workspace data, provider settings and generated files stay in the local Docker volume.
-- **Hosted BYOK deployment:** Supabase Auth stores account identities; Supabase Postgres stores each user's encrypted provider key. Chat prompts and replies are not saved by the hosted Core and remain only in the current browser page unless the user copies them elsewhere.
+- **No central dependency:** the active Web build cannot switch to the old hosted BYOK service through a build-time flag. Historical hosted modules and migrations are retained without deploying, migrating or deleting any remote data.
 - **Cloud AI requests:** when you configure and use a cloud provider, the request goes to that provider. Check its privacy, retention and pricing terms before sending sensitive information.
 - **Localhost is not offline AI:** the browser address `http://localhost` means the app is on your computer. Chat with a cloud model still needs internet and sends the request to the selected vendor. No model weights are included.
-- **Local-mode accounts:** the Compose app remains single-user and has no email, account creation, or individual sign-in/password reset. Optional LAN Basic Auth is one shared access password, not separate accounts. Hosted BYOK uses Supabase Auth and requires verified email delivery for confirmation and recovery.
+- **Local-mode accounts:** the Compose app remains single-user and has no email, account creation, or individual sign-in/password reset. Optional LAN Basic Auth is one shared access password, not separate accounts. The historical hosted BYOK edition uses Supabase Auth; it is not required or selected by the personal installation.
 
 ## Download and run on Windows
 
@@ -65,7 +65,7 @@ This is a source-code download, not a conventional `.exe` installer. The checked
 
 ### Download the project files
 
-1. Open the [Aetheris Omni source repository](https://github.com/rajaram-2005/ragam/tree/arena/e51ae7e1-ragam) in your browser.
+1. Open the [Aetheris Omni source repository](https://github.com/rajaram-2005/ragam/tree/arena/132a266b-ragam) in your browser.
 2. On GitHub, click **Code**, then **Download ZIP**. Save the ZIP somewhere you can find it, such as your Downloads folder.
 3. In File Explorer, open Downloads, right-click the ZIP, and select **Extract All…**. Choose a folder you can keep, then click **Extract**. Do not try to run the launcher from inside the ZIP preview.
 4. Open the extracted project folder. You should see files such as `compose.yaml` and the `scripts` folder. Keep this folder; it is the project source used to build and update the app.
@@ -110,7 +110,7 @@ For a desktop source preview, install Node.js 22.12 or later, then run `npm run 
 
 The installers do **not** bundle or silently download model weights. Klyvaron Chat Lite/Pro/Max are deterministic processing profiles; Image and Video Lite/Pro/Max are native HSG procedural resource profiles. Optional Chat provider assignments are separate integrations. Native media generation never silently substitutes an external provider.
 
-Aetheris Omni supports a local Docker workspace and a separate opt-in hosted BYOK web edition; see [the hosted setup guide](docs/30-hosted-byok.md) for its security boundary and launch prerequisites. The hosted scope currently provides account-backed Chat and Provider Settings, not every local-workspace area.
+The supported deployment target is an independent personal self-host. The older [hosted BYOK guide](docs/30-hosted-byok.md) is historical; that edition is not selected by the active Web build.
 
 ## Product capabilities and current limits
 
@@ -303,9 +303,9 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 53,553 | 34,983 | **zero npm packages** | 1494 |
+| `services/core` | Node 22 ESM | 53,560 | 34,984 | **zero npm packages** | 1494 |
 | `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
-| `apps/web` | React 18 + Vite | 12,775 | 4,518 | pdfjs-dist, react, react-dom | 322 |
+| `apps/web` | React 18 + Vite | 12,694 | 4,497 | pdfjs-dist, react, react-dom | 322 |
 
 
 
@@ -457,7 +457,7 @@ They are named as blocked, with reasons, in every run record. The pipeline repor
 
 Enforcement lives entirely in `services/core`. The browser is a display.
 
-- **Three runtime policies** — `strict_offline` (default), `hybrid`,
+- **Retained legacy-library policies (not active product modes)** — `strict_offline` (default), `hybrid`,
   `online_enabled`. A blank or invalid policy **fails safe to `strict_offline`**
   and records a warning; it never fails open.
 - **Company data stays local by default.** `confidential` and `restricted` content
@@ -566,9 +566,9 @@ claiming those goals are already delivered. The [versioned model catalog](./docs
 adds opt-in metadata discovery inside Chat, separate from model installation,
 licence approval, credentials and inference readiness.
 
-## Universal API and local-first runtime
+## Universal API and personal self-host
 
-Direct Core and desktop now default to loopback-only local execution; use `AETHERIS_MODE=hosted` for a separate BYOK process. The existing Compose deployment explicitly keeps hosted transport for container networking. See the [implementation/evidence boundary](docs/api/implementation-status.md), [generated OpenAPI 3.1](docs/api/openapi.json), [route-to-scope audit](docs/api/route-scope-audit.md), [46-provider qualification inventory](docs/api/provider-qualification.json), and [SDK](sdk/README.md). Run `npm run api:check` and `npm run api:test`. Fixture results are not live-provider or signed production release evidence.
+Direct Core and desktop now start the connector-enabled private workspace on loopback. The personal launcher serves the built UI and API together; run `npm ci --prefix apps/web` once, then `npm run self-host`. The old `AETHERIS_MODE=local` strict-offline startup is removed and fails with migration guidance. Existing data and downloaded model files are not deleted. Docker keeps its existing internal transport for container compatibility. See the [implementation/evidence boundary](docs/api/implementation-status.md), [generated OpenAPI 3.1](docs/api/openapi.json), [route-to-scope audit](docs/api/route-scope-audit.md), [46-provider qualification inventory](docs/api/provider-qualification.json), and [SDK](sdk/README.md). Run `npm run api:check` and `npm run api:test`. Fixture results are not live-provider or signed production release evidence.
 
 ### Cloud billing setup
 

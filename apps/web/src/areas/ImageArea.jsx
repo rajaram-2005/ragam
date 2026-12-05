@@ -33,7 +33,7 @@ const when = (value) => {
   return Number.isFinite(time) && time > 0 ? new Date(time).toLocaleString() : '—'
 }
 
-export default function ImageArea({ provider, readiness, refreshReadiness, onSettings, industryMode = false, localOnlyMode = false }) {
+export default function ImageArea({ provider, readiness, refreshReadiness, onSettings, industryMode = false }) {
   const [jobs, setJobs] = useState([])
   const [prompt, setPrompt] = useState('')
   const [promptHistory, setPromptHistory] = useState([])
@@ -98,7 +98,6 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
       ?? candidates.find((entry) => entry.configured) ?? native
   }, [provider, readiness, selectedConnectionId])
   const models = connection?.models ?? []
-  const localOnlyUnsupported = Boolean(localOnlyMode && connection && !['klyvaron-native', 'comfyui'].includes(connection.id))
   const SIZES = connection?.sizes?.length ? connection.sizes : (connection ? [] : DEFAULT_SIZES)
 
   // Referenceable documents become @ mention resources.
@@ -153,7 +152,6 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     if (event?.preventDefault) event.preventDefault()
     const text = (promptText ?? prompt).trim()
     if (!connection || !model || !text) return
-    if (localOnlyUnsupported) { setError(Error('Local-only mode blocked this remote image provider. Choose native Klyvaron or local ComfyUI, or turn Local-only off to use remote APIs that may bill.')); return }
     if (!connection.firstParty && !remoteConfirmed) { setError(Error('Confirm external provider routing before generating.')); return }
     setBusy(true); setError(null); setNotice('')
     setPrompt(text)
@@ -173,7 +171,6 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
           size: SIZES.length ? size : undefined,
           model,
           provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed },
-          localOnly: localOnlyMode,
           ...(connection.firstParty ? { scene: sceneToHsgScene(scene) } : {}),
           ...(industryMode ? { industryMode: 'manufacturing' } : {}),
         },
@@ -214,9 +211,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
           <p>Use <strong>Test connection</strong> in Provider Settings to read the image-model list. A generation without a listed model is refused rather than guessed.</p>
         </Banner>
       : null}
-    {localOnlyMode && !connection ? <Banner tone="warn" title="No local image model is available"><p>Local-only mode blocks remote image providers. Install or configure a verified Klyvaron image model or a self-hosted ComfyUI endpoint; no remote request will be sent.</p></Banner> : null}
-    {localOnlyUnsupported ? <Banner tone="warn" title="Remote image provider blocked"><p>Local-only mode prevents this request from reaching {connection?.label ?? 'the selected provider'}. Choose local Klyvaron/ComfyUI or explicitly turn Local-only off; remote APIs may bill.</p></Banner> : null}
-    {!localOnlyMode && connection && !['klyvaron-native', 'comfyui'].includes(connection.id) ? <Banner tone="warn" title="Remote image provider may bill"><p>Local-only is off. Requests go to {connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.</p></Banner> : null}
+    {connection && !['klyvaron-native', 'comfyui'].includes(connection.id) ? <Banner tone="warn" title="Remote image provider may bill"><p>Requests go to {connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.</p></Banner> : null}
     {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><p>Guidance is appended to image prompts as advisory text. Generated images are illustrative, not evidence of actual equipment, safe operation or approved procedures.</p></Banner> : null}
 
     {connection && models.length
@@ -239,7 +234,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
               } catch (e) { setError(e) }
             }} disabled={busy}>
               <option value="klyvaron-native">Klyvaron Native (default)</option>
-              {(provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured && (!localOnlyMode || entry.id === 'comfyui')).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+              {(provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
             </select>
           </Field>
           {!connection?.firstParty ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(event) => setRemoteConfirmed(event.target.checked)} /> I confirm prompts and attached context may be sent to this external provider and incur charges.</label> : null}
@@ -310,7 +305,6 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
                     model: model.startsWith('klyvaron-') ? model : undefined,
                     sourceJobId: job.id,
                     prompt: editPromptByJob[job.id].trim(),
-                    localOnly: localOnlyMode,
                     ...(industryMode ? { industryMode: 'manufacturing' } : {}),
                   })
                   setJobs((current) => [editedJob, ...current])
@@ -322,7 +316,6 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
                   const res = await api.understandImage({
                     model: model.startsWith('klyvaron-') ? model : undefined,
                     sourceJobId: job.id,
-                    localOnly: localOnlyMode,
                     ...(industryMode ? { industryMode: 'manufacturing' } : {}),
                   })
                   setAnalysisByJob((prev) => ({ ...prev, [job.id]: res }))

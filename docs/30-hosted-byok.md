@@ -1,4 +1,6 @@
-# 30 — Hosted BYOK edition
+# 30 — Hosted BYOK edition (historical)
+
+> The active product is now per-person self-hosting. `VITE_HOSTED_BYOK` no longer switches the active Web build to this edition. These modules and migrations are preserved for compatibility/history only; do not use this document as the current launch path. No remote deployment or database changes were made by retiring the UI switch. See [personal self-host](personal-self-host.md).
 
 The repo includes an opt-in hosted web/API edition alongside the default local Docker workspace. The hosted edition uses per-user Supabase Auth accounts, stores one provider connection per user in Supabase Postgres, and serves the API through Vercel Node functions. It is selected at Web build time with `VITE_HOSTED_BYOK=true`; the local Docker build does not use this path.
 

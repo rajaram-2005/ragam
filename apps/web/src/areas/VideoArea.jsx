@@ -31,7 +31,7 @@ const when = (value) => {
   return Number.isFinite(time) && time > 0 ? new Date(time).toLocaleString() : '—'
 }
 
-export default function VideoArea({ provider, readiness, refreshReadiness, onSettings, industryMode = false, localOnlyMode = false }) {
+export default function VideoArea({ provider, readiness, refreshReadiness, onSettings, industryMode = false }) {
   const [jobs, setJobs] = useState([])
   const [prompt, setPrompt] = useState('')
   const [promptHistory, setPromptHistory] = useState([])
@@ -73,7 +73,6 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       ?? candidates.find((entry) => entry.configured) ?? native
   }, [provider, readiness, selectedConnectionId])
   const models = connection?.models ?? []
-  const localOnlyUnsupported = Boolean(localOnlyMode && connection && connection.id !== 'klyvaron-native')
   const aspectOptions = connection?.aspectRatios ?? []
   const resolutionOptions = connection?.resolutions ?? []
 
@@ -131,7 +130,6 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     if (event?.preventDefault) event.preventDefault()
     const text = (promptText ?? prompt).trim()
     if (!connection || !model || !text) return
-    if (localOnlyUnsupported) { setError(Error('Local-only mode blocked this remote video provider. Only verified native Klyvaron video runs without a vendor API call; turn Local-only off to use remote APIs that may bill.')); return }
     if (!connection.firstParty && !remoteConfirmed) { setError(Error('Confirm external provider routing before generating.')); return }
     setBusy(true); setError(null); setNotice('')
     setPrompt(text)
@@ -145,7 +143,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
         prompt: text,
         docs,
         referencedIds: refIds,
-        base: { aspectRatio, resolution, model, provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed }, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
+        base: { aspectRatio, resolution, model, provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed }, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
       })
       const report = body._referenceReport
       const job = await api.generateVideo(body)
@@ -217,7 +215,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     const valid = shots.filter((shot) => shot.prompt.trim())
     if (!valid.length) { setStoryboardError(Error('Add at least one shot with a prompt before rendering.')); return }
     if (!connection || !model) { setStoryboardError(Error('A video provider and model are required to render a storyboard.')); return }
-    if (!connection.firstParty && (localOnlyMode || !remoteConfirmed)) { setStoryboardError(Error('Turn Local-only off and confirm external provider routing.')); return }
+    if (!connection.firstParty && !remoteConfirmed) { setStoryboardError(Error('Confirm external provider routing before sending this request.')); return }
     setBusy(true)
     try {
       const { referencedDocumentIds, buildGenerationRequest } = await import('../document-generation.js')
@@ -232,7 +230,6 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
           fps: 30,
           provider: connection.id,
           model,
-          localOnly: connection.firstParty ? true : localOnlyMode,
           ...(!connection.firstParty ? { authorization: { remoteMediaConfirmed: remoteConfirmed }, aspectRatio, resolution } : {}),
           ...(industryMode ? { industryMode: 'manufacturing' } : {}),
         },
@@ -295,9 +292,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
           <p>Use <strong>Test connection</strong> in Provider Settings to read the video-model list. A generation without a listed model is refused rather than guessed.</p>
         </Banner>
       : null}
-    {localOnlyMode && !connection ? <Banner tone="warn" title="No local video model is available"><p>Local-only mode blocks remote video providers. Install a verified Klyvaron video model; no remote request will be sent.</p></Banner> : null}
-    {localOnlyUnsupported ? <Banner tone="warn" title="Remote video provider blocked"><p>Local-only mode prevents this request from reaching {connection?.label ?? 'the selected provider'}. Choose verified native Klyvaron or explicitly turn Local-only off; remote APIs may bill.</p></Banner> : null}
-    {!localOnlyMode && connection && connection.id !== 'klyvaron-native' ? <Banner tone="warn" title="Remote video provider may bill"><p>Local-only is off. Requests go to {connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.</p></Banner> : null}
+    {connection && connection.id !== 'klyvaron-native' ? <Banner tone="warn" title="Remote video provider may bill"><p>Requests go to {connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.</p></Banner> : null}
     {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><p>Guidance is appended to video prompts as advisory text. Generated clips are illustrative, not evidence of actual equipment, safe operation or approved procedures.</p></Banner> : null}
 
     {connection && models.length
@@ -329,7 +324,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
               } catch (e) { setError(e) }
             }} disabled={busy}>
               <option value="klyvaron-native">Klyvaron Native (default)</option>
-              {(provider?.connections ?? []).filter((entry) => entry.modality === 'video' && entry.configured && !localOnlyMode).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+              {(provider?.connections ?? []).filter((entry) => entry.modality === 'video' && entry.configured).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
             </select>
           </Field>
           {!connection?.firstParty ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(event) => setRemoteConfirmed(event.target.checked)} /> I confirm prompts and attached context may be sent to this external provider and incur charges.</label> : null}
@@ -407,7 +402,6 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
                   const res = await api.understandVideo({
                     model: model.startsWith('klyvaron-') ? model : undefined,
                     sourceJobId: job.id,
-                    localOnly: localOnlyMode,
                     ...(industryMode ? { industryMode: 'manufacturing' } : {}),
                   })
                   setVideoAnalysisByJob((prev) => ({ ...prev, [job.id]: res }))

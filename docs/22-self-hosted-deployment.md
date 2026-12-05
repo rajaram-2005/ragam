@@ -1,5 +1,7 @@
 # Self-hosted deployment (Docker Compose)
 
+> **Current product direction:** each person hosts their own workspace. There is no offline-mode toggle. Desktop and the [cross-platform Node launcher](personal-self-host.md) expose the full connector settings with optional local-model runtimes. The Vercel/Supabase sections below describe historical code, not the active Web build. No centralized production deployment is required.
+
 The default Compose deployment is **one local single-user instance**: the owner runs Core,
 the Vite-built web app, and Caddy with Docker on their computer. Caddy serves the web bundle
 and proxies `/api/*` to Core; workspace data remains in the named `ragam-data` volume.

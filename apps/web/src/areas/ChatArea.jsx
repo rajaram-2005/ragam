@@ -10,7 +10,6 @@ import { CHAT_TRANSCRIPT_SEARCH_LIMIT, cleanPinnedIds, contextLimitLabel, downlo
 import { buildLocalOrchestrationContext, buildLocalOrchestrationEnvelope, ORCHESTRATION_CAPABILITY_OPTIONS } from '../orchestration-client.js'
 import { setSetupGuideDismissed, setupGuideDismissed } from '../onboarding.js'
 
-const LOCAL_CHAT_CONNECTIONS = new Set(['ollama', 'llamacpp', 'vllm', 'localai'])
 const PROCESSOR_PROFILE_TASK_LIMITS = Object.freeze({ lite: 2, pro: 5, max: 8 })
 const PROCESSOR_TASK_OPTIONS = Object.freeze([
   { id: 'summarize', label: 'Extractive summary' }, { id: 'inspect', label: 'Inspect input' },
@@ -25,7 +24,7 @@ const BUILT_IN_RECOMMENDATIONS = [
   { id: 'outline', number: '04', title: 'Build a short outline', detail: 'Create an outline from headings and source sentences', prompt: 'Build a short outline from the following text:\n\n' },
 ]
 
-export default function ChatArea({ provider, readiness, refreshReadiness, onSettings, onProfile, profile, account, industryMode = false, localOnlyMode = false, industryPrompt = '', onIndustryPromptConsumed }) {
+export default function ChatArea({ provider, readiness, refreshReadiness, onSettings, onProfile, profile, account, industryMode = false, industryPrompt = '', onIndustryPromptConsumed }) {
   const gatewayModels = provider?.models ?? []
   const hasSelectableModels = gatewayModels.length > 0
   const preferredDefault = readiness?.provider?.selectedModel || provider?.selectedModel || ''
@@ -107,7 +106,6 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
 
   const selectedModelEvidence = provider?.modelDetails?.find((entry) => entry.id === model) ?? null
   const industryUnsupported = Boolean(!modelIndependent && industryMode && selectedModelEvidence?.instructionTuned === false)
-  const localOnlyUnsupported = Boolean(!modelIndependent && localOnlyMode && !LOCAL_CHAT_CONNECTIONS.has(provider?.kind))
   const selectedModelReady = Boolean(model && gatewayModels.includes(model))
   const setSetupGuideOpen = (open) => {
     setShowSetupGuide(open)
@@ -118,7 +116,6 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
     event.preventDefault(); if (busy || saving || (!prompt.trim() && !attachments.length) || (!modelIndependent && !model)) return
     if (modelIndependent && processorTaskLimitExceeded) { setError(Error(`The ${processorTier.toUpperCase()} profile permits at most ${PROCESSOR_PROFILE_TASK_LIMITS[processorTier]} task(s). Remove a processing step or choose a larger profile.`)); return }
     if (modelIndependent && processorTasks.includes('compare') && !comparisonInput.trim()) { setError(Error('Add comparison text for the lexical comparison task.')); return }
-    if (!modelIndependent && localOnlyUnsupported) { setError(Error('Local-only mode blocks this provider. Select an allowed self-hosted local endpoint, or turn Local-only off to use remote APIs that may bill.')); return }
     if (!modelIndependent && industryUnsupported) { setError(Error('Manufacturing Operations mode needs a model documented as instruction-tuned. Switch the mode off or choose a compatible Chat model.')); return }
     const content = messageWithChatFiles(prompt, attachments)
     const mediaAttachments = attachments.filter((file) => ['image', 'audio', 'video'].includes(file.kind))
@@ -182,7 +179,6 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
         await streamChat({
           messages: history,
           model,
-          localOnly: localOnlyMode,
           sessionId: id,
           temperature: Number(temperature),
           maxTokens: Number(maxTokens),
@@ -376,8 +372,6 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
   }
 
   return <div className="online-chat chat-shell">
-    {localOnlyMode ? <Banner tone="info" title="Local-only mode is active"><p>{modelIndependent ? 'The built-in Klyvaron processor runs deterministic text workflows on this Core host without a model, provider, or network request.' : 'Remote gateways are blocked for this request. Only an allowed self-hosted local Chat endpoint can run; no external model provider is contacted.'}</p></Banner> : null}
-    {localOnlyUnsupported ? <Banner tone="warn" title="Selected model is remote"><p>Local-only mode prevents sending this Chat request to {provider?.name ?? 'the selected provider'}. Choose an allowed local model or turn Local-only off; remote APIs may bill.</p></Banner> : null}
     {industryMode ? <Banner tone="info" title="Manufacturing Operations mode is active"><p>{modelIndependent ? 'The deterministic Klyvaron processor can inspect or summarize supplied text, but it does not provide manufacturing advice or operate equipment.' : 'Safety-first context is added to this text Chat request for the selected gateway model. This does not train model weights or guarantee correct advice. Retrieved files are included only when you separately enable Knowledge and approve context transfer; verify every action against approved site procedures.'}</p></Banner> : null}
     {industryUnsupported ? <Banner tone="bad" title="The selected model cannot use this mode"><p>The provider's catalogue does not mark this model as instruction-tuned. Turn Manufacturing Operations mode off or choose a compatible Chat model; Ragam will not switch models for you.</p></Banner> : null}
 
@@ -651,10 +645,10 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
                 </Field>
               </div>
             </details>
-            {busy ? <Button variant="danger" onClick={() => abort.current?.abort()}>{modelIndependent ? 'Stop processing' : 'Stop generation'}</Button> : <Button type="submit" variant="primary" disabled={saving || (modelIndependent && processorTaskLimitExceeded) || (!modelIndependent && !model) || industryUnsupported || localOnlyUnsupported || (!prompt.trim() && !attachments.length)}>Send</Button>}
+            {busy ? <Button variant="danger" onClick={() => abort.current?.abort()}>{modelIndependent ? 'Stop processing' : 'Stop generation'}</Button> : <Button type="submit" variant="primary" disabled={saving || (modelIndependent && processorTaskLimitExceeded) || (!modelIndependent && !model) || industryUnsupported || (!prompt.trim() && !attachments.length)}>Send</Button>}
           </div>
         </div>
-        <div className="chat-composer-foot"><span>Enter to send <b>·</b> Shift + Enter for a new line <b>·</b> Ctrl/⌘+K search <b>·</b> Esc clear <b>·</b> Ctrl/⌘+Shift+S stop</span><span>{modelIndependent ? `Klyvaron ${processorTier.toUpperCase()} · deterministic local processing · no model, weights or network` : localOnlyMode && LOCAL_CHAT_CONNECTIONS.has(provider?.kind) ? 'Sent only to the configured self-hosted runtime · remote vendor requests blocked' : localOnlyMode ? 'Local-only mode · remote requests blocked' : 'Sent to the selected provider · charges and retention policies may apply'}</span></div>
+        <div className="chat-composer-foot"><span>Enter to send <b>·</b> Shift + Enter for a new line <b>·</b> Ctrl/⌘+K search <b>·</b> Esc clear <b>·</b> Ctrl/⌘+Shift+S stop</span><span>{modelIndependent ? `Klyvaron ${processorTier.toUpperCase()} · deterministic local processing · no model, weights or network` : 'Sent to the selected provider · charges and retention policies may apply'}</span></div>
       </form>
     </main>
   </div>

@@ -95,7 +95,7 @@ function BrandMonster() {
   </svg>
 }
 
-export function Shell({ active, onSelect, readiness, readinessError, children, title, subtitle, account, onSettings, onProfile, onSignOut, industryMode, onIndustryModeChange, onStartIndustryTask, localOnlyMode, onLocalOnlyModeChange }) {
+export function Shell({ active, onSelect, readiness, readinessError, children, title, subtitle, account, onSettings, onProfile, onSignOut, industryMode, onIndustryModeChange, onStartIndustryTask }) {
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const navRef = useRef(null)
@@ -162,7 +162,7 @@ export function Shell({ active, onSelect, readiness, readinessError, children, t
       </div>
       <p className="nav-label">WORKSPACE</p>
       <nav className="primary-nav" aria-label="Product areas">{AREAS.map((area) => <button key={area.id} type="button" className={`nav-item${active === area.id ? ' active' : ''}`} onClick={() => handleNav(area.id)} aria-current={active === area.id ? 'page' : undefined}><AreaGlyph id={area.id} /><span className="nav-text"><strong>{area.label}</strong><small>{area.hint}</small></span></button>)}</nav>
-      <IndustryOperationsPanel enabled={industryMode} onEnabledChange={onIndustryModeChange} onStartTask={onStartIndustryTask} localOnly={localOnlyMode} onLocalOnlyChange={onLocalOnlyModeChange} />
+      <IndustryOperationsPanel enabled={industryMode} onEnabledChange={onIndustryModeChange} onStartTask={onStartIndustryTask} />
       <div className="sidebar-spacer" />
       <StatusCard readiness={readiness} error={readinessError} />
       <div className="sidebar-footer">

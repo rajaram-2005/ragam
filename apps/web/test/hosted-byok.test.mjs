@@ -21,14 +21,14 @@ test('hosted chat asks for explicit per-turn provider and Search approval', () =
   assert.ok(component.includes('Use provider-native Search for this turn'))
   assert.ok(component.includes('nativeSearchConfirmed: search'))
   assert.ok(component.includes("industryMode: 'manufacturing'"))
-  assert.ok(component.includes('localOnly: localOnlyMode'))
-  assert.ok(component.includes('Local-only is on'))
+  assert.ok(!component.includes('localOnlyMode'))
   assert.ok(component.includes('IndustryOperationsPanel'))
   assert.ok(component.includes('No fallback'))
 })
 
-test('hosted BYOK is opt-in at build time and its API rewrite has a fixed backend origin', () => {
-  assert.ok(switcher.includes('import.meta.env?.VITE_HOSTED_BYOK === \'true\''))
+test('personal build cannot switch to legacy hosted BYOK; archived rewrite remains separate', () => {
+  assert.ok(!switcher.includes('VITE_HOSTED_BYOK'))
+  assert.ok(!switcher.includes('HostedByokApp'))
   assert.deepEqual(rewrite.rewrites, [{
     source: '/api/hosted/:path*',
     destination: 'https://ragam-core.vercel.app/api/hosted/:path*',

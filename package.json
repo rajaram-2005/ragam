@@ -49,7 +49,9 @@
     "lm:quick": "cd services/fabric && ${AETHERIS_PYTHON:-python3} scripts/train_lm.py --steps 60 --d-model 48 --n-layers 2 --d-ff 128 --warmup-steps 10 --output-dir /tmp/aetheris-lite-quick",
     "api:generate": "node scripts/api/generate.mjs && node scripts/api/sync-inventory.mjs --write",
     "api:check": "node scripts/api/generate.mjs --check && node scripts/api/sync-inventory.mjs --check",
-    "api:test": "node --test services/core/test/universal-contract.test.mjs services/core/test/local-runtime.test.mjs"
+    "api:test": "node --test services/core/test/universal-contract.test.mjs services/core/test/local-runtime.test.mjs",
+    "self-host": "npm run web:build && node scripts/self-host.mjs",
+    "self-host:start": "node scripts/self-host.mjs"
   },
   "//": [
     "This is a script runner, not an npm workspace, on purpose.",

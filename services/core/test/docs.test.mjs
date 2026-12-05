@@ -205,7 +205,9 @@ test('.env.example states the real defaults, not plausible ones', async () => {
   }
 
   assert.equal(documented('AETHERIS_CORE_PORT'), String(loaded.port))
-  assert.equal(documented('AETHERIS_CORE_HOST'), loaded.host)
+  // The active personal entry is loopback-only; loaded.host belongs to the retained library server.
+  assert.equal(documented('AETHERIS_MODE'), 'self_hosted')
+  assert.equal(documented('AETHERIS_CORE_HOST'), '127.0.0.1')
   assert.equal(documented('AETHERIS_RUNTIME_POLICY'), loaded.policy)
   assert.equal(documented('AETHERIS_EXTERNAL_DATA_CEILING'), loaded.externalCeiling)
   assert.equal(documented('OLLAMA_BASE_URL'), loaded.ollama.baseUrl)
@@ -820,7 +822,7 @@ test('the setup guide describes built-in processing and optional provider paths'
     'AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11431 npm run core',
     '**exact origin**',
     'endpoint_blocked',
-    'Aetheris online-only API listening',
+    'Aetheris personal self-host API listening',
     'AETHERIS_COOKIE_SAMESITE=none',
   ]) {
     assert.ok(setup.includes(squash(claim)), `docs/04 must state ${claim}`)

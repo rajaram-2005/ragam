@@ -1,4 +1,4 @@
-# Universal API and local-first implementation evidence
+# Universal API and personal self-host implementation evidence
 
 This report distinguishes executable contracts from provider/hardware/production qualification. Tests and CI links are recorded on the integration PR; the generated files themselves are not proof of a passing CI run.
 
@@ -9,31 +9,24 @@ This report distinguishes executable contracts from provider/hardware/production
 | SDK and client contracts | Zero-dependency fetch/SSE client | `sdk/client.mjs`, generated `sdk/operations.json`; real memory/account-isolation requests, exact method/path/scopes, errors/request IDs, abort, chunked UTF-8 SSE and binary job content support. |
 | Route/scope audit | Exact manifest-derived policy, fail closed | Every advertised operation is checked for native/canonical/compatibility mapping and insufficient-key HTTP denial; owner-only operations deny universal keys. This is not an assertion that every domain operation has a successful real-world integration fixture. |
 | All-provider qualification matrix | All 46 catalogue identities have explicit evidence states | `provider-qualification.json`, offline qualification runner. 45 implemented wires, Diffusers pending. Fixture suite result is measured separately from account-dependent credentials, live authentication/inference, billing and hardware. No live calls are made. |
-| Local-first runtime | Default direct-Core/desktop launch; explicit separate hosted process | Retained Ollama/OpenAI-compatible adapters and model registry composed with active memory, knowledge, MCP/workflow, usage, HSG and account data. Exact IDs, loaded vs installed vs inference-tested, multi-turn streaming, timeout and cancellation. No automatic download, cloud fallback or external search. |
-| Offline/isolation/persistence | Executable regression coverage | Dedicated process tests block external Node fetch/HTTP/TCP/TLS/UDP and DNS; local identity, memory, selection, key hashing/revocation and workspace receipts survive restart. Universal keys cannot approve workspace writes. |
+| Personal self-host | Default direct-Core/desktop launch; cross-platform browser launcher | Full connector-enabled single-user workspace on loopback. Optional local Ollama/llama.cpp/vLLM/LocalAI/ComfyUI services use the same explicit Provider Settings as cloud connections. No separate offline startup or automatic model download. |
+| Isolation/persistence | Executable regression coverage | Private workspace identity and history survive restart. Per-person launcher directories and locks prevent accidental concurrent sharing. CSRF, Host checks, scopes, secret storage and explicit external-transfer consent remain. Legacy offline library tests do not imply an active offline mode. |
 | CI/security/desktop/release | Automated gates, including new API/provider contract job | Exact-head results must be green before merge. Production evidence, real hardware/media-understanding, signing/notarization and live-provider qualification remain NOT TESTED/BLOCKED unless independently supplied. |
 
 ## Launch and deployment boundary
 
 ```sh
-# Default: loopback-only local single-user process, no account or provider key.
-AETHERIS_MODE=local npm run core
-# Ollama native API is the default; to use a locally installed llama.cpp server:
-AETHERIS_MODE=local AETHERIS_LOCAL_RUNTIME=llamacpp \
-  AETHERIS_LOCAL_RUNTIME_URL=http://127.0.0.1:8080/v1 npm run core
-# Deliberately separate process/deployment for owner-configured BYOK:
-AETHERIS_MODE=hosted npm run core
+npm ci --prefix apps/web
+npm run self-host
+# Backend-only development, private loopback default:
+AETHERIS_MODE=self_hosted npm run core
 ```
 
-Open the Web app using its relative `/api` proxy, or the desktop app. The local diagnostics panel probes the configured runtime and lists installed, loaded and inference-tested counts. Choose an exact discovered model; nothing is chosen or installed on the user's behalf. A missing or invalid runtime fails with an actionable error and no fallback. Existing encrypted cloud connections are preserved but are not activated or modified by local startup.
+See [personal-self-host.md](../personal-self-host.md) for OS-specific data paths, optional local models and shutdown/backup guidance. The launcher prints a loopback-only browser URL and uses a private per-OS-user data directory. Desktop keeps its existing application-data directory. Docker preserves its existing named volume and `hosted` transport name for container compatibility; that name does not require a central service. Never expose these account-free installations publicly.
 
-The existing Docker/Compose deployment explicitly selects `AETHERIS_MODE=hosted` to preserve container networking and backup/restore behavior. Its single-user loopback-published UI is **not** claimed to be strict-offline inference: a runtime in another container is not loopback. Use the direct/desktop local process for the strict loopback boundary; network-isolated container runtime/model packaging is not qualified by this change. Do not expose the account-free local process on a LAN or preview proxy.
+The active Web build always opens the full personal workspace; `VITE_HOSTED_BYOK` cannot select a central service. Old offline local-storage preferences are no longer read. The separate strict-offline startup and its diagnostics/toggle UI are removed. An explicit old `AETHERIS_MODE=local` is rejected with migration guidance rather than silently weakening an old offline deployment. Configure an optional local-model runtime through Provider Settings instead; no model/service is installed or downloaded automatically.
 
-## Offline threat boundary
-
-The dedicated local Core process installs a process-wide Node networking guard before accepting requests. It blocks non-loopback DNS and connections, disables UDP/direct DNS resolution, pins `localhost` to numeric loopback and rejects redirects. Local adapters additionally validate their endpoint, cap response bytes and retain an abort/deadline through body consumption. Provider identity CLIs and OAuth routes are unavailable in local mode. No arbitrary shell execution, native add-on installation or executable plugin loading is offered.
-
-This is not an OS network sandbox against arbitrary code injection, a malicious native extension, an already-compromised process, or a local model server that independently uses the internet. Operators needing machine-wide isolation must also apply an OS firewall/network namespace and configure the runtime itself offline. Media understanding and local function calling remain unqualified rather than being inferred from a model name. Native image/video generation is deterministic procedural HSG, not neural generation.
+Retained offline adapters, sandbox/policy libraries and tests remain compatibility/research code, not an active product mode. Existing API clients can still explicitly submit `localOnly: true` as a conservative per-request constraint; omitted requests use their selected connector and still require provider-revision approval. This compatibility guard never blocks the new UI. Public-endpoint validation, redirect/private-address protections, sensitive-data approval and payment safeguards are not removed.
 
 ## Reviewed workspace operations
 
@@ -76,4 +69,4 @@ node scripts/api/qualify-providers.mjs --output /tmp/ragam-provider-current.json
 
 The cross-feature runner checks authentication, exact Chat model routing, SSE, cancellation, history after restart, safe provider errors, native HSG PNG/MP4 artifacts without external calls, explicit external media consent, missing-provider refusal, isolated external image success/failure, video failure/cancellation, INR usage drafts and separate provider costs, WhatsApp link-only configuration/disable, retired payment URLs, member billing isolation, plugin permissions and in-process MCP invocation/recovery.
 
-The media fixture requests explicitly select their provider and consent. Omitting a provider intentionally selects native HSG; a cloud model name alone is not a cloud-selection instruction. Native output is procedural rendering, not learned photorealistic generation. The smoke runner never uses real provider credentials, sends WhatsApp messages, collects payments or performs deployment. This complements—not replaces—the Core, Web, Fabric, offline/security and desktop suites. Live provider accounts, installed local model weights/runtime, remote MCP endpoints, hosted deployment and confirmed private contact settings remain separate installation/qualification steps. Diffusers is still pending; this audit does not relabel it implemented.
+The media fixture requests explicitly select their provider and consent. Omitting a provider intentionally selects native HSG; a cloud model name alone is not a cloud-selection instruction. Native output is procedural rendering, not learned photorealistic generation. The smoke runner never uses real provider credentials, sends WhatsApp messages, collects payments or performs deployment. This complements—not replaces—the Core, Web, Fabric, offline/security and desktop suites. Live provider accounts, optional installed local model weights/runtime, remote MCP endpoints, signed installers and confirmed private contact settings remain separate per-installation/qualification steps. Diffusers is still pending; this audit does not relabel it implemented.

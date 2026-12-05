@@ -141,30 +141,30 @@ test('workspace preview requires approval, checks account and digest, verifies a
   assert.throws(() => workspace.read('link'))
 })
 
-test('dedicated local launch installs a process-wide boundary blocking external DNS, fetch, HTTP, TCP, TLS and UDP', (t) => {
+test('default launch is personal connector-enabled self-host, not a process-wide offline boundary', (t) => {
   const dir = temp(t)
   const script = `
-    import assert from 'node:assert/strict'; import dns from 'node:dns'; import dp from 'node:dns/promises'; import net from 'node:net'; import tls from 'node:tls'; import http from 'node:http'; import dgram from 'node:dgram';
+    import assert from 'node:assert/strict'; import dns from 'node:dns'; import net from 'node:net';
     import { main } from './services/core/src/server.mjs';
+    const originalFetch = globalThis.fetch, originalLookup = dns.lookup, originalConnect = net.connect;
     const running = await main({ env: { AETHERIS_CORE_PORT: '0', AETHERIS_ONLINE_DATA_DIR: ${JSON.stringify(dir)} }, stdout: () => {} });
     try {
-      assert.equal(running.server.address().address, '127.0.0.1'); assert.equal(running.app.executionMode, 'local');
-      const blocked = { code: 'offline_egress_blocked' };
-      assert.throws(() => dns.lookup('outside.invalid', () => {}), blocked);
-      assert.throws(() => dp.resolve4('outside.invalid'), blocked);
-      await assert.rejects(fetch('https://outside.invalid'), blocked);
-      assert.throws(() => net.connect({host:'192.0.2.1', port:80}), blocked);
-      assert.throws(() => tls.connect({host:'outside.invalid', port:443}), blocked);
-      assert.throws(() => http.get('http://192.0.2.1/'), blocked);
-      const socket = dgram.createSocket('udp4'); assert.throws(() => socket.send('data',53,'192.0.2.1'), blocked); socket.close();
+      assert.equal(running.server.address().address, '127.0.0.1');
+      assert.equal(running.config.localSingleUser, true);
+      assert.equal(globalThis.fetch, originalFetch); assert.equal(dns.lookup, originalLookup); assert.equal(net.connect, originalConnect);
       const base = 'http://127.0.0.1:' + running.server.address().port;
-      assert.equal((await fetch(base + '/api/auth')).status, 200);
-      assert.equal((await fetch(base + '/api/health').then(r=>r.json())).policy, 'strict_offline');
-      assert.equal((await fetch(base + '/api/config').then(r=>r.json())).offlineEnforced, true);
+      const auth = await fetch(base + '/api/auth').then(r=>r.json());
+      assert.equal(auth.mode, 'local'); assert.equal(auth.account.role, 'owner');
+      const ready = await fetch(base + '/api/ready').then(r=>r.json());
+      assert.equal(ready.localRuntime, undefined);
+      assert.equal((await fetch(base + '/api/providers/catalog')).status, 200);
+      await assert.rejects(main({ env: { AETHERIS_MODE: 'local' }, stdout: () => {} }), /Offline startup mode has been removed/);
+      await assert.rejects(main({ env: { AETHERIS_CORE_HOST: '0.0.0.0' }, stdout: () => {} }), /loopback/);
     } finally { await running.shutdown() }
   `
   execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd: new URL('../../../', import.meta.url), timeout: 10000, stdio: 'pipe' })
 })
+
 
 
 test('a truncated local stream never records inference qualification or partial conversation turns', async (t) => {

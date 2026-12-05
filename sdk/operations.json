@@ -4772,7 +4772,7 @@
     "job": false,
     "description": "local.workspace.read",
     "binary": false,
-    "deployment": "local",
+    "deployment": "all",
     "nativePath": "/api/workspace/read",
     "versionedPath": "/api/v1/workspace/read",
     "requestSchema": null,
@@ -4801,7 +4801,7 @@
     "job": false,
     "description": "local.workspace.preview",
     "binary": false,
-    "deployment": "local",
+    "deployment": "all",
     "nativePath": "/api/workspace/preview",
     "versionedPath": "/api/v1/workspace/preview",
     "requestSchema": {
@@ -4833,7 +4833,7 @@
     "job": false,
     "description": "local.workspace.apply",
     "binary": false,
-    "deployment": "local",
+    "deployment": "all",
     "nativePath": "/api/workspace/{approvalId}/apply",
     "versionedPath": "/api/v1/workspace/{approvalId}/apply",
     "requestSchema": {
@@ -4865,7 +4865,7 @@
     "job": false,
     "description": "local.workspace.rollback",
     "binary": false,
-    "deployment": "local",
+    "deployment": "all",
     "nativePath": "/api/workspace/{approvalId}/rollback",
     "versionedPath": "/api/v1/workspace/{approvalId}/rollback",
     "requestSchema": {

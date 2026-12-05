@@ -1,6 +1,6 @@
 # 04 — Setup
 
-> **Active execution: local-first for direct Core and desktop; hosted BYOK is an explicit separate mode.** See [Universal API/local-runtime evidence](api/implementation-status.md) for launch instructions, contracts and qualification limits. The existing Docker Compose/LAN stack explicitly retains its hosted transport and loopback-published single-user workspace; it is not a strict-offline container inference claim. Hosted Supabase/Vercel deployment remains opt-in. Historical run descriptions below are not new production qualification.
+> **Active execution: independent per-person self-host, with cloud or optional local-model connectors. No offline mode or central account is required.** See [personal setup](personal-self-host.md). Historical offline and Vercel/Supabase descriptions below are not active launch instructions or production qualification.
 
 Every command below was run on the host described in
 [`03-status.md`](./03-status.md). Nothing here is aspirational.
@@ -27,7 +27,7 @@ The built-in, model-independent deterministic text processor for Klyvaron Chat a
 
 ## 2. Quick start
 
-**The default end-user deployment is Docker Compose.** Use the [self-hosted Docker guide](22-self-hosted-deployment.md), including the Windows double-click launcher, to run an independent local instance with persistent storage. A separate, opt-in hosted BYOK edition is available for Vercel/Supabase; it has a distinct auth/data path and requires production SMTP before public registration. See [docs/30](30-hosted-byok.md). The Node/Vite steps below are for repository development and tests.
+**The end-user target is an independent installation on each person’s computer.** Use `npm ci --prefix apps/web` then `npm run self-host` for the personal Node launcher, or the desktop app. Docker Compose remains supported. Use the [self-hosted Docker guide](22-self-hosted-deployment.md), including the Windows double-click launcher, to run an independent local instance with persistent storage. The retained Vercel/Supabase edition is historical and is no longer selectable by the active Web build. See [docs/30](30-hosted-byok.md). The Node/Vite steps below are for repository development and tests.
 
 ```bash
 git clone https://github.com/rajaram-2005/ragam.git aetheris-omni
@@ -50,10 +50,10 @@ see [the self-hosted deployment guide](22-self-hosted-deployment.md).
 Expected startup banner from the core, on a fresh installation:
 
 ```
-Aetheris online-only API listening on 127.0.0.1:8790
+Aetheris personal self-host API listening on 127.0.0.1:8790
   data dir   /home/you/aetheris-omni/.aetheris-data/online
   access     single-user workspace, localhost only; no account or email login
-Configure a supported provider in Provider Settings. Model ids are fetched from its configured account; no local inference, guessed model list or automatic fallback.
+Configure your own cloud or local-model connector in Provider Settings. No model downloads, provider substitution or external requests are approved automatically.
 ```
 
 A `(node:NNNN) ExperimentalWarning: SQLite is an experimental feature` line above
@@ -82,14 +82,14 @@ npm run core
 | `AETHERIS_CORE_PORT` | `8790` | Explicit bind-port override; when unset, the active entry uses the host-provided `PORT` before falling back to `8790` |
 | `PORT` | *(optional)* | Generic Node hosting port; ignored when `AETHERIS_CORE_PORT` is explicitly set. Docker Compose sets the Core port explicitly. |
 | `AETHERIS_ONLINE_DATA_DIR` | `./.aetheris-data/online` | Active online workspace/provider/SQLite data directory; place on persistent storage |
-| `AETHERIS_LOCAL_SINGLE_USER` | `false` for direct Core; fixed `true` in Compose | Opens directly without accounts; restricts browser Host headers to localhost and disables account endpoints |
+| `AETHERIS_LOCAL_SINGLE_USER` | `true` in the default self-host entry and Compose | Opens directly without accounts; restricts browser Host headers to localhost and disables account endpoints |
 | `AETHERIS_TRUSTED_WEB_ORIGINS` | *(empty)* | Optional exact HTTPS origins for a frontend served on a separate origin; comma-separated, no paths or wildcards. The Docker Compose app is same-origin and needs no entry. |
 | `AETHERIS_COOKIE_SECURE` | `true` | Keep Secure on for production HTTPS cookies |
 | `AETHERIS_COOKIE_SAMESITE` | `strict` | Same-origin default; `none` is only for genuinely cross-site embedding and requires Secure |
 | `AETHERIS_ONLINE_TIMEOUT_MS` | `120000` | Upstream gateway time budget |
 | `AETHERIS_MODEL_CATALOG_FILE` | unset | Optional operator-owned versioned catalog-source JSON; metadata only, no automatic remote refresh. See [17](./17-model-catalog.md) |
 | `AETHERIS_DATA_DIR` | `./.aetheris-data` | SQLite files, media artifacts, audit ledger |
-| `AETHERIS_RUNTIME_POLICY` | `strict_offline` | `strict_offline` \| `hybrid` \| `online_enabled` |
+| `AETHERIS_RUNTIME_POLICY` | Legacy library only | Not read by the active personal self-host; no product offline mode |
 | `AETHERIS_ALLOWED_ORIGIN` | *(empty)* | CORS. Empty means same-origin only |
 
 The full variable list, with the semantics of each, is in

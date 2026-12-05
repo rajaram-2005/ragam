@@ -145,10 +145,10 @@ Unknown methods/paths deny all bearer keys. Universal never bypasses interactive
 | skills.validate | POST | /api/v1/skills/{skillId}/validate | authenticated | true | all |
 | local.status | GET | /api/v1/runtime | model.read | false | local |
 | local.probe | POST | /api/v1/runtime/probe | authenticated | true | local |
-| local.workspace.read | GET | /api/v1/workspace/read | authenticated | true | local |
-| local.workspace.preview | POST | /api/v1/workspace/preview | authenticated | true | local |
-| local.workspace.apply | POST | /api/v1/workspace/{approvalId}/apply | authenticated | true | local |
-| local.workspace.rollback | POST | /api/v1/workspace/{approvalId}/rollback | authenticated | true | local |
+| local.workspace.read | GET | /api/v1/workspace/read | authenticated | true | all |
+| local.workspace.preview | POST | /api/v1/workspace/preview | authenticated | true | all |
+| local.workspace.apply | POST | /api/v1/workspace/{approvalId}/apply | authenticated | true | all |
+| local.workspace.rollback | POST | /api/v1/workspace/{approvalId}/rollback | authenticated | true | all |
 | owner.mcp.remove | DELETE | /api/v1/mcp/servers/{serverId} | authenticated | true | all |
 | owner.skills.measure | POST | /api/v1/skills/{skillId}/measure | authenticated | true | all |
 | owner.skills.rollback | POST | /api/v1/skills/{skillId}/rollback | authenticated | true | all |
