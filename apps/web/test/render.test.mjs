@@ -90,6 +90,7 @@ async function loadComponents() {
     "export { default as PluginsArea } from '../../src/areas/PluginsArea.jsx'",
     "export { default as McpArea } from '../../src/areas/McpArea.jsx'",
     "export { default as ProviderConnectionCenter } from '../../src/components/ProviderConnectionCenter.jsx'",
+    "export { default as BillingSettings } from '../../src/components/BillingSettings.jsx'",
     "export { default as ProviderSettings } from '../../src/components/ProviderSettings.jsx'",
     "export { default as ProfileSettings } from '../../src/components/ProfileSettings.jsx'",
     "export { default as ProviderCatalogue } from '../../src/components/ProviderCatalogue.jsx'",
@@ -870,4 +871,26 @@ test('provider dashboard shows instructions, secret input, permission gating and
   assert.match(owner, /API documentation/)
   assert.match(owner, /Disconnect/)
   assert.match(owner, /encrypted on Core/)
+})
+
+
+test('billing setup renders owner-only model pricing with disabled collection and exact INR drafts', () => {
+  const markup = render('BillingSettings owner', React.createElement(components.BillingSettings, {
+    account: { id: 'owner-a', role: 'owner' }, connections: [{ id: 'openai', models: ['fixture-model'] }],
+    initialConfig: { revision: 1, rates: [{ provider: 'openai', model: 'fixture-model', inputPaisePerMillion: 100, outputPaisePerMillion: 200 }], customers: [{ accountId: 'owner-a', creditLimitPaise: 50000 }] },
+    initialStatement: { totalPaise: '9007199254740993123', events: 1, unratedEvents: 1, creditLimitPaise: 50000, items: [], nextCursor: null, note: 'Non-payable draft.' },
+    initialCosts: { events: 1, unknownCostEvents: 1, reportedCosts: [], note: 'Unknown is not zero.' },
+  }))
+  for (const text of ['Payments and collections are disabled', 'not enforced', 'Save model rate', 'Save draft credit policy', 'fixture-model', 'INR 90071992547409931.23', 'Unknown is not zero.']) assert.ok(markup.includes(text), text)
+  assert.doesNotMatch(markup, /type="password"|Pay now|Collect payment/)
+})
+
+test('billing member view has a private draft but no model-pricing or customer-administration form', () => {
+  const markup = render('BillingSettings member', React.createElement(components.BillingSettings, {
+    account: { id: 'member-a', role: 'member' },
+    initialStatement: { totalPaise: '0', events: 0, unratedEvents: 0, creditLimitPaise: null, items: [], nextCursor: null, note: 'Non-payable draft.' },
+  }))
+  assert.match(markup, /Your token-only draft: INR 0.00/)
+  assert.match(markup, /Payments and collections are disabled/)
+  assert.doesNotMatch(markup, /Save model rate|Save draft credit policy|Existing customer account ID|Separate provider cost visibility/)
 })

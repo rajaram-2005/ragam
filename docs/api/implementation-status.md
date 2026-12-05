@@ -56,3 +56,7 @@ AETHERIS_PYTHON="$PWD/.venv/bin/python3" npm run test:fabric
 ```
 
 No source code or report should label live provider tests, production release evidence or signing PASS based only on these fixtures.
+
+## Cloud billing setup (not payment qualification)
+
+The Core-backed connection center now exposes exact discovered-model pricing, customer draft credit policies, private monthly INR postpaid drafts and separate observed provider cost estimates. Payment processor selection is deferred by the owner: checkout, collection, tax invoices and credit-limit enforcement are disabled/unimplemented. This does not change provider consent, decrypt secrets into the browser, or establish live-provider functionality. See [cloud-billing.md](cloud-billing.md).

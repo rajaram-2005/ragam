@@ -67,6 +67,10 @@ async function request(method, path, body, { signal } = {}) {
 }
 
 export const api = {
+  billingConfig: () => request('GET', '/api/billing/config'),
+  saveBillingConfig: (body) => request('PUT', '/api/billing/config', body),
+  billingStatement: (period, before) => request('GET', `/api/billing/statement?${new URLSearchParams({ period, ...(before ? { before: String(before) } : {}) })}`),
+  billingProviderCosts: (period) => request('GET', `/api/billing/provider-costs?${new URLSearchParams({ period })}`),
   probeLocalRuntime: () => request('POST', '/api/runtime/probe', {}),
   readWorkspace: (path) => request('GET', `/api/workspace/read?${new URLSearchParams({ path })}`),
   previewWorkspace: (body) => request('POST', '/api/workspace/preview', body),

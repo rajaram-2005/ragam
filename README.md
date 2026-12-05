@@ -221,7 +221,7 @@ applies — and, for Fabric voice compatibility, **Python ≥ 3.11 + NumPy + JAX
 downloaded.
 
 ```bash
-npm test          # 2627 tests: core 1474, web 316, fabric 837
+npm test          # 2639 tests: core 1484, web 318, fabric 837
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -303,13 +303,13 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 53,336 | 34,677 | **zero npm packages** | 1474 |
+| `services/core` | Node 22 ESM | 53,504 | 34,850 | **zero npm packages** | 1484 |
 | `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
-| `apps/web` | React 18 + Vite | 12,639 | 4,461 | pdfjs-dist, react, react-dom | 316 |
+| `apps/web` | React 18 + Vite | 12,719 | 4,484 | pdfjs-dist, react, react-dom | 318 |
 
 
 
-**Current suite inventory:** 2627 tests: core 1474, web 316, fabric 837.
+**Current suite inventory:** 2639 tests: core 1484, web 318, fabric 837.
 
 #### Historical CI context (pre-HSG migration)
 
@@ -569,3 +569,7 @@ licence approval, credentials and inference readiness.
 ## Universal API and local-first runtime
 
 Direct Core and desktop now default to loopback-only local execution; use `AETHERIS_MODE=hosted` for a separate BYOK process. The existing Compose deployment explicitly keeps hosted transport for container networking. See the [implementation/evidence boundary](docs/api/implementation-status.md), [generated OpenAPI 3.1](docs/api/openapi.json), [route-to-scope audit](docs/api/route-scope-audit.md), [46-provider qualification inventory](docs/api/provider-qualification.json), and [SDK](sdk/README.md). Run `npm run api:check` and `npm run api:test`. Fixture results are not live-provider or signed production release evidence.
+
+### Cloud billing setup
+
+The Core-backed Provider Connection Center supports owner-managed model rates and customer credit-policy configuration for **INR postpaid setup**. Account statements are private, token-only, non-payable drafts; provider-reported costs stay separate. **No payment processor is selected, payments/collections are disabled, and credit limits are not enforced.** See [cloud configuration and billing boundaries](docs/api/cloud-billing.md).

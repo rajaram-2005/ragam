@@ -13,6 +13,10 @@ Unknown methods/paths deny all bearer keys. Universal never bypasses interactive
 | providers.connection.configure | PUT | /api/v1/connections/{providerId} | authenticated | true | all |
 | providers.connection.remove | DELETE | /api/v1/connections/{providerId} | authenticated | true | all |
 | models.list | GET | /api/v1/models | model.read | false | all |
+| billing.statement | GET | /api/v1/billing/statement | usage.read | false | all |
+| billing.config.read | GET | /api/v1/billing/config | authenticated | true | all |
+| billing.config.save | PUT | /api/v1/billing/config | authenticated | true | all |
+| billing.providerCosts | GET | /api/v1/billing/provider-costs | authenticated | true | all |
 | chat.complete | POST | /api/v1/chat | chat.write | false | all |
 | chat.stream | POST | /api/v1/chat/stream | chat.write | false | all |
 | image.generate | POST | /api/v1/image/generate | image.write | false | all |

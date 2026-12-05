@@ -13,6 +13,7 @@ import { contextRoutes } from './context-routes.mjs'
 import { AccountStore, ROLES, DEFAULT_MAX_ACCOUNTS } from './accounts.mjs'
 import { AuditLedger } from '../audit/ledger.mjs'
 import { UsageMeter } from './usage-meter.mjs'
+import { BillingStore } from './billing.mjs'
 import { ApiKeyStore } from './api-keys.mjs'
 import { AutomationStudio } from '../orchestration/automation-studio.mjs'
 import { createMarketplace } from '../plugins/marketplace.mjs'
@@ -476,6 +477,7 @@ export class OnlineApp {
     // model weights, or external generation service is required.
     this.imageStudio = new ImageStudio({ ledger: this.ledger })
     this.videoStudio = new VideoStudio({ ledger: this.ledger })
+    this.billing = new BillingStore(join(this.dir, 'billing.sqlite'))
 
   }
   close() {
@@ -497,6 +499,7 @@ export class OnlineApp {
     }
     this.contexts.clear()
     this.accounts.close()
+    this.billing.close()
     this.ledger.close()
   }
   /**
@@ -1209,6 +1212,7 @@ export class OnlineApp {
       const attempted = new Date().toISOString()
       try {
         const result = await wire.chat(this.gateway.request.bind(this.gateway), config, { model: body.model, messages: [{ role: 'user', content: 'Reply OK.' }], maxTokens: 16, temperature: 0, signal })
+        this.billing.recordUsage({ eventId: randomUUID(), accountId: session.accountId, provider: config.id, model: body.model, usage: result?.usage, kind: 'verification', providerKind: config.kind })
         if (typeof result?.text !== 'string' || !result.text.trim()) throw failure('invalid_completion', 'The provider returned no verification text.', 502)
         if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed during inference verification. Result discarded.', 409)
         const now = new Date().toISOString()
@@ -1323,6 +1327,7 @@ export class OnlineApp {
     const nativeSearch = body.nativeSearch === true
     if (nativeSearch && body.authorization?.nativeSearchConfirmed !== true) throw failure('search_consent_required', 'Explicitly approve provider-native search for this request.', 403)
     if (nativeSearch && wire.chatNativeSearch !== true) throw failure('capability_unavailable', `${config.label ?? config.id} does not expose provider-native search through this Chat wire. No fallback is performed.`, 409)
+    const billingRate = this.billing.rateFor(config.id, model)
     const result = await wire.chat(gatewayTransport(this.gateway, localOnly), config, {
       model,
       messages: redacted.value,
@@ -1334,6 +1339,8 @@ export class OnlineApp {
       nativeSearch,
       onText: emit ? (delta) => emit('delta', { text: delta }) : null,
     })
+    // Capture observed provider usage even if later response/policy validation refuses it.
+    this.billing.recordUsage({ eventId: randomUUID(), accountId: session.accountId, provider: config.id, model, usage: result.usage, rate: billingRate, providerKind: config.kind })
     const proposedToolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : []
     const offeredNames = new Set(tools.map((tool) => tool.name))
     if (proposedToolCalls.length > 8 || proposedToolCalls.some((call) => !offeredNames.has(call?.name)
@@ -1663,6 +1670,27 @@ export class OnlineApp {
         const requireInteractiveOwner = () => {
           requireOwner()
           if (session.mode === 'api_key') throw failure('interactive_owner_required', 'Manage API keys from the signed-in owner session.', 403)
+        }
+        if (req.method === 'GET' && path === '/api/billing/statement') return sendJson(res, 200, this.billing.statement(session.accountId, url.searchParams.get('period') ?? undefined, url.searchParams.has('before') ? Number(url.searchParams.get('before')) : undefined))
+        if (path === '/api/billing/config' && ['GET', 'PUT'].includes(req.method)) {
+          requireInteractiveOwner()
+          if (req.method === 'GET') return sendJson(res, 200, this.billing.config())
+          const body = await readBody(req, { principal: session.accountId, maxBytes: 128 * 1024 })
+          if (!Array.isArray(body.rates) || !Array.isArray(body.customers)) throw failure('invalid_billing_configuration', 'Supply model rates and customer policies.', 400)
+          const accounts = new Set((await this.accounts.list()).map((a) => a.id))
+          if (this.localAccountId) accounts.add(this.localAccountId)
+          for (const r of body.rates) {
+            const connection = this.store.public().connections.find((c) => c.id === r?.provider)
+            if (!connection?.models?.includes(r?.model)) throw failure('billing_model_unavailable', 'Rates require an exact saved connection and discovered model. Configure and test the connection first.', 409)
+          }
+          if (body.customers.some((c) => !accounts.has(c?.accountId))) throw failure('billing_account_unavailable', 'Credit policies require existing installation accounts.', 409)
+          const config = this.billing.configure(body)
+          this.ledger.record({ category: 'billing', action: 'configure', outcome: 'success', subject: session.accountId, detail: { revision: config.revision, rates: config.rates.length, customers: config.customers.length, setupOnly: true } })
+          return sendJson(res, 200, config)
+        }
+        if (req.method === 'GET' && path === '/api/billing/provider-costs') {
+          requireInteractiveOwner()
+          return sendJson(res, 200, this.billing.providerCosts(url.searchParams.get('period') ?? undefined))
         }
         if (req.method === 'GET' && path === '/api/api-keys') {
           requireInteractiveOwner()

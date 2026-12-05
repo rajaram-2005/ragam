@@ -13,8 +13,8 @@ export function generateOpenApi() {
       'x-required-scopes': op.scope ? [op.scope] : [],
       'x-owner-only': op.ownerOnly, 'x-streaming': op.streaming, 'x-job': op.job,
       'x-evidence': op.evidence,
-      parameters: [...op.versionedPath.matchAll(/\{([^}]+)\}/g)].map(([, name]) => ({ name, in: 'path', required: true, schema: { type: 'string', minLength: 1, maxLength: 256 } })),
-      ...(op.requestSchema ? { requestBody: { required: false, content: { 'application/json': { schema: op.requestSchema } } }, parameters: [
+      parameters: [...(op.queryParameters ?? []), ...[...op.versionedPath.matchAll(/\{([^}]+)\}/g)].map(([, name]) => ({ name, in: 'path', required: true, schema: { type: 'string', minLength: 1, maxLength: 256 } }))],
+      ...(op.requestSchema ? { requestBody: { required: op.id === 'billing.config.save', content: { 'application/json': { schema: op.requestSchema } } }, parameters: [
         ...[...op.versionedPath.matchAll(/\{([^}]+)\}/g)].map(([, name]) => ({ name, in: 'path', required: true, schema: { type: 'string', minLength: 1, maxLength: 256 } })),
         { name: 'x-aetheris-request', in: 'header', required: true, schema: { const: '1', type: 'string' } },
       ] } : {}),
