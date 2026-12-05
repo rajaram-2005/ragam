@@ -141,6 +141,9 @@ test('capability manifest is versioned, unique and documents real guarded operat
   }
   assert.equal(getCapability('not.real'), null)
   assert.equal(getCapability('provider.oauth').ownerOnly, true)
+  assert.equal(getCapability('providers.connection.configure').ownerOnly, true)
+  assert.equal(getCapability('providers.connection.remove').ownerOnly, true)
+  assert.equal(getCapability('providers.connection.read').ownerOnly, false)
   assert.equal(listCapabilities({ includeOwnerOnly: false }).some((item) => item.ownerOnly), false)
   assert.equal(capabilityReport().count, CAPABILITY_MANIFEST.length)
 })
