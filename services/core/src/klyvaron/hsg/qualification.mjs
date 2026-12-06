@@ -501,7 +501,7 @@ export function qualifyHsgEngine(options = {}) {
       'It does not promise arbitrary text-to-video beyond what the temporal motion',
       'engine has been validated to produce.',
       'Performance figures are local measurements on this host, not vendor benchmarks. Video timing uses a four-frame sample at the tier native resolution; it does not claim full-length export latency.',
-      'No third-party Image/Video provider is present in the active provider catalogue.',
+      'Optional third-party Image/Video adapters are separate from HSG, require an explicitly selected saved connection and revision-bound remote-media consent, and are not live-qualified by this report.',
     ].join(' '),
   }
 }
