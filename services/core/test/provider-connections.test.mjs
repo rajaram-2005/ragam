@@ -190,6 +190,7 @@ test('temporary AWS expiry is validated and enforced before network access', asy
 async function apiFixture(t, options = {}) {
   const dir = temp(t), calls = [], logs = []
   let mode = 'normal', release = null
+  const modelId = options.modelId ?? 'fixture-model'
   const peer = createServer(async (req, res) => {
     const chunks = []; for await (const chunk of req) chunks.push(chunk)
     const body = chunks.length ? JSON.parse(Buffer.concat(chunks)) : null
@@ -197,7 +198,7 @@ async function apiFixture(t, options = {}) {
     if (mode === 'hold') await new Promise((resolve) => { release = resolve })
     if (mode === 'auth') { res.writeHead(401); return res.end(JSON.stringify({ error: { message: SYNTHETIC_KEY } })) }
     if (req.url.endsWith('/key')) return res.end(JSON.stringify({ data: { limit: 5, usage: 1 } }))
-    if (req.url.endsWith('/models')) return res.end(JSON.stringify({ data: mode === 'empty' ? [] : [{ id: mode === 'injection' ? SYNTHETIC_KEY : 'fixture-model' }] }))
+    if (req.url.endsWith('/models')) return res.end(JSON.stringify({ data: mode === 'empty' ? [] : [{ id: mode === 'injection' ? SYNTHETIC_KEY : modelId }] }))
     return res.end(JSON.stringify({ model: 'fixture-model', choices: [{ message: { content: 'OK' } }] }))
   })
   const peerUrl = await listen(peer)
@@ -329,6 +330,17 @@ test('model refresh is non-activating; inference is explicit, minimal and separa
   assert.equal(health.data.health.authentication, 'accepted')
   assert.equal(result.data.active, 'anthropic')
   assert.equal(JSON.stringify([result.data, health.data, f.logs]).includes(SYNTHETIC_KEY), false)
+
+  const qwen = await apiFixture(t, { modelId: 'qwen3:0.6b' })
+  await qwen.save('ollama')
+  const qwenTest = await qwen.request('POST', '/api/providers/ollama/test', {})
+  assert.equal(qwenTest.status, 200)
+  const qwenResult = await qwen.request('POST', '/api/providers/ollama/verify-inference', {
+    model: 'qwen3:0.6b', authorizeBillableRequest: true, providerRevision: qwenTest.data.revision,
+  })
+  assert.equal(qwenResult.status, 200, JSON.stringify(qwenResult.data))
+  assert.equal(qwen.calls.at(-1).body.max_tokens, 64)
+  assert.deepEqual(qwen.calls.at(-1).body.messages, [{ role: 'user', content: 'Reply with exactly OK. /no_think' }])
 })
 
 test('OpenRouter tests check credentials independently of the public model catalogue', async (t) => {
