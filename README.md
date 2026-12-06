@@ -228,7 +228,7 @@ applies — and, for Fabric voice compatibility, **Python ≥ 3.11 + NumPy + JAX
 downloaded.
 
 ```bash
-npm test          # 2730 tests: core 1545, web 348, fabric 837
+npm test          # 2730 tests: core 1545, web 348, fabric 837; release qualification must still pass on the current commit
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
