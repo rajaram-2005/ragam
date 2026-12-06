@@ -1,3 +1,5 @@
+import StudioInput from '../components/StudioInput.jsx'
+import { StudioHeader, StudioStage, KlyvaronProfiles, StudioProviders } from '../components/StudioWorkspace.jsx'
 import { sceneToHsgScene } from '../hsg-scene.js'
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
@@ -5,7 +7,7 @@ import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Stat, 
 import PromptComposer from '../components/PromptComposer.jsx'
 import DocumentsPanel from '../components/DocumentsPanel.jsx'
 const LayersPanel = lazy(() => import('../components/LayersPanel.jsx').then((m) => ({ default: m.LayersPanel })))
-const Viewport3D = lazy(() => import('../components/Viewport3D.jsx'))
+const Viewport3D = lazy(() => import('../components/Viewport3D.jsx').then(m => ({ default: m.Viewport3D })))
 import { boxGeometry } from '../geometry.js'
 import { createHistory, commit, undo, redo, canUndo, canRedo, current } from '../history.js'
 import { buildMentionContext } from '../mention-context.js'
@@ -36,6 +38,7 @@ const when = (value) => {
 export default function ImageArea({ provider, readiness, refreshReadiness, onSettings, industryMode = false }) {
   const [jobs, setJobs] = useState([])
   const [prompt, setPrompt] = useState('')
+  const [useScene, setUseScene] = useState(false)
   const [promptHistory, setPromptHistory] = useState([])
   const [docs, setDocs] = useState([])
   const initialScene = [{
@@ -89,12 +92,27 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   // cannot disagree with the route: an adapter that offers no size control simply gets no
   // size field, rather than sending a value the provider never defined.
 
+  const inputSection = useRef(null)
+  const nativeModels = readiness?.klyvaron?.modelIdentities?.image ?? (readiness?.media?.image?.connectionId === 'klyvaron-native' ? readiness.media.image.models ?? [] : [])
+  const chooseNativeProfile = async id => {
+    if (submitting.current || busy || !nativeModels.includes(id)) return
+    submitting.current = true
+    setBusy(true); setRemoteConfirmed(false); setError(null)
+    try {
+      await api.activateProvider('klyvaron-native', 'image')
+      setSelectedConnectionId('klyvaron-native'); setModel(id)
+      await refreshReadiness?.()
+      setNotice(`Selected ${id}. Review the prompt before generating; no render started.`)
+    } catch (error) { setError(error) } finally { submitting.current = false; setBusy(false) }
+  }
+
   const connection = useMemo(() => {
     const mediaImage = readiness?.media?.image
     const candidates = (provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured)
-    const native = mediaImage?.connectionId === 'klyvaron-native' && mediaImage?.models?.length ? {
+    const nativeModels = readiness?.klyvaron?.modelIdentities?.image ?? (mediaImage?.connectionId === 'klyvaron-native' ? mediaImage.models : [])
+    const native = nativeModels?.length ? {
       id: 'klyvaron-native', label: 'Klyvaron Native (procedural HSG)', firstParty: true,
-      configured: true, models: mediaImage.models, sizes: mediaImage.sizes ?? [],
+      configured: true, models: nativeModels, sizes: mediaImage?.connectionId === 'klyvaron-native' ? (mediaImage.sizes ?? []) : [],
     } : null
     if (selectedConnectionId === 'klyvaron-native') return native
     if (selectedConnectionId) return candidates.find((entry) => entry.id === selectedConnectionId) ?? null
@@ -102,7 +120,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     return candidates.find((entry) => entry.id === mediaImage?.connectionId)
       ?? null
   }, [provider, readiness, selectedConnectionId])
-  const review = useMemo(() => ({}), [selectedConnectionId, provider?.revision, model, size, prompt, docs, industryMode])
+  const review = useMemo(() => ({}), [selectedConnectionId, provider?.revision, model, size, prompt, docs, industryMode, useScene, scene])
   const remoteConfirmed = remoteApproval === review
   const setRemoteConfirmed = value => setRemoteApproval(value ? review : null)
   useEffect(() => { setRemoteApproval(null) }, [review])
@@ -182,7 +200,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
           size: SIZES.length ? size : undefined,
           model,
           provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed, providerRevision: provider?.revision },
-          ...(connection.firstParty ? { scene: sceneToHsgScene(scene) } : {}),
+          ...(connection.firstParty && useScene ? { scene: sceneToHsgScene(scene) } : {}),
           ...(industryMode ? { industryMode: 'manufacturing' } : {}),
         },
       })
@@ -224,18 +242,19 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   const succeeded = jobs.filter((job) => job.state === 'succeeded')
   const failed = jobs.filter((job) => job.state === 'failed' || job.state === 'cancelled' || job.state === 'timed_out')
 
-  return <><Panel title="Online image generation" actions={<Button onClick={onSettings}>Provider Settings</Button>}>
+  return <div className="studio-workspace"><StudioHeader kind="image" jobs={jobs} /><div className="studio-layout"><div className="studio-main"><StudioStage kind="image" jobs={jobs} /><KlyvaronProfiles kind="image" models={nativeModels} selected={connection?.firstParty ? model : null} onChoose={chooseNativeProfile} busy={busy} /><Panel title="Generation direction" actions={<Button onClick={() => onSettings?.()}>Provider Settings</Button>}>
           <Field label="Generation route" hint="Native HSG runs locally. External providers are used only after you select one here; remote APIs may bill.">
             <select className="select" aria-label="Image generation route" value={selectedConnectionId} onChange={async (event) => {
               const id = event.target.value
               if (submitting.current || busy) return
+              submitting.current = true
               setBusy(true); setRemoteConfirmed(false)
               try {
                 await api.activateProvider(id, 'image')
                 setSelectedConnectionId(id); setModel('')
                 await refreshReadiness?.()
                 setNotice(id === 'klyvaron-native' ? 'Native Klyvaron HSG selected.' : 'Image provider selection saved for this workspace.')
-              } catch (e) { setError(e) } finally { setBusy(false) }
+              } catch (e) { setError(e) } finally { submitting.current = false; setBusy(false) }
             }} disabled={busy}>
               {!connection && selectedConnectionId !== 'klyvaron-native' ? <option value={selectedConnectionId}>Selected route unavailable — choose explicitly</option> : null}
               <option value="klyvaron-native">Klyvaron Native (default)</option>
@@ -267,6 +286,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
             : null}
 
           {!connection?.firstParty ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(event) => setRemoteConfirmed(event.target.checked)} /> I approve this one image request to {connection.label}, exact model {model || 'not selected'}, including prompts and referenced context. Costs are unknown; provider charges and retention may apply.</label> : null}
+          {connection.firstParty ? <label className="small"><input type="checkbox" aria-label="Render committed 3D scene" checked={useScene} disabled={busy} onChange={event => setUseScene(event.target.checked)} /> Render committed 3D scene instead of compiling the prompt into a scene. When off, the bounded HSG prompt compiler interprets the direction.</label> : null}
           <PromptComposer
             workspace="image"
             context={mentionContext}
@@ -280,7 +300,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
             placeholder="Describe the image to generate… use @ to reference a model, tool or file"
             generateLabel="Generate image"
             busy={busy}
-            onAttachFiles={() => { onSettings?.() }}
+            onAttachFiles={() => { inputSection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); inputSection.current?.querySelector('input[type=file]')?.click() }}
           />
         </div>
       : null}
@@ -347,5 +367,5 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     </Suspense>
   </Panel>
   <DocumentsPanel docs={docs} onDocsChange={setDocs} />
-</>
+</div><aside className="studio-sidebar" ref={inputSection}><StudioInput kind="image" generationBusy={busy} onAnalysisComplete={refreshReadiness} provider={provider} onSettings={onSettings} onApply={text => { setPrompt(text); setUseScene(false); setRemoteConfirmed(false) }} /><StudioProviders kind="image" provider={provider} onSettings={onSettings} /></aside></div></div>
 }

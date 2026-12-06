@@ -27,6 +27,13 @@ Aetheris Omni is an AI workspace, not a model. **Each person runs their own priv
 
 > **Important distinction:** “hosted locally” describes where the Aetheris Omni app and its workspace run. The built-in Klyvaron text processor is local and deterministic. If you switch to an optional cloud-model provider, the prompts you send go to that provider and its usage terms and charges apply. Native Klyvaron Image and Video use procedural HSG engines in Core by default; configured media adapters remain optional and are called only when explicitly selected. No pretrained HSG weights are required.
 
+**Image & Video Studios:** large validated-output canvases, all six native HSG profiles,
+searchable generation-provider catalogues, and one local asset tray for text, PDFs,
+images, audio and video. An explicitly approved compatible Chat model can analyse
+references into an editable brief; generation is a separate reviewed action. See
+[creative studio workflows and limits](docs/creative-studios.md). Catalogue support
+is not live vendor qualification; native HSG is procedural, not learned photorealism.
+
 **Five product areas:** Chat · Image · Video · Plugins · MCP<br>
 **Product version:** 0.2.0 · [Release notes](docs/26-release.md) · [MIT license](LICENSE)
 
@@ -221,7 +228,7 @@ applies — and, for Fabric voice compatibility, **Python ≥ 3.11 + NumPy + JAX
 downloaded.
 
 ```bash
-npm test          # 2628 tests: core 1458, web 333, fabric 837
+npm test          # 2645 tests: core 1460, web 348, fabric 837
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -303,13 +310,13 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 52,634 | 33,766 | **zero npm packages** | 1458 |
+| `services/core` | Node 22 ESM | 52,577 | 33,891 | **zero npm packages** | 1460 |
 | `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
-| `apps/web` | React 18 + Vite | 11,967 | 4,621 | pdfjs-dist, react, react-dom | 333 |
+| `apps/web` | React 18 + Vite | 12,399 | 4,887 | pdfjs-dist, react, react-dom | 348 |
 
 
 
-**Current suite inventory:** 2628 tests: core 1458, web 333, fabric 837.
+**Current suite inventory:** 2645 tests: core 1460, web 348, fabric 837.
 
 #### Historical CI context (pre-HSG migration)
 

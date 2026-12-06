@@ -11,6 +11,7 @@ import {
   generateVideoFile,
   encodeVideoFrames,
 } from '../src/klyvaron/hsg/video-engine.mjs'
+import { encodeJpeg } from '../src/klyvaron/hsg/jpeg.mjs'
 import { encodeApng } from '../src/klyvaron/hsg/png.mjs'
 import { validateMedia, assertGenuineVideo } from '../src/media/validate.mjs'
 
@@ -139,8 +140,63 @@ test('generateVideoFile produces a single-file genuine MP4 video with the right 
   assert.equal(file.mimeType, 'video/mp4')
   assert.ok(Buffer.isBuffer(file.mp4))
   assert.ok(file.mp4.length > 0)
+  // Container signatures alone missed malformed JPEG segments in the old
+  // encoder. Check the actual baseline headers and stuffed entropy stream.
+  for (const quality of [1, 85, 100]) {
+    const pixels = Uint8Array.from({ length: 19 * 13 * 4 }, (_, index) => (index * 47) % 256)
+    const jpeg = encodeJpeg(pixels, 19, 13, quality)
+    let cursor = 2, scan = false; const huffmanIds = []
+    assert.equal(jpeg.readUInt16BE(0), 0xffd8)
+    while (!scan) {
+      assert.equal(jpeg[cursor], 0xff)
+      const marker = jpeg[cursor + 1], size = jpeg.readUInt16BE(cursor + 2)
+      assert.ok(size >= 2 && cursor + 2 + size < jpeg.length)
+      const payload = jpeg.subarray(cursor + 4, cursor + 2 + size)
+      if (marker === 0xc0) {
+        assert.equal(size, 17); assert.equal(payload[0], 8)
+        assert.equal(payload.readUInt16BE(1), 13); assert.equal(payload.readUInt16BE(3), 19)
+      }
+      if (marker === 0xc4) {
+        huffmanIds.push(payload[0])
+        assert.equal([...payload.subarray(1, 17)].reduce((sum, n) => sum + n, 0), payload.length - 17)
+      }
+      cursor += 2 + size; scan = marker === 0xda
+    }
+    assert.deepEqual(huffmanIds, [0x00, 0x01, 0x10, 0x11])
+    for (; cursor < jpeg.length - 2; cursor++) if (jpeg[cursor] === 0xff) assert.equal(jpeg[++cursor], 0, 'entropy 0xff is byte-stuffed')
+    assert.equal(jpeg.readUInt16BE(jpeg.length - 2), 0xffd9)
+  }
   // The MP4 signature is an ISO BMFF ftyp box ('ftyp' at bytes 4..8).
   assert.deepEqual([...file.mp4.subarray(4, 8)], [0x66, 0x74, 0x79, 0x70])
+  const child = (start, end, type) => {
+    for (let offset = start; offset < end;) {
+      const size = file.mp4.readUInt32BE(offset)
+      assert.ok(size >= 8 && offset + size <= end)
+      if (file.mp4.toString('ascii', offset + 4, offset + 8) === type) return { start: offset, data: offset + 8, end: offset + size }
+      offset += size
+    }
+    assert.fail(`missing ISO-BMFF box ${type}`)
+  }
+  const moov = child(0, file.mp4.length, 'moov'), mdat = child(0, file.mp4.length, 'mdat')
+  const mvhd = child(moov.data, moov.end, 'mvhd')
+  assert.equal(file.mp4.readUInt32BE(mvhd.data + 16) / file.mp4.readUInt32BE(mvhd.data + 12), 1)
+  let parent = moov
+  for (const type of ['trak', 'mdia', 'minf', 'stbl']) parent = child(parent.data, parent.end, type)
+  const sizes = child(parent.data, parent.end, 'stsz'), offsets = child(parent.data, parent.end, 'stco')
+  const description = child(parent.data, parent.end, 'stsd')
+  assert.equal(file.mp4.toString('ascii', description.data + 12, description.data + 16), 'jpeg')
+  assert.equal(file.mp4.readUInt32BE(offsets.data + 8), mdat.data)
+  const count = file.mp4.readUInt32BE(sizes.data + 8)
+  assert.equal(count, file.frameCount)
+  let frameOffset = mdat.data
+  for (let i = 0; i < count; i++) {
+    const length = file.mp4.readUInt32BE(sizes.data + 12 + i * 4)
+    assert.ok(length > 0)
+    assert.equal(file.mp4.readUInt16BE(frameOffset), 0xffd8)
+    assert.equal(file.mp4.readUInt16BE(frameOffset + length - 2), 0xffd9)
+    frameOffset += length
+  }
+  assert.equal(frameOffset, mdat.end)
   // It passes the genuine-video validator (real video, not a still image).
   const validation = validateMedia({ bytes: file.mp4, expectedKind: 'video', claimedContentType: 'video/mp4' })
   assert.equal(validation.valid, true)

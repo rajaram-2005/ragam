@@ -222,3 +222,41 @@ test('invalid scenes, invalid timelines and missing external consent fail closed
   })
   assert.notEqual(badTimeline.status, 202)
 })
+
+test('independent native profile metadata survives active external media routes and all six exact IDs render', async t => {
+  const f = await fixture(t)
+  // Saved synthetic connections only; never test or contact their endpoints.
+  for (const [id, modality] of [['openai-images', 'image'], ['veo', 'video']]) {
+    f.app.store.saveConnection(id, { baseUrl: 'https://fixture.invalid', key: f.app.store.seal('synthetic-studio-key'), models: [`fixture-${modality}`] }, { activate: false })
+    f.app.store.activate(id, { modality })
+  }
+  f.app.store.saveConnection('ollama', { baseUrl: 'http://127.0.0.1:1', models: ['fixture-chat'], selectedModel: 'fixture-chat' })
+  const ready = (await f.request('GET', '/api/ready')).data
+  assert.equal(ready.media.image.connectionId, 'openai-images')
+  assert.equal(ready.media.video.connectionId, 'veo')
+  for (const kind of ['image', 'video']) {
+    assert.deepEqual(ready.klyvaron.modelIdentities[kind], ['lite', 'pro', 'max'].map(tier => `klyvaron-${tier}-${kind}`))
+    const previous = f.app.store.public()
+    const selected = await f.request('PUT', '/api/providers/active', { id: 'klyvaron-native', modality: kind })
+    assert.equal(selected.status, 200, JSON.stringify(selected.data))
+    assert.equal(selected.data.kind, 'ollama', 'native selection never replaces Chat')
+    assert.equal(selected.data.revision, previous.revision + 1)
+    assert.equal(selected.data.connections.length, previous.connections.length, 'saved external credentials are retained')
+    assert.equal((await f.request('GET', '/api/ready')).data.media[kind].connectionId, 'klyvaron-native')
+    if (kind === 'image') assert.equal(selected.data.activeByModality.video, 'veo', 'other modality is untouched')
+    const revision = f.app.store.revision
+    for (const invalid of [{ id: 'klyvaron-native' }, { id: 'klyvaron-native', modality: 'chat' }]) {
+      assert.equal((await f.request('PUT', '/api/providers/active', invalid)).status, 400)
+      assert.equal(f.app.store.revision, revision)
+    }
+    for (const model of ready.klyvaron.modelIdentities[kind]) {
+      const created = await f.request('POST', `/api/${kind}/generate`, { provider: 'klyvaron-native', model, prompt: 'a house on a coast, wide shot', ...(kind === 'video' ? { frames: 4, fps: 4 } : {}) })
+      assert.equal(created.status, 202, JSON.stringify(created.data))
+      const job = await f.waitFor(kind, created.data.id, 30000)
+      assert.equal(job.state, JOB_STATES.SUCCEEDED, JSON.stringify(job))
+      assert.equal(job.result.model, model)
+      assert.equal(job.params.provider, 'klyvaron-native')
+      assert.ok(job.artifact.byteLength > 0)
+    }
+  }
+})

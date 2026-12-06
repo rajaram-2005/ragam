@@ -79,7 +79,7 @@ function PersonalWorkspace() {
     goTo('#/chat')
   }
   const shared = {
-    provider, readiness, refreshReadiness: refresh, onSettings: () => setSettings(true), onProfile: () => setProfileOpen(true), profile, account,
+    provider, readiness, refreshReadiness: refresh, onSettings: id => setSettings(typeof id === 'string' ? { providerId: id } : true), onProfile: () => setProfileOpen(true), profile, account,
     industryMode, industryPrompt, onIndustryPromptConsumed: () => setIndustryPrompt(''),
   }
   const updateProfile = (next) => setProfile(writeProfile(next))
@@ -103,7 +103,7 @@ function PersonalWorkspace() {
     {area.id === 'video' ? <Suspense fallback={<p role="status">Loading Video Studio…</p>}><VideoArea {...shared} /></Suspense> : null}
     {area.id === 'plugins' ? <PluginsArea {...shared} /> : null}
     {area.id === 'mcp' ? <McpArea {...shared} /> : null}
-    {settings === 'advanced' ? <ProviderSettings account={account} onClose={() => setSettings(true)} onChanged={refresh} /> : settings ? <ProviderConnectionCenter account={account} onClose={() => setSettings(false)} onChanged={refresh} onAdvanced={() => setSettings('advanced')} /> : null}
+    {settings === 'advanced' ? <ProviderSettings account={account} onClose={() => setSettings(true)} onChanged={refresh} /> : settings ? <ProviderConnectionCenter initialProviderId={settings?.providerId ?? null} account={account} onClose={() => setSettings(false)} onChanged={refresh} onAdvanced={() => setSettings('advanced')} /> : null}
     {profileOpen ? <ProfileSettings profile={profile} onSave={updateProfile} onClose={() => setProfileOpen(false)} /> : null}
   </Shell>
 }

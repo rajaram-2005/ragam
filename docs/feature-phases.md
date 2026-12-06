@@ -231,3 +231,12 @@ mobile hosting, deployment and paid-model/cost qualification. No real vendor req
 paid call, model download, payment, message or deployment was made. Local Docker and
 PowerShell were unavailable, so their new tests must pass fresh CI before claiming
 container/policy execution. No merge is performed; remaining gates stay fail-closed.
+
+
+## Post-phase extension — Creative Studios
+
+The Image/Video workspace rebuild and new reference-analysis-review workflow are
+recorded in [creative studios](creative-studios.md), including all-six-native-ID
+artifact checks, independent JPEG/MP4 codec corrections, real browser playback,
+current 2,645-case inventory, and explicit live-provider/release limitations.
+This extension does not retroactively alter the phase 10 evidence above.

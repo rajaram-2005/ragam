@@ -1,3 +1,5 @@
+import StudioInput from '../components/StudioInput.jsx'
+import { StudioHeader, StudioStage, KlyvaronProfiles, StudioProviders } from '../components/StudioWorkspace.jsx'
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Progress, Stat, Stats } from '../components/ui.jsx'
@@ -63,13 +65,28 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   // controls that wire documents. An empty list means the adapter has no such input, so the
   // field is not rendered and no guessed value is sent.
 
+  const inputSection = useRef(null)
+  const nativeModels = readiness?.klyvaron?.modelIdentities?.video ?? (readiness?.media?.video?.connectionId === 'klyvaron-native' ? readiness.media.video.models ?? [] : [])
+  const chooseNativeProfile = async id => {
+    if (submitting.current || busy || !nativeModels.includes(id)) return
+    submitting.current = true
+    setBusy(true); setRemoteConfirmed(false); setError(null)
+    try {
+      await api.activateProvider('klyvaron-native', 'video')
+      setSelectedConnectionId('klyvaron-native'); setModel(id)
+      await refreshReadiness?.()
+      setNotice(`Selected ${id}. Review the prompt before generating; no render started.`)
+    } catch (error) { setError(error) } finally { submitting.current = false; setBusy(false) }
+  }
+
   const connection = useMemo(() => {
     const mediaVideo = readiness?.media?.video
     const candidates = (provider?.connections ?? []).filter((entry) => entry.modality === 'video' && entry.configured)
-    const native = mediaVideo?.connectionId === 'klyvaron-native' && mediaVideo?.models?.length ? {
+    const nativeModels = readiness?.klyvaron?.modelIdentities?.video ?? (mediaVideo?.connectionId === 'klyvaron-native' ? mediaVideo.models : [])
+    const native = nativeModels?.length ? {
       id: 'klyvaron-native', label: 'Klyvaron Native (procedural HSG MP4)', firstParty: true,
-      configured: true, models: mediaVideo.models, aspectRatios: mediaVideo.aspectRatios ?? [],
-      resolutions: mediaVideo.resolutions ?? [],
+      configured: true, models: nativeModels, aspectRatios: mediaVideo?.connectionId === 'klyvaron-native' ? (mediaVideo.aspectRatios ?? []) : [],
+      resolutions: mediaVideo?.connectionId === 'klyvaron-native' ? (mediaVideo.resolutions ?? []) : [],
     } : null
     if (selectedConnectionId === 'klyvaron-native') return native
     if (selectedConnectionId) return candidates.find((entry) => entry.id === selectedConnectionId) ?? null
@@ -259,52 +276,20 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     } catch (e) { setStoryboardError(e) } finally { submitting.current = false; setRemoteConfirmed(false); setBusy(false) }
   }
 
-  return <div className="stack">
-    <Panel title="Storyboard" actions={<><Button onClick={addShot}>Add shot</Button><Button onClick={() => syncTimelineFromShots()}>Sync shots to timeline</Button></>}>
-      <p>Compose a clip as an ordered list of shots. The Core validates the plan and builds the timeline when you render; nothing is sent until you do. A storyboard that fails validation is refused, never partially rendered.</p>
-      {shots.map((shot, index) => <div className="row" key={index} style={{ gap: 8, marginBottom: 8, alignItems: 'flex-start' }}>
-        <Field label={`Shot ${index + 1}`}>
-          <input className="input" value={shot.prompt} placeholder="Describe this shot…" onChange={(e) => updateShot(index, 'prompt', e.target.value)} />
-        </Field>
-        <Field label="Duration (ms)" hint="500–60000">
-          <input className="input" type="number" min={500} max={60000} value={shot.durationMs} onChange={(e) => updateShot(index, 'durationMs', Number(e.target.value))} />
-        </Field>
-        <Button variant="danger" onClick={() => removeShot(index)} disabled={shots.length === 1}>Remove</Button>
-      </div>)}
-      {timeline ? <div style={{ marginTop: 8 }}>
-        <Stats>
-          <Stat label="Shots" value={timeline.length} note="in the timeline" />
-          <Stat label="Total" value={`${(timeline[timeline.length - 1].endMs / 1000).toFixed(1)} s`} note="composed duration" />
-        </Stats>
-        <div style={{ marginTop: 8 }}>
-          {timeline.map((shot) => <div key={shot.index} className="row between small" style={{ borderBottom: '1px solid var(--line)', paddingBottom: 4 }}>
-            <span>{shot.prompt}</span>
-            <span className="muted">{(shot.offsetMs / 1000).toFixed(1)}s – {(shot.endMs / 1000).toFixed(1)}s · {shot.durationMs}ms</span>
-          </div>)}
-        </div>
-      </div> : <EmptyState title="No shots yet"><span className="small">Add a shot to build a timeline.</span></EmptyState>}
-      {storyboardError ? <ErrorNote error={storyboardError} /> : null}
-      {connection && models.length ? <Button variant="primary" busy={busy} onClick={renderStoryboard} disabled={busy || !timeline}>Render storyboard</Button> : null}
-    </Panel>
-
-    <Panel title="Timeline" subtitle="Drag the ruler to scrub · drag clips to move them">
-      <Suspense fallback={<div className="viewport3d-loading">Loading timeline…</div>}>
-        <Timeline timeline={editTimeline} onTimelineChange={setEditTimeline} shots={shots} onError={(message) => setStoryboardError(Error(message))} />
-      </Suspense>
-    </Panel>
-
-    <Panel title="Online video generation" actions={<Button onClick={onSettings}>Provider Settings</Button>}>
+  return <div className="studio-workspace"><StudioHeader kind="video" jobs={jobs} /><div className="studio-layout"><div className="studio-main"><StudioStage kind="video" jobs={jobs} /><KlyvaronProfiles kind="video" models={nativeModels} selected={connection?.firstParty ? model : null} onChoose={chooseNativeProfile} busy={busy} />
+    <Panel title="Generation direction" actions={<Button onClick={() => onSettings?.()}>Provider Settings</Button>}>
           <Field label="Generation route" hint="Native HSG runs locally. External providers are used only after you select one here; remote APIs may bill.">
             <select className="select" aria-label="Video generation route" value={selectedConnectionId} onChange={async (event) => {
               const id = event.target.value
               if (submitting.current || busy) return
+              submitting.current = true
               setBusy(true); setRemoteConfirmed(false)
               try {
                 await api.activateProvider(id, 'video')
                 setSelectedConnectionId(id); setModel('')
                 await refreshReadiness?.()
                 setNotice(id === 'klyvaron-native' ? 'Native Klyvaron HSG selected.' : 'Video provider selection saved for this workspace.')
-              } catch (e) { setError(e) } finally { setBusy(false) }
+              } catch (e) { setError(e) } finally { submitting.current = false; setBusy(false) }
             }} disabled={busy}>
               {!connection && selectedConnectionId !== 'klyvaron-native' ? <option value={selectedConnectionId}>Selected route unavailable — choose explicitly</option> : null}
               <option value="klyvaron-native">Klyvaron Native (default)</option>
@@ -358,7 +343,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
             placeholder="Describe the shot, motion and camera… use @ to reference a model, timeline or file"
             generateLabel="Generate video"
             busy={busy}
-            onAttachFiles={() => { onSettings?.() }}
+            onAttachFiles={() => { inputSection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); inputSection.current?.querySelector('input[type=file]')?.click() }}
           />
         </div>
       : null}
@@ -390,9 +375,9 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
           </p>
           {job.state === 'succeeded' && job.artifact
             ? <div className="video-player-wrapper">
-                <video controls playsInline preload="metadata" src={api.videoArtifactUrl(job.id)}>
+                {job.params?.provider === 'klyvaron-native' ? <p className="small">Native HSG clip: select this stored result in the canvas above to play or scrub its original frames. The original MP4 download is unchanged.</p> : <video controls playsInline preload="metadata" src={api.videoArtifactUrl(job.id)}>
                   Your browser cannot play this video. <a href={api.videoArtifactUrl(job.id)}>Download it</a>.
-                </video>
+                </video>}
               </div>
             : null}
           {job.state === 'failed' || job.state === 'cancelled' || job.state === 'timed_out'
@@ -421,5 +406,38 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     )}
   </Panel>
   <DocumentsPanel docs={docs} onDocsChange={setDocs} />
-  </div>
+    <Panel title="Storyboard" actions={<><Button onClick={addShot}>Add shot</Button><Button onClick={() => syncTimelineFromShots()}>Sync shots to timeline</Button></>}>
+      <p>Compose a clip as an ordered list of shots. The Core validates the plan and builds the timeline when you render; nothing is sent until you do. A storyboard that fails validation is refused, never partially rendered.</p>
+      {shots.map((shot, index) => <div className="row" key={index} style={{ gap: 8, marginBottom: 8, alignItems: 'flex-start' }}>
+        <Field label={`Shot ${index + 1}`}>
+          <input className="input" value={shot.prompt} placeholder="Describe this shot…" onChange={(e) => updateShot(index, 'prompt', e.target.value)} />
+        </Field>
+        <Field label="Duration (ms)" hint="500–60000">
+          <input className="input" type="number" min={500} max={60000} value={shot.durationMs} onChange={(e) => updateShot(index, 'durationMs', Number(e.target.value))} />
+        </Field>
+        <Button variant="danger" onClick={() => removeShot(index)} disabled={shots.length === 1}>Remove</Button>
+      </div>)}
+      {timeline ? <div style={{ marginTop: 8 }}>
+        <Stats>
+          <Stat label="Shots" value={timeline.length} note="in the timeline" />
+          <Stat label="Total" value={`${(timeline[timeline.length - 1].endMs / 1000).toFixed(1)} s`} note="composed duration" />
+        </Stats>
+        <div style={{ marginTop: 8 }}>
+          {timeline.map((shot) => <div key={shot.index} className="row between small" style={{ borderBottom: '1px solid var(--line)', paddingBottom: 4 }}>
+            <span>{shot.prompt}</span>
+            <span className="muted">{(shot.offsetMs / 1000).toFixed(1)}s – {(shot.endMs / 1000).toFixed(1)}s · {shot.durationMs}ms</span>
+          </div>)}
+        </div>
+      </div> : <EmptyState title="No shots yet"><span className="small">Add a shot to build a timeline.</span></EmptyState>}
+      {storyboardError ? <ErrorNote error={storyboardError} /> : null}
+      {connection && models.length ? <Button variant="primary" busy={busy} onClick={renderStoryboard} disabled={busy || !timeline}>Render storyboard</Button> : null}
+    </Panel>
+
+    <Panel title="Timeline" subtitle="Drag the ruler to scrub · drag clips to move them">
+      <Suspense fallback={<div className="viewport3d-loading">Loading timeline…</div>}>
+        <Timeline timeline={editTimeline} onTimelineChange={setEditTimeline} shots={shots} onError={(message) => setStoryboardError(Error(message))} />
+      </Suspense>
+    </Panel>
+
+  </div><aside className="studio-sidebar" ref={inputSection}><StudioInput kind="video" generationBusy={busy} onAnalysisComplete={refreshReadiness} provider={provider} onSettings={onSettings} onApply={text => { setPrompt(text); setRemoteConfirmed(false) }} /><StudioProviders kind="video" provider={provider} onSettings={onSettings} /></aside></div></div>
 }

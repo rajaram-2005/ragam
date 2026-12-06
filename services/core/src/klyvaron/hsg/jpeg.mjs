@@ -134,7 +134,9 @@ class BitWriter {
     this.accumulator = (this.accumulator << length) | (code & ((1 << length) - 1))
     this.bitCount += length
     while (this.bitCount >= 8) {
-      this.bytes.push((this.accumulator >>> (this.bitCount - 8)) & 0xff)
+      const byte = (this.accumulator >>> (this.bitCount - 8)) & 0xff
+      this.bytes.push(byte)
+      if (byte === 0xff) this.bytes.push(0) // JPEG entropy byte stuffing
       this.bitCount -= 8
     }
     this.accumulator &= (1 << this.bitCount) - 1
@@ -146,8 +148,9 @@ class BitWriter {
   /** Flush: pad with 1-bits to a byte boundary (JPEG requirement). */
   flush() {
     if (this.bitCount > 0) {
-      this.accumulator |= (1 << (8 - this.bitCount)) - 1
-      this.bytes.push(this.accumulator & 0xff)
+      const byte = ((this.accumulator << (8 - this.bitCount)) | ((1 << (8 - this.bitCount)) - 1)) & 0xff
+      this.bytes.push(byte)
+      if (byte === 0xff) this.bytes.push(0)
       this.accumulator = 0
       this.bitCount = 0
     }
@@ -167,8 +170,8 @@ function rgbToYcbcr(pixels, width, height) {
     const g = pixels[p + 1]
     const b = pixels[p + 2]
     y[i] = (0.299 * r + 0.587 * g + 0.114 * b) - 128
-    cb[i] = (-0.168736 * r - 0.331264 * g + 0.5 * b) - 128
-    cr[i] = (0.5 * r - 0.418688 * g - 0.081312 * b) - 128
+    cb[i] = -0.168736 * r - 0.331264 * g + 0.5 * b
+    cr[i] = 0.5 * r - 0.418688 * g - 0.081312 * b
   }
   return { y, cb, cr }
 }
@@ -183,7 +186,7 @@ function dctQuantize(block, quantTable) {
     for (let u = 0; u < 8; u++) {
       let sum = 0
       for (let x = 0; x < 8; x++) sum += block[row + x] * COS[u * 8 + x]
-      temp[row + u] = sum * C[u] * 0.25
+      temp[row + u] = sum * C[u] * 0.5
     }
   }
   for (let x = 0; x < 8; x++) {
@@ -191,7 +194,7 @@ function dctQuantize(block, quantTable) {
       let sum = 0
       for (let y = 0; y < 8; y++) sum += temp[y * 8 + x] * COS[v * 8 + y]
       const idx = v * 8 + x
-      out[idx] = Math.round(sum * C[v] * 0.25 / quantTable[idx])
+      out[idx] = Math.round(sum * C[v] * 0.5 / quantTable[idx])
     }
   }
   return out
@@ -206,7 +209,7 @@ function encodeBlock(block, quantTable, dcTable, acTable, prevDc, writer) {
   let size = 0
   while (absDiff) { size++; absDiff >>= 1 }
   writer.writeHuff(dcTable.get(size).code, dcTable.get(size).length)
-  if (size > 0) writer.writeBits(diff < 0 ? (diff - 1) >>> (32 - size) : diff >>> (32 - size), size)
+  if (size > 0) writer.writeBits(diff < 0 ? (diff - 1) : diff, size)
 
   // AC coefficients: ZigZag scan, run-length + Huffman.
   let run = 0
@@ -225,7 +228,7 @@ function encodeBlock(block, quantTable, dcTable, acTable, prevDc, writer) {
     const symbol = (run << 4) | acSize
     const huff = acTable.get(symbol)
     writer.writeHuff(huff.code, huff.length)
-    if (acSize > 0) writer.writeBits(value < 0 ? (value - 1) >>> (32 - acSize) : value >>> (32 - acSize), acSize)
+    if (acSize > 0) writer.writeBits(value < 0 ? (value - 1) : value, acSize)
     run = 0
   }
   if (run > 0) {
@@ -245,7 +248,7 @@ function writeDqt(writer, table, id) {
 }
 
 function writeDht(writer, table, bits, values, classId, tableId) {
-  const data = Buffer.alloc(2 + 16 + values.length)
+  const data = Buffer.alloc(1 + 16 + values.length)
   data[0] = (classId << 4) | tableId
   for (let i = 0; i < 16; i++) data[1 + i] = bits[i]
   for (let i = 0; i < values.length; i++) data[17 + i] = values[i]
@@ -255,8 +258,7 @@ function writeDht(writer, table, bits, values, classId, tableId) {
 function writeMarkerSegment(writer, marker, data) {
   const length = Buffer.alloc(2)
   length.writeUInt16BE(data.length + 2, 0)
-  writer.bytes.push(0xff, marker)
-  writer.bytes.push(...data)
+  writer.bytes.push(0xff, marker, ...length, ...data)
 }
 
 /**
@@ -274,8 +276,8 @@ export function encodeJpeg(pixels, width, height, quality = 85) {
   }
   const q = Math.max(1, Math.min(100, Math.floor(quality)))
   const scale = q < 50 ? (5000 / q) : (200 - 2 * q)
-  const qtableLum = STANDARD_LUMINANCE_QUANT.map((v) => Math.max(1, Math.round((v * scale) / 100)))
-  const qtableChrom = STANDARD_CHROMINANCE_QUANT.map((v) => Math.max(1, Math.round((v * scale) / 100)))
+  const qtableLum = STANDARD_LUMINANCE_QUANT.map((v) => Math.max(1, Math.min(255, Math.round((v * scale) / 100))))
+  const qtableChrom = STANDARD_CHROMINANCE_QUANT.map((v) => Math.max(1, Math.min(255, Math.round((v * scale) / 100))))
 
   const { y, cb, cr } = rgbToYcbcr(pixels, width, height)
 
@@ -283,74 +285,48 @@ export function encodeJpeg(pixels, width, height, quality = 85) {
   writer.bytes.push(0xff, 0xd8) // SOI
 
   // APP0 / JFIF
-  const jfif = Buffer.alloc(15)
-  jfif.writeUInt16BE(16, 0)
-  jfif.write('JFIF\0', 2, 'ascii')
-  jfif[7] = 1; jfif[8] = 1 // version 1.1
-  jfif[9] = 0 // no density units
-  jfif.writeUInt16BE(1, 10) // x density
-  jfif.writeUInt16BE(1, 12) // y density
+  const jfif = Buffer.alloc(14)
+  jfif.write('JFIF\0', 0, 'ascii')
+  jfif[5] = 1; jfif[6] = 1 // version 1.1
+  jfif.writeUInt16BE(1, 8); jfif.writeUInt16BE(1, 10)
   writeMarkerSegment(writer, 0xe0, jfif)
 
   writeDqt(writer, qtableLum, 0)
   writeDqt(writer, qtableChrom, 1)
 
   // SOF0: baseline, 3 components (Y, Cb, Cr), 4:4:4.
-  const sof = Buffer.alloc(8 + 3 * 3)
-  sof.writeUInt16BE(8 + 3 * 3 + 2, 0)
-  sof[2] = 8 // precision 8 bits
-  sof.writeUInt16BE(height, 3)
-  sof.writeUInt16BE(width, 5)
-  sof[7] = 3 // 3 components
-  sof[8] = 1; sof[9] = 0x11; sof[10] = 0 // Y, sampling 1x1, quant table 0
-  sof[11] = 2; sof[12] = 0x11; sof[13] = 1 // Cb, sampling 1x1, quant table 1
-  sof[14] = 3; sof[15] = 0x11; sof[16] = 1 // Cr, sampling 1x1, quant table 1
+  const sof = Buffer.alloc(15)
+  sof[0] = 8
+  sof.writeUInt16BE(height, 1); sof.writeUInt16BE(width, 3)
+  sof[5] = 3
+  sof[6] = 1; sof[7] = 0x11; sof[8] = 0
+  sof[9] = 2; sof[10] = 0x11; sof[11] = 1
+  sof[12] = 3; sof[13] = 0x11; sof[14] = 1
   writeMarkerSegment(writer, 0xc0, sof)
 
   writeDht(writer, DC_LUMINANCE_TABLE, DC_LUMINANCE_BITS, DC_LUMINANCE_VALUES, 0, 0)
-  writeDht(writer, DC_CHROMINANCE_TABLE, DC_CHROMINANCE_BITS, DC_CHROMINANCE_VALUES, 1, 0)
+  writeDht(writer, DC_CHROMINANCE_TABLE, DC_CHROMINANCE_BITS, DC_CHROMINANCE_VALUES, 0, 1)
   writeDht(writer, AC_LUMINANCE_TABLE, AC_LUMINANCE_BITS, AC_LUMINANCE_VALUES, 1, 0)
   writeDht(writer, AC_CHROMINANCE_TABLE, AC_CHROMINANCE_BITS, AC_CHROMINANCE_VALUES, 1, 1)
 
   // SOS
-  const sos = Buffer.alloc(6 + 2 * 3)
-  sos.writeUInt16BE(6 + 2 * 3 + 2, 0)
-  sos[2] = 3
-  sos[3] = 1; sos[4] = 0x00 // Y, DC table 0, AC table 0
-  sos[5] = 2; sos[6] = 0x11 // Cb, DC table 0, AC table 1
-  sos[7] = 3; sos[8] = 0x11 // Cr, DC table 0, AC table 1
-  sos[9] = 0; sos[10] = 63; sos[11] = 0 // spectral selection 0..63, successive 0
+  const sos = Buffer.from([3, 1, 0x00, 2, 0x11, 3, 0x11, 0, 63, 0])
   writeMarkerSegment(writer, 0xda, sos)
 
-  // Entropy-coded data: scan each 8x8 block of each component in raster order.
-  let prevDcY = 0, prevDcCb = 0, prevDcCr = 0
-  const blocksX = Math.ceil(width / 8)
-  const blocksY = Math.ceil(height / 8)
+  // Interleaved 4:4:4 scan: one Y, Cb and Cr block per MCU, with a
+  // separate DC predictor for each component and replicated edge pixels.
+  const components = [y, cb, cr], predictors = [0, 0, 0]
   const block = new Float64Array(64)
-
-  const encodeComponent = (component, quantTable, dcTable, acTable, prev) => {
-    let dc = prev
-    for (let by = 0; by < blocksY; by++) {
-      for (let bx = 0; bx < blocksX; bx++) {
-        let idx = 0
-        for (let y = 0; y < 8; y++) {
-          const py = by * 8 + y
-          if (py >= height) { block.fill(0); } else {
-            for (let x = 0; x < 8; x++) {
-              const px = bx * 8 + x
-              block[idx++] = px < width ? component[py * width + px] : 0
-            }
-          }
+  for (let by = 0; by < Math.ceil(height / 8); by++) {
+    for (let bx = 0; bx < Math.ceil(width / 8); bx++) {
+      for (let c = 0; c < 3; c++) {
+        for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
+          block[row * 8 + col] = components[c][Math.min(height - 1, by * 8 + row) * width + Math.min(width - 1, bx * 8 + col)]
         }
-        dc = encodeBlock(block, quantTable, dcTable, acTable, dc, writer)
+        predictors[c] = encodeBlock(block, c ? qtableChrom : qtableLum, c ? DC_CHROMINANCE_TABLE : DC_LUMINANCE_TABLE, c ? AC_CHROMINANCE_TABLE : AC_LUMINANCE_TABLE, predictors[c], writer)
       }
     }
-    return dc
   }
-
-  prevDcY = encodeComponent(y, qtableLum, DC_LUMINANCE_TABLE, AC_LUMINANCE_TABLE, prevDcY)
-  prevDcCb = encodeComponent(cb, qtableChrom, DC_CHROMINANCE_TABLE, AC_CHROMINANCE_TABLE, prevDcCb)
-  prevDcCr = encodeComponent(cr, qtableChrom, DC_CHROMINANCE_TABLE, AC_CHROMINANCE_TABLE, prevDcCr)
 
   writer.flush()
   writer.bytes.push(0xff, 0xd9) // EOI

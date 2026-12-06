@@ -289,6 +289,18 @@ export class OnlineStore {
   }
 
   activate(id, { modality = null } = {}) {
+    // Native HSG has no saved credential record. An explicit native selection
+    // clears only this modality's external preference; Chat and saved peers stay
+    // untouched. Revision changes invalidate prior provider-transfer approvals.
+    if (id === 'klyvaron-native') {
+      if (!['image', 'video'].includes(modality)) throw failure('invalid_modality', 'Native HSG can be selected only for Image or Video.', 400)
+      const next = { ...(this.data.activeByModality ?? {}) }
+      delete next[modality]
+      this.data.activeByModality = next
+      this.data.revision += 1
+      this.#persist()
+      return this.public()
+    }
     if (!this.#record(id)) throw failure('provider_not_found', 'No such saved connection.', 404)
     const runtime = runtimeFor(String(id).split('--acct-')[0])
     if (modality && !['chat', 'image', 'video'].includes(modality)) throw failure('invalid_modality', 'Choose Chat, Image or Video.', 400)

@@ -232,7 +232,7 @@ test('the upstream shell structure survives the restructuring', () => {
   assert.match(css, /width:\s*250px/, 'the sidebar keeps its upstream width')
   // The fixed grid overlay and the two radial gradients are the signature backdrop.
   assert.match(css, /background-size:\s*52px 52px/, 'the 52px grid overlay must remain')
-  assert.equal(css.match(/radial-gradient/g)?.length ?? 0, 2, 'both radial gradients must remain')
+  assert.ok((css.match(/radial-gradient/g)?.length ?? 0) >= 2, 'both backdrop radial gradients remain; workspace canvases may add their own')
   assert.match(css, /\.nav-item\.active/, 'the active nav treatment must remain')
 })
 
@@ -547,4 +547,12 @@ test('the API client has one skills surface and no duplicate method names', () =
   for (const method of ['skills', 'skill', 'installSkill', 'validateSkill', 'setSkill', 'deleteSkill', 'measureSkill']) {
     assert.equal(typeof api[method], 'function', `${method} must remain on the single skills surface`)
   }
+})
+
+test('Image lazy viewport resolves its actual named export and Studio canvases constrain mobile aspect widths', () => {
+  const source = read('areas/ImageArea.jsx')
+  assert.match(source, /import\('\.\.\/components\/Viewport3D\.jsx'\)\.then\(m => \(\{ default: m\.Viewport3D \}\)\)/)
+  const css = read('styles.css')
+  assert.match(css, /\.studio-stage-media \{ width:100%; min-width:0;/)
+  assert.match(css, /\.sidebar-toggle \{ position:absolute;/, 'mobile drawer toggle does not consume a flex column')
 })
