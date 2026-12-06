@@ -238,9 +238,19 @@ export function verifyVisualTrainingAdmission(manifest, assetsById, evaluation) 
     blockers.push('manifest digest does not match its canonical body');
   }
   if (!isRecord(assetsById)) blockers.push('asset metadata map is required');
-  else for (const id of (manifest?.splits?.train ?? [])) {
-    const verdict = assessVisualAsset(assetsById[id]);
-    if (!verdict.eligible) blockers.push('training asset blocked: ' + id);
+  else {
+    for (const id of (manifest?.splits?.train ?? [])) {
+      const verdict = assessVisualAsset(assetsById[id]);
+      if (!verdict.eligible) blockers.push('training asset blocked: ' + id);
+    }
+    for (const split of ['validation', 'heldOut', 'outOfDomain']) {
+      for (const id of (manifest?.splits?.[split] ?? [])) {
+        const record = assetsById[id];
+        if (!record || record.assetId !== id || record.sourceRecordSha256 !== canonicalVisualDigest(Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'sourceRecordSha256')))) {
+          blockers.push(split + ' asset metadata is missing or has an invalid record digest: ' + id);
+        }
+      }
+    }
   }
   if (evaluation?.status !== 'passed' || evaluation?.heldOutSeparated !== true || evaluation?.outOfDomainEvaluated !== true || evaluation?.contaminationReview !== 'passed') {
     blockers.push('independent held-out and out-of-domain evaluation has not passed');
