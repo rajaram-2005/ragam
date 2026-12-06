@@ -22,8 +22,9 @@ export { failure }
  * The runtimes Provider Settings can point at.
  *
  * A local Ollama or llama.cpp server usually needs no key, and a key is sent only if one is
- * stored (`llama-server --api-key` is the case that needs one). Local runtimes are still ONLINE
- * inference: the request leaves this process for the configured endpoint, and the UI and ledger say so.
+ * stored (`llama-server --api-key` is the case that needs one). The application and provider
+ * transport are online-capable; when the configured endpoint hosts downloaded weights, inference
+ * executes on that Core host rather than at a cloud vendor. The UI and ledger retain that distinction.
  */
 export const RUNTIMES = Object.freeze({
   ollama: Object.freeze({ id: 'ollama', label: 'Ollama', keyRequired: false, credential: 'api_key' }),
