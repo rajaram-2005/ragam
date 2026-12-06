@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 52,577 source lines, 33,891 test lines
+### `services/core` — 52,787 source lines, 34,216 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -299,7 +299,8 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/openapi.mjs` | 39 | Deterministic OpenAPI 3.1 generation from the exact route manifest |
 | `online/provider-qualification.mjs` | 16 | All-provider evidence inventory with live and hardware status separated |
 | `online/workspace.mjs` | 76 | Bounded account-bound preview, approval, atomic apply and guarded rollback |
-| **Source module total** | **52,577 total** | Counted from all 223 source-module rows above |
+| `klyvaron/visual-assets.mjs` | 210 | Isolated metadata-only visual dataset proposals, exact record/split integrity and fail-closed training admission; no byte inspection, collector, worker or Studio route |
+| **Source module total** | **52,787 total** | Counted from all 224 source-module rows above |
 
 ### `services/fabric` — 15,757 source lines, 10,880 test lines
 

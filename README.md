@@ -228,7 +228,7 @@ applies — and, for Fabric voice compatibility, **Python ≥ 3.11 + NumPy + JAX
 downloaded.
 
 ```bash
-npm test          # 2645 tests: core 1460, web 348, fabric 837
+npm test          # 2672 tests: core 1487, web 348, fabric 837
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -310,13 +310,13 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 52,577 | 33,891 | **zero npm packages** | 1460 |
+| `services/core` | Node 22 ESM | 52,787 | 34,216 | **zero npm packages** | 1487 |
 | `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
 | `apps/web` | React 18 + Vite | 12,399 | 4,887 | pdfjs-dist, react, react-dom | 348 |
 
 
 
-**Current suite inventory:** 2645 tests: core 1460, web 348, fabric 837.
+**Current suite inventory:** 2672 tests: core 1487, web 348, fabric 837.
 
 #### Historical CI context (pre-HSG migration)
 
@@ -582,3 +582,7 @@ Direct Core and desktop now start the connector-enabled private workspace on loo
 The Core-backed Provider Connection Center supports owner-managed model rates and customer credit-policy configuration for **INR postpaid setup**. Account statements are private, token-only, non-payable drafts; provider-reported costs stay separate. **No payment processor is selected, automatic payments/collections are disabled, and credit limits are not enforced.** See [cloud configuration and billing boundaries](docs/api/cloud-billing.md).
 
 An optional [Contact on WhatsApp button](docs/api/payment-contact.md) lets signed-in customers arrange payment directly with the owner. The number is privately configured, not hard-coded into source. QR display, payment claims and receipt-review APIs have been removed; old records remain archived with sharing disabled. No message is sent automatically, and no payment is collected or verified. Model pricing, usage drafts and provider costs remain available.
+
+Visual dataset governance is a **metadata-only foundation** incorporated after the
+Studios; it does not collect Studio inputs or admit training. See
+[scope, integrity checks and remaining blockers](docs/klyvaron-visual-asset-intelligence.md).

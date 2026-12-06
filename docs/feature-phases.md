@@ -238,5 +238,5 @@ container/policy execution. No merge is performed; remaining gates stay fail-clo
 The Image/Video workspace rebuild and new reference-analysis-review workflow are
 recorded in [creative studios](creative-studios.md), including all-six-native-ID
 artifact checks, independent JPEG/MP4 codec corrections, real browser playback,
-current 2,645-case inventory, and explicit live-provider/release limitations.
+current 2,672-case inventory, and explicit live-provider/release limitations.
 This extension does not retroactively alter the phase 10 evidence above.

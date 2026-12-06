@@ -1,0 +1,442 @@
+{
+  "type": "object",
+  "properties": {
+    "modality": {
+      "enum": [
+        "image",
+        "video"
+      ]
+    },
+    "sourceType": {
+      "enum": [
+        "first_party",
+        "public_domain",
+        "licensed_dataset",
+        "synthetic",
+        "user_contributed"
+      ]
+    },
+    "assetId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{1,127}$"
+    },
+    "sourceId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{1,127}$"
+    },
+    "sourceUrl": {
+      "type": "string",
+      "format": "uri",
+      "maxLength": 2048,
+      "pattern": "^https://[^\\s/@#]+(?:/[^\\s#]*)?$"
+    },
+    "sourceRevision": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^(?=.*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+      "minLength": 1
+    },
+    "acquiredAt": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "assetSha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "byteLength": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "mimeType": {
+      "enum": [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/avif",
+        "video/mp4",
+        "video/webm",
+        "video/quicktime",
+        null
+      ]
+    },
+    "dimensions": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "maximum": 65535
+        },
+        "height": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "maximum": 65535
+        },
+        "durationMs": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "maximum": 86400000
+        },
+        "frameRate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "maximum": 240
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "license": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(?=.*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 2048,
+          "pattern": "^https://[^\\s/@#]+(?:/[^\\s#]*)?$"
+        },
+        "documentSha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "reviewStatus": {
+          "enum": [
+            "approved",
+            "pending"
+          ]
+        },
+        "reviewer": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+        },
+        "reviewedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "url",
+        "documentSha256"
+      ],
+      "additionalProperties": false
+    },
+    "rights": {
+      "type": "object",
+      "properties": {
+        "training": {
+          "type": "boolean"
+        },
+        "commercialUse": {
+          "type": "boolean"
+        },
+        "derivativeWeights": {
+          "type": "boolean"
+        },
+        "redistribution": {
+          "type": "boolean"
+        },
+        "attributionSatisfied": {
+          "type": "boolean"
+        },
+        "privacyReviewed": {
+          "type": "boolean"
+        },
+        "consentVerified": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "consent": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "granted",
+            "not_applicable_or_unverified"
+          ]
+        },
+        "evidenceRef": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "type": "object",
+      "properties": {
+        "caption": {
+          "type": "string",
+          "maxLength": 2000,
+          "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+        },
+        "scene": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+        },
+        "style": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+        },
+        "camera": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+        },
+        "lighting": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+        },
+        "motion": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+        },
+        "temporalNotes": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+        },
+        "objects": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "maxLength": 96,
+            "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+          }
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "labels": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "maxLength": 64,
+        "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+      }
+    },
+    "split": {
+      "enum": [
+        "train",
+        "validation",
+        "heldOut",
+        "outOfDomain",
+        null
+      ]
+    },
+    "duplicateOf": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "contentSafetyReview": {
+      "enum": [
+        "passed",
+        "pending"
+      ]
+    }
+  },
+  "required": [
+    "modality",
+    "sourceType",
+    "sourceId",
+    "sourceUrl",
+    "sourceRevision",
+    "acquiredAt",
+    "assetSha256",
+    "license"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Klyvaron visual candidate input (not an eligibility certificate)",
+  "description": "Supported strict candidate-input profile. Optional metadata can be pending. Runtime validation and assessment are authoritative; no bytes or evidence are authenticated. No collector or training is implemented.",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "sourceType": {
+            "const": "user_contributed"
+          }
+        },
+        "required": [
+          "sourceType"
+        ]
+      },
+      "then": {
+        "required": [
+          "consent"
+        ],
+        "properties": {
+          "consent": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "const": "granted"
+              },
+              "evidenceRef": {
+                "type": "string",
+                "maxLength": 256,
+                "pattern": "^(?=.*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "status",
+              "evidenceRef"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "modality": {
+            "const": "image"
+          }
+        },
+        "required": [
+          "modality"
+        ]
+      },
+      "then": {
+        "properties": {
+          "mimeType": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "image/avif",
+              null
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "modality": {
+            "const": "video"
+          }
+        },
+        "required": [
+          "modality"
+        ]
+      },
+      "then": {
+        "properties": {
+          "mimeType": {
+            "enum": [
+              "video/mp4",
+              "video/webm",
+              "video/quicktime",
+              null
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "modality": "image",
+      "sourceType": "licensed_dataset",
+      "sourceId": "example:001",
+      "sourceUrl": "https://example.org/media/001",
+      "sourceRevision": "release:1.0.0",
+      "acquiredAt": "2026-12-03",
+      "assetSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "license": {
+        "id": "review-pending",
+        "url": "https://example.org/license",
+        "documentSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "reviewStatus": "pending"
+      }
+    },
+    {
+      "modality": "video",
+      "sourceType": "user_contributed",
+      "sourceId": "example:002",
+      "sourceUrl": "https://example.org/media/001",
+      "sourceRevision": "release:1.0.0",
+      "acquiredAt": "2026-12-03",
+      "assetSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "license": {
+        "id": "review-pending",
+        "url": "https://example.org/license",
+        "documentSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "reviewStatus": "pending"
+      },
+      "consent": {
+        "status": "granted",
+        "evidenceRef": "local-review:002"
+      },
+      "mimeType": "video/mp4",
+      "byteLength": 4096,
+      "dimensions": {
+        "width": 256,
+        "height": 256,
+        "durationMs": 1000,
+        "frameRate": 24
+      },
+      "annotations": {
+        "caption": "Synthetic example only",
+        "motion": "pan"
+      },
+      "split": "train"
+    }
+  ]
+}
