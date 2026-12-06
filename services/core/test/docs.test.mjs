@@ -808,14 +808,14 @@ test('the status doc reports the real test totals', () => {
   const perComponent = [...doc.status().matchAll(/^### `[^`]+` [^(]*\((\d+) tests?\)/gm)].map((m) => Number(m[1]))
   assert.equal(perComponent.length, 3, `expected three component headings, found ${JSON.stringify(perComponent)}`)
   const fromHeadings = perComponent
-  assert.ok(fromHeadings.includes(1544), `core heading must say 1544, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(1545), `core heading must say 1545, found ${JSON.stringify(fromHeadings)}`)
   assert.ok(fromHeadings.includes(837), `fabric heading must say 837, found ${JSON.stringify(fromHeadings)}`)
   assert.ok(fromHeadings.includes(348), `web heading must say 348, found ${JSON.stringify(fromHeadings)}`)
   // And the headings must sum to the stated grand total, not merely contain it.
   assert.equal(
     fromHeadings.reduce((a, b) => a + b, 0),
-    2729,
-    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2729`,
+    2730,
+    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2730`,
   )
 })
 
