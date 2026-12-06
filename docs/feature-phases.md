@@ -118,3 +118,15 @@ failed route activation does not change the selected route. Status-read failure 
 visible and cancellation no longer promises that vendor billing was stopped.
 Mounted Image/Video tests: 2 passed; native media HTTP suite: 8 passed, including
 stale reviewed Image/Video revision rejection before provider access. No vendor call.
+
+### Phase 5 implementation — Local read-aloud
+
+Added explicit completed-reply playback using only browser-reported `localService`
+OS voices. Select an exact local voice and press Read; no default/remote fallback,
+mic, downloads, provider keys, paid service or audio-file export. Missing/ambiguous
+voices and replies over 12,000 characters are refused. Duplicate playback is blocked;
+Stop, text changes and unmount cancel owned playback. No autoplay. Retained Fabric
+Voice training code still needs its separately qualified artifacts and is not
+advertised as a production speech service. Four mounted/pure phase tests passed.
+Actual OS voice installation, acoustics and browser interoperability remain NOT
+TESTED here; browser `localService` metadata is the trust boundary, not an OS audit.

@@ -5,6 +5,7 @@ import { KnowledgePanel, MemoryPanel, HistoryPanel, SkillsPanel } from '../compo
 import GettingStarted from '../components/GettingStarted.jsx'
 import ChatToolRunner from '../components/ChatToolRunner.jsx'
 import ChatRequestReview from '../components/ChatRequestReview.jsx'
+import LocalReadAloud from '../components/LocalReadAloud.jsx'
 import { chatFailureAdvice, chatReviewMatches } from '../chat-workflow.js'
 import { recommendationsForProfile } from '../profile.js'
 import { CHAT_FILE_LIMITS, messageWithChatFiles, readChatAttachment } from '../chat-files.js'
@@ -582,6 +583,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
             {(() => { const check = structuredValidationFor(m); return check ? <small className={check.ok ? 'chat-json-ok' : 'chat-json-fail'}>Client-side JSON syntax check: {check.ok ? `PASS (${check.kind})` : `FAIL — ${check.error}`}. No provider schema was enforced; the reply is shown unchanged.</small> : null })()}
             {m.meta?.toolCalls?.length ? <div className="chat-tool-proposals" role="status"><strong>Provider function-call proposals — not executed</strong><p className="small">Review these untrusted model-proposed arguments. No provider or MCP tool runs unless you separately choose it in the manual tool panel.</p>{m.meta.toolCalls.map((call, index) => <details key={`${call.name}-${index}`}><summary>{call.name}</summary><pre className="code">{JSON.stringify(call.arguments, null, 2)}</pre></details>)}</div> : null}
             {(() => { const sources = m.meta?.grounding?.sources ?? m.meta?.grounding?.provider?.sources ?? []; return sources.length ? <div className="chat-grounding-sources"><strong>Provider search sources</strong><ul>{sources.map((source, index) => <li key={`${source.url}-${index}`}><a href={source.url} target="_blank" rel="noreferrer">{source.title || source.url}</a></li>)}</ul><small>Sources were returned by the provider; verify them independently.</small></div> : null })()}
+            {m.role === 'assistant' && !m.pending && !m.failed && messageText(m) ? <LocalReadAloud text={messageText(m)} /> : null}
             {m.attachments?.length ? <small>Attached: {m.attachments.map((file) => `${file.kind} ${file.name}`).join(', ')}. Binary content is not stored in this transcript.</small> : null}
             {m.redacted ? <small>Credential-like content was redacted before transfer.</small> : null}
             {m.failed ? <small>Not completed {m.role === 'user' ? <Button type="button" className="ghost small" disabled={busy || saving} onClick={() => retry(i)}>Restore draft</Button> : null}</small> : null}

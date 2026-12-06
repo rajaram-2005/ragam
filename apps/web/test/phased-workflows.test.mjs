@@ -6,11 +6,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import React from 'react'
 import TestRenderer, { act } from 'react-test-renderer'
 import { rolldown } from 'rolldown'
+import { createLocalSpeech, localSpeechVoices } from '../src/local-speech.js'
 
 const web = fileURLToPath(new URL('..', import.meta.url))
 const out = resolve(web, 'node_modules/.cache/ragam-phases')
 mkdirSync(out, { recursive: true })
-writeFileSync(resolve(out, 'entry.jsx'), `export { default as ImageArea } from '${resolve(web, 'src/areas/ImageArea.jsx')}'; export { default as VideoArea } from '${resolve(web, 'src/areas/VideoArea.jsx')}';`)
+writeFileSync(resolve(out, 'entry.jsx'), `export { default as ImageArea } from '${resolve(web, 'src/areas/ImageArea.jsx')}'; export { default as VideoArea } from '${resolve(web, 'src/areas/VideoArea.jsx')}'; export { default as LocalReadAloud } from '${resolve(web, 'src/components/LocalReadAloud.jsx')}';`)
 const bundle = await rolldown({ input: resolve(out, 'entry.jsx'), external: ['react', 'react-dom'], onwarn() {}, plugins: [{ name: 'isolate-visual-editors', load(id) { if (/\/(Viewport3D|LayersPanel|Timeline)\.jsx$/.test(id)) return 'export default function Editor(){return null}; export const LayersPanel=Editor; export const Timeline=Editor;' } }] })
 const { output } = await bundle.generate({ format: 'esm', inlineDynamicImports: true })
 writeFileSync(resolve(out, 'components.mjs'), "import {createRequire} from 'node:module'; const require=createRequire(import.meta.url);\n" + output[0].code)
@@ -76,4 +77,41 @@ test('Video binds storyboard approval to edits and refuses disappeared routes', 
   assert.equal(approval().props.checked, false)
   await f.update({ ...props, provider: { revision: 4, connections: [] } })
   assert.match(textOf(f.renderer.toJSON()), /No video provider is configured/)
+})
+
+
+test('local read-aloud refuses remote, missing and oversized requests without default fallback', () => {
+  const local = { localService: true, voiceURI: 'local-1', name: 'Local', lang: 'ta-IN' }
+  const remote = { localService: false, voiceURI: 'remote-1', name: 'Remote', lang: 'en' }
+  let voices = [local, remote], played = [], cancelled = 0
+  const synth = { getVoices: () => voices, speak: utterance => played.push(utterance), cancel: () => cancelled++ }
+  const engine = createLocalSpeech(synth, class { constructor(text) { this.text = text } })
+  assert.deepEqual(localSpeechVoices(voices), [local])
+  assert.throws(() => engine.start('hello', 'remote-1'), /missing or ambiguous/)
+  assert.throws(() => engine.start('x'.repeat(12001), 'local-1'), /at most/)
+  engine.start('வணக்கம்', 'local-1')
+  assert.equal(played[0].voice, local)
+  assert.equal(played[0].lang, 'ta-IN')
+  assert.throws(() => engine.start('duplicate', 'local-1'), /already active/)
+  engine.stop(); assert.equal(cancelled, 1)
+  voices = [remote]
+  assert.throws(() => engine.start('hello', 'local-1'), /missing or ambiguous/)
+  assert.equal(played.length, 1)
+})
+
+test('mounted local read-aloud is explicit, stops on text changes and cleans up on unmount', async t => {
+  const oldSynth = globalThis.speechSynthesis, oldUtterance = globalThis.SpeechSynthesisUtterance
+  const played = []; let cancelled = 0
+  globalThis.speechSynthesis = { getVoices: () => [{ localService: true, voiceURI: 'local', name: 'Local', lang: 'en' }], speak: utterance => played.push(utterance), cancel: () => cancelled++, addEventListener() {}, removeEventListener() {} }
+  globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
+  t.after(() => { globalThis.speechSynthesis = oldSynth; globalThis.SpeechSynthesisUtterance = oldUtterance })
+  const f = await mount(t, 'LocalReadAloud', { text: 'reply' })
+  assert.equal(played.length, 0)
+  const select = () => f.renderer.root.findByProps({ 'aria-label': 'Local read-aloud voice' })
+  await act(async () => select().props.onChange({ target: { value: 'local' } }))
+  await act(async () => f.renderer.root.findAllByType('button').find(node => textOf(node) === 'Read this reply aloud').props.onClick())
+  assert.equal(played[0].text, 'reply')
+  await f.update({ text: 'changed reply' })
+  assert.equal(cancelled, 1)
+  assert.equal(played.length, 1)
 })
