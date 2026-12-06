@@ -9,12 +9,11 @@ import KlyvaronTiers from './KlyvaronTiers.jsx'
 // would hand that member control of the owner's provider connection. A member still sees the connection and can
 // use it, and is told why the controls are disabled rather than finding them inert.
 //
-// The runtime is a choice of destination, not a setting of the model. Each option is ONLINE
-// inference: the request is sent to the endpoint entered here. A local Ollama or llama.cpp
-// server is online in that sense, and the dialog says so rather than calling it local.
+// A local runtime executes inference against models already downloaded on the Core host.
+// Cloud providers execute remotely. Neither path downloads or switches models automatically.
 export const RUNTIME_OPTIONS = Object.freeze([
-  { id: 'ollama', label: 'Ollama (on the Core host)', keyRequired: false, credential: 'api_key', placeholder: 'http://<core-host>:11434/v1', hint: 'Ollama\u2019s OpenAI-compatible base. The Core host must list this exact origin in AETHERIS_TRUSTED_ORIGINS. A key is optional.' },
-  { id: 'llamacpp', label: 'llama.cpp server (on the Core host)', keyRequired: false, credential: 'api_key', placeholder: 'http://<core-host>:8080/v1', hint: 'Base of a running llama-server. The Core host must list this exact origin in AETHERIS_TRUSTED_ORIGINS. A key is needed only if the server was started with --api-key.' },
+  { id: 'ollama', label: 'Ollama (downloaded models on the Core host)', keyRequired: false, credential: 'api_key', placeholder: 'http://<core-host>:11434/v1', hint: 'Use the Ollama OpenAI-compatible base after downloading a model with ollama pull. Ragam discovers exact installed model IDs; inference then runs on the Core host. A key is optional.' },
+  { id: 'llamacpp', label: 'llama.cpp server (local model inference)', keyRequired: false, credential: 'api_key', placeholder: 'http://<core-host>:8080/v1', hint: 'Base of a running llama-server. The Core host must list this exact origin in AETHERIS_TRUSTED_ORIGINS. A key is needed only if the server was started with --api-key.' },
 ])
 // A connection may be one of the built-in local runtimes, a catalogue vendor whose wire this build speaks,
 // or a named custom endpoint. Pending adapters are never offered: the server refuses them, and an
