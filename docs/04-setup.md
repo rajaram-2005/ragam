@@ -469,12 +469,12 @@ npm run web
 ```
 
 In Provider Settings, choose **Ollama (downloaded models on the Core host)** and use
-`http://127.0.0.1:11431/v1`; the key is optional. Ragam discovers exact installed model IDs from Ollama. Select the returned Qwen model ID (or another installed model) and inference runs inside Ollama on the Core host; Ragam does not upload the weights or silently route the request to a cloud model. For llama.cpp, start `llama-server`
+`http://127.0.0.1:11434/v1`; the key is optional. Ragam discovers exact installed model IDs from Ollama. Select the returned Qwen model ID (or another installed model) and inference runs inside Ollama on the Core host; Ragam does not upload the weights or silently route the request to a cloud model. For llama.cpp, start `llama-server`
 and use its `/v1` base URL; a key is only needed if you started it with `--api-key`.
 The **exact origin** must be trusted by Core, for example:
 
 ```bash
-AETHERIS_MODE=self_hosted AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11431 npm run core
+AETHERIS_MODE=self_hosted AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11434 npm run core
 ```
 
 If Core runs in Docker, `127.0.0.1` means the Core container, not the host. Use a local
