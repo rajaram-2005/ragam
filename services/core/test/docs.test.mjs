@@ -166,7 +166,13 @@ test('.env.example documents active deployment variables without exposing accoun
     'RAGAM_SAST_DAST_REPORT', 'RAGAM_SAST_DAST_REPORT_SHA256',
     'RAGAM_SAST_DAST_COMMIT', 'RAGAM_SAST_DAST_CONFIRM',
   ])
-  const deployment = new Set([...real, ...releaseQualificationInputs].filter((name) => !directAccountMode.has(name)))
+  const legacyLibraryOnly = new Set([
+    'AETHERIS_RUNTIME_POLICY', 'AETHERIS_EXTERNAL_DATA_CEILING', 'AETHERIS_ONLINE_ALLOWLIST',
+    'AETHERIS_LOCAL_ALLOWLIST', 'OLLAMA_ENABLED', 'OLLAMA_BASE_URL', 'LLAMACPP_ENABLED',
+    'LLAMACPP_BASE_URL', 'LLAMACPP_RUNTIME', 'LLAMACPP_API_KEY', 'LLAMACPP_API_KEY_FILE',
+    'AETHERIS_EMBEDDING_MODEL',
+  ])
+  const deployment = new Set([...real, ...releaseQualificationInputs].filter((name) => !directAccountMode.has(name) && !legacyLibraryOnly.has(name)))
 
   const invented = [...documented].filter((name) => !deployment.has(name))
   assert.deepEqual(invented, [], `.env.example documents variables not used by the active deployment: ${invented.join(', ')}`)
@@ -217,10 +223,10 @@ test('.env.example states the real defaults, not plausible ones', async () => {
   // The active personal entry is loopback-only; loaded.host belongs to the retained library server.
   assert.equal(documented('AETHERIS_MODE'), 'self_hosted')
   assert.equal(documented('AETHERIS_CORE_HOST'), '127.0.0.1')
-  assert.equal(documented('AETHERIS_RUNTIME_POLICY'), loaded.policy)
-  assert.equal(documented('AETHERIS_EXTERNAL_DATA_CEILING'), loaded.externalCeiling)
-  assert.equal(documented('OLLAMA_BASE_URL'), loaded.ollama.baseUrl)
-  assert.equal(documented('LLAMACPP_BASE_URL'), loaded.llamaCpp.baseUrl)
+  assert.doesNotMatch(text, /^\\s*AETHERIS_RUNTIME_POLICY=/m, 'the active self-host must not expose a product offline-mode switch')
+  assert.doesNotMatch(text, /^\\s*OLLAMA_ENABLED=/m, 'local runtimes are configured as provider connections, not runtime flags')
+  assert.match(text, /AETHERIS_TRUSTED_ORIGINS=/, 'private local inference endpoints require explicit origin trust')
+  const truthy = (value) => ['1', 'true', 'yes', 'on'].includes(String(value).toLowerCase())
   assert.equal(documented('AETHERIS_FABRIC_URL'), loaded.fabric.baseUrl)
   assert.equal(documented('AETHERIS_MEDIA_CONCURRENCY'), String(loaded.media.concurrency))
   assert.equal(documented('AETHERIS_VIDEO_TIMEOUT_MS'), String(loaded.media.videoTimeoutMs))
@@ -232,20 +238,10 @@ test('.env.example states the real defaults, not plausible ones', async () => {
   // The variable is *_MAX_MS even though the config field is maxDurationMs.
   assert.equal(documented('AETHERIS_GODMODE_MAX_MS'), String(loaded.godMode.maxDurationMs))
 
-  const truthy = (value) => ['1', 'true', 'yes', 'on'].includes(String(value).toLowerCase())
-  assert.equal(truthy(documented('OLLAMA_ENABLED')), loaded.ollama.enabled)
-  assert.equal(truthy(documented('LLAMACPP_ENABLED')), loaded.llamaCpp.enabled)
   assert.equal(truthy(documented('AETHERIS_FABRIC_ENABLED')), loaded.fabric.enabled)
   assert.equal(truthy(documented('AETHERIS_GODMODE_ENABLED')), loaded.godMode.enabled)
 
-  // Nothing that looks like a credential may carry a sample value, and the *_FILE
-  // form must be offered so a secret need not sit in the process environment.
-  for (const name of ['LLAMACPP_API_KEY']) {
-    assert.equal(documented(name), '', `${name} must be documented empty, never with a sample secret`)
-    assert.equal(documented(`${name}_FILE`).length > 0, true, `${name}_FILE must show a usable path`)
-    assert.ok(new RegExp(`^#\\s*${name}=$`, 'm').test(text),
-      `${name} must ship commented out, so copying .env.example never activates a credential`)
-  }
+  // Provider credentials live in the encrypted Provider Settings vault, not in .env.example.
   assert.ok(!/^(?!#).*(_API_KEY|_SECRET|_PASSWORD|_TOKEN)=(?!\s*$)\S/m.test(text),
     '.env.example must not contain an uncommented credential with a value')
 })
