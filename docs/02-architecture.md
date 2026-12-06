@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 52,802 source lines, 34,407 test lines
+### `services/core` — 52,852 source lines, 34,649 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -230,7 +230,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `benchmark/harness.mjs` | 254 | The measured benchmark of the adaptive core: every entry calls the real module, a failed entry is kept in the table with its error and fails the run, and a benchmark that measures nothing is refused rather than reported as zero |
 | `release/manifest.mjs` | 290 | Release verification: one version across `VERSION` and the three packages, a dated changelog entry, documented totals compared against supplied measurements (not against each other), retained historical model cards and run records verified as non-release evidence, and every shipped pack capability evidenced |
 | `providers/select.mjs` | 173 | Capability selection with reasons: strict offline refuses a remote request before candidates are considered, an unrecorded context limit does not satisfy a stated minimum, and every rejected candidate is returned with a code rather than silently dropped |
-| `providers/errors.mjs` | 228 | One failure shape for every provider: status→code mapping, retryability decided by code, bounded `Retry-After`, and messages redacted against six credential patterns before they can reach a log |
+| `providers/errors.mjs` | 244 | One failure shape for every provider: status→code mapping, retryability decided by code, bounded `Retry-After`, and messages redacted against six credential patterns before they can reach a log |
 | `orchestration/full.mjs` | 723 | Phases 3–9: versioned task envelope, bounded DAG validation, local-only deterministic workflow execution, explicit refusals for live/model/sandbox/deployment capabilities, benchmark evidence validation and platform-readiness evidence; no provider call, credential, model weight or release publication |
 | `orchestration/automation-studio.mjs` | 212 | Automation Studio (Phase 8): a persisted, owner-scoped workspace for saved workflows that validates each definition fail-closed on save, plans and runs it through the deterministic engine, refuses external execution without explicit consent, and audits every create/update/delete/plan/run |
 | `providers/wires/openai.mjs` | 87 | OpenAI-compatible chat: `{base}/models`, `{base}/chat/completions`, SSE with a `[DONE]` sentinel |
@@ -258,13 +258,13 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/wires/vllm.mjs` | 13 | Optional self-hosted vLLM Chat Completions adapter, still subject to trusted-origin egress policy |
 | `providers/wires/xai.mjs` | 68 | Native xAI Responses API, language-model metadata and response.completed stream validation |
 | `providers/wires/common.mjs` | 148 | Conversation shaping shared by the native wires: system hoisting, same-role merging, user-first refusal, token counts |
-| `providers/wires/anthropic.mjs` | 153 | Anthropic Messages: `x-api-key`, `anthropic-version`, top-level `system`, content blocks, `message_stop` as the completion signal |
-| `providers/wires/gemini.mjs` | 143 | Gemini generateContent: model in the path, `x-goog-api-key`, `contents`/`systemInstruction`, `alt=sse`, blocked-prompt refusal |
-| `providers/wires/cohere.mjs` | 113 | Cohere Chat v2: Bearer auth, `/v2/chat` with a `system` message, typed SSE ending at `message-end`, and paginated `/v1/models` |
-| `providers/wires/azure.mjs` | 108 | Azure OpenAI v1: `api-key` header, `/openai/v1/chat/completions`, the deployment name in `model`, and OpenAI SSE |
+| `providers/wires/anthropic.mjs` | 159 | Anthropic Messages: `x-api-key`, `anthropic-version`, top-level `system`, content blocks, `message_stop` as the completion signal |
+| `providers/wires/gemini.mjs` | 149 | Gemini generateContent: model in the path, `x-goog-api-key`, `contents`/`systemInstruction`, `alt=sse`, blocked-prompt refusal |
+| `providers/wires/cohere.mjs` | 119 | Cohere Chat v2: Bearer auth, `/v2/chat` with a `system` message, typed SSE ending at `message-end`, and paginated `/v1/models` |
+| `providers/wires/azure.mjs` | 114 | Azure OpenAI v1: `api-key` header, `/openai/v1/chat/completions`, the deployment name in `model`, and OpenAI SSE |
 | `providers/wires/sigv4.mjs` | 107 | AWS Signature Version 4 for Bedrock: canonical request, credential scope and derived signing key, checked against AWS's published worked example |
-| `providers/wires/vertex.mjs` | 232 | Vertex AI: a service-account JWT assertion exchanged for an OAuth token, the regional `generateContent` path, and v1beta1 publisher-model discovery |
-| `providers/wires/bedrock.mjs` | 160 | Bedrock Converse: SigV4-signed requests, an IAM credential document, model-metadata filtering, and non-streaming by contract |
+| `providers/wires/vertex.mjs` | 238 | Vertex AI: a service-account JWT assertion exchanged for an OAuth token, the regional `generateContent` path, and v1beta1 publisher-model discovery |
+| `providers/wires/bedrock.mjs` | 164 | Bedrock Converse: SigV4-signed requests, an IAM credential document, model-metadata filtering, and non-streaming by contract |
 | `providers/wires/images.mjs` | 82 | OpenAI Images API: model discovery, bounded prompt/size controls, inline base64 decoding and image-byte validation |
 | `providers/wires/gemini-images.mjs` | 105 | Gemini image generation adapter: native request envelope, model selection, bounded image extraction and response validation |
 | `providers/wires/stability-images.mjs` | 88 | Stability AI image generation adapter with documented dimensions, bearer auth and bounded artifact decoding |
@@ -300,7 +300,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/provider-qualification.mjs` | 16 | All-provider evidence inventory with live and hardware status separated |
 | `online/workspace.mjs` | 76 | Bounded account-bound preview, approval, atomic apply and guarded rollback |
 | `klyvaron/visual-assets.mjs` | 210 | Isolated metadata-only visual dataset proposals, exact record/split integrity and fail-closed training admission; no byte inspection, collector, worker or Studio route |
-| **Source module total** | **52,802 total** | Counted from all 224 source-module rows above |
+| **Source module total** | **52,852 total** | Counted from all 224 source-module rows above |
 
 ### `services/fabric` — 15,757 source lines, 10,880 test lines
 

@@ -106,3 +106,9 @@ export async function chat(transport, config, { model, messages, maxTokens, temp
 function usageOf(usage) {
   return tokens(usage?.prompt_tokens, usage?.completion_tokens)
 }
+
+export { normalizeWireError as normalizeError } from '../errors.mjs'
+// Native SSE is implemented in chat(..., { onText }); no separate stream export.
+export const streaming = true
+// The request signal is passed through to the shared transport.
+export const cancellation = true

@@ -21,7 +21,7 @@ by this rollout document or by running the fixture suite.
 | --- | --- | --- |
 | 1 | Universal provider discovery and per-account evidence | All 45 descriptors tested; secondary accounts, selected models, keyless configurations, expired/failed health and secret filtering covered. |
 | 2a | 24 Chat providers listed below | Real app HTTP through **both** universal namespaces and real gateway to isolated HTTP fixtures; no live vendor verification. |
-| 2b | Six specialized Chat providers: Anthropic, Gemini, Cohere, Azure OpenAI, Vertex AI, Bedrock | Existing adapter/native-route fixtures retained; a dedicated universal HTTP cohort like 2a is still to be added. |
+| 2b | Six specialized Chat providers: Anthropic, Gemini, Cohere, Azure OpenAI, Vertex AI, Bedrock | Both universal namespaces covered with native auth/body/usage, completion, SSE termination checks, cancellation and failure isolation. Bedrock is buffered Converse, not token streaming; no live qualification. |
 | 3 | Ten Image providers | Existing media adapter/native-route fixtures retained; dedicated all-provider universal HTTP cohort still to be added. |
 | 4 | Five Video providers | Existing async media adapter/native-route fixtures retained; dedicated all-provider universal HTTP cohort still to be added. |
 | 5 | Real configured-account qualification | Not executed here. Requires operator configuration, vendor access, current endpoint/credential validation and separate authorization of billable inference. |
@@ -113,11 +113,49 @@ collection is added.
 
 ```sh
 node --test services/core/test/aetheris-api.test.mjs \
-  services/core/test/universal-providers-http.test.mjs
+  services/core/test/universal-providers-http.test.mjs \
+  services/core/test/universal-specialized-http.test.mjs
+# The dedicated CI API job runs these plus SDK/scope/local-runtime checks:
+npm run api:test
 ```
 
-These 38 tests use synthetic credentials and disposable local state. They make
+These 47 tests use synthetic credentials and disposable local state. They make
 no external provider requests. Broader provider adapter, universal scope/security,
 SDK/OpenAPI and media suites remain part of the Core regression suite. See
 [the provider framework](27-provider-framework.md) for the authoritative 45-entry
 catalogue and [setup](04-setup.md) for personal-install configuration.
+
+
+## Specialized Chat fixes and evidence
+
+The six-provider cohort discovered and fixed two issues: five native SSE adapters
+were incorrectly advertised as non-streaming because they implement `onText`
+inside `chat`, and explicit quota-exhaustion codes were classified as rate limits.
+The native wires now declare their implemented streaming and abort-signal paths and share a safe
+HTTP error normalizer. Only bounded typed vendor codes affect exhausted-quota
+classification; ambiguous Google `RESOURCE_EXHAUSTED`, AWS throttling, or prose
+mentioning quota do not prove depleted billing. Error code/message responses never
+include raw vendor payloads. Authentication/access refusals retain the established
+`provider_auth_failed` contract. This supplies advice, not automatic retries.
+
+For all six, the tests use production app and gateway HTTP sockets through both
+universal namespaces, verify provider paths and native authentication, normalized
+token usage, selected model, denied scopes/consent without outbound calls,
+completion and response behavior, malformed results, auth/rate/quota failures,
+and client-abort propagation to the provider socket without fallback. Truncated
+native SSE streams produce an error and **no successful done event**.
+
+Vertex's service-account credential uses an ephemeral generated RSA key; the peer
+verifies the actual JWT signature, audience, scope, issuer and lifetime. The token
+is cached for subsequent inference; neither private-key bytes nor tokens appear
+in discovery or plaintext stored credentials. Bedrock uses temporary synthetic
+IAM credentials, SigV4 headers and a session token. Its `/chat/stream` response is
+a **single buffered done event** from Converse, without fake delta events; binary
+ConverseStream is not implemented. Existing SigV4 algorithm/credential unit tests
+remain part of Core. Cloud CLI identity modes are retained with their existing
+strict endpoint/tenant/project tests, not claimed live-qualified by these fixtures.
+
+The dedicated `npm run api:test` CI command now includes **both** Chat cohorts,
+provider discovery, universal security, SDK/contract and local-runtime tests
+(**67 tests** at this step). Adding the cohort only to a full Core run would not
+have protected the separately named universal API qualification job.

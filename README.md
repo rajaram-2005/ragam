@@ -228,7 +228,7 @@ applies — and, for Fabric voice compatibility, **Python ≥ 3.11 + NumPy + JAX
 downloaded.
 
 ```bash
-npm test          # 2702 tests: core 1517, web 348, fabric 837
+npm test          # 2711 tests: core 1526, web 348, fabric 837
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -310,13 +310,13 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 52,802 | 34,407 | **zero npm packages** | 1517 |
+| `services/core` | Node 22 ESM | 52,852 | 34,649 | **zero npm packages** | 1526 |
 | `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
 | `apps/web` | React 18 + Vite | 12,399 | 4,887 | pdfjs-dist, react, react-dom | 348 |
 
 
 
-**Current suite inventory:** 2702 tests: core 1517, web 348, fabric 837.
+**Current suite inventory:** 2711 tests: core 1526, web 348, fabric 837.
 
 #### Historical CI context (pre-HSG migration)
 
@@ -588,4 +588,4 @@ Studios; it does not collect Studio inputs or admit training. See
 [scope, integrity checks and remaining blockers](docs/klyvaron-visual-asset-intelligence.md).
 
 Universal API provider rollout: [step-by-step progress and operator sequence](docs/universal-provider-rollout.md).
-The first 24-provider Chat HTTP cohort uses local fixtures, not live vendor accounts.
+All 30 Chat providers now have universal HTTP fixture coverage, not live vendor qualification; Bedrock remains buffered, not token-streamed.

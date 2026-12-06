@@ -158,3 +158,7 @@ export async function chat(transport, config, { model, messages, maxTokens, temp
   }
   return { text, model, usage: tokens(data?.usage?.inputTokens, data?.usage?.outputTokens) }
 }
+
+export { normalizeWireError as normalizeError } from '../errors.mjs'
+// The request signal is passed through to the shared transport.
+export const cancellation = true

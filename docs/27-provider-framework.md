@@ -136,8 +136,11 @@ Provider credentials remain encrypted in the self-hosted vault. API keys, Google
 
 See the [step-by-step rollout](universal-provider-rollout.md) for current evidence.
 All 45 universal discovery descriptors expose per-account health and implemented
-adapter contracts. The first 24 Chat providers have completion/streaming/denial/error
-coverage through both universal HTTP namespaces and isolated provider peers.
-The six specialized Chat and fifteen media providers retain their existing adapter
-coverage; their dedicated all-provider universal HTTP cohorts remain to be added.
+adapter contracts. All 30 Chat providers have completion/denial/error coverage through both universal
+HTTP namespaces and isolated provider peers. The specialized cohort also checks
+native SSE termination, usage and cancellation; Bedrock intentionally returns a
+buffered final event rather than claiming native token streaming. Explicit native
+quota errors are classified separately from rate limits without forwarding raw
+vendor messages. The fifteen media providers retain their existing adapter coverage;
+their dedicated all-provider universal HTTP cohorts remain to be added.
 No new live vendor qualification, credentials, paid calls or deployments are claimed.
