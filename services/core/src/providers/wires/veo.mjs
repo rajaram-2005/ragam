@@ -15,6 +15,7 @@
 
 import { failure } from '../../online/failure.mjs'
 import { probeMp4 } from '../../media/validate.mjs'
+import { normalisedState } from './media-common.mjs'
 
 export const wire = 'gemini_veo'
 export const credential = 'api_key'
@@ -107,7 +108,7 @@ export async function generate(transport, config, { model, prompt, aspectRatio, 
     if (op?.error) throw failure('provider_error', 'The video provider reported an error while rendering.', 502)
     if (op?.done !== true) {
       // No percentage is invented: the operation reports a state, not a measured fraction.
-      onProgress?.(Math.min(70, 10 + attempt * 2), String(op?.metadata?.state ?? 'rendering').toLowerCase())
+      onProgress?.(Math.min(70, 10 + attempt * 2), normalisedState(op?.metadata?.state ?? 'rendering'))
       delay = Math.min(max, Math.max(1, Math.round(delay * factor)))
       continue
     }
@@ -170,3 +171,7 @@ async function downloadVideo(transport, config, uri, signal) {
   if (!response?.bytes?.length) throw failure('invalid_completion', 'The provider returned no video bytes.', 502)
   return { bytes: response.bytes, contentType: response.contentType ?? null }
 }
+
+export { normalizeWireError as normalizeError } from '../errors.mjs'
+// Local job cancellation aborts the shared transport; vendor work/refunds are separate.
+export const cancellation = true

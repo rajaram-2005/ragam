@@ -17,10 +17,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -46,10 +43,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -70,10 +64,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-specialized-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -94,10 +85,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-specialized-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -118,10 +106,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-specialized-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -142,10 +127,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-specialized-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -166,10 +148,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-specialized-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -190,10 +169,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-specialized-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -208,10 +184,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -226,10 +199,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -244,10 +214,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -262,10 +229,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -280,10 +244,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -298,10 +259,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -316,10 +274,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -334,10 +289,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -352,10 +304,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -370,10 +319,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -388,10 +334,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -406,10 +349,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -424,10 +364,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -442,10 +379,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -460,10 +394,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -478,10 +409,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -496,10 +424,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -514,10 +439,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -532,10 +454,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -550,10 +469,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -568,10 +484,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -586,10 +499,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-providers-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -610,10 +520,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-media-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -634,10 +541,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-media-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -658,10 +562,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-media-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -682,10 +583,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-media-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -706,10 +604,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-media-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -730,10 +625,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-media-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -754,10 +646,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-media-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -778,10 +667,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-media-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -802,10 +688,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-media-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -826,10 +709,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-media-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -850,10 +730,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-media-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -874,10 +751,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-media-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -898,10 +772,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-media-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -922,10 +793,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-media-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
@@ -946,10 +814,7 @@
     "adapter": "IMPLEMENTED",
     "fixture": "CONTRACT_COVERED",
     "fixtureEvidence": [
-      "services/core/test/online-wires.test.mjs",
-      "services/core/test/online-world-providers.test.mjs",
-      "services/core/test/provider-adapters.test.mjs",
-      "services/core/test/provider-adapters-integration.test.mjs"
+      "services/core/test/universal-media-http.test.mjs"
     ],
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",

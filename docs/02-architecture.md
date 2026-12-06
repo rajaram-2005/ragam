@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 52,852 source lines, 34,649 test lines
+### `services/core` — 52,926 source lines, 34,909 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -102,7 +102,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/usage-meter.mjs` | 131 | Usage metering and billing-readiness foundation: records account-scoped inference/generation events in the shared append-only audit ledger under a `usage` category, aggregates them by provider/model/modality, and exposes cost estimates for readiness — never a charge or credential |
 | `online/api-keys.mjs` | 232 | Developer-platform API key store: issues scoped keys shown once and stored only as a salted hash, verifies them exact-match fail-closed, enforces scope gating, supports revocation, and audits every issue/verify/revoke — a program credential separate from an interactive session |
 | `online/api-version.mjs` | 96 | Versioned developer API surface (`/api/v1`): a stable, version-pinned GET-only HTTP surface whose endpoints are scope-gated and audited, so programmatic clients can pin a version while the API evolves |
-| `online/capability-manifest.mjs` | 223 | Versioned machine-readable capability inventory for canonical and compatibility API discovery, including scope, auth, modality, availability, streaming and job metadata |
+| `online/capability-manifest.mjs` | 233 | Versioned machine-readable capability inventory for canonical and compatibility API discovery, including scope, auth, modality, availability, streaming and job metadata |
 | `online/remote-servers.mjs` | 299 | Owner-managed MCP Streamable HTTP and Ragam plugin endpoints, encrypted credentials, schema-checked discovery, per-call consent, bounded transport and persisted enable state |
 | `app.mjs` | 1,953 | Online composition root, authenticated routes, native HSG media jobs, explicit modality-specific Image/Video provider dispatch, Chat dispatch and readiness |
 | `godcore/lifecycle.mjs` | 738 | The eight-phase lifecycle, budgets, retries, checkpoints, pause/resume/cancel/approve, verification |
@@ -265,24 +265,24 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/wires/sigv4.mjs` | 107 | AWS Signature Version 4 for Bedrock: canonical request, credential scope and derived signing key, checked against AWS's published worked example |
 | `providers/wires/vertex.mjs` | 238 | Vertex AI: a service-account JWT assertion exchanged for an OAuth token, the regional `generateContent` path, and v1beta1 publisher-model discovery |
 | `providers/wires/bedrock.mjs` | 164 | Bedrock Converse: SigV4-signed requests, an IAM credential document, model-metadata filtering, and non-streaming by contract |
-| `providers/wires/images.mjs` | 82 | OpenAI Images API: model discovery, bounded prompt/size controls, inline base64 decoding and image-byte validation |
-| `providers/wires/gemini-images.mjs` | 105 | Gemini image generation adapter: native request envelope, model selection, bounded image extraction and response validation |
-| `providers/wires/stability-images.mjs` | 88 | Stability AI image generation adapter with documented dimensions, bearer auth and bounded artifact decoding |
-| `providers/wires/recraft-images.mjs` | 66 | Recraft image generation adapter with model/size validation and safe image artifact retrieval |
-| `providers/wires/ideogram-images.mjs` | 108 | Ideogram image generation adapter: documented request options, asynchronous polling and bounded output retrieval |
-| `providers/wires/bfl-images.mjs` | 102 | Black Forest Labs FLUX image adapter with provider-specific request fields and validated output bytes |
-| `providers/wires/fal-images.mjs` | 70 | fal.ai image queue adapter: model-specific inputs, bounded task polling and safe image download |
-| `providers/wires/fal-queue.mjs` | 104 | Shared fal.ai Queue API submission, status polling, failure mapping and bounded result retrieval for media adapters |
-| `providers/wires/replicate-images.mjs` | 54 | Replicate image predictions adapter with explicit model/version selection and bounded output download |
-| `providers/wires/replicate-predictions.mjs` | 105 | Shared Replicate prediction lifecycle: model/version lookup, bounded polling, state mapping and artifact retrieval |
-| `providers/wires/firefly-images.mjs` | 149 | Adobe Firefly image generation using client credentials, token lifecycle, documented controls and validated image bytes |
-| `providers/wires/comfyui-images.mjs` | 163 | Explicitly configured local ComfyUI image adapter: checkpoint discovery, bounded workflow submission, output validation and sanitized device/VRAM report |
-| `providers/wires/media-common.mjs` | 225 | Shared media-adapter validation, prompt/model bounds, safe artifact downloading, byte ceilings, cancellation and bounded polling helpers |
-| `providers/wires/veo.mjs` | 172 | Google Veo long-running video operations: prompt/ratio/resolution request, cancellable polling and validated MP4 retrieval |
-| `providers/wires/runway-video.mjs` | 125 | Runway video tasks: documented request/version headers, bounded status polling, task cancellation and validated clip retrieval |
-| `providers/wires/luma-video.mjs` | 109 | Luma Dream Machine video generation and bounded polling with safe CDN artifact download |
-| `providers/wires/fal-video.mjs` | 70 | fal.ai video queue adapter with documented model input controls, bounded polling and validated MP4 download |
-| `providers/wires/replicate-video.mjs` | 54 | Replicate video prediction adapter with explicit model selection, bounded completion polling and safe output retrieval |
+| `providers/wires/images.mjs` | 86 | OpenAI Images API: model discovery, bounded prompt/size controls, inline base64 decoding and image-byte validation |
+| `providers/wires/gemini-images.mjs` | 106 | Gemini image generation adapter: native request envelope, model selection, bounded image extraction and response validation |
+| `providers/wires/stability-images.mjs` | 92 | Stability AI image generation adapter with documented dimensions, bearer auth and bounded artifact decoding |
+| `providers/wires/recraft-images.mjs` | 70 | Recraft image generation adapter with model/size validation and safe image artifact retrieval |
+| `providers/wires/ideogram-images.mjs` | 111 | Ideogram image generation adapter: documented request options, asynchronous polling and bounded output retrieval |
+| `providers/wires/bfl-images.mjs` | 106 | Black Forest Labs FLUX image adapter with provider-specific request fields and validated output bytes |
+| `providers/wires/fal-images.mjs` | 74 | fal.ai image queue adapter: model-specific inputs, bounded task polling and safe image download |
+| `providers/wires/fal-queue.mjs` | 105 | Shared fal.ai Queue API submission, status polling, failure mapping and bounded result retrieval for media adapters |
+| `providers/wires/replicate-images.mjs` | 58 | Replicate image predictions adapter with explicit model/version selection and bounded output download |
+| `providers/wires/replicate-predictions.mjs` | 106 | Shared Replicate prediction lifecycle: model/version lookup, bounded polling, state mapping and artifact retrieval |
+| `providers/wires/firefly-images.mjs` | 153 | Adobe Firefly image generation using client credentials, token lifecycle, documented controls and validated image bytes |
+| `providers/wires/comfyui-images.mjs` | 167 | Explicitly configured local ComfyUI image adapter: checkpoint discovery, bounded workflow submission, output validation and sanitized device/VRAM report |
+| `providers/wires/media-common.mjs` | 226 | Shared media-adapter validation, prompt/model bounds, safe artifact downloading, byte ceilings, cancellation and bounded polling helpers |
+| `providers/wires/veo.mjs` | 177 | Google Veo long-running video operations: prompt/ratio/resolution request, cancellable polling and validated MP4 retrieval |
+| `providers/wires/runway-video.mjs` | 128 | Runway video tasks: documented request/version headers, bounded status polling, task cancellation and validated clip retrieval |
+| `providers/wires/luma-video.mjs` | 112 | Luma Dream Machine video generation and bounded polling with safe CDN artifact download |
+| `providers/wires/fal-video.mjs` | 74 | fal.ai video queue adapter with documented model input controls, bounded polling and validated MP4 download |
+| `providers/wires/replicate-video.mjs` | 58 | Replicate video prediction adapter with explicit model selection, bounded completion polling and safe output retrieval |
 | `klyvaron/hsg/qualification.mjs` | 519 | Native HSG Image/Video qualification, repeated latency samples, PNG/MP4 signatures, deterministic artifact digests and host metadata |
 | `klyvaron/tiers.mjs` | 998 | Chat resource profiles, six native HSG Image/Video engine identities and capability/release boundaries |
 | `klyvaron/training-controller.mjs` | 1,273 | Owner-consented training orchestration for retained Chat/Voice research; not used by HSG media engines |
@@ -297,10 +297,10 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/aetheris-api.mjs` | 108 | Secret-free provider discovery over the shared catalogue |
 | `online/api-key-policy.mjs` | 7 | Fail-closed runtime scope boundary for native and versioned bearer requests |
 | `online/openapi.mjs` | 39 | Deterministic OpenAPI 3.1 generation from the exact route manifest |
-| `online/provider-qualification.mjs` | 16 | All-provider evidence inventory with live and hardware status separated |
+| `online/provider-qualification.mjs` | 22 | All-provider evidence inventory with live and hardware status separated |
 | `online/workspace.mjs` | 76 | Bounded account-bound preview, approval, atomic apply and guarded rollback |
 | `klyvaron/visual-assets.mjs` | 210 | Isolated metadata-only visual dataset proposals, exact record/split integrity and fail-closed training admission; no byte inspection, collector, worker or Studio route |
-| **Source module total** | **52,852 total** | Counted from all 224 source-module rows above |
+| **Source module total** | **52,926 total** | Counted from all 224 source-module rows above |
 
 ### `services/fabric` — 15,757 source lines, 10,880 test lines
 

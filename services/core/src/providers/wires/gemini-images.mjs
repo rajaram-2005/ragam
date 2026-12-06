@@ -80,14 +80,11 @@ export async function generate(transport, config, { model, prompt, size, signal 
   const parts = Array.isArray(data?.candidates) ? data.candidates.flatMap((candidate) => candidate?.content?.parts ?? []) : []
   const part = parts.find((entry) => typeof entry?.inlineData?.data === 'string' && entry.inlineData.data)
   if (!part) {
-    const block = data?.promptFeedback?.blockReason ?? data?.candidates?.[0]?.finishReason ?? null
-    throw failure('invalid_completion', block
-      ? `The provider returned no image (${block}).`
-      : 'The image provider returned no inline image. A returned URL is not fetched.', 502)
+    throw failure('invalid_completion', 'The image provider returned no inline image or filtered the request. A returned URL is not fetched.', 502)
   }
   const mimeType = String(part.inlineData.mimeType ?? '').toLowerCase()
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(mimeType)) {
-    throw failure('invalid_response', `The provider returned an unsupported image type (${mimeType || 'unknown'}).`, 502)
+    throw failure('invalid_response', 'The provider returned an unsupported image type.', 502)
   }
   const compact = part.inlineData.data.replace(/\s+/g, '')
   const bytes = Buffer.from(compact, 'base64')
@@ -103,3 +100,7 @@ export async function generate(transport, config, { model, prompt, size, signal 
     usage: data?.usageMetadata ?? null,
   }
 }
+
+export { normalizeWireError as normalizeError } from '../errors.mjs'
+// Local job cancellation aborts the shared transport; vendor work/refunds are separate.
+export const cancellation = true

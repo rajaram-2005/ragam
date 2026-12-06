@@ -1345,8 +1345,56 @@
                       "type": "object",
                       "additionalProperties": true
                     }
+                  },
+                  "provider": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Exact saved media connection ID, or klyvaron-native for procedural HSG."
+                  },
+                  "authorization": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "remoteMediaConfirmed": {
+                        "const": true
+                      },
+                      "providerRevision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Current reviewed connection revision; omitted or stale approval is rejected before transfer."
+                      }
+                    }
                   }
-                }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "required": [
+                        "provider"
+                      ],
+                      "properties": {
+                        "provider": {
+                          "not": {
+                            "const": "klyvaron-native"
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "authorization"
+                      ],
+                      "properties": {
+                        "authorization": {
+                          "required": [
+                            "remoteMediaConfirmed",
+                            "providerRevision"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
@@ -1486,8 +1534,56 @@
                       "type": "object",
                       "additionalProperties": true
                     }
+                  },
+                  "provider": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Exact saved media connection ID, or klyvaron-native for procedural HSG."
+                  },
+                  "authorization": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "remoteMediaConfirmed": {
+                        "const": true
+                      },
+                      "providerRevision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Current reviewed connection revision; omitted or stale approval is rejected before transfer."
+                      }
+                    }
                   }
-                }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "required": [
+                        "provider"
+                      ],
+                      "properties": {
+                        "provider": {
+                          "not": {
+                            "const": "klyvaron-native"
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "authorization"
+                      ],
+                      "properties": {
+                        "authorization": {
+                          "required": [
+                            "remoteMediaConfirmed",
+                            "providerRevision"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                ]
               }
             }
           }

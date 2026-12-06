@@ -164,6 +164,16 @@ const operations = [
 
 const object = { type: 'object', additionalProperties: true }
 const promptSchema = { ...object, properties: { prompt: { type: 'string', maxLength: 4000 }, model: { type: 'string', minLength: 1, maxLength: 256 }, localOnly: { type: 'boolean' }, messages: { type: 'array', maxItems: 200, items: object } } }
+// External media consent is bound to the current reviewed connection revision.
+// Native HSG remains the default and does not need remote-provider authorization.
+const mediaPromptSchema = { ...promptSchema, properties: { ...promptSchema.properties,
+  provider: { type: 'string', minLength: 1, description: 'Exact saved media connection ID, or klyvaron-native for procedural HSG.' },
+  authorization: { type: 'object', additionalProperties: true, properties: {
+    remoteMediaConfirmed: { const: true }, providerRevision: { type: 'integer', minimum: 0, description: 'Current reviewed connection revision; omitted or stale approval is rejected before transfer.' },
+  } },
+}, allOf: [{ if: { required: ['provider'], properties: { provider: { not: { const: 'klyvaron-native' } } } },
+  then: { required: ['authorization'], properties: { authorization: { required: ['remoteMediaConfirmed', 'providerRevision'] } } },
+}] }
 const modelSelectionSchema = { type: 'object', required: ['model'], properties: {
   model: { type: 'string', minLength: 1, maxLength: 256 },
   providerId: { type: 'string', description: 'Optional reviewed active connection ID; send together with providerRevision.' },
@@ -192,7 +202,7 @@ export const CAPABILITY_MANIFEST = freeze(operations.map((operation) => ({
   nativePath: operation.path.startsWith('/api/v1/') ? null : operation.path,
   versionedPath: operation.path.startsWith('/api/v1/') ? operation.path : operation.path.replace(/^\/api\/providers(?=\/|$)/, '/api/connections').replace('/api/', '/api/v1/'),
   requestSchema: ['POST', 'PUT', 'PATCH', 'DELETE'].includes(operation.method)
-    ? (operation.id === 'models.select' ? modelSelectionSchema : operation.id === 'billing.contact.configure' ? contactRequestSchema : operation.id === 'billing.config.save' ? billingConfigSchema : /^(chat|image|video)\./.test(operation.id) && !operation.id.includes('.job.') ? promptSchema : object) : null,
+    ? (['image.generate', 'video.generate'].includes(operation.id) ? mediaPromptSchema : operation.id === 'models.select' ? modelSelectionSchema : operation.id === 'billing.contact.configure' ? contactRequestSchema : operation.id === 'billing.config.save' ? billingConfigSchema : /^(chat|image|video)\./.test(operation.id) && !operation.id.includes('.job.') ? promptSchema : object) : null,
   responseSchema: operation.binary ? { type: 'string', format: 'binary' } : operation.id.startsWith('billing.contact.') ? object : operation.id.startsWith('billing.') ? billingResponseSchema : operation.id === 'qualification' ? { type: 'array', items: object } : object,
   ...(operation.id === 'billing.statement' ? { queryParameters: [billingPeriodParameter, { name: 'before', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER } }] } : operation.id === 'billing.providerCosts' ? { queryParameters: [billingPeriodParameter] } : {}),
   supportedVersions: ['v1'],

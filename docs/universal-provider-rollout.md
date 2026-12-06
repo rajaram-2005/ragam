@@ -22,8 +22,8 @@ by this rollout document or by running the fixture suite.
 | 1 | Universal provider discovery and per-account evidence | All 45 descriptors tested; secondary accounts, selected models, keyless configurations, expired/failed health and secret filtering covered. |
 | 2a | 24 Chat providers listed below | Real app HTTP through **both** universal namespaces and real gateway to isolated HTTP fixtures; no live vendor verification. |
 | 2b | Six specialized Chat providers: Anthropic, Gemini, Cohere, Azure OpenAI, Vertex AI, Bedrock | Both universal namespaces covered with native auth/body/usage, completion, SSE termination checks, cancellation and failure isolation. Bedrock is buffered Converse, not token streaming; no live qualification. |
-| 3 | Ten Image providers | Existing media adapter/native-route fixtures retained; dedicated all-provider universal HTTP cohort still to be added. |
-| 4 | Five Video providers | Existing async media adapter/native-route fixtures retained; dedicated all-provider universal HTTP cohort still to be added. |
+| 3 | Ten Image providers | Both namespaces: guarded async jobs, exact adapter/auth dispatch, stored PNG artifacts, errors, cancellation and credential-free delivery-host downloads. Isolated fixtures only. |
+| 4 | Five Video providers | Both namespaces: guarded submission/polling, validated MP4 artifacts (never stills), errors, cancellation and delivery credential isolation. Isolated fixtures only. |
 | 5 | Real configured-account qualification | Not executed here. Requires operator configuration, vendor access, current endpoint/credential validation and separate authorization of billable inference. |
 
 Step 2a covers OpenAI, Ollama, llama.cpp, Baidu Qianfan, Alibaba Model Studio,
@@ -114,12 +114,13 @@ collection is added.
 ```sh
 node --test services/core/test/aetheris-api.test.mjs \
   services/core/test/universal-providers-http.test.mjs \
-  services/core/test/universal-specialized-http.test.mjs
+  services/core/test/universal-specialized-http.test.mjs \
+  services/core/test/universal-media-http.test.mjs
 # The dedicated CI API job runs these plus SDK/scope/local-runtime checks:
 npm run api:test
 ```
 
-These 47 tests use synthetic credentials and disposable local state. They make
+These 65 tests use synthetic credentials and disposable local state. They make
 no external provider requests. Broader provider adapter, universal scope/security,
 SDK/OpenAPI and media suites remain part of the Core regression suite. See
 [the provider framework](27-provider-framework.md) for the authoritative 45-entry
@@ -157,5 +158,65 @@ strict endpoint/tenant/project tests, not claimed live-qualified by these fixtur
 
 The dedicated `npm run api:test` CI command now includes **both** Chat cohorts,
 provider discovery, universal security, SDK/contract and local-runtime tests
-(**67 tests** at this step). Adding the cohort only to a full Core run would not
+(**67 tests** at the specialized Chat step; **85** with the media cohort). Adding the cohort only to a full Core run would not
 have protected the separately named universal API qualification job.
+
+
+## Image/Video completion and migration notes
+
+All **ten Image and five Video catalogue providers** now have dedicated universal
+HTTP coverage through **both** namespaces, completing the 45-provider fixture
+matrix. This is not live vendor qualification or a claim that every hosted model
+is supported. Tests select one documented model per adapter; catalogue equality
+checks prevent an adapter from silently escaping the cohort. Other models and
+controls retain their adapter-level constraints and need their own live checks.
+
+The media matrix exercises connection setup/discovery, exact modality/auth and
+submission paths, denied scopes and consent without provider calls, explicit
+model dispatch, exactly one generation submission per job, async polling,
+normalized HTTP quota/auth errors, and malformed/failed operations. Job completion
+requires real stored bytes: test peers return encoded PNG and MJPEG-in-MP4 media,
+then the test fetches the artifact through the universal API and compares its hash
+and bytes. Another account cannot read the job or its content. A still image is
+refused as video. Redirecting downloads, foreign polling URLs and raw async error
+text do not become successful artifacts or credential transfers.
+
+Cancellation tests abort the in-flight HTTP submission for all fifteen providers
+through both namespaces. For fal Image/Video, Replicate Image/Video, Runway and
+Luma, tests also observe the exact best-effort upstream cancel operation after
+submission/polling. The Replicate cancellation bug (bodyless requests defaulting
+to GET) is fixed to explicit **POST**; fal uses PUT and Runway/Luma use DELETE.
+The cancellation capability means local signal propagation, **not** a promise
+that a provider stops computation, refunds charges or supports server-side cancel
+on every model. ComfyUI intentionally does not globally interrupt other jobs.
+
+Fixed absolute polling URL handling in Replicate/fal/BFL: provider-returned paths
+are sent from their validated origin, not appended to a configured version prefix
+again. This prevents `/v1/v1/...` polling/cancel URLs. Polling origins must still
+match exactly; delivery hosts are separately trusted and receive no API key.
+Firefly uses a test-only gateway wrapper to redirect its hard-pinned IMS token
+host to the fixture peer; the real transport still handles form encoding/HTTP.
+This seam is disclosed, not a real Adobe token exchange or a production endpoint
+configuration change. Curated model lists alone never prove authentication.
+
+Wrong-modality connections are now rejected **before** enqueue/transfer. Native
+media wires use the same safe typed HTTP-error normalization as native Chat.
+Raw vendor failure reasons, arbitrary operation-state text and Gemini block/MIME
+strings are not echoed into public failure records. No automatic provider/model
+substitution, paid retry, collector, visual training or cloud deployment is added.
+
+**External-media API migration:** `authorization.remoteMediaConfirmed: true` now
+also **requires** the current `authorization.providerRevision`. Omitted or stale
+revision returns `409 provider_changed`; missing consent returns `403
+consent_required`. The Studio already sends both. Scripts/SDK clients should read
+the current revision from `GET /api/v1/connections` (the saved-connection view)
+and approve that exact revision before generation. Native HSG remains the default
+and needs no remote authorization. OpenAPI/SDK operation schemas document this
+conditional requirement. Existing media qualification fixtures were updated to
+send explicit current approval, not to bypass the guard.
+
+All provider implementation/fixture cohorts (steps 1–4) are now covered. Step 5,
+authorized live account/model qualification on the personal installation, remains
+unexecuted and blocked here by vendor-network restrictions. This work does not
+authorize a merge, live call or deployment; the user selected finishing provider
+work on the branch before considering main.

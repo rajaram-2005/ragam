@@ -810,10 +810,10 @@ export class OnlineApp {
   }
 
   async startExternalImage(body, session, requestSignal = null) {
-    if (body.authorization?.providerRevision !== undefined && body.authorization.providerRevision !== this.store.revision) throw failure('provider_changed', 'Image connection settings changed. Review and approve the current connection before generating.', 409)
     const localOnly = requestedLocalOnly(body)
     if (localOnly && !['comfyui'].includes(body.provider)) throw failure('local_only_blocked', 'Local-only mode blocks remote media providers.', 409)
     if (body.authorization?.remoteMediaConfirmed !== true) throw failure('consent_required', 'Confirm sending this prompt and selected context to the external provider; charges may apply.', 403)
+    if (body.authorization.providerRevision !== this.store.revision) throw failure('provider_changed', 'Image connection settings changed or approval omitted its revision. Review and approve the current connection before generating.', 409)
     const industryMode = requestedIndustryMode(body)
     if (!body.provider || body.provider === 'klyvaron-native') throw failure('provider_not_configured', 'Select a configured external image provider.', 409)
     const config = this.providerConfig(body.provider)
@@ -824,7 +824,7 @@ export class OnlineApp {
     if (!model) throw failure('model_unavailable', 'Test the image connection to list its models, then choose one.', 409)
     if (models.length && !models.includes(model)) throw failure('model_unavailable', 'Choose a model this connection listed. No substitution is performed.', 409)
     const wire = wireFor(config.wire)
-    if (typeof wire.generate !== 'function') throw failure('capability_unavailable', 'That connection does not generate images.', 409)
+    if (wire.modality !== 'image' || typeof wire.generate !== 'function') throw failure('capability_unavailable', 'That connection does not generate images.', 409)
     const { userPrompt, prompt, referenceAudit } = mediaPromptFor(body, 'image', 'generate')
     // Refused here rather than inside the asynchronous job: an unsupported size must be a 400 in
     // front of the person who chose it, not a failed record they discover by polling. A wire with
@@ -978,10 +978,10 @@ export class OnlineApp {
   }
 
   async startExternalVideo(body, session, requestSignal = null) {
-    if (body.authorization?.providerRevision !== undefined && body.authorization.providerRevision !== this.store.revision) throw failure('provider_changed', 'Video connection settings changed. Review and approve the current connection before generating.', 409)
     const localOnly = requestedLocalOnly(body)
     if (localOnly && !['comfyui'].includes(body.provider)) throw failure('local_only_blocked', 'Local-only mode blocks remote media providers.', 409)
     if (body.authorization?.remoteMediaConfirmed !== true) throw failure('consent_required', 'Confirm sending this prompt and selected context to the external provider; charges may apply.', 403)
+    if (body.authorization.providerRevision !== this.store.revision) throw failure('provider_changed', 'Video connection settings changed or approval omitted its revision. Review and approve the current connection before generating.', 409)
     const industryMode = requestedIndustryMode(body)
     if (!body.provider || body.provider === 'klyvaron-native') throw failure('provider_not_configured', 'Select a configured external video provider.', 409)
     const config = this.providerConfig(body.provider)
@@ -992,7 +992,7 @@ export class OnlineApp {
     if (!model) throw failure('model_unavailable', 'Test the video connection to list its models, then choose one.', 409)
     if (models.length && !models.includes(model)) throw failure('model_unavailable', 'Choose a model this connection listed. No substitution is performed.', 409)
     const wire = wireFor(config.wire)
-    if (typeof wire.generate !== 'function') throw failure('capability_unavailable', 'That connection does not generate video.', 409)
+    if (wire.modality !== 'video' || typeof wire.generate !== 'function') throw failure('capability_unavailable', 'That connection does not generate video.', 409)
     const { userPrompt, prompt, referenceAudit } = mediaPromptFor(body, 'video', 'generate')
     // A wire with an empty list does not send that control at all. Replicate video, for
     // example, documents no common geometry input across its models; sending one would be a

@@ -64,13 +64,13 @@ export async function generate(transport, config, { model, prompt, size, signal,
   })
   const operation = firstUrl(submitted?.polling_url)
   if (!operation) throw failure('invalid_completion', 'FLUX returned no polling URL.', 502)
-  const { path } = requireSameOrigin(config, operation, 'polling URL')
+  const { path, url } = requireSameOrigin(config, operation, 'polling URL')
 
   const schedule = pollSchedule({ initialMs: poll.initialMs ?? 500, factor: poll.factor ?? 1.5, maxMs: poll.maxMs ?? 3000, attempts: poll.attempts ?? 120 })
   onProgress?.(10, 'queued')
   for (let attempt = 0; attempt < schedule.attempts; attempt += 1) {
     await sleep(schedule.next(), signal, 'FLUX generation was cancelled.')
-    const result = await transport(config, path, { headers: headers(config), signal, maxResponseBytes: 2 * 1024 * 1024 })
+    const result = await transport({ ...config, baseUrl: url.origin }, path, { headers: headers(config), signal, maxResponseBytes: 2 * 1024 * 1024 })
     const state = normalisedState(result?.status)
     if (state === 'ready') {
       const uri = firstUrl(result?.result?.sample, result?.result?.url, result?.sample)
@@ -100,3 +100,7 @@ export async function generate(transport, config, { model, prompt, size, signal,
   }
   throw failure('provider_timeout', 'The FLUX operation did not finish within the polling budget.', 504)
 }
+
+export { normalizeWireError as normalizeError } from '../errors.mjs'
+// Local job cancellation aborts the shared transport; vendor work/refunds are separate.
+export const cancellation = true

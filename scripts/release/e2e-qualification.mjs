@@ -308,7 +308,7 @@ try {
 
   // --- Image ----------------------------------------------------------------
   await check('image.no_fake_success_without_provider', 'Image', 'isolated_test_service', async () => {
-    const response = await request('POST', '/api/image/generate', { prompt: 'a red square', provider: 'openai-images', localOnly: false, authorization: { remoteMediaConfirmed: true } })
+    const response = await request('POST', '/api/image/generate', { prompt: 'a red square', provider: 'openai-images', localOnly: false, authorization: { remoteMediaConfirmed: true, providerRevision: app.store.revision } })
     expect(response.status === 503 && response.data.error === 'provider_not_configured', `expected explicit refusal, got ${response.status}: ${response.text}`)
     return { status: response.status, error: response.data.error }
   })
@@ -318,7 +318,7 @@ try {
     expect(configured.status === 200, `configure image returned ${configured.status}: ${configured.text}`)
     const probed = await request('POST', '/api/providers/openai-images/test', {})
     expect(probed.status === 200, `image probe returned ${probed.status}`)
-    const started = await request('POST', '/api/image/generate', { prompt: 'a red square', provider: 'openai-images', model: 'gpt-image-isolated', localOnly: false, authorization: { remoteMediaConfirmed: true } })
+    const started = await request('POST', '/api/image/generate', { prompt: 'a red square', provider: 'openai-images', model: 'gpt-image-isolated', localOnly: false, authorization: { remoteMediaConfirmed: true, providerRevision: app.store.revision } })
     expect(started.status === 202, `image generate returned ${started.status}: ${started.text}`)
     const jobId = started.data.id
     let job = null
@@ -345,7 +345,7 @@ try {
     let started
     let job = null
     try {
-      started = await request('POST', '/api/image/generate', { prompt: 'bad response', provider: 'openai-images', model: 'gpt-image-isolated', localOnly: false, authorization: { remoteMediaConfirmed: true } })
+      started = await request('POST', '/api/image/generate', { prompt: 'bad response', provider: 'openai-images', model: 'gpt-image-isolated', localOnly: false, authorization: { remoteMediaConfirmed: true, providerRevision: app.store.revision } })
       expect(started.status === 202, `image generate returned ${started.status}`)
       for (let i = 0; i < 80; i += 1) {
         const polled = await request('GET', `/api/media/jobs/${started.data.id}`)
@@ -364,7 +364,7 @@ try {
   // --- Video ----------------------------------------------------------------
   await check('video.no_fake_success_without_provider', 'Video', 'isolated_test_service', async () => {
     // The image connection is configured but no video connection exists.
-    const response = await request('POST', '/api/video/generate', { prompt: 'a short clip', provider: 'fal-video', localOnly: false, authorization: { remoteMediaConfirmed: true } })
+    const response = await request('POST', '/api/video/generate', { prompt: 'a short clip', provider: 'fal-video', localOnly: false, authorization: { remoteMediaConfirmed: true, providerRevision: app.store.revision } })
     expect(response.status === 503 && response.data.error === 'provider_not_configured', `expected explicit refusal, got ${response.status}: ${response.text}`)
     return { status: response.status, error: response.data.error }
   })
@@ -374,7 +374,7 @@ try {
     expect(configured.status === 200, `configure video returned ${configured.status}: ${configured.text}`)
     const probed = await request('POST', '/api/providers/fal-video/test', {})
     expect(probed.status === 200, `video probe returned ${probed.status}`)
-    const started = await request('POST', '/api/video/generate', { prompt: 'a short clip', provider: 'fal-video', model: 'fal-ai/veo3', localOnly: false, authorization: { remoteMediaConfirmed: true } })
+    const started = await request('POST', '/api/video/generate', { prompt: 'a short clip', provider: 'fal-video', model: 'fal-ai/veo3', localOnly: false, authorization: { remoteMediaConfirmed: true, providerRevision: app.store.revision } })
     expect(started.status === 202, `video generate returned ${started.status}: ${started.text}`)
     let job = null
     for (let i = 0; i < 80; i += 1) {
@@ -390,7 +390,7 @@ try {
 
   await check('video.cancellation', 'Video', 'isolated_test_service', async () => {
     mode = 'queue-stall'
-    const started = await request('POST', '/api/video/generate', { prompt: 'a stalled clip', provider: 'fal-video', model: 'fal-ai/veo3', localOnly: false, authorization: { remoteMediaConfirmed: true } })
+    const started = await request('POST', '/api/video/generate', { prompt: 'a stalled clip', provider: 'fal-video', model: 'fal-ai/veo3', localOnly: false, authorization: { remoteMediaConfirmed: true, providerRevision: app.store.revision } })
     expect(started.status === 202, `video generate returned ${started.status}`)
     await new Promise((done) => setTimeout(done, 80))
     const cancelled = await request('POST', `/api/media/jobs/${started.data.id}/cancel`, {})

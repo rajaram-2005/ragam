@@ -81,7 +81,7 @@ async function fixture(t, trustedOrigins = []) {
   f.app = new OnlineApp({ dataDir: dir, trustedOrigins, timeoutMs: 3000 })
   const server = f.app.server(); f.url = await listen(server)
   f.request = async (method, path, body, opts = {}) => {
-    const payload = body ? { localOnly: false, ...(/^\/api\/(image|video)\//.test(path) ? { authorization: { remoteMediaConfirmed: true } } : {}), ...body } : body
+    const payload = body ? { localOnly: false, ...(/^\/api\/(image|video)\//.test(path) ? { authorization: { remoteMediaConfirmed: true, providerRevision: f.app.store.revision } } : {}), ...body } : body
     const response = await fetch(f.url + path, {
       method,
       headers: { cookie: opts.cookie ?? '', ...(payload ? { 'content-type': 'application/json' } : {}), ...(method === 'GET' ? {} : { 'x-aetheris-request': '1' }) },

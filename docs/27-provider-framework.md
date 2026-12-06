@@ -141,6 +141,9 @@ HTTP namespaces and isolated provider peers. The specialized cohort also checks
 native SSE termination, usage and cancellation; Bedrock intentionally returns a
 buffered final event rather than claiming native token streaming. Explicit native
 quota errors are classified separately from rate limits without forwarding raw
-vendor messages. The fifteen media providers retain their existing adapter coverage;
-their dedicated all-provider universal HTTP cohorts remain to be added.
+vendor messages. All ten Image and five Video providers now also have dedicated universal HTTP
+job/artifact/denial/cancellation/error cohorts. Their delivery hosts receive no API
+credentials, redirects/foreign polls are refused, and external approval is bound
+to the current connection revision. This completes the 45-provider fixture
+matrix, not live vendor or every-model qualification.
 No new live vendor qualification, credentials, paid calls or deployments are claimed.

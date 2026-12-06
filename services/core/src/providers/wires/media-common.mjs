@@ -172,7 +172,8 @@ export function pollSchedule({ initialMs = 1000, factor = 1.5, maxMs = 10_000, a
 
 /** A status string from an arbitrary provider, normalised for a job record. */
 export function normalisedState(value) {
-  return String(value ?? 'unknown').toLowerCase().slice(0, 64)
+  const state = typeof value === 'string' ? value.toLowerCase().trim() : 'unknown'
+  return ['queued', 'pending', 'processing', 'running', 'starting', 'succeeded', 'completed', 'ready', 'failed', 'error', 'cancelled', 'canceled', 'in_queue', 'in_progress', 'content moderated', 'request moderated', 'task not found', 'throttled', 'dreaming', 'rendering'].includes(state) ? state : 'unknown'
 }
 
 /**

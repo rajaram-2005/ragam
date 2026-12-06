@@ -120,6 +120,8 @@ test('provider qualification contains all implemented identities without convert
   assert.equal(matrix.filter((row) => row.adapter === 'PENDING').length, 0)
   for (const row of matrix) {
     assert.equal(row.liveAuthentication, 'NOT_TESTED'); assert.equal(row.liveInference, 'NOT_TESTED')
+    assert.equal(row.fixtureEvidence.length, 1)
+    assert.match(row.fixtureEvidence[0], /universal-(?:providers|specialized|media)-http\.test\.mjs$/)
     for (const file of row.fixtureEvidence) assert.ok(readFileSync(new URL('../../../' + file, import.meta.url)).length > 0)
   }
 })

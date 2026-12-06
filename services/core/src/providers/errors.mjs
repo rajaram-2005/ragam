@@ -227,7 +227,7 @@ export function adviceFor(normalised) {
   }
 }
 
-/** Safe HTTP error contract for native Chat wires. Classify typed fields, never
+/** Safe HTTP error contract for native Chat and media wires. Classify typed fields, never
  * forward raw vendor text (which can echo credentials, prompts or account IDs).
  * RESOURCE_EXHAUSTED/ThrottlingException alone do not prove depleted billing.
  */
