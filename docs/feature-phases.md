@@ -108,3 +108,13 @@ previous selection intact; polling failure is disclosed without regenerating. Re
 requests optionally bind to the reviewed Core revision (legacy clients stay compatible).
 Mounted Image interaction test passed; native HSG HTTP regression suite: 8 passed.
 No live vendor call. More extensive visual-editor/browser qualification is deferred.
+
+### Phase 4 implementation — Video workflow
+
+Video and storyboard now require an exact listed model and consume per-attempt
+external approval bound to shots, editable timeline, prompt, context, route and
+revision. Missing routes never fall back to native HSG. Duplicate submits are blocked;
+failed route activation does not change the selected route. Status-read failure is
+visible and cancellation no longer promises that vendor billing was stopped.
+Mounted Image/Video tests: 2 passed; native media HTTP suite: 8 passed, including
+stale reviewed Image/Video revision rejection before provider access. No vendor call.

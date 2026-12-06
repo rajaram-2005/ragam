@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Progress, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
@@ -37,7 +37,8 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const [promptHistory, setPromptHistory] = useState([])
   const [aspectRatio, setAspectRatio] = useState(ASPECT_RATIOS[0])
   const [resolution, setResolution] = useState(RESOLUTIONS[0])
-  const [remoteConfirmed, setRemoteConfirmed] = useState(false)
+  const [remoteApproval, setRemoteApproval] = useState(null)
+  const submitting = useRef(false)
   const [model, setModel] = useState('')
   const [selectedConnectionId, setSelectedConnectionId] = useState(readiness?.media?.video?.connectionId ?? 'klyvaron-native')
   useEffect(() => { setSelectedConnectionId(readiness?.media?.video?.connectionId ?? 'klyvaron-native') }, [readiness?.media?.video?.connectionId])
@@ -66,11 +67,15 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       resolutions: mediaVideo.resolutions ?? [],
     } : null
     if (selectedConnectionId === 'klyvaron-native') return native
-    if (selectedConnectionId) return candidates.find((entry) => entry.id === selectedConnectionId) ?? native
+    if (selectedConnectionId) return candidates.find((entry) => entry.id === selectedConnectionId) ?? null
     if (mediaVideo?.connectionId === 'klyvaron-native') return native
     return candidates.find((entry) => entry.id === mediaVideo?.connectionId)
-      ?? candidates.find((entry) => entry.configured) ?? native
+      ?? null
   }, [provider, readiness, selectedConnectionId])
+  const review = useMemo(() => ({}), [selectedConnectionId, provider?.revision, model, prompt, docs, shots, editTimeline, aspectRatio, resolution, industryMode])
+  const remoteConfirmed = remoteApproval === review
+  const setRemoteConfirmed = value => setRemoteApproval(value ? review : null)
+  useEffect(() => { setRemoteApproval(null) }, [review])
   const models = connection?.models ?? []
   const aspectOptions = connection?.aspectRatios ?? []
   const resolutionOptions = connection?.resolutions ?? []
@@ -92,7 +97,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   )
 
   useEffect(() => {
-    if (models.length && !models.includes(model)) setModel(models[0])
+    if (model && !models.includes(model)) setModel('')
     if (!models.length && model) setModel('')
   }, [models, model])
 
@@ -120,7 +125,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     if (!pending) return
     let alive = true
     const id = setInterval(async () => {
-      try { const data = await api.videoJobs(); if (alive) setJobs(data.jobs ?? []) } catch { /* the next tick retries */ }
+      try { const data = await api.videoJobs(); if (alive) setJobs(data.jobs ?? []) } catch { if (alive) setNotice('Job status could not be refreshed. Only status reads retry; no generation is resubmitted.') }
     }, 2000)
     return () => { alive = false; clearInterval(id) }
   }, [pending])
@@ -128,8 +133,10 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const generate = async (event, promptText) => {
     if (event?.preventDefault) event.preventDefault()
     const text = (promptText ?? prompt).trim()
-    if (!connection || !model || !text) return
+    if (submitting.current || busy || !connection || !models.includes(model) || !text) return
+    if (text !== prompt.trim()) { setPrompt(text); setRemoteConfirmed(false); setNotice('Review this changed prompt before generating.'); return }
     if (!connection.firstParty && !remoteConfirmed) { setError(Error('Confirm external provider routing before generating.')); return }
+    submitting.current = true
     setBusy(true); setError(null); setNotice('')
     setPrompt(text)
     setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
@@ -142,7 +149,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
         prompt: text,
         docs,
         referencedIds: refIds,
-        base: { aspectRatio, resolution, model, provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed }, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
+        base: { aspectRatio, resolution, model, provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed, providerRevision: provider?.revision }, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
       })
       const report = body._referenceReport
       const job = await api.generateVideo(body)
@@ -151,8 +158,8 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       }
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
-      setNotice('Generation queued. A provider renders this for minutes; the clip appears here only when its bytes pass validation.')
-    } catch (e) { setError(e) } finally { setBusy(false) }
+      setNotice((report.count ? `Attached ${report.count} document(s), ${report.attachedChars} characters. ` : '') + 'Generation queued. A provider renders this for minutes; the clip appears here only when its bytes pass validation.')
+    } catch (e) { setError(e) } finally { submitting.current = false; setRemoteConfirmed(false); setBusy(false) }
   }
 
   const cancel = async (id) => {
@@ -161,7 +168,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       await api.cancelVideoJob(id)
       const job = await api.videoJob(id)
       setJobs((current) => current.map((entry) => (entry.id === id ? job : entry)))
-      setNotice('Cancellation requested. A running provider request is aborted; no partial clip is shown.')
+      setNotice('Cancellation requested. No partial clip is shown. Provider processing or billing may already have occurred; cancellation is not a refund guarantee.')
     } catch (e) { setError(e) }
   }
 
@@ -210,11 +217,13 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   }
 
   const renderStoryboard = async () => {
+    if (submitting.current || busy) return
     setError(null); setNotice(''); setStoryboardError(null)
     const valid = shots.filter((shot) => shot.prompt.trim())
     if (!valid.length) { setStoryboardError(Error('Add at least one shot with a prompt before rendering.')); return }
-    if (!connection || !model) { setStoryboardError(Error('A video provider and model are required to render a storyboard.')); return }
+    if (!connection || !models.includes(model)) { setStoryboardError(Error('A video provider and model are required to render a storyboard.')); return }
     if (!connection.firstParty && !remoteConfirmed) { setStoryboardError(Error('Confirm external provider routing before sending this request.')); return }
+    submitting.current = true
     setBusy(true)
     try {
       const { referencedDocumentIds, buildGenerationRequest } = await import('../document-generation.js')
@@ -229,7 +238,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
           fps: 30,
           provider: connection.id,
           model,
-          ...(!connection.firstParty ? { authorization: { remoteMediaConfirmed: remoteConfirmed }, aspectRatio, resolution } : {}),
+          ...(!connection.firstParty ? { authorization: { remoteMediaConfirmed: remoteConfirmed, providerRevision: provider?.revision }, aspectRatio, resolution } : {}),
           ...(industryMode ? { industryMode: 'manufacturing' } : {}),
         },
       })
@@ -242,7 +251,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       const attached = report.count ? ` Attached ${report.count} referenced document(s) (${report.attachedChars} characters).` : ''
       const skipped = report.skipped?.length ? ` Not attached: ${report.skipped.map((item) => item.filename).join(', ')}.` : ''
       setNotice(`Storyboard render queued with the editable scene timeline submitted.${attached}${skipped}`)
-    } catch (e) { setStoryboardError(e) } finally { setBusy(false) }
+    } catch (e) { setStoryboardError(e) } finally { submitting.current = false; setRemoteConfirmed(false); setBusy(false) }
   }
 
   return <div className="stack">
@@ -315,18 +324,20 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
           <Field label="Generation route" hint="Native HSG runs locally. External providers are used only after you select one here; remote APIs may bill.">
             <select className="select" value={connection?.id ?? 'klyvaron-native'} onChange={async (event) => {
               const id = event.target.value
-              setSelectedConnectionId(id); setModel(''); setRemoteConfirmed(false)
+              if (submitting.current || busy) return
+              setBusy(true); setRemoteConfirmed(false)
               try {
                 await api.activateProvider(id, 'video')
+                setSelectedConnectionId(id); setModel('')
                 await refreshReadiness?.()
                 setNotice(id === 'klyvaron-native' ? 'Native Klyvaron HSG selected.' : 'Video provider selection saved for this workspace.')
-              } catch (e) { setError(e) }
+              } catch (e) { setError(e) } finally { setBusy(false) }
             }} disabled={busy}>
               <option value="klyvaron-native">Klyvaron Native (default)</option>
               {(provider?.connections ?? []).filter((entry) => entry.modality === 'video' && entry.configured).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
             </select>
           </Field>
-          {!connection?.firstParty ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(event) => setRemoteConfirmed(event.target.checked)} /> I confirm prompts and attached context may be sent to this external provider and incur charges.</label> : null}
+          {!connection?.firstParty ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(event) => setRemoteConfirmed(event.target.checked)} /> I approve one video or storyboard request to {connection.label}, exact model {model || 'not selected'}, with the displayed shots, timeline and referenced context. Costs are unknown; provider charges and retention may apply.</label> : null}
           <PromptComposer
             workspace="video"
             context={mentionContext}
