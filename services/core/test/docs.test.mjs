@@ -785,12 +785,12 @@ test('the status doc reports the real test totals', () => {
   assert.equal(count('services/fabric/tests', /^test_.*\.py$/), 43)
 
   const status = squash(doc.status())
-  assert.ok(status.includes('**1544 tests**'), 'current core test inventory must be stated')
+  assert.ok(status.includes('**1545 tests**'), 'current core test inventory must be stated')
   assert.ok(status.includes('**837 tests**'), 'fabric test inventory must be stated')
   assert.ok(status.includes('**348 tests**'), 'web test inventory must be stated')
-  assert.ok(status.includes('2729 cases across the three suites'), 'the grand total must equal the current suite inventory')
+  assert.ok(status.includes('2730 cases across the three suites'), 'the grand total must equal the current suite inventory')
   // README and docs/03 must state the *same* total.
-  assert.ok(squash(doc.readme()).includes('2729 tests: core 1544, web 348, fabric 837'),
+  assert.ok(squash(doc.readme()).includes('2730 tests: core 1545, web 348, fabric 837'),
     'README must state the current inventory as docs/03 does')
   assert.ok(squash(doc.readme()).includes('An earlier full CI run')
     && squash(doc.readme()).includes('41394564087')
@@ -804,14 +804,14 @@ test('the status doc reports the real test totals', () => {
   const perComponent = [...doc.status().matchAll(/^### `[^`]+` [^(]*\((\d+) tests?\)/gm)].map((m) => Number(m[1]))
   assert.equal(perComponent.length, 3, `expected three component headings, found ${JSON.stringify(perComponent)}`)
   const fromHeadings = perComponent
-  assert.ok(fromHeadings.includes(1544), `core heading must say 1544, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(1545), `core heading must say 1545, found ${JSON.stringify(fromHeadings)}`)
   assert.ok(fromHeadings.includes(837), `fabric heading must say 837, found ${JSON.stringify(fromHeadings)}`)
   assert.ok(fromHeadings.includes(348), `web heading must say 348, found ${JSON.stringify(fromHeadings)}`)
   // And the headings must sum to the stated grand total, not merely contain it.
   assert.equal(
     fromHeadings.reduce((a, b) => a + b, 0),
-    2729,
-    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2729`,
+    2730,
+    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2730`,
   )
 })
 
