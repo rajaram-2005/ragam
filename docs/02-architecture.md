@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 52,926 source lines, 34,909 test lines
+### `services/core` — 52,931 source lines, 34,907 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -90,7 +90,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/entra-azure-cli.mjs` | 75 | Shell-free Azure CLI token acquisition for configured Entra user, service-principal, workload-identity and managed-identity sources; token redacted from metadata |
 | `online/native-klyvaron.mjs` | 506 | Legacy Pro/Max artifact verifier retained for isolated compatibility tests; artifact scanning and loading are disabled in the active app |
 | `online/context-routes.mjs` | 434 | Authenticated deterministic processor routes, account-scoped retrieval/session context, request-cancellation handling, reviewed read-only tool routes, owner-managed remote server routes, the plugin marketplace routes, API-key management, the versioned developer API and the Automation Studio routes |
-| `online/gateway.mjs` | 255 | Bounded transport for every saved connection: destination validation, deadline, size bounds, SSE, no redirects. Wire adapters supply the request shape; the resolver admits a catalogue id only when its wire is implemented and its status is not pending |
+| `online/gateway.mjs` | 256 | Bounded transport for every saved connection: destination validation, deadline, size bounds, SSE, no redirects. Wire adapters supply the request shape; the resolver admits a catalogue id only when its wire is implemented and its status is not pending |
 | `online/failure.mjs` | 9 | One coded error shape, in its own module so wire adapters raise it without importing the transport |
 | `online/chat-content.mjs` | 109 | Validates bounded multimodal messages, media signatures, redaction and text-only history placeholders |
 | `providers/industry-operations.mjs` | 40 | Supplies opt-in advisory guidance for text Chat and bounded safety-first additions to manufacturing image/video prompts |
@@ -286,7 +286,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/hsg/qualification.mjs` | 519 | Native HSG Image/Video qualification, repeated latency samples, PNG/MP4 signatures, deterministic artifact digests and host metadata |
 | `klyvaron/tiers.mjs` | 998 | Chat resource profiles, six native HSG Image/Video engine identities and capability/release boundaries |
 | `klyvaron/training-controller.mjs` | 1,273 | Owner-consented training orchestration for retained Chat/Voice research; not used by HSG media engines |
-| `online/app.mjs` | 1,939 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
+| `online/app.mjs` | 1,943 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
 | `providers/auth-manifest.mjs` | 102 | Catalogue-derived authentication, modality and capability metadata for Chat, Image and Video adapters; no independent provider list |
 | `providers/catalog.mjs` | 418 | Curated 45-entry Chat/Image/Video/local provider catalogue; 23 ready and 22 gateway-only Chat adapters; fixture evidence is not live vendor qualification |
 | `providers/endpoint-instructions.mjs` | 31 | Safe endpoint setup instructions for retained Chat/local provider connections |
@@ -300,7 +300,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/provider-qualification.mjs` | 22 | All-provider evidence inventory with live and hardware status separated |
 | `online/workspace.mjs` | 76 | Bounded account-bound preview, approval, atomic apply and guarded rollback |
 | `klyvaron/visual-assets.mjs` | 210 | Isolated metadata-only visual dataset proposals, exact record/split integrity and fail-closed training admission; no byte inspection, collector, worker or Studio route |
-| **Source module total** | **52,926 total** | Counted from all 224 source-module rows above |
+| **Source module total** | **52,931 total** | Counted from all 224 source-module rows above |
 
 ### `services/fabric` — 15,757 source lines, 10,880 test lines
 
@@ -312,7 +312,7 @@ dual encoder whose **five parameter gradients all match central finite differenc
 and a prototype that trains the two differentiator parts in the same loss as the language objective.
 See its own [`README`](../services/fabric/README.md).
 
-### `apps/web` — 12,399 source lines, 4,887 test lines
+### `apps/web` — 12,398 source lines, 4,887 test lines
 
 Five workspace area components, the personal self-host shell, shared primitives and a same-origin API client. Hosted/account pages and stub-only media controls are removed. Provider OAuth is separate from workspace identity. Design tokens and the shell's visual structure come from upstream Aetheris
 (see [`../third-party/NOTICES.md`](../third-party/NOTICES.md) §1.1).
@@ -412,41 +412,25 @@ replaced; see [`../third-party/NOTICES.md`](../third-party/NOTICES.md) §1.2.
 
 Everything below is enforced in `services/core`. The browser is a display.
 
-### 5.1 Network egress
+### 5.1 Active online provider transport
 
-`createEgressGuard` decides *before* `fetch` is called, so a blocked request
-opens no socket and performs no DNS lookup. `installGlobalEgressGuard` also
-replaces `globalThis.fetch`, which covers code that never imported the guard —
-the realistic failure mode.
+The active self-host uses `services/core/src/online/gateway.mjs` for both cloud APIs and
+configured local model endpoints. Ollama/llama.cpp executes downloaded model weights on the
+Core host; the online-capable Ragam application reaches that runtime through its saved,
+exact-origin connection. There is no separate product-wide offline mode, no automatic model
+pull and no silent cloud fallback.
 
-| Policy | Behaviour |
-|---|---|
-| `strict_offline` | external hosts rejected; loopback runtimes stay reachable |
-| `hybrid` | exact-host allowlist, and only data classified at or below `externalCeiling` |
-| `online_enabled` | exact-host allowlist, no classification ceiling |
+The gateway applies exact trusted-origin checks, DNS/private-address validation, redirect
+refusal, bounded request/response sizes, deadlines, cancellation and destination-bound
+credential forwarding. Discovery, authentication and actual inference are recorded as separate
+evidence states. Local-model inference is classified as `location: local` and
+`execution: on_device_model_runtime`; cloud inference is `location: cloud` and
+`execution: remote_provider_api`.
 
-Allowlists match **exact hosts** — no wildcards, no suffix matching.
-
-The single entry `*` means **any** external host. It is a normal allowlist entry, so
-it is exact and not a glob: `*.example.com` still matches nothing. It exists because
-the two axes above are independent and the policy alone could not express "fully
-online". `online_enabled` relaxes the *classification* gate, but the egress guard
-still consulted the allowlist, so `online_enabled` with an empty allowlist rejected
-every external host and was indistinguishable from `strict_offline` at the point of
-enforcement. The capability is now stated explicitly rather than implied by the
-policy name.
-
-`*` is checked **after** `strict_offline`, so it can never weaken offline mode;
-`offline.test.mjs` asserts that ordering, and a negative control that swaps the two
-checks fails. `hybrid` with `*` and `online_enabled` with `*` are both fully online
-and are **not the same decision** — the first keeps the ceiling, the second does not.
-The loader warns specifically when the bypass is combined with wide-open egress. A blank or
-invalid policy **fails safe to `strict_offline`** and records a warning; it never
-fails open. `offline.test.mjs` proves the blocking with a recording `fetch` spy:
-`api.openai.com`, `api.example.com`, `huggingface.co` and `api.anthropic.com` are
-all rejected while the spy's call log stays empty, and a real loopback
-Ollama-protocol server still completes a genuine chat round-trip under
-`strict_offline`. Offline must not mean "nothing works".
+The former `strict_offline` / `hybrid` / `online_enabled` runtime policy remains only in the
+retained `AetherisOmniApp` compatibility library and its tests. It is not imported by the active
+`server.mjs` entry point, is not a product mode, and is not exposed in `.env.example`. The shared
+classification and redaction utilities remain active security controls.
 
 ### 5.2 Data classification and redaction
 
