@@ -422,9 +422,9 @@ Deterministic apart from `latencyMs`. Seeds: data `1`, model `7`. See the
 
 ---
 
-## 7. Built-in Klyvaron processing and native HSG media
+## 7. Unified online application, model connections and Klyvaron
 
-The active product entry point (`npm run core`, `services/core/src/server.mjs`) provides the deterministic, model-independent Klyvaron Chat processor and native HSG Image/Video engines by default. Separately configured Chat, Image and Video provider connections remain modality-specific; a media provider is used only after explicit selection.
+The active product entry point (`npm run core`, `services/core/src/server.mjs`) is one online-capable self-host application. It exposes provider connections, Chat, Klyvaron Studio, native HSG Image/Video, documents, memory and the other workspace APIs through the same authenticated Core. Cloud model APIs execute remotely. A downloaded Ollama/llama.cpp model is a local inference backend reached through an explicit connection: the model runs on the Core host, and only prompts/responses traverse the configured local endpoint. There is no separate offline product mode, no automatic model download and no silent cloud fallback. Chat, Image and Video provider connections remain modality-specific.
 
 ### Built-in Chat
 
@@ -456,7 +456,7 @@ The current provider catalogue contains 46 entries: 23 `ready` (8 Chat/local, 10
 
 Until a Chat connection is saved, `/api/ready` may report `status: "setup_required"` for the optional model-backed Chat route. Built-in Klyvaron deterministic Chat and native HSG Image/Video remain separate local capabilities.
 
-### Local models with Ollama or llama.cpp
+### Downloaded models through Ollama or llama.cpp
 
 Ragam connects directly to a local Ollama or llama.cpp server; LiteLLM is not required or
 supported. Start the local service and install a model yourself:
@@ -468,8 +468,8 @@ npm run core
 npm run web
 ```
 
-In Provider Settings, choose **Ollama (on the Core host)** and use
-`http://127.0.0.1:11431/v1`; the key is optional. For llama.cpp, start `llama-server`
+In Provider Settings, choose **Ollama (downloaded models on the Core host)** and use
+`http://127.0.0.1:11431/v1`; the key is optional. Ragam discovers exact installed model IDs from Ollama. Select the returned Qwen model ID (or another installed model) and inference runs inside Ollama on the Core host; Ragam does not upload the weights or silently route the request to a cloud model. For llama.cpp, start `llama-server`
 and use its `/v1` base URL; a key is only needed if you started it with `--api-key`.
 The **exact origin** must be trusted by Core, for example:
 
@@ -495,27 +495,23 @@ trust that exact origin. Do not expose an unauthenticated model server publicly.
 | `409 provider_changed` | The connection was re-saved while a check or a request was in flight |
 | `409 model_unavailable` | The model asked for is not in the listed set |
 
-### The retained legacy service has its own local adapters
+### Legacy compatibility modules
 
-`services/core/src/providers/local.mjs` holds working Ollama (`/api/tags`, streaming
-`/api/chat`) and OpenAI-compatible llama.cpp (`/v1/models`, `/v1/chat/completions`)
-adapters, and `services/core/src/config.mjs` reads `OLLAMA_*` and `LLAMACPP_*`. Both
-belong to the **legacy** entry point, `src/legacy-server.mjs` — not what `npm run core`
-runs, and a service with no accounts and no `/api/auth`, so the web app in `apps/web`
-cannot sign into it. Setting `LLAMACPP_ENABLED=true` in front of `npm run core` does
-nothing at all: the online entry never reads that variable. The online entry reaches the
-same runtimes through their OpenAI-compatible `/v1` routes instead, with the transport
-controls described in §7 — set the runtime in Provider Settings, not in `.env`.
-
+`services/core/src/providers/local.mjs`, `services/core/src/config.mjs` and the old
+`AetherisOmniApp` remain as a compatibility/test library for historical routing and egress
+regressions. They are not the active product entry point and their `OLLAMA_*`, `LLAMACPP_*`
+and `AETHERIS_RUNTIME_POLICY` environment variables are not read by `npm run core`.
+The active online application uses the shared OpenAI-compatible provider wires and
+`OnlineGateway`; configure local runtimes only through Provider Settings.
 ---
 
 ## 8. Chat providers and metadata catalogs
 
 The active provider catalogue and wire registry contain modality-specific Chat, Image and Video adapters. The 46 entries are 23 `ready`, 22 `gateway_only` and 1 `pending`; provider status is contract/fixture evidence, not a live vendor call. FreeLLMAPI remains excluded. See [docs/27](27-provider-framework.md).
 
-Image and Video default to the native HSG ImageStudio and VideoStudio in Core. The user can explicitly choose one of the configured Image or Video adapters; local-only mode blocks remote providers. ComfyUI is an optional local endpoint. Diffusers remains pending and is not selectable. Native HSG does not install providers, download model checkpoints or silently fall back to a remote service.
+Image and Video default to the native HSG ImageStudio and VideoStudio in Core. The user can explicitly choose one of the configured Image or Video adapters; remote generation requires explicit provider selection and revision-bound consent. ComfyUI is an optional local endpoint. Diffusers remains pending and is not selectable. Native HSG does not install providers, download model checkpoints or silently fall back to a remote service.
 
-Optional metadata-only sources can still be configured using `AETHERIS_MODEL_CATALOG_FILE`; see [17 — Model catalog](./17-model-catalog.md). Metadata refresh is separate from inference authorization. Strict Offline blocks external catalog sources, including loopback gateways that consult upstream services.
+Optional metadata-only sources can still be configured using `AETHERIS_MODEL_CATALOG_FILE`; see [17 — Model catalog](./17-model-catalog.md). Metadata refresh is separate from inference authorization. Catalog metadata never proves that a model is installed or that inference has been verified.
 
 ### Identity providers, SSO and machine credentials
 
