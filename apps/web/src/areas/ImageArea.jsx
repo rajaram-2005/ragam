@@ -1,5 +1,5 @@
 import { sceneToHsgScene } from '../hsg-scene.js'
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
@@ -69,7 +69,8 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     setPreviewScene(null)
   }, [])
   const [size, setSize] = useState('auto')
-  const [remoteConfirmed, setRemoteConfirmed] = useState(false)
+  const [remoteApproval, setRemoteApproval] = useState(null)
+  const submitting = useRef(false)
   const [model, setModel] = useState('')
   const [selectedConnectionId, setSelectedConnectionId] = useState(readiness?.media?.image?.connectionId ?? 'klyvaron-native')
   useEffect(() => { setSelectedConnectionId(readiness?.media?.image?.connectionId ?? 'klyvaron-native') }, [readiness?.media?.image?.connectionId])
@@ -90,11 +91,15 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
       configured: true, models: mediaImage.models, sizes: mediaImage.sizes ?? [],
     } : null
     if (selectedConnectionId === 'klyvaron-native') return native
-    if (selectedConnectionId) return candidates.find((entry) => entry.id === selectedConnectionId) ?? native
+    if (selectedConnectionId) return candidates.find((entry) => entry.id === selectedConnectionId) ?? null
     if (mediaImage?.connectionId === 'klyvaron-native') return native
     return candidates.find((entry) => entry.id === mediaImage?.connectionId)
-      ?? candidates.find((entry) => entry.configured) ?? native
+      ?? null
   }, [provider, readiness, selectedConnectionId])
+  const review = useMemo(() => ({}), [selectedConnectionId, provider?.revision, model, size, prompt, docs, industryMode])
+  const remoteConfirmed = remoteApproval === review
+  const setRemoteConfirmed = value => setRemoteApproval(value ? review : null)
+  useEffect(() => { setRemoteApproval(null) }, [review])
   const models = connection?.models ?? []
   const SIZES = connection?.sizes?.length ? connection.sizes : (connection ? [] : DEFAULT_SIZES)
 
@@ -116,7 +121,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   )
 
   useEffect(() => {
-    if (models.length && !models.includes(model)) setModel(models[0])
+    if (model && !models.includes(model)) setModel('')
     if (!models.length && model) setModel('')
   }, [models, model])
 
@@ -141,7 +146,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     if (!pending) return
     let alive = true
     const id = setInterval(async () => {
-      try { const data = await api.imageJobs(); if (alive) setJobs(data.jobs ?? []) } catch { /* the next tick retries */ }
+      try { const data = await api.imageJobs(); if (alive) setJobs(data.jobs ?? []) } catch { if (alive) setNotice('Job status could not be refreshed. Status reads will retry; generation is never resubmitted automatically.') }
     }, 1000)
     return () => { alive = false; clearInterval(id) }
   }, [pending])
@@ -149,8 +154,10 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   const generate = async (event, promptText) => {
     if (event?.preventDefault) event.preventDefault()
     const text = (promptText ?? prompt).trim()
-    if (!connection || !model || !text) return
+    if (submitting.current || busy || !connection || !models.includes(model) || !text) return
+    if (text !== prompt.trim()) { setPrompt(text); setRemoteConfirmed(false); setNotice('Review this changed prompt before generating.'); return }
     if (!connection.firstParty && !remoteConfirmed) { setError(Error('Confirm external provider routing before generating.')); return }
+    submitting.current = true
     setBusy(true); setError(null); setNotice('')
     setPrompt(text)
     setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
@@ -168,7 +175,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
         base: {
           size: SIZES.length ? size : undefined,
           model,
-          provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed },
+          provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed, providerRevision: provider?.revision },
           ...(connection.firstParty ? { scene: sceneToHsgScene(scene) } : {}),
           ...(industryMode ? { industryMode: 'manufacturing' } : {}),
         },
@@ -180,8 +187,8 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
       }
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
-      setNotice('Generation queued. The image appears here when the provider returns bytes this build can validate.')
-    } catch (e) { setError(e) } finally { setBusy(false) }
+      setNotice((report.count ? `Attached ${report.count} document(s), ${report.attachedChars} characters. ` : '') + 'Generation queued. The image appears here when the provider returns bytes this build can validate.')
+    } catch (e) { setError(e) } finally { submitting.current = false; setRemoteConfirmed(false); setBusy(false) }
   }
 
   const remove = async (id) => {
@@ -224,18 +231,20 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
           <Field label="Generation route" hint="Native HSG runs locally. External providers are used only after you select one here; remote APIs may bill.">
             <select className="select" value={connection?.id ?? 'klyvaron-native'} onChange={async (event) => {
               const id = event.target.value
-              setSelectedConnectionId(id); setModel(''); setRemoteConfirmed(false)
+              if (submitting.current || busy) return
+              setBusy(true); setRemoteConfirmed(false)
               try {
-                const result = await api.activateProvider(id, 'image')
+                await api.activateProvider(id, 'image')
+                setSelectedConnectionId(id); setModel('')
                 await refreshReadiness?.()
                 setNotice(id === 'klyvaron-native' ? 'Native Klyvaron HSG selected.' : 'Image provider selection saved for this workspace.')
-              } catch (e) { setError(e) }
+              } catch (e) { setError(e) } finally { setBusy(false) }
             }} disabled={busy}>
               <option value="klyvaron-native">Klyvaron Native (default)</option>
               {(provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
             </select>
           </Field>
-          {!connection?.firstParty ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(event) => setRemoteConfirmed(event.target.checked)} /> I confirm prompts and attached context may be sent to this external provider and incur charges.</label> : null}
+          {!connection?.firstParty ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(event) => setRemoteConfirmed(event.target.checked)} /> I approve this one image request to {connection.label}, exact model {model || 'not selected'}, including prompts and referenced context. Costs are unknown; provider charges and retention may apply.</label> : null}
           <PromptComposer
             workspace="image"
             context={mentionContext}

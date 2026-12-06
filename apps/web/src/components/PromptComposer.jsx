@@ -263,6 +263,7 @@ export default function PromptComposer({
               onChange={(event) => onModelChange?.(event.target.value)}
               aria-label="Model"
             >
+              <option value="" disabled>Choose an exact model</option>
               {models.map((id) => <option key={id} value={id}>{id}</option>)}
             </select>
           ) : null}

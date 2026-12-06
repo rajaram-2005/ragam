@@ -205,6 +205,9 @@ test('native media routes attach explicitly selected document references without
 
 test('invalid scenes, invalid timelines and missing external consent fail closed', async (t) => {
   const f = await fixture(t)
+  const stale = await f.request('POST', '/api/image/generate', { prompt: 'a tree', provider: 'comfyui', model: 'foo', authorization: { remoteMediaConfirmed: true, providerRevision: -1 } })
+  assert.equal(stale.status, 409)
+  assert.equal(stale.data.error, 'provider_changed')
   const invalidScene = await f.request('POST', '/api/image/generate', { prompt: 'a tree', model: 'klyvaron-lite-image', scene: { version: 7, objects: [] } })
   assert.notEqual(invalidScene.status, 202)
   const externalWithoutConsent = await f.request('POST', '/api/image/generate', { prompt: 'a tree', provider: 'comfyui', model: 'foo', localOnly: false })

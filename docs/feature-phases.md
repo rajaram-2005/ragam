@@ -97,3 +97,14 @@ Core/Fabric reruns are deferred to fresh CI for this frontend-only implementatio
 
 Select the next bounded capability only after reviewing Phase 2. Image/voice
 restoration and real-provider/hardware qualification remain separate work.
+
+### Phase 3 implementation — Image workflow
+
+Exact model selection is now explicit; a missing selected connection no longer falls
+back to native HSG. One-request external approval is invalidated by prompt, model,
+size, referenced-document or connection/revision changes and consumed on each attempt.
+Duplicate submits are blocked synchronously. Failed route activation leaves the
+previous selection intact; polling failure is disclosed without regenerating. Remote
+requests optionally bind to the reviewed Core revision (legacy clients stay compatible).
+Mounted Image interaction test passed; native HSG HTTP regression suite: 8 passed.
+No live vendor call. More extensive visual-editor/browser qualification is deferred.

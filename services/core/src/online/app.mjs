@@ -810,6 +810,7 @@ export class OnlineApp {
   }
 
   async startExternalImage(body, session, requestSignal = null) {
+    if (body.authorization?.providerRevision !== undefined && body.authorization.providerRevision !== this.store.revision) throw failure('provider_changed', 'Image connection settings changed. Review and approve the current connection before generating.', 409)
     const localOnly = requestedLocalOnly(body)
     if (localOnly && !['comfyui'].includes(body.provider)) throw failure('local_only_blocked', 'Local-only mode blocks remote media providers.', 409)
     if (body.authorization?.remoteMediaConfirmed !== true) throw failure('consent_required', 'Confirm sending this prompt and selected context to the external provider; charges may apply.', 403)
