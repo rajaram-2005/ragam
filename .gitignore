@@ -16,6 +16,10 @@
 *.pem
 *.key
 credentials.json
+# Optional company enrolment/session material is runtime-only.
+owner.invitation
+.ragam-company.lock
+company-connector/
 # LAN mode: generated config contains the Basic Auth hash; CA cert is local trust state.
 deploy/Caddyfile.lan.local
 deploy/ragam-lan-root.crt

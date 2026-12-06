@@ -51,7 +51,12 @@
     "api:check": "node scripts/api/generate.mjs --check && node scripts/api/sync-inventory.mjs --check",
     "api:test": "node --test services/core/test/universal-contract.test.mjs services/core/test/local-runtime.test.mjs services/core/test/aetheris-api.test.mjs services/core/test/universal-api-security.test.mjs services/core/test/universal-providers-http.test.mjs services/core/test/universal-specialized-http.test.mjs services/core/test/universal-media-http.test.mjs",
     "self-host": "npm run web:build && node scripts/self-host.mjs",
-    "self-host:start": "node scripts/self-host.mjs"
+    "self-host:start": "node scripts/self-host.mjs",
+    "company:start": "node scripts/company-server.mjs",
+    "company:windows:prepare": "node scripts/company-windows.mjs",
+    "company:deploy:prepare": "node scripts/company-deploy.mjs",
+    "company:storage": "node scripts/company-storage.mjs",
+    "test:team": "node --test services/core/test/company-team.test.mjs"
   },
   "//": [
     "This is a script runner, not an npm workspace, on purpose.",
