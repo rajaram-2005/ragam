@@ -251,9 +251,11 @@ test('readiness and model listings name the active runtime and stay unverified u
   await f.request('POST', '/api/providers/ollama/test', {})
   const ready = f.app.readiness()
   assert.equal(ready.provider.kind, 'ollama'); assert.equal(ready.provider.name, 'Ollama')
+  assert.equal(ready.provider.location, 'local')
+  assert.equal(ready.provider.execution, 'on_device_model_runtime')
   assert.equal(ready.status, 'configured'); assert.equal(ready.capabilities.chat, true)
   const models = (await f.request('GET', '/api/models')).data.models
-  assert.ok(models.every((m) => m.provider === 'ollama' && m.location === 'online' && m.availability === 'listed_unverified'))
+  assert.ok(models.every((m) => m.provider === 'ollama' && m.location === 'local' && m.execution === 'on_device_model_runtime' && m.availability === 'listed_unverified'))
   await f.request('PUT', '/api/models/selection', { model: 'local-a' })
   await f.request('POST', '/api/chat', chat(f))
   assert.equal(f.app.store.state.verified['local-a'] !== undefined, true)
