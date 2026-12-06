@@ -703,6 +703,8 @@ export class OnlineApp {
         kind: state.kind,
         name: state.name,
         baseUrl: state.baseUrl,
+        location: LOCAL_CHAT_CONNECTIONS.has(state.kind) ? 'local' : state.kind ? 'cloud' : null,
+        execution: LOCAL_CHAT_CONNECTIONS.has(state.kind) ? 'on_device_model_runtime' : state.kind ? 'remote_provider_api' : null,
         selectedModel: this.defaultSelectedModel(),
         checkedAt: state.checkedAt,
       },
@@ -735,11 +737,13 @@ export class OnlineApp {
 
   models() {
     const kind = this.store.kind()
+    const localRuntime = LOCAL_CHAT_CONNECTIONS.has(kind)
     return this.store.state.models.map((id) => ({
       id,
       displayName: id,
       provider: kind,
-      location: 'online',
+      location: localRuntime ? 'local' : 'cloud',
+      execution: localRuntime ? 'on_device_model_runtime' : 'remote_provider_api',
       availability: this.store.state.verified[id] ? 'inference_observed' : 'listed_unverified',
       selectable: true,
     }))
