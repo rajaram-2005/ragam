@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Klyvaron Visual Asset Candidate",
+  "type": "object",
+  "required": [
+    "modality",
+    "sourceType",
+    "sourceId",
+    "sourceUrl",
+    "acquiredAt",
+    "assetSha256",
+    "byteLength",
+    "mimeType",
+    "dimensions",
+    "license",
+    "rights",
+    "annotations",
+    "split",
+    "contentSafetyReview"
+  ],
+  "properties": {
+    "modality": {
+      "enum": [
+        "image",
+        "video"
+      ]
+    },
+    "sourceType": {
+      "enum": [
+        "first_party",
+        "public_domain",
+        "licensed_dataset",
+        "synthetic",
+        "user_contributed"
+      ]
+    },
+    "sourceId": {
+      "type": "string"
+    },
+    "sourceUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "sourceRevision": {
+      "type": "string"
+    },
+    "acquiredAt": {
+      "type": "string",
+      "format": "date"
+    },
+    "assetSha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "byteLength": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "mimeType": {
+      "type": "string"
+    },
+    "dimensions": {
+      "type": "object",
+      "required": [
+        "width",
+        "height"
+      ],
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "durationMs": {
+          "type": "number",
+          "minimum": 0
+        },
+        "frameRate": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "license": {
+      "type": "object",
+      "required": [
+        "id",
+        "url",
+        "documentSha256",
+        "reviewStatus",
+        "reviewer",
+        "reviewedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "documentSha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "reviewStatus": {
+          "enum": [
+            "pending",
+            "approved"
+          ]
+        },
+        "reviewer": {
+          "type": "string"
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date"
+        }
+      }
+    },
+    "rights": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "consent": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "granted",
+            "not_applicable_or_unverified"
+          ]
+        },
+        "evidenceRef": {
+          "type": "string"
+        }
+      }
+    },
+    "annotations": {
+      "type": "object",
+      "properties": {
+        "caption": {
+          "type": "string"
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scene": {
+          "type": "string"
+        },
+        "style": {
+          "type": "string"
+        },
+        "camera": {
+          "type": "string"
+        },
+        "lighting": {
+          "type": "string"
+        },
+        "motion": {
+          "type": "string"
+        },
+        "temporalNotes": {
+          "type": "string"
+        }
+      }
+    },
+    "split": {
+      "enum": [
+        "train",
+        "validation",
+        "heldOut",
+        "outOfDomain"
+      ]
+    },
+    "contentSafetyReview": {
+      "enum": [
+        "pending",
+        "passed"
+      ]
+    }
+  },
+  "additionalProperties": false
+}
