@@ -276,7 +276,6 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/wires/replicate-images.mjs` | 58 | Replicate image predictions adapter with explicit model/version selection and bounded output download |
 | `providers/wires/replicate-predictions.mjs` | 106 | Shared Replicate prediction lifecycle: model/version lookup, bounded polling, state mapping and artifact retrieval |
 | `providers/wires/firefly-images.mjs` | 153 | Adobe Firefly image generation using client credentials, token lifecycle, documented controls and validated image bytes |
-| `providers/wires/comfyui-images.mjs` | 167 | Explicitly configured local ComfyUI image adapter: checkpoint discovery, bounded workflow submission, output validation and sanitized device/VRAM report |
 | `providers/wires/media-common.mjs` | 226 | Shared media-adapter validation, prompt/model bounds, safe artifact downloading, byte ceilings, cancellation and bounded polling helpers |
 | `providers/wires/veo.mjs` | 177 | Google Veo long-running video operations: prompt/ratio/resolution request, cancellable polling and validated MP4 retrieval |
 | `providers/wires/runway-video.mjs` | 128 | Runway video tasks: documented request/version headers, bounded status polling, task cancellation and validated clip retrieval |
