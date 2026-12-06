@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 52,926 source lines, 34,909 test lines
+### `services/core` — 52,946 source lines, 34,931 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -102,7 +102,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/usage-meter.mjs` | 131 | Usage metering and billing-readiness foundation: records account-scoped inference/generation events in the shared append-only audit ledger under a `usage` category, aggregates them by provider/model/modality, and exposes cost estimates for readiness — never a charge or credential |
 | `online/api-keys.mjs` | 232 | Developer-platform API key store: issues scoped keys shown once and stored only as a salted hash, verifies them exact-match fail-closed, enforces scope gating, supports revocation, and audits every issue/verify/revoke — a program credential separate from an interactive session |
 | `online/api-version.mjs` | 96 | Versioned developer API surface (`/api/v1`): a stable, version-pinned GET-only HTTP surface whose endpoints are scope-gated and audited, so programmatic clients can pin a version while the API evolves |
-| `online/capability-manifest.mjs` | 233 | Versioned machine-readable capability inventory for canonical and compatibility API discovery, including scope, auth, modality, availability, streaming and job metadata |
+| `online/capability-manifest.mjs` | 253 | Versioned machine-readable capability inventory for canonical and compatibility API discovery, including scope, auth, modality, availability, streaming and job metadata |
 | `online/remote-servers.mjs` | 299 | Owner-managed MCP Streamable HTTP and Ragam plugin endpoints, encrypted credentials, schema-checked discovery, per-call consent, bounded transport and persisted enable state |
 | `app.mjs` | 1,953 | Online composition root, authenticated routes, native HSG media jobs, explicit modality-specific Image/Video provider dispatch, Chat dispatch and readiness |
 | `godcore/lifecycle.mjs` | 738 | The eight-phase lifecycle, budgets, retries, checkpoints, pause/resume/cancel/approve, verification |
@@ -300,7 +300,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/provider-qualification.mjs` | 22 | All-provider evidence inventory with live and hardware status separated |
 | `online/workspace.mjs` | 76 | Bounded account-bound preview, approval, atomic apply and guarded rollback |
 | `klyvaron/visual-assets.mjs` | 210 | Isolated metadata-only visual dataset proposals, exact record/split integrity and fail-closed training admission; no byte inspection, collector, worker or Studio route |
-| **Source module total** | **52,926 total** | Counted from all 224 source-module rows above |
+| **Source module total** | **52,946 total** | Counted from all 224 source-module rows above |
 
 ### `services/fabric` — 15,757 source lines, 10,880 test lines
 

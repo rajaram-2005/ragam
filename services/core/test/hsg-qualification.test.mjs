@@ -35,7 +35,16 @@ test('the report carries an honest scope statement and an explicit not-establish
   // The not-established list must not claim more than is measured.
   assert.match(report.notEstablished, /not a general-purpose/)
   assert.match(report.notEstablished, /local measurements/)
-  assert.match(report.notEstablished, /No third-party Image\/Video provider is present/)
+  assert.match(report.notEstablished, /Optional third-party Image\/Video adapters are separate from HSG/)
+  assert.match(report.notEstablished, /revision-bound remote-media consent/)
+  assert.match(report.notEstablished, /not live-qualified/)
+})
+
+test('native HSG qualification makes the optional provider boundary explicit', () => {
+  const report = qualifyHsgEngine({ runPerformance: false })
+  assert.match(report.scope, /no external generation API/)
+  assert.match(report.notEstablished, /Optional third-party Image\/Video adapters are separate from HSG/)
+  assert.match(report.notEstablished, /revision-bound remote-media consent/)
 })
 
 test('the report includes a timestamp and a digest', () => {

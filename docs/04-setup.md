@@ -291,15 +291,15 @@ PATH="$PWD/.venv/bin:$PATH" node --test services/core/test/*.test.mjs services/c
 The provisioner downloads only Pro/Max Chat and Voice compatibility files from a pinned historical commit, verifies their SHA-256 digests, and never downloads Image or Video checkpoints. CI uses the same script. The old full source archive is retained as historical evidence but is no longer fetched by CI or installation instructions. The Core service still declares zero npm dependencies.
 
 
-# 1544
+# 1545
 
 # 837 —
 
 ```bash
-all three suites (2729 tests)
+all three suites (2730 tests)
 
-PATH="$PWD/.venv/bin:$PATH" npm test  # Core 1544, Web 348, Fabric 837
-npm run test:core                  # 1544
+PATH="$PWD/.venv/bin:$PATH" npm test  # Core 1545, Web 348, Fabric 837
+npm run test:core                  # 1545
 npm run test:web                   # 348
 npm run test:fabric                # 837 — needs numpy + pytest on the interpreter
 ```
@@ -359,7 +359,7 @@ when something else changes would not notice.
 
 | Job | What it proves |
 |---|---|
-| **Core service** | Current suite: 1544 tests; verifies `services/core` still declares **zero** dependencies and confirms no `services/core/node_modules` exists. Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) is a historical CI result and does not establish a Klyvaron model release; Baidu Qianfan is covered by local contract fixtures. |
+| **Core service** | Current suite: 1545 tests; verifies `services/core` still declares **zero** dependencies and confirms no `services/core/node_modules` exists. Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) is a historical CI result and does not establish a Klyvaron model release; Baidu Qianfan is covered by local contract fixtures. |
 | **Fabric** | 837 tests pass; `torch` is **not** importable; the release gate is exercised end to end in both directions; and `scripts/audit_python_deps.py` checks numpy and the test tooling against the GitHub Advisory Database, failing on a covered version **and** on being unable to reach the database |
 | **Web app** | `npm ci`, 348 tests, **two `npm audit` gates** (production clean at every severity; full tree failing on high/critical), production build, then a scan of the built artifact for an absolute loopback backend URL and for credential-shaped strings |
 | **Docker Compose** | Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed: builds both images, starts Core/web/Caddy on loopback, checks local-workspace health and the provider catalogue with account creation disabled, then cold-backs up and restores the named volume and verifies workspace identity plus a SQLite history marker. Synthetic CI only: no live provider inference or persistent-deployment guarantee. |

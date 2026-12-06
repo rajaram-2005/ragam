@@ -145,7 +145,20 @@ test('capability manifest is versioned, unique and documents real guarded operat
   assert.equal(getCapability('providers.connection.remove').ownerOnly, true)
   assert.equal(getCapability('providers.connection.read').ownerOnly, false)
   assert.equal(listCapabilities({ includeOwnerOnly: false }).some((item) => item.ownerOnly), false)
-  assert.equal(capabilityReport().count, CAPABILITY_MANIFEST.length)
+  const report = capabilityReport()
+  const byAvailability = Object.fromEntries(
+    ['implemented', 'implemented_owner_only', 'experimental', 'unsupported'].map((status) => [
+      status, CAPABILITY_MANIFEST.filter((item) => item.availability === status).length,
+    ]),
+  )
+  assert.equal(report.count, CAPABILITY_MANIFEST.length)
+  assert.deepEqual(report.byAvailability, byAvailability)
+  assert.equal(report.publiclyCallable, byAvailability.implemented)
+  assert.equal(report.ownerOnly, CAPABILITY_MANIFEST.filter((item) => item.ownerOnly).length)
+  assert.equal(report.implemented, byAvailability.implemented + byAvailability.implemented_owner_only)
+  assert.equal(report.experimental, byAvailability.experimental)
+  assert.equal(report.unsupported, byAvailability.unsupported)
+  assert.equal(report.count, report.implemented + report.experimental + report.unsupported)
 })
 
 test('capability discovery is identical through canonical and Aetheris compatibility prefixes', async (t) => {
