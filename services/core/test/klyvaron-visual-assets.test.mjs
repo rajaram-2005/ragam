@@ -109,17 +109,21 @@ test('manifest proposals enforce four disjoint splits and review gates', () => {
 
 test('admission requires external evaluation evidence and eligible training bytes', () => {
   const record = asset();
+  const records = [
+    record,
+    asset({ sourceId: 'dataset:sample:002', assetSha256: digest('b'), split: 'validation' }),
+    asset({ sourceId: 'dataset:sample:003', assetSha256: digest('c'), split: 'heldOut' }),
+    asset({ sourceId: 'dataset:sample:004', assetSha256: digest('d'), split: 'outOfDomain' }),
+  ];
   const manifest = buildVisualDatasetManifest({
     datasetId: 'kvai-admission', version: '1.0.0', createdAt: '2026-12-03',
-    assets: [record, asset({ sourceId: 'dataset:sample:002', assetSha256: digest('b'), split: 'validation' }),
-      asset({ sourceId: 'dataset:sample:003', assetSha256: digest('c'), split: 'heldOut' }),
-      asset({ sourceId: 'dataset:sample:004', assetSha256: digest('d'), split: 'outOfDomain' })],
+    assets: records,
     reviews: { privacy: 'passed', contamination: 'passed', duplicateAudit: 'passed' },
     splits: {
-      train: [record.assetId],
-      validation: [asset({ sourceId: 'dataset:sample:002', assetSha256: digest('b'), split: 'validation' }).assetId],
-      heldOut: [asset({ sourceId: 'dataset:sample:003', assetSha256: digest('c'), split: 'heldOut' }).assetId],
-      outOfDomain: [asset({ sourceId: 'dataset:sample:004', assetSha256: digest('d'), split: 'outOfDomain' }).assetId],
+      train: [records[0].assetId],
+      validation: [records[1].assetId],
+      heldOut: [records[2].assetId],
+      outOfDomain: [records[3].assetId],
     },
   });
   const noEval = verifyVisualTrainingAdmission(manifest, { [record.assetId]: record }, null);
