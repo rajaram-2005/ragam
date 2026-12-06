@@ -19,7 +19,7 @@
 
 # Aetheris Omni
 
-Aetheris Omni is an AI workspace, not a model. **Each person runs their own private installation on a laptop or another supported computer.** No central Ragam server, account, Vercel project or Supabase database is required. Use the desktop app, the [cross-platform personal launcher](docs/personal-self-host.md), or Docker at **http://localhost**. There is **no product offline mode**: choose your own cloud connector or optionally run downloaded models in Ollama, llama.cpp or another supported local runtime. Cloud use still needs your own credentials and explicit request approval; the provider bills your account.
+Aetheris Omni is an AI workspace, not a model. **Each person runs their own private installation on a laptop or another supported computer.** No central Ragam server, account, Vercel project or Supabase database is required. Use the desktop app, the [cross-platform personal launcher](docs/personal-self-host.md), or Docker at **http://localhost**. Ragam and Klyvaron are online-capable products. Choose a cloud connector or optionally run downloaded models through Ollama/llama.cpp on the Core host; those model requests execute locally against the exact installed model, without automatic cloud fallback. Cloud use still needs your own credentials and explicit request approval; the provider bills your account.
 
 **Klyvaron's built-in Chat path is model-independent.** It uses deterministic parsing, extractive summaries, lexical comparison, local BM25 retrieval and bounded workflows; it does not require model training, model weights, a download, provider credentials or network access. Lite, Pro and Max change context and workflow limits, not model identity. This is not open-ended language reasoning; unsupported inference is not implied. See [model-independent Klyvaron](docs/33-model-independent-klyvaron.md).
 
@@ -310,9 +310,9 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 52,926 | 34,909 | **zero npm packages** | 1544 |
+| `services/core` | Node 22 ESM | 52,931 | 34,907 | **zero npm packages** | 1544 |
 | `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
-| `apps/web` | React 18 + Vite | 12,399 | 4,887 | pdfjs-dist, react, react-dom | 348 |
+| `apps/web` | React 18 + Vite | 12,398 | 4,887 | pdfjs-dist, react, react-dom | 348 |
 
 
 
