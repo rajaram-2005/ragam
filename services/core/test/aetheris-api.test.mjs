@@ -85,3 +85,63 @@ test('universal Ragam API key grants supported Aetheris-compatible scopes', () =
     assert.equal(store.allows(record, scope), true, `universal scope should grant ${scope}`)
   }
 })
+
+test('all 45 universal provider descriptors expose actual adapter contracts, without inventing live readiness', () => {
+  const rows = createAetherisApi().listProviders()
+  assert.equal(rows.length, 45)
+  for (const row of rows) {
+    assert.equal(row.adapterImplemented, true, row.id)
+    assert.ok(['chat', 'generation'].includes(row.adapterCapabilities.inference), row.id)
+    assert.equal(row.connectionCount, 0)
+    assert.equal(row.connectionHealth.state, 'not_configured')
+    assert.equal(row.liveInference, 'not_tested')
+    assert.equal(row.credentialReadiness, 'not_configured')
+  }
+})
+
+test('secondary provider accounts appear in universal discovery without changing primary account selection', () => {
+  const connections = [
+    { id: 'openai--acct-secondary', providerId: 'openai', configured: true, keyConfigured: true, selectedModel: 'secondary-model', verified: { 'secondary-model': '2026-12-04T00:00:00Z' } },
+    { id: 'openai', configured: true, keyConfigured: true, selectedModel: 'primary-model', verified: {} },
+  ]
+  const row = createAetherisApi({ connections }).provider('openai')
+  assert.equal(row.connectionCount, 2)
+  assert.equal(row.connection.id, 'openai')
+  assert.equal(row.connection.model, 'primary-model')
+  assert.equal(row.liveInference, 'not_tested', 'secondary evidence must not qualify the untested primary')
+  assert.equal(row.connections[0].health.inference, 'verified')
+  assert.equal(row.connections[1].health.inference, 'not_checked')
+  const secondaryOnly = createAetherisApi({ connections: connections.slice(0, 1) }).provider('openai')
+  assert.equal(secondaryOnly.connection.id, 'openai--acct-secondary')
+  assert.equal(secondaryOnly.connection.model, 'secondary-model')
+})
+
+test('keyless local and cloud-identity configurations are not mislabeled as missing credentials', () => {
+  for (const id of ['ollama', 'vertex', 'azure-openai']) {
+    const row = createAetherisApi({ connections: [{ id, configured: true, keyConfigured: false }] }).provider(id)
+    assert.equal(row.credentialReadiness, 'configured_without_stored_key')
+    assert.equal(row.liveInference, 'not_tested')
+  }
+})
+
+test('expired and failed connections retain historical evidence without becoming currently verified', () => {
+  for (const connection of [
+    { credentialExpiresAt: '2020-01-01T00:00:00Z' },
+    { connectionCheck: { state: 'connection_failed', authentication: 'rejected' } },
+  ]) {
+    const row = createAetherisApi({ connections: [{ id: 'openai', configured: true, keyConfigured: true, verified: { model: '2026-12-03T00:00:00Z' }, ...connection }] }).provider('openai')
+    assert.ok(['expired', 'connection_failed'].includes(row.connectionHealth.state))
+    assert.notEqual(row.connectionHealth.inference, 'verified')
+    assert.equal(row.inferenceTestedModelCount, 1, 'history is retained separately')
+  }
+})
+
+test('per-account discovery is allowlisted and cannot expose credentials or arbitrary health fields', () => {
+  const row = createAetherisApi({ connections: [{
+    id: 'openai--acct-safe', providerId: 'openai', key: 'do-not-return-key', apiKey: 'do-not-return-key',
+    connectionCheck: { state: 'connection_failed', rawError: 'do-not-return-key' },
+    options: { password: 'do-not-return-key' },
+  }] }).provider('openai')
+  assert.equal(row.connectionCount, 1)
+  assert.equal(JSON.stringify(row).includes('do-not-return-key'), false)
+})

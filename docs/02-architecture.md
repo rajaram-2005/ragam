@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 52,787 source lines, 34,216 test lines
+### `services/core` — 52,802 source lines, 34,407 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -294,13 +294,13 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/wires/index.mjs` | 159 | Modality-aware registry for Chat, Image and Video wires; adapters share guarded transport while retaining separate request/response contracts |
 | `server.mjs` | 158 | Active Core server entry point and lifecycle |
 
-| `online/aetheris-api.mjs` | 93 | Secret-free provider discovery over the shared catalogue |
+| `online/aetheris-api.mjs` | 108 | Secret-free provider discovery over the shared catalogue |
 | `online/api-key-policy.mjs` | 7 | Fail-closed runtime scope boundary for native and versioned bearer requests |
 | `online/openapi.mjs` | 39 | Deterministic OpenAPI 3.1 generation from the exact route manifest |
 | `online/provider-qualification.mjs` | 16 | All-provider evidence inventory with live and hardware status separated |
 | `online/workspace.mjs` | 76 | Bounded account-bound preview, approval, atomic apply and guarded rollback |
 | `klyvaron/visual-assets.mjs` | 210 | Isolated metadata-only visual dataset proposals, exact record/split integrity and fail-closed training admission; no byte inspection, collector, worker or Studio route |
-| **Source module total** | **52,787 total** | Counted from all 224 source-module rows above |
+| **Source module total** | **52,802 total** | Counted from all 224 source-module rows above |
 
 ### `services/fabric` — 15,757 source lines, 10,880 test lines
 

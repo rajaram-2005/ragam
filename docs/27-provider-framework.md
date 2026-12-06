@@ -131,3 +131,13 @@ Provider credentials remain encrypted in the self-hosted vault. API keys, Google
 - Image and Video adapters: contract/fixture-tested according to the catalogue; live credentials and vendor inference remain unqualified.
 - Native HSG Image/Video: Core route and provenance tests; no claim of neural model quality or photorealistic generation.
 - Hardware and deployment qualification: separate from adapter contract tests and must be performed on the target installation.
+
+## Universal API rollout
+
+See the [step-by-step rollout](universal-provider-rollout.md) for current evidence.
+All 45 universal discovery descriptors expose per-account health and implemented
+adapter contracts. The first 24 Chat providers have completion/streaming/denial/error
+coverage through both universal HTTP namespaces and isolated provider peers.
+The six specialized Chat and fifteen media providers retain their existing adapter
+coverage; their dedicated all-provider universal HTTP cohorts remain to be added.
+No new live vendor qualification, credentials, paid calls or deployments are claimed.

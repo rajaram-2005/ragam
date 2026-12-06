@@ -1,6 +1,7 @@
 // Aetheris Universal API — one stable, versioned facade over the existing provider system.
 import { PROVIDERS, catalogueReport, describeProvider, providerById } from '../providers/catalog.mjs'
-import { IMPLEMENTED, wireFor } from '../providers/wires/index.mjs'
+import { IMPLEMENTED, wireFor, wireCapabilities } from '../providers/wires/index.mjs'
+import { connectionHealth } from './provider-verification.mjs'
 
 export const AETHERIS_API_VERSION = 'v1'
 
@@ -27,20 +28,34 @@ export function createAetherisApi({ catalogue = PROVIDERS, connections = [], rea
       .filter((provider) => !capability || provider.capabilities?.some((item) => item.id === capability))
       .filter((provider) => !needle || `${provider.id} ${provider.label} ${provider.category}`.toLowerCase().includes(needle))
       .map((provider) => {
-        const connection = connections.find((item) => item.id === provider.id) ?? null
+        const accounts = connections.filter((item) => item.providerId === provider.id || item.id === provider.id || item.id?.startsWith(`${provider.id}--acct-`))
+        // Preserve the primary account when present; never silently route to a healthier account.
+        const connection = accounts.find((item) => item.id === provider.id) ?? accounts[0] ?? null
+        const health = connectionHealth(provider, connection)
+        const credentialReady = (item) => !item ? 'not_configured' : item.configured === true ? (item.keyConfigured ? 'configured_not_necessarily_valid' : 'configured_without_stored_key') : item.keyConfigured ? 'configured_not_necessarily_valid' : 'no_stored_key'
         const implemented = provider.wire !== null && IMPLEMENTED.includes(provider.wire)
         return {
           ...describeProvider(provider.id),
           catalogueStatus: provider.status,
           adapterImplemented: implemented,
-          credentialReadiness: connection ? (connection.keyConfigured ? 'configured_not_necessarily_valid' : 'no_stored_key') : 'not_configured',
+          credentialReadiness: credentialReady(connection),
+          adapterCapabilities: implemented ? wireCapabilities(provider.wire) : null,
+          connectionCount: accounts.length,
+          connectionHealth: health,
+          // Explicit per-account evidence, not aggregate vendor qualification or automatic selection.
+          connections: accounts.map((item) => ({
+            id: item.id, model: item.selectedModel ?? item.model ?? null,
+            credentialReadiness: credentialReady(item),
+            health: connectionHealth(provider, item),
+            inferenceTestedModelCount: Object.keys(item.verified ?? {}).length,
+          })),
           inferenceTestedModelCount: Object.keys(connection?.verified ?? {}).length,
           liveAuthentication: connection?.connectionCheck?.authentication ?? 'not_tested',
           liveInference: Object.keys(connection?.verified ?? {}).length > 0 ? 'connection_has_inference_evidence' : 'not_tested',
           connection: connection ? {
             id: connection.id,
             status: connection.status ?? 'configured',
-            model: connection.model ?? null,
+            model: connection.selectedModel ?? connection.model ?? null,
             baseUrl: connection.baseUrl ?? null,
             updatedAt: connection.updatedAt ?? null,
           } : null,
