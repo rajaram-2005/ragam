@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { Button, Chip, EmptyState, ErrorNote, Field } from './ui.jsx'
 
@@ -17,8 +17,13 @@ export default function ChatToolRunner({ onAddResult, onToolsChange }) {
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const inFlight = useRef(false), reviewVersion = useRef(0)
+  const [resultSource, setResultSource] = useState(null)
 
   const load = async () => {
+    if (inFlight.current) return
+    inFlight.current = true; reviewVersion.current += 1
+    setPreflight(null); setResult(null); setResultSource(null); setExternalApproved(false)
     setBusy(true)
     setError(null)
     try {
@@ -29,7 +34,7 @@ export default function ChatToolRunner({ onAddResult, onToolsChange }) {
         ? current : (available[0] ? `${available[0].serverId}:${available[0].name}` : ''))
       setPreflight(null)
       setResult(null)
-    } catch (caught) { setError(caught) } finally { setBusy(false) }
+    } catch (caught) { setError(caught) } finally { inFlight.current = false; setBusy(false) }
   }
 
   useEffect(() => { load() }, [])
@@ -48,33 +53,40 @@ export default function ChatToolRunner({ onAddResult, onToolsChange }) {
     onToolsChange?.(definitions)
   }, [tools, offeredToolKeys])
   const approvals = selected?.risk === 'external' && externalApproved ? ['external'] : []
-  const changed = () => { setPreflight(null); setResult(null); setError(null); setExternalApproved(false) }
+  const gateCurrent = Boolean(preflight?.allowed && preflight.reviewedKey === selectedKey && preflight.reviewedArguments === argumentsText && preflight.reviewedApproval === externalApproved)
+  const changed = () => { reviewVersion.current += 1; setResultSource(null); setPreflight(null); setResult(null); setError(null); setExternalApproved(false) }
   const checkGate = async () => {
-    if (!selected) return
+    if (!selected || inFlight.current) return
+    inFlight.current = true
+    const version = reviewVersion.current
     setBusy(true); setError(null); setResult(null)
     try {
       let args
       try { args = JSON.parse(argumentsText) } catch (caught) { throw Error(`Tool arguments are not valid JSON: ${caught.message}`) }
       if (!args || typeof args !== 'object' || Array.isArray(args)) throw Error('Tool arguments must be a JSON object.')
-      setPreflight(await api.mcpPreflight(selected.serverId, selected.name, { approvals }))
-    } catch (caught) { setError(caught) } finally { setBusy(false) }
+      const checked = await api.mcpPreflight(selected.serverId, selected.name, { approvals })
+      if (version === reviewVersion.current) setPreflight({ ...checked, reviewedKey: selectedKey, reviewedArguments: argumentsText, reviewedApproval: externalApproved })
+    } catch (caught) { setError(caught) } finally { inFlight.current = false; setBusy(false) }
   }
   const runTool = async () => {
-    if (!selected || !preflight?.allowed || (selected.risk === 'external' && !externalApproved)) return
+    if (inFlight.current || !selected || !gateCurrent || (selected.risk === 'external' && !externalApproved)) return
+    inFlight.current = true
     setBusy(true); setError(null); setResult(null)
     try {
       const args = JSON.parse(argumentsText)
-      setResult(await api.mcpCall(selected.serverId, selected.name, args, { approvals }))
-    } catch (caught) { setError(caught) } finally { setPreflight(null); setExternalApproved(false); setBusy(false) }
+      const source = { serverId: selected.serverId, name: selected.name }
+      const output = await api.mcpCall(selected.serverId, selected.name, args, { approvals })
+      setResultSource(source); setResult(output)
+    } catch (caught) { setError(caught) } finally { inFlight.current = false; setPreflight(null); setExternalApproved(false); setBusy(false) }
   }
   const addResult = () => {
     if (result === null) return
     const formatted = typeof result === 'string' ? result : JSON.stringify(result, null, 2)
-    onAddResult?.(`Tool result from ${selected?.serverId ?? 'connected MCP'} / ${selected?.name ?? 'tool'} (untrusted data; review before use):\n${formatted}`)
+    onAddResult?.(`Tool result from ${resultSource?.serverId ?? 'connected MCP'} / ${resultSource?.name ?? 'tool'} (untrusted data; review before use):\n${formatted}`)
   }
 
   return <div className="chat-tool-runner">
-    <p className="small">MCP tools run only after you review arguments, pass the permission gate and press Run tool. You may separately select tool schemas to offer a supported provider model; any model response is only a proposal and is never executed automatically. Web search remains a separate, explicit action. Remote tool output is untrusted and enters the composer only if you choose.</p>
+    <p className="small">MCP tools run only after you review arguments, pass the permission gate and press Run tool. You may separately select tool schemas to offer a supported provider model; any model response is only a proposal and is never executed automatically. Web search remains a separate, explicit action. A gate check is a preview, not a reusable permission grant; the server rechecks when Run is pressed. Remote tool output is untrusted and enters the composer only if you choose.</p>
     {error ? <ErrorNote error={error} title="Tool action failed" /> : null}
     <div className="row between">
       <Field label="Connected MCP tool">
@@ -95,7 +107,7 @@ export default function ChatToolRunner({ onAddResult, onToolsChange }) {
       {selected.risk === 'external' ? <label className="checkbox"><input type="checkbox" checked={externalApproved} disabled={busy} onChange={(event) => { setExternalApproved(event.target.checked); setPreflight(null); setResult(null) }} />I approve sending these arguments to {selected.serverId}. That service may retain or process them, and its use may incur charges.</label> : null}
       <div className="row">
         <Button disabled={busy} busy={busy} onClick={checkGate}>Check permission gate</Button>
-        <Button variant="primary" disabled={busy || !preflight?.allowed || (selected.risk === 'external' && !externalApproved)} onClick={runTool}>Run tool</Button>
+        <Button variant="primary" disabled={busy || !gateCurrent || (selected.risk === 'external' && !externalApproved)} onClick={runTool}>Run tool</Button>
       </div>
       {preflight ? <p className="small"><Chip tone={preflight.allowed ? 'ok' : 'bad'}>{preflight.allowed ? 'Allowed by current gate' : 'Refused by current gate'}</Chip> {preflight.reasons?.join('; ') || 'No additional approval is required.'}</p> : null}
       {result !== null ? <div className="chat-tool-result">

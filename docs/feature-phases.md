@@ -142,3 +142,14 @@ Memory bulk deletion requires fresh confirmation, offers existing export separat
 and blocks duplicate mutations. Existing account isolation/consent semantics remain.
 Document suite: 29 passed; accumulated phase interaction/unit tests: 6 passed.
 No OCR or unsupported-format understanding was added or claimed.
+
+### Phase 7 implementation — MCP/tools
+
+Manual tool execution now has synchronous duplicate-execution protection. Gate
+previews are bound to the exact selected tool, JSON arguments and external approval;
+stale gate responses cannot approve edited arguments. Refresh discards approvals,
+results and gates. Results carry the executed server/tool provenance rather than the
+current dropdown label and enter Chat only through Add result. Server-side permission
+checks remain authoritative; nothing executes from a model proposal. Accumulated
+phase tests: 7 passed, including a mounted changed-arguments/double-click test.
+Only deterministic tool fixtures were used; no external tool/service was invoked.
