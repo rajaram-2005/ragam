@@ -6,13 +6,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import React from 'react'
 import TestRenderer, { act } from 'react-test-renderer'
 import { rolldown } from 'rolldown'
+import { parseDraftPaise, formatDraftInr } from '../src/billing-input.js'
 import { ingestDocument } from '../src/documents.js'
 import { createLocalSpeech, localSpeechVoices } from '../src/local-speech.js'
 
 const web = fileURLToPath(new URL('..', import.meta.url))
 const out = resolve(web, 'node_modules/.cache/ragam-phases')
 mkdirSync(out, { recursive: true })
-writeFileSync(resolve(out, 'entry.jsx'), `export { default as ImageArea } from '${resolve(web, 'src/areas/ImageArea.jsx')}'; export { default as VideoArea } from '${resolve(web, 'src/areas/VideoArea.jsx')}'; export { default as LocalReadAloud } from '${resolve(web, 'src/components/LocalReadAloud.jsx')}'; export { MemoryPanel } from '${resolve(web, 'src/components/ContextPanels.jsx')}'; export { default as ChatToolRunner } from '${resolve(web, 'src/components/ChatToolRunner.jsx')}';`)
+writeFileSync(resolve(out, 'entry.jsx'), `export { default as ImageArea } from '${resolve(web, 'src/areas/ImageArea.jsx')}'; export { default as VideoArea } from '${resolve(web, 'src/areas/VideoArea.jsx')}'; export { default as LocalReadAloud } from '${resolve(web, 'src/components/LocalReadAloud.jsx')}'; export { MemoryPanel } from '${resolve(web, 'src/components/ContextPanels.jsx')}'; export { default as ChatToolRunner } from '${resolve(web, 'src/components/ChatToolRunner.jsx')}'; export { default as BillingSettings } from '${resolve(web, 'src/components/BillingSettings.jsx')}';`)
 const bundle = await rolldown({ input: resolve(out, 'entry.jsx'), external: ['react', 'react-dom'], onwarn() {}, plugins: [{ name: 'isolate-visual-editors', load(id) { if (/\/(Viewport3D|LayersPanel|Timeline)\.jsx$/.test(id)) return 'export default function Editor(){return null}; export const LayersPanel=Editor; export const Timeline=Editor;' } }] })
 const { output } = await bundle.generate({ format: 'esm', inlineDynamicImports: true })
 writeFileSync(resolve(out, 'components.mjs'), "import {createRequire} from 'node:module'; const require=createRequire(import.meta.url);\n" + output[0].code)
@@ -164,4 +165,33 @@ test('MCP gate is bound to reviewed arguments and a tool runs only once with cor
   assert.match(added, /fixture-peer \/ lookup/)
   assert.match(added, /untrusted data/)
   assert.equal(button('Run tool').props.disabled, true)
+})
+
+
+test('billing inputs preserve exact integer paise and never treat blank values as zero', () => {
+  for (const value of ['', ' ', '0.1', '-1', '1e2', '100000001', 'NaN', 'Infinity', '01']) assert.throws(() => parseDraftPaise(value))
+  assert.equal(parseDraftPaise('0'), 0)
+  assert.equal(parseDraftPaise('100000000'), 100000000)
+  assert.equal(formatDraftInr('123456789012345678901'), 'INR 1234567890123456789.01')
+  assert.equal(formatDraftInr('0.5'), 'INR amount unavailable')
+})
+
+test('billing refuses missing prices and duplicate saves while remaining non-payable', async t => {
+  const config = { revision: 3, rates: [], customers: [] }
+  const f = await mount(t, 'BillingSettings', { account: { id: 'local-owner', role: 'owner' }, connections: [{ id: 'peer', models: ['exact'] }] }, path => path.includes('/billing/config') ? config : path.includes('/billing/provider-costs') ? { events: 0, unknownCostEvents: 0, reportedCosts: [] } : path.includes('/billing/statement') ? { totalPaise: '0', events: 0, unratedEvents: 0, items: [], creditLimitPaise: null } : {})
+  const labels = () => f.renderer.root.findAllByType('label')
+  const field = label => labels().find(node => textOf(node).includes(label))
+  await act(async () => field('Saved provider connection').findByType('select').props.onChange({ target: { value: 'peer' } }))
+  await act(async () => field('Exact discovered model').findByType('select').props.onChange({ target: { value: 'exact' } }))
+  const form = () => f.renderer.root.findAllByType('form').find(node => node.findAllByType('select').length === 2)
+  await act(async () => form().props.onSubmit({ preventDefault() {} }))
+  assert.equal(f.calls.filter(call => call.init?.method === 'PUT').length, 0)
+  await act(async () => field('Input paise per million').findByType('input').props.onChange({ target: { value: '100' } }))
+  await act(async () => field('Output paise per million').findByType('input').props.onChange({ target: { value: '200' } }))
+  await act(async () => { const submit = form().props.onSubmit; submit({ preventDefault() {} }); submit({ preventDefault() {} }); await new Promise(resolve => setImmediate(resolve)) })
+  const writes = f.calls.filter(call => call.init?.method === 'PUT')
+  assert.equal(writes.length, 1)
+  assert.equal(JSON.parse(writes[0].init.body).expectedRevision, 3)
+  assert.match(textOf(f.renderer.toJSON()), /non-payable drafts/)
+  assert.equal(f.renderer.root.findAllByType('a').filter(node => /wa.me/.test(node.props.href)).length, 0)
 })

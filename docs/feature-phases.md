@@ -153,3 +153,15 @@ current dropdown label and enter Chat only through Add result. Server-side permi
 checks remain authoritative; nothing executes from a model proposal. Accumulated
 phase tests: 7 passed, including a mounted changed-arguments/double-click test.
 Only deterministic tool fixtures were used; no external tool/service was invoked.
+
+### Phase 8 implementation — INR drafts and provider costs
+
+Selling-rate/credit inputs now accept bounded decimal integer paise only: blank,
+fractional, exponent and oversized values are refused rather than coerced to free
+prices. Exact current model selection is rechecked before saving; duplicate saves
+are blocked, owner-only UI writes retained and the reviewed revision is displayed.
+INR formatting handles large integer totals without float rounding and rejects
+malformed amounts without crashing. Provider costs remain separate; drafts stay
+non-payable, limits unenforced, WhatsApp unconfigured/disabled, with no collection.
+Accumulated phase tests: 9 passed; Core billing/contact suite: 20 passed. No invoice,
+payment, phone configuration or vendor cost/FX lookup was performed.
