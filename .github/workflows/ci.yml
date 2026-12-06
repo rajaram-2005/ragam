@@ -326,6 +326,12 @@ jobs:
           docker compose -f compose.yaml up -d --wait --wait-timeout 180
           RAGAM_SMOKE_URL=http://localhost RAGAM_SMOKE_MODE=verify node scripts/self-host-smoke.mjs
 
+      - name: Validate cold-backup entries with the recovery policy
+        shell: pwsh
+        run: |
+          . ./scripts/Ragam-Volume.ps1
+          Test-RagamArchive -Path (Join-Path $env:RUNNER_TEMP 'ragam-backup/ragam-data.tar.gz')
+
       - name: Show diagnostics and remove test stack
         if: always()
         run: |

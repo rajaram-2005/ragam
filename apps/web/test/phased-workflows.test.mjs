@@ -13,7 +13,7 @@ import { createLocalSpeech, localSpeechVoices } from '../src/local-speech.js'
 const web = fileURLToPath(new URL('..', import.meta.url))
 const out = resolve(web, 'node_modules/.cache/ragam-phases')
 mkdirSync(out, { recursive: true })
-writeFileSync(resolve(out, 'entry.jsx'), `export { default as ImageArea } from '${resolve(web, 'src/areas/ImageArea.jsx')}'; export { default as VideoArea } from '${resolve(web, 'src/areas/VideoArea.jsx')}'; export { default as LocalReadAloud } from '${resolve(web, 'src/components/LocalReadAloud.jsx')}'; export { MemoryPanel } from '${resolve(web, 'src/components/ContextPanels.jsx')}'; export { default as ChatToolRunner } from '${resolve(web, 'src/components/ChatToolRunner.jsx')}'; export { default as BillingSettings } from '${resolve(web, 'src/components/BillingSettings.jsx')}';`)
+writeFileSync(resolve(out, 'entry.jsx'), `export { default as ImageArea } from '${resolve(web, 'src/areas/ImageArea.jsx')}'; export { default as VideoArea } from '${resolve(web, 'src/areas/VideoArea.jsx')}'; export { default as LocalReadAloud } from '${resolve(web, 'src/components/LocalReadAloud.jsx')}'; export { MemoryPanel } from '${resolve(web, 'src/components/ContextPanels.jsx')}'; export { default as ChatToolRunner } from '${resolve(web, 'src/components/ChatToolRunner.jsx')}'; export { default as BillingSettings } from '${resolve(web, 'src/components/BillingSettings.jsx')}'; export { default as DocumentsPanel } from '${resolve(web, 'src/components/DocumentsPanel.jsx')}';`)
 const bundle = await rolldown({ input: resolve(out, 'entry.jsx'), external: ['react', 'react-dom'], onwarn() {}, plugins: [{ name: 'isolate-visual-editors', load(id) { if (/\/(Viewport3D|LayersPanel|Timeline)\.jsx$/.test(id)) return 'export default function Editor(){return null}; export const LayersPanel=Editor; export const Timeline=Editor;' } }] })
 const { output } = await bundle.generate({ format: 'esm', inlineDynamicImports: true })
 writeFileSync(resolve(out, 'components.mjs'), "import {createRequire} from 'node:module'; const require=createRequire(import.meta.url);\n" + output[0].code)
@@ -54,8 +54,9 @@ test('Image requires an exact model and renewed approval for each request, with 
   assert.equal(sent.length, 1)
   assert.equal(JSON.parse(sent[0].init.body).authorization.providerRevision, 2)
   assert.equal(approval().props.checked, false)
-  await f.update({ ...imageProps, provider: { revision: 3, connections: [] } })
+  await f.update({ ...imageProps, provider: { revision: 3, connections: [] }, readiness: { media: { image: { connectionId: 'klyvaron-native', models: ['klyvaron-lite-image'] } } } })
   assert.match(textOf(f.renderer.toJSON()), /No image provider is configured/)
+  assert.equal(f.renderer.root.findByProps({ 'aria-label': 'Image generation route' }).props.value, 'image-peer')
   assert.equal(f.renderer.root.findAllByProps({ 'aria-label': 'Model' }).length, 0)
 })
 
@@ -77,8 +78,9 @@ test('Video binds storyboard approval to edits and refuses disappeared routes', 
   await act(async () => { await Promise.all([button.props.onClick(), button.props.onClick()]) })
   assert.equal(f.calls.filter(call => call.path === '/api/video/generate').length, 1)
   assert.equal(approval().props.checked, false)
-  await f.update({ ...props, provider: { revision: 4, connections: [] } })
+  await f.update({ ...props, provider: { revision: 4, connections: [] }, readiness: { media: { video: { connectionId: 'klyvaron-native', models: ['klyvaron-lite-video'] } } } })
   assert.match(textOf(f.renderer.toJSON()), /No video provider is configured/)
+  assert.equal(f.renderer.root.findByProps({ 'aria-label': 'Video generation route' }).props.value, 'video-peer')
 })
 
 
@@ -194,4 +196,36 @@ test('billing refuses missing prices and duplicate saves while remaining non-pay
   assert.equal(JSON.parse(writes[0].init.body).expectedRevision, 3)
   assert.match(textOf(f.renderer.toJSON()), /non-payable drafts/)
   assert.equal(f.renderer.root.findAllByType('a').filter(node => /wa.me/.test(node.props.href)).length, 0)
+})
+
+
+test('Image cancellation is explicit, idempotent in flight and never shows partial artifacts', async t => {
+  const f = await mount(t, 'ImageArea', imageProps, path => path === '/api/image/jobs' ? { jobs: [{ id: 'pending-job', state: 'running' }] } : path === '/api/image/jobs/pending-job' ? { id: 'pending-job', state: 'cancelled' } : {})
+  const button = f.renderer.root.findAllByType('button').find(node => textOf(node) === 'Cancel image job')
+  await act(async () => { await Promise.all([button.props.onClick(), button.props.onClick()]) })
+  assert.equal(f.calls.filter(call => call.path === '/api/media/jobs/pending-job/cancel').length, 1)
+  assert.equal(f.calls.filter(call => call.path === '/api/image/generate').length, 0)
+  assert.equal(f.renderer.root.findAllByType('img').length, 0)
+  assert.match(textOf(f.renderer.toJSON()), /not a refund guarantee/)
+})
+
+test('Documents bounds files before reading and keeps same-name uploads distinct without transfers', async t => {
+  const oldReader = globalThis.FileReader
+  let reads = 0, published = []
+  globalThis.FileReader = class {
+    readAsArrayBuffer(file) { reads++; this.result = new TextEncoder().encode(file.text).buffer; queueMicrotask(() => this.onload()) }
+    abort() { this.onabort?.() }
+  }
+  t.after(() => { globalThis.FileReader = oldReader })
+  const f = await mount(t, 'DocumentsPanel', { docs: [], onDocsChange: docs => { published = docs } })
+  const input = () => f.renderer.root.findByType('input')
+  await act(async () => { input().props.onChange({ target: { files: [{ name: 'too-big.txt', size: 11 * 1024 * 1024 }], value: 'x' } }); await new Promise(resolve => setImmediate(resolve)) })
+  assert.equal(reads, 0)
+  assert.match(textOf(f.renderer.toJSON()), /No files were read/)
+  const files = [{ name: 'same.txt', size: 3, type: 'text/plain', text: 'one' }, { name: 'same.txt', size: 3, type: 'text/plain', text: 'two' }]
+  await act(async () => { input().props.onChange({ target: { files, value: 'x' } }); await new Promise(resolve => setImmediate(resolve)) })
+  assert.equal(published.length, 2)
+  assert.notEqual(published[0].id, published[1].id)
+  assert.deepEqual(published.map(doc => doc.text), ['one', 'two'])
+  assert.equal(f.calls.length, 0, 'local ingestion must not transfer files or start a provider job')
 })

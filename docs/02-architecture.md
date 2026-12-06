@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 52,632 source lines, 33,760 test lines
+### `services/core` — 52,634 source lines, 33,766 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -286,7 +286,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/hsg/qualification.mjs` | 519 | Native HSG Image/Video qualification, repeated latency samples, PNG/MP4 signatures, deterministic artifact digests and host metadata |
 | `klyvaron/tiers.mjs` | 998 | Chat resource profiles, six native HSG Image/Video engine identities and capability/release boundaries |
 | `klyvaron/training-controller.mjs` | 1,273 | Owner-consented training orchestration for retained Chat/Voice research; not used by HSG media engines |
-| `online/app.mjs` | 1,937 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
+| `online/app.mjs` | 1,939 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
 | `providers/auth-manifest.mjs` | 102 | Catalogue-derived authentication, modality and capability metadata for Chat, Image and Video adapters; no independent provider list |
 | `providers/catalog.mjs` | 418 | Curated 45-entry Chat/Image/Video/local provider catalogue; 23 ready and 22 gateway-only Chat adapters; fixture evidence is not live vendor qualification |
 | `providers/endpoint-instructions.mjs` | 31 | Safe endpoint setup instructions for retained Chat/local provider connections |
@@ -299,7 +299,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/openapi.mjs` | 39 | Deterministic OpenAPI 3.1 generation from the exact route manifest |
 | `online/provider-qualification.mjs` | 16 | All-provider evidence inventory with live and hardware status separated |
 | `online/workspace.mjs` | 76 | Bounded account-bound preview, approval, atomic apply and guarded rollback |
-| **Source module total** | **52,632 total** | Counted from all 223 source-module rows above |
+| **Source module total** | **52,634 total** | Counted from all 223 source-module rows above |
 
 ### `services/fabric` — 15,757 source lines, 10,880 test lines
 
@@ -311,7 +311,7 @@ dual encoder whose **five parameter gradients all match central finite differenc
 and a prototype that trains the two differentiator parts in the same loss as the language objective.
 See its own [`README`](../services/fabric/README.md).
 
-### `apps/web` — 11,778 source lines, 4,390 test lines
+### `apps/web` — 11,967 source lines, 4,621 test lines
 
 Five workspace area components, the personal self-host shell, shared primitives and a same-origin API client. Hosted/account pages and stub-only media controls are removed. Provider OAuth is separate from workspace identity. Design tokens and the shell's visual structure come from upstream Aetheris
 (see [`../third-party/NOTICES.md`](../third-party/NOTICES.md) §1.1).

@@ -108,3 +108,20 @@ has not processed or billed the request. If a connection drops, check saved hist
 before resending. **Restore draft** never sends: it restores text only and keeps the
 failed output visible. Reattach files if needed, review and approve a new request.
 There is no automatic retry or fallback. See [feature phases](feature-phases.md).
+
+
+### Image, Video and local voice
+
+Choose an exact media model; a missing selected route is an error, not permission to
+fall back to native or another provider. External approvals apply once to the current
+prompt/model/options/referenced context, including storyboard shots and timelines.
+Changes require a fresh approval. Image/Video job cancellation requests do not promise
+that a vendor has not already processed or billed the request. Partial artifacts are
+not displayed as completed output.
+
+Completed Chat replies offer **Read aloud with a local OS voice** only when the
+browser speech API exists. Choose a browser-reported local voice explicitly. Remote
+voices are excluded; if no local voice exists, nothing is played. This is browser/OS
+playback, not a Ragam trained voice service, recording or audio-file export. No mic,
+model download, API key or provider fee is involved; speech may be audible nearby.
+Browser/OS voice behavior still needs verification on each installation.

@@ -93,10 +93,24 @@ or manual browser/Windows interaction was performed. Mounted React and determini
 SSE/API tests are not real vendor access or signed/production qualification. Full
 Core/Fabric reruns are deferred to fresh CI for this frontend-only implementation.
 
-## Phase 3 — Not started
+## Phases 3–10 — Bounded delivery with voice
 
-Select the next bounded capability only after reviewing Phase 2. Image/voice
-restoration and real-provider/hardware qualification remain separate work.
+The user chose to include voice. Phase 5 is explicitly local browser/OS read-aloud,
+not restored trained-model speech, recording, transcription or audio-file generation.
+
+| Phase | Scope | Implementation state |
+|---|---|---|
+| 3 | Image routing and one-request approvals | Implemented; fixture-tested |
+| 4 | Video/storyboard approvals and recovery disclosure | Implemented; fixture-tested |
+| 5 | Explicit local OS voice playback | Implemented; OS playback not live-qualified |
+| 6 | Browser documents and memory deletion safety | Implemented; regression-tested |
+| 7 | MCP reviewed gate state and manual calls | Implemented; fixture-tested |
+| 8 | Exact INR draft inputs and revision visibility | Implemented; regression-tested |
+| 9 | Cold recovery lifecycle and archive validation | Implemented; PowerShell/Docker CI required |
+| 10 | Integrated regression/evidence pass | Local checks passed; fresh CI pending |
+
+These bounded improvements are not claims that every future capability, vendor,
+OS voice, trained model or Windows deployment is production-qualified.
 
 ### Phase 3 implementation — Image workflow
 
@@ -178,3 +192,42 @@ regressions to Docker CI plus a local lifecycle/source regression. Desktop/launc
 suite: 13 passed. PowerShell execution, Docker extraction and interactive Windows
 recovery were NOT run locally; fresh CI must independently execute the policy and
 container smoke. Checksums are not authenticity/signing evidence.
+
+
+### Phase 10 — Integrated checks and release boundary
+
+Local integrated run, 2026-12-04 (Node 22.22.3, isolated locked Python environment):
+
+| Check | Result |
+|---|---|
+| Full Core | 1,454 passed, 0 failed, 4 existing missing-trained-artifact skips (1,458 total) |
+| Full Web | 333 passed, 0 failed, including 11 accumulated phase unit/mounted tests |
+| Full Fabric | 837 passed, 0 failed |
+| Desktop/launcher | 13 passed, 0 failed |
+| Cross-feature real loopback HTTP | 23 passed, 0 failed; isolated provider test service only |
+| Focused Core media/MCP/billing/API/docs | 158 passed, 0 failed; final docs/release rerun 65 passed |
+| Security-runner fixtures | 30 passed, 0 failed |
+| Repository security/syntax scan | 10 passed, 0 failed; all new files tracked |
+| Production build, API/SDK/inventory checks | Passed |
+| Full Web npm audit | 0 vulnerabilities |
+
+Final refinements retain an unavailable media selection even when server readiness
+reverts its preferred route to native; the always-visible chooser requires an
+explicit replacement selection and never labels external model metadata as native.
+They also add explicit Image job cancellation (single in-flight action,
+no partial artifacts and no promise of vendor refunds) and mounted upload-bound,
+filename-identity and no-transfer tests. Docker CI now validates the actual synthetic
+cold-backup archive using the PowerShell policy, in addition to pure unsafe-entry
+regressions and the normal startup/persistence/restore smoke.
+
+Phase 2 head `a25615e` passed its CI suites (Core/Web/Fabric/API/release, Docker,
+OSS-security and four desktop platform jobs). Its trained-model production gate was
+skipped, not qualified. Those results do not establish the new head's CI status.
+
+**Not established:** live vendor access/inference, microphone/transcription or trained
+voice generation, actual OS speech quality/installation, manual browser/Windows restore
+interaction, signed installers, licensed trained-artifact production qualification,
+mobile hosting, deployment and paid-model/cost qualification. No real vendor request,
+paid call, model download, payment, message or deployment was made. Local Docker and
+PowerShell were unavailable, so their new tests must pass fresh CI before claiming
+container/policy execution. No merge is performed; remaining gates stay fail-closed.

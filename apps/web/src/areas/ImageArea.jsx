@@ -70,10 +70,16 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   }, [])
   const [size, setSize] = useState('auto')
   const [remoteApproval, setRemoteApproval] = useState(null)
-  const submitting = useRef(false)
+  const submitting = useRef(false), jobAction = useRef(false)
+  const [actingJob, setActingJob] = useState(null)
   const [model, setModel] = useState('')
   const [selectedConnectionId, setSelectedConnectionId] = useState(readiness?.media?.image?.connectionId ?? 'klyvaron-native')
-  useEffect(() => { setSelectedConnectionId(readiness?.media?.image?.connectionId ?? 'klyvaron-native') }, [readiness?.media?.image?.connectionId])
+  const routeInitialized = useRef(Boolean(readiness?.media?.image))
+  useEffect(() => {
+    if (routeInitialized.current || !readiness?.media?.image) return
+    routeInitialized.current = true
+    setSelectedConnectionId(readiness.media.image.connectionId ?? 'klyvaron-native')
+  }, [readiness?.media?.image])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -86,7 +92,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   const connection = useMemo(() => {
     const mediaImage = readiness?.media?.image
     const candidates = (provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured)
-    const native = mediaImage?.models?.length ? {
+    const native = mediaImage?.connectionId === 'klyvaron-native' && mediaImage?.models?.length ? {
       id: 'klyvaron-native', label: 'Klyvaron Native (procedural HSG)', firstParty: true,
       configured: true, models: mediaImage.models, sizes: mediaImage.sizes ?? [],
     } : null
@@ -191,20 +197,51 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     } catch (e) { setError(e) } finally { submitting.current = false; setRemoteConfirmed(false); setBusy(false) }
   }
 
+  const cancel = async (id) => {
+    if (jobAction.current) return
+    jobAction.current = true; setActingJob(id); setError(null)
+    try {
+      await api.cancelMediaJob(id)
+      const updated = await api.imageJob(id)
+      setJobs(current => current.map(job => job.id === id ? updated : job))
+      setNotice('Cancellation requested. No partial image is shown. Provider processing or billing may already have occurred; cancellation is not a refund guarantee.')
+    } catch (error) { setError(error) }
+    finally { jobAction.current = false; setActingJob(null) }
+  }
+
   const remove = async (id) => {
+    if (jobAction.current) return
+    jobAction.current = true; setActingJob(id)
     setError(null)
     try {
       await api.deleteImageJob(id)
       setJobs((current) => current.filter((job) => job.id !== id))
       setNotice('Image and its job record deleted.')
       await refreshReadiness?.()
-    } catch (e) { setError(e) }
+    } catch (e) { setError(e) } finally { jobAction.current = false; setActingJob(null) }
   }
 
   const succeeded = jobs.filter((job) => job.state === 'succeeded')
   const failed = jobs.filter((job) => job.state === 'failed' || job.state === 'cancelled' || job.state === 'timed_out')
 
   return <><Panel title="Online image generation" actions={<Button onClick={onSettings}>Provider Settings</Button>}>
+          <Field label="Generation route" hint="Native HSG runs locally. External providers are used only after you select one here; remote APIs may bill.">
+            <select className="select" aria-label="Image generation route" value={selectedConnectionId} onChange={async (event) => {
+              const id = event.target.value
+              if (submitting.current || busy) return
+              setBusy(true); setRemoteConfirmed(false)
+              try {
+                await api.activateProvider(id, 'image')
+                setSelectedConnectionId(id); setModel('')
+                await refreshReadiness?.()
+                setNotice(id === 'klyvaron-native' ? 'Native Klyvaron HSG selected.' : 'Image provider selection saved for this workspace.')
+              } catch (e) { setError(e) } finally { setBusy(false) }
+            }} disabled={busy}>
+              {!connection && selectedConnectionId !== 'klyvaron-native' ? <option value={selectedConnectionId}>Selected route unavailable — choose explicitly</option> : null}
+              <option value="klyvaron-native">Klyvaron Native (default)</option>
+              {(provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+            </select>
+          </Field>
     {!connection
       ? <Banner tone="warn" title="No image provider is configured">
           <p>Add an image-capable connection in Provider Settings (OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, FLUX, fal.ai, Replicate, Adobe Firefly or ComfyUI) and test it. A chat connection is not reused as an image provider: a model name in a chat list does not prove image generation.</p>
@@ -228,22 +265,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
                 </select>
               </Field>
             : null}
-          <Field label="Generation route" hint="Native HSG runs locally. External providers are used only after you select one here; remote APIs may bill.">
-            <select className="select" value={connection?.id ?? 'klyvaron-native'} onChange={async (event) => {
-              const id = event.target.value
-              if (submitting.current || busy) return
-              setBusy(true); setRemoteConfirmed(false)
-              try {
-                await api.activateProvider(id, 'image')
-                setSelectedConnectionId(id); setModel('')
-                await refreshReadiness?.()
-                setNotice(id === 'klyvaron-native' ? 'Native Klyvaron HSG selected.' : 'Image provider selection saved for this workspace.')
-              } catch (e) { setError(e) } finally { setBusy(false) }
-            }} disabled={busy}>
-              <option value="klyvaron-native">Klyvaron Native (default)</option>
-              {(provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
-            </select>
-          </Field>
+
           {!connection?.firstParty ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(event) => setRemoteConfirmed(event.target.checked)} /> I approve this one image request to {connection.label}, exact model {model || 'not selected'}, including prompts and referenced context. Costs are unknown; provider charges and retention may apply.</label> : null}
           <PromptComposer
             workspace="image"
@@ -297,7 +319,8 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
           <div className="row">
             {job.artifact ? <a className="button" href={api.imageArtifactUrl(job.id)} download={`image-${job.id.slice(0, 8)}.${job.artifact.format === 'jpeg' ? 'jpg' : job.artifact.format}`}>Download</a> : null}
             {job.artifact ? <CopyButton text={JSON.stringify(job, null, 2)} label="Copy JSON" className="ghost small" /> : null}
-            <Button variant="danger" onClick={() => remove(job.id)}>Delete image and record</Button>
+            {!TERMINAL.has(job.state) ? <Button type="button" disabled={actingJob !== null} onClick={() => cancel(job.id)}>Cancel image job</Button> : null}
+            <Button variant="danger" disabled={actingJob !== null} onClick={() => remove(job.id)}>Delete image and record</Button>
           </div>
         </article>)}
       </div>

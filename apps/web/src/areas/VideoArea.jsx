@@ -41,7 +41,12 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const submitting = useRef(false)
   const [model, setModel] = useState('')
   const [selectedConnectionId, setSelectedConnectionId] = useState(readiness?.media?.video?.connectionId ?? 'klyvaron-native')
-  useEffect(() => { setSelectedConnectionId(readiness?.media?.video?.connectionId ?? 'klyvaron-native') }, [readiness?.media?.video?.connectionId])
+  const routeInitialized = useRef(Boolean(readiness?.media?.video))
+  useEffect(() => {
+    if (routeInitialized.current || !readiness?.media?.video) return
+    routeInitialized.current = true
+    setSelectedConnectionId(readiness.media.video.connectionId ?? 'klyvaron-native')
+  }, [readiness?.media?.video])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -61,7 +66,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const connection = useMemo(() => {
     const mediaVideo = readiness?.media?.video
     const candidates = (provider?.connections ?? []).filter((entry) => entry.modality === 'video' && entry.configured)
-    const native = mediaVideo?.models?.length ? {
+    const native = mediaVideo?.connectionId === 'klyvaron-native' && mediaVideo?.models?.length ? {
       id: 'klyvaron-native', label: 'Klyvaron Native (procedural HSG MP4)', firstParty: true,
       configured: true, models: mediaVideo.models, aspectRatios: mediaVideo.aspectRatios ?? [],
       resolutions: mediaVideo.resolutions ?? [],
@@ -289,6 +294,23 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     </Panel>
 
     <Panel title="Online video generation" actions={<Button onClick={onSettings}>Provider Settings</Button>}>
+          <Field label="Generation route" hint="Native HSG runs locally. External providers are used only after you select one here; remote APIs may bill.">
+            <select className="select" aria-label="Video generation route" value={selectedConnectionId} onChange={async (event) => {
+              const id = event.target.value
+              if (submitting.current || busy) return
+              setBusy(true); setRemoteConfirmed(false)
+              try {
+                await api.activateProvider(id, 'video')
+                setSelectedConnectionId(id); setModel('')
+                await refreshReadiness?.()
+                setNotice(id === 'klyvaron-native' ? 'Native Klyvaron HSG selected.' : 'Video provider selection saved for this workspace.')
+              } catch (e) { setError(e) } finally { setBusy(false) }
+            }} disabled={busy}>
+              {!connection && selectedConnectionId !== 'klyvaron-native' ? <option value={selectedConnectionId}>Selected route unavailable — choose explicitly</option> : null}
+              <option value="klyvaron-native">Klyvaron Native (default)</option>
+              {(provider?.connections ?? []).filter((entry) => entry.modality === 'video' && entry.configured).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+            </select>
+          </Field>
     {!connection
       ? <Banner tone="warn" title="No video provider is configured">
           <p>Add a video-capable connection in Provider Settings (Google Veo, Runway, Luma, fal.ai video or Replicate video) and test it. A chat or image connection is not reused for video: a model name in another list does not prove video generation.</p>
@@ -321,22 +343,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
                 </Field>
               : null}
           </div>
-          <Field label="Generation route" hint="Native HSG runs locally. External providers are used only after you select one here; remote APIs may bill.">
-            <select className="select" value={connection?.id ?? 'klyvaron-native'} onChange={async (event) => {
-              const id = event.target.value
-              if (submitting.current || busy) return
-              setBusy(true); setRemoteConfirmed(false)
-              try {
-                await api.activateProvider(id, 'video')
-                setSelectedConnectionId(id); setModel('')
-                await refreshReadiness?.()
-                setNotice(id === 'klyvaron-native' ? 'Native Klyvaron HSG selected.' : 'Video provider selection saved for this workspace.')
-              } catch (e) { setError(e) } finally { setBusy(false) }
-            }} disabled={busy}>
-              <option value="klyvaron-native">Klyvaron Native (default)</option>
-              {(provider?.connections ?? []).filter((entry) => entry.modality === 'video' && entry.configured).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
-            </select>
-          </Field>
+
           {!connection?.firstParty ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(event) => setRemoteConfirmed(event.target.checked)} /> I approve one video or storyboard request to {connection.label}, exact model {model || 'not selected'}, with the displayed shots, timeline and referenced context. Costs are unknown; provider charges and retention may apply.</label> : null}
           <PromptComposer
             workspace="video"
