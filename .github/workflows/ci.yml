@@ -405,6 +405,20 @@ jobs:
         continue-on-error: true
         run: node services/core/scripts/benchmark-klyvaron-hsg.mjs > /tmp/klyvaron-hsg-benchmark.json
 
+      - name: Ensure independent FFmpeg decoder is available
+        if: always()
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends -y ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
+      - name: Independently decode native Klyvaron Image and Video outputs
+        if: always()
+        run: node services/core/scripts/verify-native-hsg-media.mjs
+
       - name: Summarize native HSG measurements
         if: always()
         run: |

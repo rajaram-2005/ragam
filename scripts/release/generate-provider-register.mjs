@@ -68,7 +68,7 @@ const register = PROVIDERS.map((provider) => {
 const report = {
   schema: 'ragam-provider-qualification/1',
   generatedAt: new Date().toISOString(),
-  source: 'services/core/src/providers/catalog.mjs (45 implemented entries) and services/core/src/providers/wires/index.mjs',
+  source: 'services/core/src/providers/catalog.mjs (44 implemented entries) and services/core/src/providers/wires/index.mjs',
   catalogue: catalogueReport(),
   liveCallsMade: 0,
   authorizedTestCredentialsAvailable: false,

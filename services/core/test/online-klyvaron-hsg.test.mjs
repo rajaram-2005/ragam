@@ -176,7 +176,7 @@ test('native model and tier mismatches fail closed without creating jobs', async
   assert.equal(image.status, 409, JSON.stringify(image.data))
   const video = await f.request('POST', '/api/video/generate', { prompt: 'a tree moves', model: 'klyvaron-pro-video', tier: 'max' })
   assert.equal(video.status, 409, JSON.stringify(video.data))
-  const hiddenFallback = await f.request('POST', '/api/image/generate', { prompt: 'a tree', model: 'klyvaron-pro-image', provider: 'comfyui' })
+  const hiddenFallback = await f.request('POST', '/api/image/generate', { prompt: 'a tree', model: 'klyvaron-pro-image', provider: 'openai-images' })
   assert.equal(hiddenFallback.status, 409, JSON.stringify(hiddenFallback.data))
 })
 
@@ -205,7 +205,7 @@ test('native media routes attach explicitly selected document references without
 
 test('invalid scenes, invalid timelines and missing external consent fail closed', async (t) => {
   const f = await fixture(t)
-  const stale = await f.request('POST', '/api/image/generate', { prompt: 'a tree', provider: 'comfyui', model: 'foo', authorization: { remoteMediaConfirmed: true, providerRevision: -1 } })
+  const stale = await f.request('POST', '/api/image/generate', { prompt: 'a tree', provider: 'openai-images', model: 'foo', authorization: { remoteMediaConfirmed: true, providerRevision: -1 } })
   assert.equal(stale.status, 409)
   assert.equal(stale.data.error, 'provider_changed')
   const staleVideo = await f.request('POST', '/api/video/generate', { prompt: 'a tree', provider: 'veo', model: 'foo', authorization: { remoteMediaConfirmed: true, providerRevision: -1 } })
@@ -213,7 +213,7 @@ test('invalid scenes, invalid timelines and missing external consent fail closed
   assert.equal(staleVideo.data.error, 'provider_changed')
   const invalidScene = await f.request('POST', '/api/image/generate', { prompt: 'a tree', model: 'klyvaron-lite-image', scene: { version: 7, objects: [] } })
   assert.notEqual(invalidScene.status, 202)
-  const externalWithoutConsent = await f.request('POST', '/api/image/generate', { prompt: 'a tree', provider: 'comfyui', model: 'foo', localOnly: false })
+  const externalWithoutConsent = await f.request('POST', '/api/image/generate', { prompt: 'a tree', provider: 'openai-images', model: 'foo' })
   assert.equal(externalWithoutConsent.status, 403, JSON.stringify(externalWithoutConsent.data))
   const badTimeline = await f.request('POST', '/api/video/storyboard', {
     shots: [{ prompt: 'Opening coast', durationMs: 3000 }],

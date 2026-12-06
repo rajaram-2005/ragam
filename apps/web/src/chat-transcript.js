@@ -1,4 +1,4 @@
-// Local-only Chat transcript helpers. No provider calls, credentials, model
+// Client-side Chat transcript helpers. No provider calls, credentials, model
 // weights, binary attachment bytes, or backend state are handled here.
 
 const MAX_SEARCH_LENGTH = 200

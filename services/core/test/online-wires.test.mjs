@@ -296,7 +296,7 @@ async function fixture(t) {
   f.url = await listen(server)
   f.app = app
   f.request = async (method, path, body, options = {}) => {
-    const payload = body !== undefined && !options.preserveDefaultLocalOnly ? { localOnly: false, ...body } : body
+    const payload = body
     const response = await fetch(f.url + path, {
       method,
       headers: {

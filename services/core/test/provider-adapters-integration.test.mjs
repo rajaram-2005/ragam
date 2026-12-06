@@ -47,7 +47,7 @@ async function appFixture(t) {
   const auth = await fixtureAccount(app, account)
   assert.equal(auth.status, 201, JSON.stringify(auth.data))
   const sessionCookie = auth.headers.get('set-cookie').split(';')[0]
-  const chat = (model, revision) => ({ prompt: 'Say hello.', model, localOnly: false, authorization: { confirmed: true, providerRevision: revision } })
+  const chat = (model, revision) => ({ prompt: 'Say hello.', model, authorization: { confirmed: true, providerRevision: revision } })
   t.after(async () => { await close(server); await close(peer); app.close(); rmSync(dir, { recursive: true, force: true }) })
   return { app, calls, dir, peerUrl, request: (method, path, body) => request(method, path, body, sessionCookie), chat }
 }

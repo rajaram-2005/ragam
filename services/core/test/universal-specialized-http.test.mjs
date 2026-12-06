@@ -101,7 +101,7 @@ async function fixture(t, spec) {
   assert.equal((await request('POST', `/api/providers/${spec.id}/test`, {})).status, 200)
   assert.deepEqual(calls.filter(c => c.method === 'GET').map(c => c.path), spec.list)
   assert.equal((await request('PUT', '/api/models/selection', { model: spec.model })).status, 200)
-  const input = async () => ({ prompt: 'Say hello.', model: spec.model, localOnly: false, authorization: { confirmed: true, providerRevision: (await request('GET', '/api/providers')).data.revision } })
+  const input = async () => ({ prompt: 'Say hello.', model: spec.model, authorization: { confirmed: true, providerRevision: (await request('GET', '/api/providers')).data.revision } })
   return Object.assign(f, { calls, dir, peerUrl, credential, request, key, limited, input })
 }
 

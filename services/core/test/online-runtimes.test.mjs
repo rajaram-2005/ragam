@@ -91,7 +91,7 @@ test('the runtime family is closed: unknown ids and pending adapters are refused
 
   // Chat runtime selection remains a small, explicit runtime family. Image and Video adapters
   // are separate modality connections resolved from the same catalogue, not Chat runtimes.
-  for (const id of ['comfyui', 'openai-images', 'gemini-images', 'fal', 'veo', 'runway', 'fal-video']) {
+  for (const id of ['openai-images', 'gemini-images', 'fal', 'veo', 'runway', 'fal-video']) {
     const adapter = runtimeFor(id)
     assert.ok(adapter.wire, id)
   }

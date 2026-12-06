@@ -163,7 +163,7 @@ const operations = [
 ]
 
 const object = { type: 'object', additionalProperties: true }
-const promptSchema = { ...object, properties: { prompt: { type: 'string', maxLength: 4000 }, model: { type: 'string', minLength: 1, maxLength: 256 }, localOnly: { type: 'boolean' }, messages: { type: 'array', maxItems: 200, items: object } } }
+const promptSchema = { ...object, properties: { prompt: { type: 'string', maxLength: 4000 }, model: { type: 'string', minLength: 1, maxLength: 256 }, messages: { type: 'array', maxItems: 200, items: object } } }
 // External media consent is bound to the current reviewed connection revision.
 // Native HSG remains the default and does not need remote-provider authorization.
 const mediaPromptSchema = { ...promptSchema, properties: { ...promptSchema.properties,

@@ -1,4 +1,4 @@
-// Client-side construction of the local-only Phase 3–9 task envelope.
+// Client-side construction of the Core-local Phase 3–9 task envelope.
 // No credential, binary payload, absolute host, provider call or model weight is included.
 
 export const ORCHESTRATION_CAPABILITY_OPTIONS = Object.freeze([

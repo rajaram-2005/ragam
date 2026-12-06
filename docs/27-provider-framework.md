@@ -1,8 +1,8 @@
 # 27 — Provider framework and native media boundary
 
-> The catalogue contains **45 entries**: **23 ready adapters** (8 Chat, 10 Image, 5 Video), **22 gateway-only Chat adapters**, and **no pending adapters**. Native Klyvaron HSG is the default Image/Video route. Separately configured modality providers remain available only after explicit selection by the user.
+> The catalogue contains **44 entries**: **22 ready adapters** (8 Chat, 9 Image, 5 Video), **22 gateway-only Chat adapters**, and **no pending adapters**. Native Klyvaron HSG is the default Image/Video route. Separately configured modality providers remain available only after explicit selection by the user.
 >
-> API catalogue summary: **23 ready, 22 individually adapted Chat providers (contract tested; live verification pending), 0 pending**.
+> API catalogue summary: **22 ready, 22 individually adapted Chat providers (contract tested; live verification pending), 0 pending**.
 
 ## Scope and evidence rules
 
@@ -19,9 +19,9 @@
 | Modality | Ready | Gateway-only | Pending | Total |
 |---|---:|---:|---:|---:|
 | Chat and local Chat runtimes | 8 | 22 | 0 | 30 |
-| Image generation adapters | 10 | 0 | 0 | 10 |
+| Image generation adapters | 9 | 0 | 0 | 9 |
 | Video generation adapters | 5 | 0 | 0 | 5 |
-| **All catalogue entries** | **23** | **22** | **0** | **45** |
+| **All catalogue entries** | **22** | **22** | **0** | **44** |
 
 ### Chat and local Chat providers
 
@@ -71,7 +71,6 @@
 | `fal` — fal.ai | ready |
 | `replicate` — Replicate | ready |
 | `firefly` — Adobe Firefly | ready |
-| `comfyui` — ComfyUI (local) | ready |
 
 ### Video adapters
 
@@ -83,10 +82,9 @@
 | `fal-video` — fal.ai video | ready |
 | `replicate-video` — Replicate video | ready |
 
-### Pending catalogue entry
+### Pending catalogue entries
 
-| Provider ID | Status |
-|---|---|
+None. Unsupported IDs are refused and are not advertised in the catalogue.
 
 The authoritative descriptors and dispatch live in `services/core/src/providers/catalog.mjs` and `services/core/src/providers/wires/index.mjs`. The authentication manifest is derived from that catalogue; it is not a second provider list.
 
@@ -94,10 +92,9 @@ The authoritative descriptors and dispatch live in `services/core/src/providers/
 
 - The authenticated readiness snapshot advertises `klyvaron-native` for Image and Video. The UI selects this route by default.
 - The user can choose a separately configured Image or Video connection in that area. The request includes that exact connection ID and a model discovered or declared by that adapter.
-- Local-only mode blocks remote media providers. The local ComfyUI adapter is an explicitly configured endpoint; it is never installed or started by Ragam.
 - Provider selection is modality-specific. Chat activation does not activate an Image or Video connection.
 - Generation jobs record provider, wire, model, route controls and output provenance. The core never retries with a different provider or model.
-- Remote media APIs may charge. The user is shown the selected route and must knowingly disable local-only before using remote routes.
+- Remote media APIs may charge. The user is shown the selected route and must explicitly approve the remote transfer before using remote routes.
 
 ## Native Klyvaron Image and Video
 
@@ -122,7 +119,6 @@ The provider fabric adds evidence-aware metadata, modality, locality, health, me
 
 ## Security and connection lifecycle
 
-Provider credentials remain encrypted in the self-hosted vault. API keys, Google service-account credentials, AWS structured credentials and Adobe client credentials use their provider-specific authentication contracts. OpenRouter PKCE is a key-authorization flow, not generic OIDC. No website password, browser cookie or consumer subscription is accepted as an API credential. The ComfyUI hardware endpoint returns only sanitised device labels and reported VRAM, not OS details, process arguments or local paths.
 
 ## Verification status
 
@@ -141,9 +137,9 @@ HTTP namespaces and isolated provider peers. The specialized cohort also checks
 native SSE termination, usage and cancellation; Bedrock intentionally returns a
 buffered final event rather than claiming native token streaming. Explicit native
 quota errors are classified separately from rate limits without forwarding raw
-vendor messages. All ten Image and five Video providers now also have dedicated universal HTTP
+vendor messages. All nine Image and five Video providers now also have dedicated universal HTTP
 job/artifact/denial/cancellation/error cohorts. Their delivery hosts receive no API
 credentials, redirects/foreign polls are refused, and external approval is bound
-to the current connection revision. This completes the 45-provider fixture
+to the current connection revision. This completes the 44-provider fixture
 matrix, not live vendor or every-model qualification.
 No new live vendor qualification, credentials, paid calls or deployments are claimed.

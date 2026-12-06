@@ -1,24 +1,24 @@
 {
   "schema": "ragam-provider-qualification/1",
-  "generatedAt": "2026-12-05T14:45:14.158Z",
-  "source": "services/core/src/providers/catalog.mjs (45 implemented entries) and services/core/src/providers/wires/index.mjs",
+  "generatedAt": "2026-12-06T11:20:23.201Z",
+  "source": "services/core/src/providers/catalog.mjs (44 implemented entries) and services/core/src/providers/wires/index.mjs",
   "catalogue": {
     "valid": true,
     "problems": [],
-    "total": 45,
+    "total": 44,
     "counts": {
-      "ready": 23,
+      "ready": 22,
       "gateway_only": 22,
       "pending": 0
     },
-    "summary": "23 ready, 22 individually adapted Chat providers (contract tested; live verification pending), 0 pending"
+    "summary": "22 ready, 22 individually adapted Chat providers (contract tested; live verification pending), 0 pending"
   },
   "liveCallsMade": 0,
   "authorizedTestCredentialsAvailable": false,
   "statuses": {
     "PASS": 0,
     "FAIL": 0,
-    "BLOCKED": 45,
+    "BLOCKED": 44,
     "NOT TESTED": 0,
     "NOT APPLICABLE": 0
   },
@@ -1427,42 +1427,6 @@
         }
       ],
       "unblock": "An explicitly authorized test/staging credential for Adobe Firefly (never a production key) entered via PUT /api/providers/firefly body fields: baseUrl, apiKey. For personal self-hosted Core: .aetheris-data/online/provider.json → connections[\"firefly\"].key (AES-256-GCM sealed; master.key in the same 0700 directory). Owner authorization to make one real request to the operator-configured endpoint (https://developer.adobe.com/firefly-services/docs/firefly-api/), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
-    },
-    {
-      "id": "comfyui",
-      "label": "ComfyUI (local)",
-      "catalogueStatus": "ready",
-      "category": "media",
-      "wire": "comfyui_images",
-      "auth": "none",
-      "credentialKind": "none",
-      "keyRequired": false,
-      "officialEndpoint": null,
-      "endpointSource": "operator-supplied baseUrl; no default endpoint is hard-coded",
-      "officialDocumentation": "https://docs.comfy.org/development/comfyui-server/comms_routes",
-      "configField": "PUT /api/providers/comfyui body fields: baseUrl, apiKey",
-      "storedField": ".aetheris-data/online/provider.json → connections[\"comfyui\"].key (AES-256-GCM sealed; master.key in the same 0700 directory)",
-      "status": "BLOCKED",
-      "justification": null,
-      "liveCredentialEvidence": {
-        "callLog": null,
-        "successSchemaVerified": false,
-        "errorCasesVerified": false,
-        "routingVerified": false,
-        "credentialNonExposureVerified": false,
-        "noSilentSubstitutionVerified": false
-      },
-      "evidence": [
-        {
-          "artifact": "docs/release/provider-register.json",
-          "note": "derived from services/core/src/providers/catalog.mjs"
-        },
-        {
-          "artifact": "docs/release/evidence/e2e-qualification.json",
-          "note": "loopback isolated-service E2E only; no live vendor call"
-        }
-      ],
-      "unblock": "An explicitly authorized test/staging credential for ComfyUI (local) (never a production key) entered via PUT /api/providers/comfyui body fields: baseUrl, apiKey. This connection is a local/self-hosted runtime with no vendor key: start it on an operator-trusted loopback/private origin and configure it via PUT /api/providers/comfyui body fields: baseUrl, apiKey. Owner authorization to make one real request to the operator-configured endpoint (https://docs.comfy.org/development/comfyui-server/comms_routes), then run the recorded success/error/retry/timeout/network-failure/malformed-response cases and capture the call log."
     },
     {
       "id": "veo",

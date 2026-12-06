@@ -31,8 +31,8 @@ export async function contextRoutes(request, response, app, session) {
  }
  if (method === 'POST' && path === '/api/klyvaron/process') {
    const body = await readJson({ maxBytes: 512 * 1024 })
-   const allowed = new Set(['tier', 'input', 'tasks', 'comparisonInput', 'useKnowledge', 'useMemory', 'saveToKnowledge', 'title', 'sessionId', 'principal', 'localOnly'])
-   if (Object.keys(body).some((key) => !allowed.has(key)) || (body.localOnly !== undefined && typeof body.localOnly !== 'boolean')) {
+   const allowed = new Set(['tier', 'input', 'tasks', 'comparisonInput', 'useKnowledge', 'useMemory', 'saveToKnowledge', 'title', 'sessionId', 'principal'])
+   if (Object.keys(body).some((key) => !allowed.has(key))) {
      throw failure('invalid_processing_request', 'Klyvaron processing accepts only documented fields.', 400)
    }
    if (body.sessionId !== undefined && body.sessionId !== null) {
@@ -40,7 +40,7 @@ export async function contextRoutes(request, response, app, session) {
        throw failure('session_not_found', 'That conversation does not exist for this account.', 404)
      }
    }
-   const { localOnly: _localOnly, sessionId: _sessionId, ...processingBody } = body
+   const { sessionId: _sessionId, ...processingBody } = body
    const abortController = new AbortController()
    request.once('aborted', () => abortController.abort())
    response.once('close', () => { if (!response.writableEnded) abortController.abort() })
@@ -70,14 +70,14 @@ export async function contextRoutes(request, response, app, session) {
    try {
      if (path === '/api/orchestration/plan') {
        const result = planWorkflow(envelope)
-       app.ledger?.record({ category: 'orchestration', action: 'plan', outcome: 'success', subject: accountId, detail: { localOnly: true, liveCall: false } })
+       app.ledger?.record({ category: 'orchestration', action: 'plan', outcome: 'success', subject: accountId, detail: { executionBoundary: 'core-local-task-engine', liveCall: false } })
        return sendJson(response, 200, result, app)
      }
      const abortController = new AbortController()
      request.once('aborted', () => abortController.abort())
      response.once('close', () => { if (!response.writableEnded) abortController.abort() })
      const result = executeWorkflow(envelope, { ...context, signal: abortController.signal })
-     app.ledger?.record({ category: 'orchestration', action: 'execute', outcome: result.status.toLowerCase(), subject: accountId, detail: { localOnly: true, liveCall: false, providerCalls: 0 } })
+     app.ledger?.record({ category: 'orchestration', action: 'execute', outcome: result.status.toLowerCase(), subject: accountId, detail: { executionBoundary: 'core-local-task-engine', liveCall: false, providerCalls: 0 } })
      return sendJson(response, 200, result, app)
    } catch (error) {
      if (error instanceof WorkflowError) throw failure(error.code, error.message, error.status)

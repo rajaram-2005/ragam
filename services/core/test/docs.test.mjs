@@ -785,12 +785,12 @@ test('the status doc reports the real test totals', () => {
   assert.equal(count('services/fabric/tests', /^test_.*\.py$/), 43)
 
   const status = squash(doc.status())
-  assert.ok(status.includes('**1545 tests**'), 'current core test inventory must be stated')
+  assert.ok(status.includes('**1544 tests**'), 'current core test inventory must be stated')
   assert.ok(status.includes('**837 tests**'), 'fabric test inventory must be stated')
   assert.ok(status.includes('**348 tests**'), 'web test inventory must be stated')
-  assert.ok(status.includes('2730 cases across the three suites'), 'the grand total must equal the current suite inventory')
+  assert.ok(status.includes('2729 cases across the three suites'), 'the grand total must equal the current suite inventory')
   // README and docs/03 must state the *same* total.
-  assert.ok(squash(doc.readme()).includes('2730 tests: core 1545, web 348, fabric 837'),
+  assert.ok(squash(doc.readme()).includes('2729 tests: core 1544, web 348, fabric 837'),
     'README must state the current inventory as docs/03 does')
   assert.ok(squash(doc.readme()).includes('An earlier full CI run')
     && squash(doc.readme()).includes('41394564087')
@@ -804,14 +804,14 @@ test('the status doc reports the real test totals', () => {
   const perComponent = [...doc.status().matchAll(/^### `[^`]+` [^(]*\((\d+) tests?\)/gm)].map((m) => Number(m[1]))
   assert.equal(perComponent.length, 3, `expected three component headings, found ${JSON.stringify(perComponent)}`)
   const fromHeadings = perComponent
-  assert.ok(fromHeadings.includes(1545), `core heading must say 1545, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(1544), `core heading must say 1544, found ${JSON.stringify(fromHeadings)}`)
   assert.ok(fromHeadings.includes(837), `fabric heading must say 837, found ${JSON.stringify(fromHeadings)}`)
   assert.ok(fromHeadings.includes(348), `web heading must say 348, found ${JSON.stringify(fromHeadings)}`)
   // And the headings must sum to the stated grand total, not merely contain it.
   assert.equal(
     fromHeadings.reduce((a, b) => a + b, 0),
-    2730,
-    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2730`,
+    2729,
+    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2729`,
   )
 })
 
@@ -824,7 +824,7 @@ test('the setup guide describes built-in processing and optional provider paths'
     'built-in, model-independent deterministic text processor',
     'default **Klyvaron built-in** engine works without a model or provider',
     'Optional connected AI provider',
-    'AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11431 npm run core',
+    'AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11434 npm run core',
     '**exact origin**',
     'endpoint_blocked',
     'Aetheris personal self-host API listening',
@@ -2263,10 +2263,10 @@ test('the provider matrix in docs/27 is the catalogue, not a retyped copy', () =
   assert.ok(text.includes('No live provider call was made'), 'the absence of live verification must be stated')
 
   const landscape = read('docs/31-provider-landscape.md')
-  assert.equal(RECOMMENDED_PROVIDER_IDS.length, 45)
-  assert.match(landscape, /curated set of 45 Chat\/Image\/Video\/local entries/)
+  assert.equal(RECOMMENDED_PROVIDER_IDS.length, 44)
+  assert.match(landscape, /curated set of 44 Chat\/Image\/Video\/local entries/)
   assert.match(landscape, /not a live verification, quality\/reliability ranking, capability guarantee, or price endorsement/)
-  assert.match(landscape, /All 45 catalogue entries have implemented wires/)
+  assert.match(landscape, /All 44 catalogue entries have implemented wires/)
   assert.match(landscape, /Self-hosted runtimes for Chat:\*\* Ollama, llama\.cpp, vLLM, and LocalAI/)
   for (const label of ['OpenAI', 'Anthropic Claude', 'OpenRouter', 'Hugging Face Inference Providers', 'Baidu Qianfan', 'Alibaba Cloud Model Studio', 'Sarvam AI', 'SiliconFlow', 'SambaNova', 'Ollama', 'llama.cpp', 'vLLM', 'LocalAI']) {
     assert.ok(landscape.includes(label), `docs/31 must include recommended ${label}`)

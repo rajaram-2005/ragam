@@ -198,7 +198,7 @@ const native = (id, label, doc, wire, auth, { streaming: streams = true, capabil
 
 // Curation, not a live quality/reliability rating. These IDs cover major direct model/cloud APIs
 // and established multi-model/model-specific API platforms across Chat, Image and Video. Local
-// runtimes remain catalogued but are identified separately by their Local-only UI.
+// runtimes remain catalogued but are identified separately by their downloaded local-model runtime UI.
 export const RECOMMENDED_PROVIDER_IDS = Object.freeze([
   'openai', 'anthropic', 'gemini', 'azure-openai', 'vertex', 'bedrock', 'cohere', 'mistral', 'xai', 'deepseek',
   'baidu-qianfan', 'alibaba-model-studio', 'minimax', 'moonshot', 'sarvam',
@@ -206,7 +206,7 @@ export const RECOMMENDED_PROVIDER_IDS = Object.freeze([
   'siliconflow', 'novita', 'sambanova',
   'openai-images', 'gemini-images', 'stability', 'recraft', 'ideogram', 'black-forest-labs', 'firefly',
   'fal', 'replicate', 'veo', 'runway', 'luma', 'fal-video', 'replicate-video',
-  // Selected self-hosted endpoints are recommended specifically for Local-only deployments.
+  // Selected self-hosted endpoints are recommended specifically for self-hosted model-runtime deployments.
   'ollama', 'llamacpp', 'vllm', 'localai',
 ])
 

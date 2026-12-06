@@ -1,5 +1,7 @@
 {
   "schema": "ragam-current-state-audit/1",
+  "status": "historical_baseline_superseded",
+  "supersededBy": "docs/03-status.md and docs/oss-media-runtime-retirement-audit.md",
   "generatedAt": "2026-11-28T00:00:00Z",
   "repository": "rajaram-2005/ragam",
   "branch": "arena/bf13f5b0-ragam",

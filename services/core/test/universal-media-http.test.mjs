@@ -28,7 +28,6 @@ const SPECS = [
   ['fal', 'image', 'fal-ai/flux/schnell', '', '/fal-ai/flux/schnell'],
   ['replicate', 'image', 'black-forest-labs/flux-schnell', '/v1', '/v1/models/black-forest-labs/flux-schnell/predictions'],
   ['firefly', 'image', 'image3', '', '/v3/images/generate'],
-  ['comfyui', 'image', 'fixture.safetensors', '', '/prompt'],
   ['veo', 'video', 'veo-fixture', '/v1beta', '/v1beta/models/veo-fixture:predictLongRunning'],
   ['runway', 'video', 'gen4.5', '', '/v1/text_to_video'],
   ['luma', 'video', 'ray-2', '', '/generations'],
@@ -86,7 +85,6 @@ async function fixture(t, spec) {
       if (spec.id.startsWith('fal')) return json({ request_id: 'fixture', status_url: `${f.mode === 'foreign_poll' ? deliveryUrl : peerUrl}/fal-status`, response_url: `${peerUrl}/fal-result`, cancel_url: `${peerUrl}/fal-cancel` })
       if (spec.id.startsWith('replicate')) return json({ status: 'starting', urls: { get: `${f.mode === 'foreign_poll' ? deliveryUrl : peerUrl}/v1/predictions/fixture`, cancel: `${peerUrl}/v1/predictions/fixture/cancel` } })
       if (spec.id === 'firefly') return json({ outputs: [{ image: { url: file } }] })
-      if (spec.id === 'comfyui') return json({ prompt_id: 'fixture' })
       if (spec.id === 'veo') return json({ name: 'operations/fixture' })
       return json({ id: 'fixture' })
     }
@@ -121,12 +119,12 @@ async function fixture(t, spec) {
     const response = await fetch(baseUrl + path, { method, headers: { 'x-aetheris-request': '1', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })
     return { status: response.status, data: binary ? Buffer.from(await response.arrayBuffer()) : await response.json() }
   }
-  const saved = await request('PUT', `/api/providers/${spec.id}`, { baseUrl: peerUrl + spec.base, ...(spec.id === 'comfyui' ? {} : { apiKey: spec.id === 'firefly' ? JSON.stringify({ clientId: 'fixture-client', clientSecret: 'synthetic-firefly-secret' }) : KEY }) })
+  const saved = await request('PUT', `/api/providers/${spec.id}`, { baseUrl: peerUrl + spec.base, apiKey: spec.id === 'firefly' ? JSON.stringify({ clientId: 'fixture-client', clientSecret: 'synthetic-firefly-secret' }) : KEY })
   assert.equal(saved.status, 200, JSON.stringify(saved.data)); assert.equal(calls.length, 0)
   const tested = await request('POST', `/api/providers/${spec.id}/test`, {})
   assert.equal(tested.status, 200, JSON.stringify(tested.data)); assert.ok(tested.data.connections.find(c => c.id === spec.id)?.models.includes(spec.model), JSON.stringify(tested.data))
   const context = await app.contextFor(app.localAccountId)
-  const input = async () => ({ provider: spec.id, model: spec.model, prompt: 'A synthetic fixture landscape.', localOnly: false, authorization: { remoteMediaConfirmed: true, providerRevision: app.store.revision } })
+  const input = async () => ({ provider: spec.id, model: spec.model, prompt: 'A synthetic fixture landscape.', authorization: { remoteMediaConfirmed: true, providerRevision: app.store.revision } })
   const job = async (prefix, body = null) => {
     const submissions = calls.filter(c => c.method === 'POST' && c.path === spec.submit).length
     const queued = await request('POST', `${prefix}/${spec.kind}/generate`, body ?? await input(), key)
@@ -141,18 +139,22 @@ async function fixture(t, spec) {
 }
 
 function auth(spec, call) {
-  if (spec.id === 'comfyui') { assert.equal(call.headers.authorization, undefined); return }
   const name = ['gemini-images', 'veo'].includes(spec.id) ? 'x-goog-api-key' : spec.id === 'ideogram' ? 'api-key' : spec.id === 'black-forest-labs' ? 'x-key' : 'authorization'
   assert.equal(call.headers[name], spec.id.startsWith('fal') ? `Key ${KEY}` : spec.id === 'firefly' ? 'Bearer synthetic-firefly-token' : name === 'authorization' ? `Bearer ${KEY}` : KEY)
   if (spec.id === 'runway') assert.equal(call.headers['x-runway-version'], '2024-11-06')
   if (spec.id === 'firefly') { assert.equal(call.headers['x-api-key'], 'fixture-client'); assert.equal(call.headers['x-model-version'], spec.model) }
 }
 
-test('universal media matrix covers exactly all ten Image and five Video catalogue entries', () => {
+test('universal media matrix covers exactly all nine Image and five Video catalogue entries', () => {
   const expected = PROVIDERS.filter(p => ['image', 'video'].includes(wireFor(p.wire).modality)).map(p => p.id).sort()
   assert.deepEqual(SPECS.map(s => s.id).sort(), expected)
-  assert.equal(SPECS.filter(s => s.kind === 'image').length, 10)
+  assert.equal(SPECS.filter(s => s.kind === 'image').length, 9)
   assert.ok(MP4.length > 8192)
+})
+
+test('retired ComfyUI image wire is not resolvable or catalogued', () => {
+  assert.equal(PROVIDERS.some((provider) => provider.id === 'comfyui'), false)
+  assert.throws(() => wireFor('comfyui_images'), /No adapter for wire/)
 })
 
 for (const spec of SPECS) {
@@ -182,8 +184,7 @@ for (const spec of SPECS) {
       assert.equal((await f.request('GET', `${prefix}/media/jobs/${completed.id}/content`, null, f.other)).status, 404)
       const submit = f.calls.filter(c => c.method === 'POST' && c.path === spec.submit).at(-1)
       assert.ok(submit); auth(spec, submit)
-      if (spec.id === 'comfyui') assert.equal(submit.body.prompt['4'].inputs.ckpt_name, spec.model)
-      if (spec.id === 'stability' || spec.id === 'ideogram') assert.match(submit.headers['content-type'], /^multipart\/form-data; boundary=/)
+          if (spec.id === 'stability' || spec.id === 'ideogram') assert.match(submit.headers['content-type'], /^multipart\/form-data; boundary=/)
       if (downloadIds.has(spec.id)) {
         assert.ok(f.deliveries.length > 0)
         for (const delivery of f.deliveries) for (const name of ['authorization', 'x-api-key', 'x-goog-api-key', 'x-key', 'api-key']) assert.equal(delivery.headers[name], undefined, 'keys never follow cross-origin media URLs')

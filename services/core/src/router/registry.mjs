@@ -1,3 +1,4 @@
+// LEGACY COMPATIBILITY ONLY: policy-based router retained for AetherisOmniApp regression coverage; active provider selection is in online/app.mjs.
 import { EXECUTION_MODES } from '../hardware/admission.mjs'
 
 // Capability metadata + capability-aware Model Router.

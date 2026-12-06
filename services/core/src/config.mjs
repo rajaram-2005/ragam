@@ -1,3 +1,4 @@
+// LEGACY COMPATIBILITY ONLY: strict-offline policy configuration belongs to AetherisOmniApp; active server startup does not load this module.
 // Configuration loading.
 //
 // Core credentials are read here; optional catalog credentials are loaded by

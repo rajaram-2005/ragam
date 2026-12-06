@@ -123,9 +123,9 @@ The supported deployment target is an independent personal self-host. The older 
 
 The product has exactly **five primary areas: Chat, Image, Video, Plugins and MCP**. Provider Settings is a dialog; history, memory, safety and other internals stay inside the relevant areas.
 
-- **Chat, Image and Video:** Chat defaults to the deterministic, model-independent Klyvaron processor for text inspection, extractive summaries, pattern extraction, lexical comparison, local evidence retrieval and bounded arithmetic. It does not claim open-ended reasoning. An optional provider engine has 22 individually adapted Chat API contracts; the local workspace and hosted Chat also offer Manufacturing Operations guidance for selected model requests, not for the deterministic processor. Image and Video default to native HSG procedural engines (Lite/Pro/Max resource profiles). The catalogue also retains 10 Image adapters (including local ComfyUI) and 5 Video adapters; each is a separate, explicitly selected connection and remote APIs may bill. The committed 3D scene graph is included in Image requests; the editable scene timeline/storyboard is validated and passed to Video rendering. HSG is procedural rather than trained neural image/video generation. Image edit, image understanding and video understanding remain unavailable until an adapter and end-to-end qualification exist. Klyvaron Chat does not interpret binary image/audio/video input. Remote APIs may charge; provider tests use fixtures and make no live vendor calls.
+- **Chat, Image and Video:** Chat defaults to the deterministic, model-independent Klyvaron processor for text inspection, extractive summaries, pattern extraction, lexical comparison, local evidence retrieval and bounded arithmetic. It does not claim open-ended reasoning. An optional provider engine has 22 individually adapted Chat API contracts; the local workspace and hosted Chat also offer Manufacturing Operations guidance for selected model requests, not for the deterministic processor. Image and Video default to native HSG procedural engines (Lite/Pro/Max resource profiles). The catalogue also retains 9 explicit Image adapters and 5 Video adapters; each is a separate, explicitly selected connection and remote APIs may bill. The committed 3D scene graph is included in Image requests; the editable scene timeline/storyboard is validated and passed to Video rendering. HSG is procedural rather than trained neural image/video generation. Image edit, image understanding and video understanding remain unavailable until an adapter and end-to-end qualification exist. Klyvaron Chat does not interpret binary image/audio/video input. Remote APIs may charge; provider tests use fixtures and make no live vendor calls.
 - **Plugins and MCP:** reviewed built-ins plus owner-managed HTTP/Streamable HTTP connections. Remote calls need explicit approval; downloaded remote code is not executed.
-- **Provider catalogue:** currently 46 entries (23 ready, 22 gateway_only, 1 pending: 8 Chat plus 15 Image/Video adapters are ready); see the [provider landscape and cost boundary](docs/31-provider-landscape.md). A listed consumer product is not automatically an API integration; only documented public APIs are represented. The catalogue is not an exhaustive inventory of every provider worldwide.
+- **Provider catalogue:** currently 44 entries (22 ready, 22 gateway_only, 0 pending: 8 Chat/local plus 14 Image/Video adapters are ready); see the [provider landscape and cost boundary](docs/31-provider-landscape.md). A listed consumer product is not automatically an API integration; only documented public APIs are represented. The catalogue is not an exhaustive inventory of every provider worldwide.
 - **Verification:** the catalogue distinguishes adapter status from live vendor verification. Tests use synthetic fixtures and make no vendor calls. No provider has been live-qualified as part of this repository work.
 
 For full evidence and technical details, see the [provider framework](docs/27-provider-framework.md), [product status](docs/03-status.md), [self-hosted deployment guide](docs/22-self-hosted-deployment.md), and [release notes](docs/26-release.md).
@@ -228,7 +228,7 @@ applies — and, for Fabric voice compatibility, **Python ≥ 3.11 + NumPy + JAX
 downloaded.
 
 ```bash
-npm test          # 2730 tests: core 1545, web 348, fabric 837
+npm test          # 2729 tests: core 1544, web 348, fabric 837
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -310,13 +310,13 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 52,931 | 34,907 | **zero npm packages** | 1545 |
+| `services/core` | Node 22 ESM | 52,718 | 34,860 | **zero npm packages** | 1544 |
 | `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
-| `apps/web` | React 18 + Vite | 12,398 | 4,887 | pdfjs-dist, react, react-dom | 348 |
+| `apps/web` | React 18 + Vite | 12,391 | 4,889 | pdfjs-dist, react, react-dom | 348 |
 
 
 
-**Current suite inventory:** 2730 tests: core 1545, web 348, fabric 837.
+**Current suite inventory:** 2729 tests: core 1544, web 348, fabric 837.
 
 #### Historical CI context (pre-HSG migration)
 
@@ -575,7 +575,7 @@ licence approval, credentials and inference readiness.
 
 ## Universal API and personal self-host
 
-Direct Core and desktop now start the connector-enabled private workspace on loopback. The personal launcher serves the built UI and API together; run `npm ci --prefix apps/web` once, then `npm run self-host`. The old `AETHERIS_MODE=local` strict-offline startup is removed and fails with migration guidance. Existing data and downloaded model files are not deleted. Docker uses the same personal runtime with Core bound to loopback in a shared container network namespace. See the [implementation/evidence boundary](docs/api/implementation-status.md), [generated OpenAPI 3.1](docs/api/openapi.json), [route-to-scope audit](docs/api/route-scope-audit.md), [45-provider qualification inventory](docs/api/provider-qualification.json), and [SDK](sdk/README.md). Run `npm run api:check` and `npm run api:test`. Fixture results are not live-provider or signed production release evidence.
+Direct Core and desktop now start the connector-enabled private workspace on loopback. The personal launcher serves the built UI and API together; run `npm ci --prefix apps/web` once, then `npm run self-host`. The old `AETHERIS_MODE=local` strict-offline startup is removed and fails with migration guidance. Existing data and downloaded model files are not deleted. Docker uses the same personal runtime with Core bound to loopback in a shared container network namespace. See the [implementation/evidence boundary](docs/api/implementation-status.md), [generated OpenAPI 3.1](docs/api/openapi.json), [route-to-scope audit](docs/api/route-scope-audit.md), [44-provider qualification inventory](docs/api/provider-qualification.json), and [SDK](sdk/README.md). Run `npm run api:check` and `npm run api:test`. Fixture results are not live-provider or signed production release evidence.
 
 ### Cloud billing setup
 
@@ -588,4 +588,4 @@ Studios; it does not collect Studio inputs or admit training. See
 [scope, integrity checks and remaining blockers](docs/klyvaron-visual-asset-intelligence.md).
 
 Universal API provider rollout: [step-by-step progress and operator sequence](docs/universal-provider-rollout.md).
-All 45 providers (30 Chat, 10 Image, 5 Video) now have universal HTTP fixture coverage, not live vendor qualification; Bedrock remains buffered, not token-streamed.
+All 44 providers (30 Chat, 9 Image, 5 Video) now have universal HTTP fixture coverage, not live vendor qualification; Bedrock remains buffered, not token-streamed.

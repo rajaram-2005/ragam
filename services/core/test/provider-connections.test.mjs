@@ -30,12 +30,12 @@ test('authentication manifests cover exactly the authoritative catalogue and pre
     if (entry.classification !== 'adapter_pending') assert.ok(wireFor(entry.wire))
     if (entry.classification === 'local_endpoint') assert.equal(entry.apiBaseUrl, null)
   }
-  assert.equal(PROVIDERS.length, 45)
+  assert.equal(PROVIDERS.length, 44)
   const imageProviders = entries.filter((entry) => entry.modality === 'image')
   const videoProviders = entries.filter((entry) => entry.modality === 'video')
-  assert.equal(imageProviders.length, 10)
+  assert.equal(imageProviders.length, 9)
   assert.equal(videoProviders.length, 5)
-  assert.ok(imageProviders.some((entry) => entry.providerId === 'comfyui'))
+  assert.equal(imageProviders.some((entry) => entry.providerId === 'comfyui'), false)
   assert.ok(videoProviders.some((entry) => entry.providerId === 'runway'))
   assert.equal(PROVIDERS.some((entry) => entry.id === 'diffusers'), false)
   assert.equal(entries.find((entry) => entry.providerId === 'vertex').classification, 'service_account_required')
@@ -50,7 +50,7 @@ test('verification records are finite, redacted, and never infer authentication 
   assert.equal(safe.errorCategory, null)
   assert.equal(JSON.stringify(safe).includes(SYNTHETIC_KEY), false)
   assert.ok(PROVIDERS.every((provider) => provider.wire && provider.status !== 'pending'))
-  assert.equal(PROVIDERS.length, 45)
+  assert.equal(PROVIDERS.length, 44)
 })
 
 test('vault replacement, permissions, non-activating checks, deletion, restart and backup restoration', (t) => {
@@ -273,23 +273,23 @@ test('local single-user provider catalogue is readable without any saved provide
   assert.equal(status.data.mode, 'local')
   const catalog = await f.request('GET', '/api/providers/catalog')
   assert.equal(catalog.status, 200, JSON.stringify(catalog.data))
-  assert.equal(catalog.data.providers.length, 45)
+  assert.equal(catalog.data.providers.length, 44)
   assert.equal(catalog.data.providers.some((entry) => entry.id === 'diffusers'), false)
   assert.equal(catalog.data.providers.find((entry) => entry.id === 'openai').readiness.state, 'not_configured')
   assert.equal(f.calls.length, 0, 'catalogue reads must never contact a provider')
 })
 
-test('Core exposes the complete 45-entry multimodal catalogue without probing providers', async (t) => {
+test('Core exposes the complete 44-entry multimodal catalogue without probing providers', async (t) => {
   const f = await apiFixture(t)
   const catalog = await f.request('GET', '/api/providers/catalog')
   assert.deepEqual(catalog.data.providers.map((entry) => entry.id), PROVIDERS.map((entry) => entry.id))
-  assert.equal(catalog.data.providers.length, 45)
+  assert.equal(catalog.data.providers.length, 44)
   assert.ok(catalog.data.providers.every((entry) => entry.status === 'pending'
     ? entry.health.state === 'adapter_pending'
     : ['not_configured', 'credential_saved'].includes(entry.health.state)))
-  assert.equal(catalog.data.providers.filter((entry) => entry.authentication.modality === 'image').length, 10)
+  assert.equal(catalog.data.providers.filter((entry) => entry.authentication.modality === 'image').length, 9)
   assert.equal(catalog.data.providers.filter((entry) => entry.authentication.modality === 'video').length, 5)
-  assert.ok(catalog.data.providers.some((entry) => entry.id === 'comfyui' && entry.authentication.modality === 'image'))
+  assert.equal(catalog.data.providers.some((entry) => entry.id === 'comfyui'), false)
   assert.ok(catalog.data.providers.some((entry) => entry.id === 'runway' && entry.authentication.modality === 'video'))
   assert.equal(f.calls.length, 0)
   const pending = await f.request('PUT', '/api/providers/diffusers', { baseUrl: f.peerUrl, apiKey: 'fixture' })
@@ -301,11 +301,12 @@ test('Core exposes the complete 45-entry multimodal catalogue without probing pr
   assert.equal((await f.request('POST', '/api/provider-auth/openrouter/start', {})).data.error, 'oauth_not_configured')
 })
 
-test('media-provider hardware discovery is restricted to an explicitly saved local ComfyUI connection', async (t) => {
+test('retired ComfyUI hardware discovery is unavailable', async (t) => {
   const f = await apiFixture(t)
   assert.equal((await f.request('GET', '/api/providers/openai/hardware')).status, 404)
-  const unsaved = await f.request('GET', '/api/providers/comfyui/hardware')
-  assert.equal(unsaved.status, 404)
+  const retired = await f.request('GET', '/api/providers/comfyui/hardware')
+  assert.equal(retired.status, 404)
+  assert.equal(PROVIDERS.some((entry) => entry.id === 'comfyui'), false)
   assert.equal(f.calls.length, 0)
 })
 
@@ -484,7 +485,7 @@ test('schema 5 migration preserves supported media credentials without changing 
   assert.equal(migrated.config('openai').apiKey, 'synthetic-chat-secret')
   const persisted = JSON.parse(readFileSync(join(dir, 'provider.json'), 'utf8'))
   assert.deepEqual(Object.keys(persisted.connections), ['openai', 'comfyui', 'openai-images', 'runway--acct-123456abcdef'])
-  assert.deepEqual(persisted.activeByModality, { image: 'comfyui' })
+  assert.equal(persisted.activeByModality, undefined, 'retired ComfyUI must not remain an active image route')
   assert.equal(JSON.stringify(persisted).includes('synthetic-retired-media-secret'), false)
 })
 

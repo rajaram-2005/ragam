@@ -88,7 +88,7 @@ test('universal Ragam API key grants supported Aetheris-compatible scopes', () =
 
 test('all 45 universal provider descriptors expose actual adapter contracts, without inventing live readiness', () => {
   const rows = createAetherisApi().listProviders()
-  assert.equal(rows.length, 45)
+  assert.equal(rows.length, 44)
   for (const row of rows) {
     assert.equal(row.adapterImplemented, true, row.id)
     assert.ok(['chat', 'generation'].includes(row.adapterCapabilities.inference), row.id)

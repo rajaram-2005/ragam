@@ -1,3 +1,4 @@
+// LEGACY COMPATIBILITY ONLY: local provider classes belong to AetherisOmniApp tests; active Ollama/llama.cpp connections use the online provider gateway.
 // Local runtime adapters.
 //
 // Both speak HTTP to a *locally installed* runtime, so they are reachable under
