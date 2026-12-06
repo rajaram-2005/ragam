@@ -70,9 +70,7 @@ test('the shipped catalogue validates, with unique ids', () => {
   assert.equal(describeProvider('openrouter').recommended, true)
   for (const id of ['ollama', 'llamacpp', 'vllm', 'localai']) assert.equal(describeProvider(id).recommended, true)
   assert.throws(() => providerById('litellm'), (error) => error.code === 'unknown_provider')
-  const pending = describeProvider('diffusers')
-  assert.equal(pending.status, PROVIDER_STATUS.PENDING)
-  assert.equal(pending.wire, null)
+  assert.throws(() => describeProvider('diffusers'), { code: 'unknown_provider' })
 })
 
 test('acceptance: a provider cannot claim a capability this build does not implement', () => {
@@ -211,8 +209,8 @@ test('the report states the three counts and the honest headline', () => {
   assert.equal(report.valid, true)
   assert.equal(report.counts.ready, 23)
   assert.equal(report.counts.gateway_only, 22)
-  assert.equal(report.counts.pending, 1)
-  assert.match(report.summary, /^23 ready, 22 individually adapted Chat providers .* 1 pending$/)
+  assert.equal(report.counts.pending, 0)
+  assert.match(report.summary, /^23 ready, 22 individually adapted Chat providers .* 0 pending$/)
   const matrix = capabilityMatrix()
   assert.equal(matrix.valid, true)
   // Catalogue order, not alphabetical: the matrix is a table a reader compares row by row.

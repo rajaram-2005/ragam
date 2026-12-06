@@ -20,7 +20,7 @@
 import { failure } from '../../online/failure.mjs'
 import {
   assertPrompt, downloadMedia, firstUrl, normalisedState,
-  pollSchedule, requireSameOrigin, sleep, VIDEO_MAX_BYTES,
+  pollSchedule, sleep, VIDEO_MAX_BYTES,
 } from './media-common.mjs'
 
 export const wire = 'runway_video'
@@ -110,8 +110,7 @@ export async function generate(transport, config, {
         }
       }
       if (['failed', 'cancelled', 'canceled'].includes(state)) {
-        const reason = typeof task?.failure === 'string' && task.failure ? `: ${task.failure.slice(0, 300)}` : ''
-        throw failure(state === 'failed' ? 'provider_error' : 'cancelled', `Runway task ended ${state}${reason}`, state === 'failed' ? 502 : 499)
+        throw failure(state === 'failed' ? 'provider_error' : 'cancelled', `Runway task ended ${state}; no artifact was produced.`, state === 'failed' ? 502 : 499)
       }
       // RUNNING carries a progress fraction in some responses; use it only when it is a
       // finite number. PENDING/THROTTLED carry none.
@@ -123,3 +122,7 @@ export async function generate(transport, config, {
     signal?.removeEventListener('abort', onAbort)
   }
 }
+
+export { normalizeWireError as normalizeError } from '../errors.mjs'
+// Local job cancellation aborts the shared transport; vendor work/refunds are separate.
+export const cancellation = true

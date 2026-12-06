@@ -1,14 +1,14 @@
 # 27 — Provider framework and native media boundary
 
-> The catalogue contains **46 entries**: **23 ready adapters** (8 Chat, 10 Image, 5 Video), **22 gateway-only Chat adapters**, and **1 pending adapter** (Diffusers). Native Klyvaron HSG is the default Image/Video route. Separately configured modality providers remain available only after explicit selection by the user.
+> The catalogue contains **45 entries**: **23 ready adapters** (8 Chat, 10 Image, 5 Video), **22 gateway-only Chat adapters**, and **no pending adapters**. Native Klyvaron HSG is the default Image/Video route. Separately configured modality providers remain available only after explicit selection by the user.
 >
-> API catalogue summary: **23 ready, 22 individually adapted Chat providers (contract tested; live verification pending), 1 pending**.
+> API catalogue summary: **23 ready, 22 individually adapted Chat providers (contract tested; live verification pending), 0 pending**.
 
 ## Scope and evidence rules
 
 - `ready`: a provider-specific adapter is implemented and contract-tested against a local fixture. It is not evidence of live vendor authentication, account entitlement, billing status or live inference.
 - `gateway_only`: a provider-specific Chat API contract is routed through the supported compatibility transport and tested with fixtures. It is not live verification.
-- `pending`: no selectable implementation exists. Diffusers is catalogued for visibility but cannot be configured or selected in this build.
+- `pending` remains a defensive validation status for unsupported input; no pending adapter is advertised in the catalogue.
 - Chat, Image and Video connections are separate. A model listed for one modality is never assumed to support another.
 - Native HSG is the default generation route. A configured Image or Video provider is called only when the user explicitly selects that connection in the corresponding area. There is no automatic cloud fallback or cross-provider substitution.
 - Provider tests use synthetic fixtures. **No live provider call was made.** No live vendor account or production API has been used for qualification.
@@ -21,8 +21,7 @@
 | Chat and local Chat runtimes | 8 | 22 | 0 | 30 |
 | Image generation adapters | 10 | 0 | 0 | 10 |
 | Video generation adapters | 5 | 0 | 0 | 5 |
-| Optional local Diffusers entry | 0 | 0 | 1 | 1 |
-| **All catalogue entries** | **23** | **22** | **1** | **46** |
+| **All catalogue entries** | **23** | **22** | **0** | **45** |
 
 ### Chat and local Chat providers
 
@@ -88,7 +87,6 @@
 
 | Provider ID | Status |
 |---|---|
-| `diffusers` — Diffusers (local) | pending |
 
 The authoritative descriptors and dispatch live in `services/core/src/providers/catalog.mjs` and `services/core/src/providers/wires/index.mjs`. The authentication manifest is derived from that catalogue; it is not a second provider list.
 
@@ -128,8 +126,24 @@ Provider credentials remain encrypted in the self-hosted vault. API keys, Google
 
 ## Verification status
 
-- Catalogue integrity: 46 unique descriptors, 45 wired entries and one explicitly pending entry.
+- Catalogue integrity: 45 unique descriptors, all with implemented wires.
 - Chat adapters: contract/fixture-tested according to the catalogue; no live vendor calls.
 - Image and Video adapters: contract/fixture-tested according to the catalogue; live credentials and vendor inference remain unqualified.
 - Native HSG Image/Video: Core route and provenance tests; no claim of neural model quality or photorealistic generation.
 - Hardware and deployment qualification: separate from adapter contract tests and must be performed on the target installation.
+
+## Universal API rollout
+
+See the [step-by-step rollout](universal-provider-rollout.md) for current evidence.
+All 45 universal discovery descriptors expose per-account health and implemented
+adapter contracts. All 30 Chat providers have completion/denial/error coverage through both universal
+HTTP namespaces and isolated provider peers. The specialized cohort also checks
+native SSE termination, usage and cancellation; Bedrock intentionally returns a
+buffered final event rather than claiming native token streaming. Explicit native
+quota errors are classified separately from rate limits without forwarding raw
+vendor messages. All ten Image and five Video providers now also have dedicated universal HTTP
+job/artifact/denial/cancellation/error cohorts. Their delivery hosts receive no API
+credentials, redirects/foreign polls are refused, and external approval is bound
+to the current connection revision. This completes the 45-provider fixture
+matrix, not live vendor or every-model qualification.
+No new live vendor qualification, credentials, paid calls or deployments are claimed.

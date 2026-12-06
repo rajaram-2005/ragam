@@ -284,24 +284,7 @@ export const PROVIDERS = Object.freeze([
   videoNative('fal-video', 'fal.ai video', 'https://docs.fal.ai/model-apis/model-endpoints/queue', WIRE_FORMATS.FAL_VIDEO, AUTH_KINDS.BEARER),
   videoNative('replicate-video', 'Replicate video', 'https://replicate.com/docs/reference/http', WIRE_FORMATS.REPLICATE_VIDEO, AUTH_KINDS.BEARER),
 
-  // Local image stacks stay optional and unintegrated. The product is online-first: these are
-  // developer/self-hosted options, not a fallback, and they are refused by name until an
-  // adapter and its tests exist.
-  ...[
-    ['diffusers', 'Diffusers (local)', 'https://huggingface.co/docs/diffusers/index'],
-  ].map(([id, label, docsUrl]) => Object.freeze({
-    id,
-    label,
-    category: 'media',
-    wire: null,
-    auth: AUTH_KINDS.BEARER,
-    credential: null,
-    status: PROVIDER_STATUS.PENDING,
-    docsUrl,
-    capabilities: Object.freeze([]),
-    notes: 'Optional local image stack with no adapter in this build. The online product does not require it and does not fall back to it.',
-    egress: Object.freeze({ https: true, operatorConfigured: false }),
-  })),
+
 ])
 
 const byId = new Map(PROVIDERS.map((provider) => [provider.id, provider]))

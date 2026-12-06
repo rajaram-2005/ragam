@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 import { createLocalWorkerServer } from '../src/klyvaron/local-worker.mjs'
 import { UserTrainingController, TRAINING_MODES } from '../src/klyvaron/training-controller.mjs'
 import {
@@ -59,7 +59,7 @@ function stageInstalledModels(targetModelsDir) {
   }
 }
 
-async function createAuthedClient(baseUrl) {
+async function createAuthedClient(baseUrl, app) {
   let cookie = ''
   const call = async (method, path, body) => {
     const headers = { origin: baseUrl }
@@ -79,10 +79,11 @@ async function createAuthedClient(baseUrl) {
       : Buffer.from(await res.arrayBuffer())
     return { status: res.status, headers: res.headers, data }
   }
-  const signup = await call('POST', '/api/auth/register', {
+  const signup = await fixtureAccount(app, {
     email: 'owner@example.com',
     password: 'correct-horse-battery-staple',
   })
+  cookie = signup.headers.get('set-cookie').split(';')[0]
   assert.equal(signup.status, 201)
   return { call }
 }
@@ -160,7 +161,7 @@ test('active Klyvaron HTTP surface uses shared Chat profiles and native HSG medi
   await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
   const baseUrl = `http://127.0.0.1:${server.address().port}`
   try {
-    const { call } = await createAuthedClient(baseUrl)
+    const { call } = await createAuthedClient(baseUrl, app)
 
     // Active startup has no first-party model hosts, even when historical artifacts exist elsewhere.
     assert.equal(app.nativeKlyvaron.enableLegacyArtifacts, false)

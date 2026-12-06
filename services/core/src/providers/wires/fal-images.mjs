@@ -68,3 +68,7 @@ export async function generate(transport, config, { model, prompt, size, signal,
     usage: null,
   }
 }
+
+export { normalizeWireError as normalizeError } from '../errors.mjs'
+// Local job cancellation aborts the shared transport; vendor work/refunds are separate.
+export const cancellation = true

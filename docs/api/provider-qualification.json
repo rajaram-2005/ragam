@@ -1,0 +1,825 @@
+[
+  {
+    "id": "ollama",
+    "category": "gateway",
+    "modalities": [
+      {
+        "id": "streaming",
+        "source": "test",
+        "ref": "test/online.test.mjs"
+      },
+      {
+        "id": "cancellation",
+        "source": "test",
+        "ref": "test/online.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "llamacpp",
+    "category": "gateway",
+    "modalities": [
+      {
+        "id": "streaming",
+        "source": "test",
+        "ref": "test/online.test.mjs"
+      },
+      {
+        "id": "cancellation",
+        "source": "test",
+        "ref": "test/online.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "anthropic",
+    "category": "vendor",
+    "modalities": [
+      {
+        "id": "streaming",
+        "source": "test",
+        "ref": "test/online-wires.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-specialized-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "gemini",
+    "category": "vendor",
+    "modalities": [
+      {
+        "id": "streaming",
+        "source": "test",
+        "ref": "test/online-wires.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-specialized-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "cohere",
+    "category": "vendor",
+    "modalities": [
+      {
+        "id": "streaming",
+        "source": "test",
+        "ref": "test/online-wires.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-specialized-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "azure-openai",
+    "category": "vendor",
+    "modalities": [
+      {
+        "id": "streaming",
+        "source": "test",
+        "ref": "test/online-wires.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-specialized-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "vertex",
+    "category": "vendor",
+    "modalities": [
+      {
+        "id": "streaming",
+        "source": "test",
+        "ref": "test/online-wires.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-specialized-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "bedrock",
+    "category": "vendor",
+    "modalities": [
+      {
+        "id": "cancellation",
+        "source": "test",
+        "ref": "test/online-wires.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-specialized-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "openai",
+    "category": "native-vendor",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "baidu-qianfan",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "alibaba-model-studio",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "openrouter",
+    "category": "gateway-routed",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "mistral",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "deepseek",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "cerebras",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "deepinfra",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "minimax",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "siliconflow",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "moonshot",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "sarvam",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "groq",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "together",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "fireworks",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "xai",
+    "category": "native-vendor",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "perplexity",
+    "category": "gateway-routed",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "novita",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "sambanova",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "huggingface",
+    "category": "gateway-routed",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "vllm",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "localai",
+    "category": "openai-compatible",
+    "modalities": [],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-providers-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "openai-images",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "image_generation",
+        "source": "test",
+        "ref": "test/online-image.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "gemini-images",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "image_generation",
+        "source": "test",
+        "ref": "test/online-image.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "stability",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "image_generation",
+        "source": "test",
+        "ref": "test/online-image.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "recraft",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "image_generation",
+        "source": "test",
+        "ref": "test/online-image.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "ideogram",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "image_generation",
+        "source": "test",
+        "ref": "test/online-image.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "black-forest-labs",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "image_generation",
+        "source": "test",
+        "ref": "test/online-image.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "fal",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "image_generation",
+        "source": "test",
+        "ref": "test/online-image.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "replicate",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "image_generation",
+        "source": "test",
+        "ref": "test/online-image.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "firefly",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "image_generation",
+        "source": "test",
+        "ref": "test/online-image.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "comfyui",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "image_generation",
+        "source": "test",
+        "ref": "test/online-image.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "veo",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "video_generation",
+        "source": "test",
+        "ref": "test/online-video.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "runway",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "video_generation",
+        "source": "test",
+        "ref": "test/online-video.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "luma",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "video_generation",
+        "source": "test",
+        "ref": "test/online-video.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "fal-video",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "video_generation",
+        "source": "test",
+        "ref": "test/online-video.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "replicate-video",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "video_generation",
+        "source": "test",
+        "ref": "test/online-video.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  }
+]

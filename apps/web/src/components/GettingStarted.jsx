@@ -31,7 +31,7 @@ export default function GettingStarted({ providerReady, modelReady, onSettings, 
         </div>
         <Button className="ghost small" type="button" onClick={onDismiss} aria-label="Hide the setup guide">Hide guide</Button>
       </header>
-      <p className="getting-started-intro">The app and saved workspace run in your local Docker installation. A cloud model is separate: when you send a prompt, the selected provider receives it. Provider API use may incur charges.</p>
+      <p className="getting-started-intro">The app and saved workspace run in your personal installation on this computer. A cloud model is separate: when you send a prompt, the selected provider receives it. Provider API use may incur charges.</p>
       <ol className="getting-started-steps">
         <li className="getting-started-step complete">
           <span className="getting-started-index">01</span>

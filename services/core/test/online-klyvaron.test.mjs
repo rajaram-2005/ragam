@@ -6,7 +6,7 @@ import { createServer } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 
 const listen = (server) => new Promise((done) => server.listen(0, '127.0.0.1', () => done(`http://127.0.0.1:${server.address().port}`)))
 const close = (server) => new Promise((done) => { server.closeAllConnections(); server.close(done) })
@@ -81,7 +81,7 @@ async function fixture(t, trustedOrigins = []) {
   f.app = new OnlineApp({ dataDir: dir, trustedOrigins, timeoutMs: 3000 })
   const server = f.app.server(); f.url = await listen(server)
   f.request = async (method, path, body, opts = {}) => {
-    const payload = body ? { localOnly: false, ...(/^\/api\/(image|video)\//.test(path) ? { authorization: { remoteMediaConfirmed: true } } : {}), ...body } : body
+    const payload = body ? { localOnly: false, ...(/^\/api\/(image|video)\//.test(path) ? { authorization: { remoteMediaConfirmed: true, providerRevision: f.app.store.revision } } : {}), ...body } : body
     const response = await fetch(f.url + path, {
       method,
       headers: { cookie: opts.cookie ?? '', ...(payload ? { 'content-type': 'application/json' } : {}), ...(method === 'GET' ? {} : { 'x-aetheris-request': '1' }) },
@@ -91,8 +91,8 @@ async function fixture(t, trustedOrigins = []) {
     return { status: response.status, data, headers: response.headers }
   }
   f.login = async (email = 'owner@example.test') => {
-    let r = await f.request('POST', '/api/auth/register', { email, password: 'a-long-owner-password' })
-    if (r.status !== 201) r = await f.request('POST', '/api/auth/login', { email, password: 'a-long-owner-password' })
+    let r = await fixtureAccount(f.app, { email, password: 'a-long-owner-password' })
+
     f.cookie = r.headers.get('set-cookie').split(';')[0]
     return r
   }

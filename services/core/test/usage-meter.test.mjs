@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os'
 
 import { AuditLedger, AUDIT_OUTCOMES } from '../src/audit/ledger.mjs'
 import { UsageMeter, USAGE_CATEGORY, USAGE_MODALITIES } from '../src/online/usage-meter.mjs'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 
 const listen = (server) => new Promise((done) => server.listen(0, '127.0.0.1', () => done(`http://127.0.0.1:${server.address().port}`)))
 const close = (server) => new Promise((done) => { server.closeAllConnections(); server.close(done) })
@@ -122,9 +122,9 @@ test('UsageMeter is wired into OnlineApp and the usage endpoints are account-sco
 
   const owner = { email: 'owner@example.test', password: 'a-long-owner-password' }
   const member = { email: 'member@example.test', password: 'a-long-member-password' }
-  const ownerReg = await request('POST', '/api/auth/register', owner)
+  const ownerReg = await fixtureAccount(app, owner)
   const ownerCookie = cookieOf(ownerReg)
-  const memberReg = await request('POST', '/api/auth/register', member)
+  const memberReg = await fixtureAccount(app, member)
   const memberCookie = cookieOf(memberReg)
   assert.equal(ownerReg.status, 201)
   assert.equal(memberReg.status, 201)

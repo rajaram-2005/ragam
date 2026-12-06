@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createServer } from 'node:http'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 import { JOB_STATES } from '../src/media/jobs.mjs'
 
 const listen = (server) => new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)))
@@ -32,8 +32,8 @@ async function fixture(t) {
     return { status: response.status, data, bytes, headers: response.headers }
   }
   const account = { email: 'native-hsg@example.test', password: 'a-long-native-hsg-password' }
-  let auth = await request('POST', '/api/auth/register', account)
-  if (auth.status !== 201) auth = await request('POST', '/api/auth/login', account)
+  let auth = await fixtureAccount(app, account)
+
   assert.ok(auth.headers.get('set-cookie'), 'authentication cookie is issued')
   cookie = auth.headers.get('set-cookie').split(';')[0]
   const waitFor = async (kind, id, timeoutMs = 15000) => {
@@ -205,6 +205,12 @@ test('native media routes attach explicitly selected document references without
 
 test('invalid scenes, invalid timelines and missing external consent fail closed', async (t) => {
   const f = await fixture(t)
+  const stale = await f.request('POST', '/api/image/generate', { prompt: 'a tree', provider: 'comfyui', model: 'foo', authorization: { remoteMediaConfirmed: true, providerRevision: -1 } })
+  assert.equal(stale.status, 409)
+  assert.equal(stale.data.error, 'provider_changed')
+  const staleVideo = await f.request('POST', '/api/video/generate', { prompt: 'a tree', provider: 'veo', model: 'foo', authorization: { remoteMediaConfirmed: true, providerRevision: -1 } })
+  assert.equal(staleVideo.status, 409)
+  assert.equal(staleVideo.data.error, 'provider_changed')
   const invalidScene = await f.request('POST', '/api/image/generate', { prompt: 'a tree', model: 'klyvaron-lite-image', scene: { version: 7, objects: [] } })
   assert.notEqual(invalidScene.status, 202)
   const externalWithoutConsent = await f.request('POST', '/api/image/generate', { prompt: 'a tree', provider: 'comfyui', model: 'foo', localOnly: false })
@@ -215,4 +221,42 @@ test('invalid scenes, invalid timelines and missing external consent fail closed
     fps: 30, model: 'klyvaron-lite-video',
   })
   assert.notEqual(badTimeline.status, 202)
+})
+
+test('independent native profile metadata survives active external media routes and all six exact IDs render', async t => {
+  const f = await fixture(t)
+  // Saved synthetic connections only; never test or contact their endpoints.
+  for (const [id, modality] of [['openai-images', 'image'], ['veo', 'video']]) {
+    f.app.store.saveConnection(id, { baseUrl: 'https://fixture.invalid', key: f.app.store.seal('synthetic-studio-key'), models: [`fixture-${modality}`] }, { activate: false })
+    f.app.store.activate(id, { modality })
+  }
+  f.app.store.saveConnection('ollama', { baseUrl: 'http://127.0.0.1:1', models: ['fixture-chat'], selectedModel: 'fixture-chat' })
+  const ready = (await f.request('GET', '/api/ready')).data
+  assert.equal(ready.media.image.connectionId, 'openai-images')
+  assert.equal(ready.media.video.connectionId, 'veo')
+  for (const kind of ['image', 'video']) {
+    assert.deepEqual(ready.klyvaron.modelIdentities[kind], ['lite', 'pro', 'max'].map(tier => `klyvaron-${tier}-${kind}`))
+    const previous = f.app.store.public()
+    const selected = await f.request('PUT', '/api/providers/active', { id: 'klyvaron-native', modality: kind })
+    assert.equal(selected.status, 200, JSON.stringify(selected.data))
+    assert.equal(selected.data.kind, 'ollama', 'native selection never replaces Chat')
+    assert.equal(selected.data.revision, previous.revision + 1)
+    assert.equal(selected.data.connections.length, previous.connections.length, 'saved external credentials are retained')
+    assert.equal((await f.request('GET', '/api/ready')).data.media[kind].connectionId, 'klyvaron-native')
+    if (kind === 'image') assert.equal(selected.data.activeByModality.video, 'veo', 'other modality is untouched')
+    const revision = f.app.store.revision
+    for (const invalid of [{ id: 'klyvaron-native' }, { id: 'klyvaron-native', modality: 'chat' }]) {
+      assert.equal((await f.request('PUT', '/api/providers/active', invalid)).status, 400)
+      assert.equal(f.app.store.revision, revision)
+    }
+    for (const model of ready.klyvaron.modelIdentities[kind]) {
+      const created = await f.request('POST', `/api/${kind}/generate`, { provider: 'klyvaron-native', model, prompt: 'a house on a coast, wide shot', ...(kind === 'video' ? { frames: 4, fps: 4 } : {}) })
+      assert.equal(created.status, 202, JSON.stringify(created.data))
+      const job = await f.waitFor(kind, created.data.id, 30000)
+      assert.equal(job.state, JOB_STATES.SUCCEEDED, JSON.stringify(job))
+      assert.equal(job.result.model, model)
+      assert.equal(job.params.provider, 'klyvaron-native')
+      assert.ok(job.artifact.byteLength > 0)
+    }
+  }
 })

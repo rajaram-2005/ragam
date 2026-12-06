@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 
 async function fixture(t) {
   const dataDir = mkdtempSync(join(tmpdir(), 'klyvaron-retired-worker-'))
@@ -26,9 +26,10 @@ async function fixture(t) {
     if (setCookie) cookie = setCookie.split(';')[0]
     return { status: response.status, body: await response.json() }
   }
-  const registration = await request('POST', '/api/auth/register', {
+  const registration = await fixtureAccount(app, {
     email: 'owner@ragam.local', password: 'StrongOwnerPassword!2026',
   })
+  cookie = registration.headers.get('set-cookie').split(';')[0]
   assert.equal(registration.status, 201)
   t.after(async () => {
     await new Promise((resolve) => { server.closeAllConnections(); server.close(resolve) })
@@ -78,9 +79,9 @@ test('voice routes fail closed without claiming separate voice model weights', a
   const { request } = await fixture(t)
   for (const path of ['/api/voice/synthesize', '/api/voice/transcribe']) {
     const result = await request('POST', path, { text: 'hello' })
-    assert.equal(result.status, 410, `${path}: ${JSON.stringify(result.body)}`)
-    assert.equal(result.body.error, 'capability_unavailable')
-    assert.match(result.body.message, /No separate voice model weights are loaded/)
+    assert.equal(result.status, 404, `${path}: ${JSON.stringify(result.body)}`)
+    assert.equal(result.body.error, 'not_found')
+    assert.match(result.body.message, /not part of/)
   }
   } catch (error) {
     console.error('[klyvaron-user-worker-e2e] voice-route test failed:', error?.stack ?? error)

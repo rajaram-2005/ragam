@@ -96,7 +96,7 @@ test('the versioned API is served over HTTP behind the /api/v1 prefix', async (t
   const { mkdtempSync } = await import('node:fs')
   const { join } = await import('node:path')
   const { tmpdir } = await import('node:os')
-  const { OnlineApp } = await import('../src/online/app.mjs')
+  const { OnlineApp, fixtureAccount } = await import('./helpers/account-session.mjs')
   const { ApiKeyStore } = await import('../src/online/api-keys.mjs')
 
   const dir = mkdtempSync(join(tmpdir(), 'ragam-api-version-routes-'))
@@ -134,5 +134,5 @@ test('the versioned API is served over HTTP behind the /api/v1 prefix', async (t
 
   // A POST to the versioned surface is refused.
   const postResponse = await fetch(url + '/api/v1/usage', { method: 'POST', headers: { 'x-aetheris-request': '1', authorization: `Bearer ${usageKey.secret}`, 'content-type': 'application/json' }, body: '{}' })
-  assert.equal(postResponse.status, 405)
+  assert.equal(postResponse.status, 403)
 })

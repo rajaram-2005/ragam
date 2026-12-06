@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 
 const listen = (server) => new Promise((done) => server.listen(0, '127.0.0.1', () => done(`http://127.0.0.1:${server.address().port}`)))
 const close = (server) => new Promise((done) => { server.closeAllConnections(); server.close(done) })
@@ -32,8 +32,8 @@ async function fixture(t) {
   const owner = { email: 'mcp-owner@example.test', password: 'a-long-mcp-password' }
   const member = { email: 'mcp-member@example.test', password: 'a-long-other-password' }
   const login = async (account = owner) => {
-    let r = await request('POST', '/api/auth/register', account)
-    if (r.status !== 201) r = await request('POST', '/api/auth/login', account)
+    let r = await fixtureAccount(app, account)
+
     cookie = r.headers.get('set-cookie').split(';')[0]
     return r
   }

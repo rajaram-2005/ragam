@@ -1,21 +1,22 @@
 #!/usr/bin/env node
-// Five-area end-to-end qualification against the REAL OnlineApp HTTP server.
+// Cross-feature end-to-end qualification against the REAL OnlineApp HTTP server.
 //
 //   node scripts/release/e2e-qualification.mjs --out docs/release/evidence/e2e-qualification.json
 //
 // Every check records its integration mode. The provider used here is an
 // ISOLATED TEST SERVICE on loopback that speaks the OpenAI-compatible wire;
 // it is not a live third-party provider and is never reported as one. Real
-// vendor calls, real model inference and real generated video remain BLOCKED
-// in the qualification report. Nothing here is a mock of the application:
+// vendor calls and real model inference remain BLOCKED. Native PNG/MP4
+// artifacts exercise the procedural HSG renderer, not learned generation.
+// Nothing here is a mock of the application:
 // the app, its SQLite stores, its job queue, its plugin registry and its MCP
 // registry are the production modules, reached over real HTTP sockets.
 
 import { createServer } from 'node:http'
-import { mkdtempSync, rmSync, mkdirSync, existsSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { OnlineApp } from '../../services/core/src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from '../../services/core/test/helpers/account-session.mjs'
 import { writeJson, atRoot } from './lib.mjs'
 
 const args = process.argv.slice(2)
@@ -66,7 +67,7 @@ const isolated = createServer(async (req, res) => {
       return res.end('data: [DONE]\n\n')
     }
     if (mode === 'stall') { res.writeHead(200, { 'content-type': 'application/json' }); res.flushHeaders(); setTimeout(() => res.end('{}'), 5000).unref(); return }
-    return json({ model: body?.model, choices: [{ message: { content: `Isolated service reply for ${body?.model}` } }] })
+    return json({ model: body?.model, choices: [{ message: { content: `Isolated service reply for ${body?.model}` } }], usage: { prompt_tokens: 10, completion_tokens: 5, costUsd: 0.001 } })
   }
   if (path.endsWith('/images/generations')) {
     if (mode === 'malformed-image') return json({ data: [{ b64_json: 'not-base64!!' }] })
@@ -132,8 +133,8 @@ try {
   await check('chat.auth', 'Chat', 'isolated_test_service', async () => {
     const anonymous = await request('GET', '/api/ready', undefined, { useCookie: '' })
     expect(anonymous.status === 401, `unauthenticated readiness should be 401, got ${anonymous.status}`)
-    const registered = await request('POST', '/api/auth/register', { email: 'owner@example.test', password: 'a-long-owner-password' })
-    expect(registered.status === 201, `register returned ${registered.status}`)
+    const registered = await fixtureAccount(app, { email: 'owner@example.test', password: 'a-long-owner-password' })
+    expect(registered.status === 201, `fixture account setup returned ${registered.status}`)
     cookie = registered.headers.get('set-cookie').split(';')[0]
     accountId = registered.data.account.id
     const config = await request('GET', '/api/config')
@@ -192,7 +193,7 @@ try {
     base = await listen(server)
     const after = await request('GET', `/api/sessions/${sessionId}`, undefined, { useCookie: '' })
     expect(after.status === 401, 'restarted app must still require authentication')
-    const signedIn = await request('POST', '/api/auth/login', { email: 'owner@example.test', password: 'a-long-owner-password' })
+    const signedIn = await fixtureAccount(app, { email: 'owner@example.test', password: 'a-long-owner-password' })
     cookie = signedIn.headers.get('set-cookie').split(';')[0]
     const reloaded = await request('GET', `/api/sessions/${sessionId}`)
     expect(reloaded.status === 200 && reloaded.text.includes('ordinary question'), 'conversation did not survive app restart')
@@ -229,9 +230,85 @@ try {
     return { status: response.status, error: response.data?.error, keyExposed: response.text.includes('synthetic-test-key') }
   })
 
+  // These checks use the native procedural HSG renderer, not a generative
+  // model or a vendor. An external connection must never change that default.
+  for (const kind of ['image', 'video']) {
+    await check(`${kind}.native_generation_without_external_calls`, kind === 'image' ? 'Image' : 'Video', 'in_process', async () => {
+      const before = calls.length
+      const started = await request('POST', `/api/${kind}/generate`, {
+        prompt: 'a house on a coast', model: `klyvaron-lite-${kind}`, seed: 7,
+        ...(kind === 'video' ? { frames: 4, fps: 4 } : {}),
+      })
+      expect(started.status === 202, `native ${kind} returned ${started.status}: ${started.text}`)
+      let job
+      for (let attempt = 0; attempt < 200; attempt++) {
+        job = (await request('GET', `/api/media/jobs/${started.data.id}`)).data
+        if (['succeeded', 'failed', 'cancelled'].includes(job?.state)) break
+        await new Promise((done) => setTimeout(done, 25))
+      }
+      expect(job?.state === 'succeeded', `native ${kind} failed: ${JSON.stringify(job?.error)}`)
+      expect(job.params.provider === 'klyvaron-native', 'native request routed externally')
+      const content = await request('GET', `/api/media/jobs/${job.id}/content`, undefined, { as: 'raw' })
+      const bytes = Buffer.from(await content.arrayBuffer())
+      expect(content.status === 200 && bytes.length > 100, 'native artifact missing')
+      expect(kind === 'image'
+        ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+        : bytes.toString('ascii', 4, 8) === 'ftyp', 'native artifact has invalid signature')
+      expect(calls.length === before, 'native generation made an external provider request')
+      return { state: job.state, provider: job.params.provider, bytes: bytes.length, externalCalls: 0, renderer: 'procedural_hsg' }
+    })
+  }
+
+  await check('billing.pricing_usage_draft_and_provider_costs', 'Billing', 'isolated_test_service', async () => {
+    const config = await request('GET', '/api/billing/config')
+    const saved = await request('PUT', '/api/billing/config', {
+      expectedRevision: config.data.revision,
+      rates: [{ provider: 'openai', model: 'isolated-model-a', inputPaisePerMillion: 1000000, outputPaisePerMillion: 2000000 }],
+      customers: [{ accountId, creditLimitPaise: 5000 }],
+    })
+    expect(saved.status === 200, `pricing save returned ${saved.status}: ${saved.text}`)
+    const before = await request('GET', '/api/billing/statement')
+    const reply = await request('POST', '/api/chat', chatBody())
+    expect(reply.status === 200, `metered chat returned ${reply.status}`)
+    const after = await request('GET', '/api/v1/billing/statement')
+    expect(after.data.events === before.data.events + 1, 'chat usage did not reach private draft')
+    expect(BigInt(after.data.totalMicroPaise) - BigInt(before.data.totalMicroPaise) === 20000000n, 'customer draft did not use configured INR rates')
+    expect(after.data.documentStatus === 'draft_non_payable' && after.data.paymentsEnabled === false, 'draft became payable')
+    const costs = await request('GET', '/api/billing/provider-costs')
+    expect(costs.status === 200 && costs.data.reportedCosts.some((cost) => cost.currency === 'USD'), 'separate provider-cost evidence missing')
+    return { usageRecorded: true, documentStatus: after.data.documentStatus, paymentsEnabled: false, providerCostCurrency: 'USD', customerCurrency: 'INR' }
+  })
+
+  await check('billing.contact_is_link_only_and_old_payment_routes_removed', 'Billing', 'in_process', async () => {
+    const initial = await request('GET', '/api/billing/contact')
+    expect(initial.data.enabled === false && initial.data.href === null, 'fresh contact should not be shared')
+    const before = calls.length
+    // Reserved example number in an ephemeral fixture, never an owner number.
+    const saved = await request('PUT', '/api/billing/contact', { expectedRevision: initial.data.revision, enabled: true, phone: '+12025550123' })
+    expect(saved.status === 200 && saved.data.href === 'https://wa.me/12025550123', 'contact link configuration failed')
+    expect(saved.data.automaticPayments === false && saved.data.paymentVerification === false, 'contact enabled a payment capability')
+    for (const path of ['/api/billing/manual-upi', '/api/billing/manual-upi/qr', '/api/billing/manual-upi/claims']) {
+      expect((await request('GET', path)).status === 404, `retired route still reachable: ${path}`)
+    }
+    const disabled = await request('PUT', '/api/billing/contact', { expectedRevision: saved.data.revision, enabled: false, phone: '' })
+    expect(disabled.status === 200 && disabled.data.href === null, 'contact could not be disabled')
+    expect(calls.length === before, 'contact settings made an external request')
+    return { explicitLinkOnly: true, paymentVerification: false, externalCalls: 0, retiredRoutesReachable: false }
+  })
+
+  for (const [kind, provider, model] of [['image', 'openai-images', 'gpt-image-isolated'], ['video', 'fal-video', 'fal-ai/veo3']]) {
+    await check(`${kind}.external_consent_required_before_any_transfer`, kind === 'image' ? 'Image' : 'Video', 'isolated_test_service', async () => {
+      const before = calls.length
+      const response = await request('POST', `/api/${kind}/generate`, { prompt: 'do not transfer without approval', provider, model, localOnly: false })
+      expect(response.status === 403 && response.data.error === 'consent_required', `missing consent returned ${response.status}: ${response.text}`)
+      expect(calls.length === before, 'unapproved prompt reached external provider')
+      return { status: response.status, error: response.data.error, externalCalls: 0 }
+    })
+  }
+
   // --- Image ----------------------------------------------------------------
   await check('image.no_fake_success_without_provider', 'Image', 'isolated_test_service', async () => {
-    const response = await request('POST', '/api/image/generate', { prompt: 'a red square', localOnly: false })
+    const response = await request('POST', '/api/image/generate', { prompt: 'a red square', provider: 'openai-images', localOnly: false, authorization: { remoteMediaConfirmed: true, providerRevision: app.store.revision } })
     expect(response.status === 503 && response.data.error === 'provider_not_configured', `expected explicit refusal, got ${response.status}: ${response.text}`)
     return { status: response.status, error: response.data.error }
   })
@@ -241,7 +318,7 @@ try {
     expect(configured.status === 200, `configure image returned ${configured.status}: ${configured.text}`)
     const probed = await request('POST', '/api/providers/openai-images/test', {})
     expect(probed.status === 200, `image probe returned ${probed.status}`)
-    const started = await request('POST', '/api/image/generate', { prompt: 'a red square', model: 'gpt-image-isolated', localOnly: false })
+    const started = await request('POST', '/api/image/generate', { prompt: 'a red square', provider: 'openai-images', model: 'gpt-image-isolated', localOnly: false, authorization: { remoteMediaConfirmed: true, providerRevision: app.store.revision } })
     expect(started.status === 202, `image generate returned ${started.status}: ${started.text}`)
     const jobId = started.data.id
     let job = null
@@ -268,7 +345,7 @@ try {
     let started
     let job = null
     try {
-      started = await request('POST', '/api/image/generate', { prompt: 'bad response', model: 'gpt-image-isolated', localOnly: false })
+      started = await request('POST', '/api/image/generate', { prompt: 'bad response', provider: 'openai-images', model: 'gpt-image-isolated', localOnly: false, authorization: { remoteMediaConfirmed: true, providerRevision: app.store.revision } })
       expect(started.status === 202, `image generate returned ${started.status}`)
       for (let i = 0; i < 80; i += 1) {
         const polled = await request('GET', `/api/media/jobs/${started.data.id}`)
@@ -287,7 +364,7 @@ try {
   // --- Video ----------------------------------------------------------------
   await check('video.no_fake_success_without_provider', 'Video', 'isolated_test_service', async () => {
     // The image connection is configured but no video connection exists.
-    const response = await request('POST', '/api/video/generate', { prompt: 'a short clip', localOnly: false })
+    const response = await request('POST', '/api/video/generate', { prompt: 'a short clip', provider: 'fal-video', localOnly: false, authorization: { remoteMediaConfirmed: true, providerRevision: app.store.revision } })
     expect(response.status === 503 && response.data.error === 'provider_not_configured', `expected explicit refusal, got ${response.status}: ${response.text}`)
     return { status: response.status, error: response.data.error }
   })
@@ -297,7 +374,7 @@ try {
     expect(configured.status === 200, `configure video returned ${configured.status}: ${configured.text}`)
     const probed = await request('POST', '/api/providers/fal-video/test', {})
     expect(probed.status === 200, `video probe returned ${probed.status}`)
-    const started = await request('POST', '/api/video/generate', { prompt: 'a short clip', model: 'fal-ai/veo3', localOnly: false })
+    const started = await request('POST', '/api/video/generate', { prompt: 'a short clip', provider: 'fal-video', model: 'fal-ai/veo3', localOnly: false, authorization: { remoteMediaConfirmed: true, providerRevision: app.store.revision } })
     expect(started.status === 202, `video generate returned ${started.status}: ${started.text}`)
     let job = null
     for (let i = 0; i < 80; i += 1) {
@@ -313,7 +390,7 @@ try {
 
   await check('video.cancellation', 'Video', 'isolated_test_service', async () => {
     mode = 'queue-stall'
-    const started = await request('POST', '/api/video/generate', { prompt: 'a stalled clip', model: 'fal-ai/veo3', localOnly: false })
+    const started = await request('POST', '/api/video/generate', { prompt: 'a stalled clip', provider: 'fal-video', model: 'fal-ai/veo3', localOnly: false, authorization: { remoteMediaConfirmed: true, providerRevision: app.store.revision } })
     expect(started.status === 202, `video generate returned ${started.status}`)
     await new Promise((done) => setTimeout(done, 80))
     const cancelled = await request('POST', `/api/media/jobs/${started.data.id}/cancel`, {})
@@ -341,9 +418,13 @@ try {
     expect(unknown.status === 404, `unknown plugin should be 404, got ${unknown.status}`)
     const install = await request('POST', '/api/plugins/install', {})
     expect(install.status === 403 && install.data.error === 'extension_installation_disabled', 'raw plugin installation must be refused')
-    const memberRegister = await request('POST', '/api/auth/register', { email: 'member@example.test', password: 'a-long-member-password' })
-    expect(memberRegister.status === 201, `member register returned ${memberRegister.status}`)
+    const memberRegister = await fixtureAccount(app, { email: 'member@example.test', password: 'a-long-member-password' })
+    expect(memberRegister.status === 201, `member fixture account setup returned ${memberRegister.status}`)
     const memberCookie = memberRegister.headers.get('set-cookie').split(';')[0]
+    const memberDraft = await request('GET', `/api/billing/statement?accountId=${accountId}`, undefined, { useCookie: memberCookie })
+    expect(memberDraft.status === 200 && memberDraft.data.accountId === memberRegister.data.account.id && memberDraft.data.events === 0, 'member can read another account billing usage')
+    const ownerConfig = await request('GET', '/api/billing/config', undefined, { useCookie: memberCookie })
+    expect(ownerConfig.status === 403, 'member can read owner-only billing settings')
     const ownerOnly = await request('POST', '/api/plugins/connect', { url: isolatedUrl }, { useCookie: memberCookie })
     expect(ownerOnly.status === 403 && ownerOnly.data.error === 'owner_required', 'member must not be able to configure plugins')
     return { invoke: invoked.status, unknown: unknown.status, install: install.status, memberOwnerOnly: ownerOnly.status }
@@ -388,7 +469,7 @@ const report = {
   liveThirdPartyCalls: 0,
   notes: [
     'All HTTP requests went to the real Core server over loopback sockets; the provider is an isolated OpenAI-compatible test service with a synthetic key.',
-    'No live third-party provider, no real model inference and no real generated video were exercised. Those gates remain BLOCKED.',
+    'No live third-party provider or real model inference was exercised. Native PNG/MP4 checks use the procedural HSG renderer, not learned generative weights. Live-provider gates remain BLOCKED.',
     'MCP and Plugins checks used the real in-process registries, not substitutes.',
   ],
   modesUsed: [...new Set(results.map((r) => r.mode))],
@@ -398,7 +479,7 @@ const report = {
     { id: 'mcp.timeouts_and_remote_error_recovery', reason: 'No remote MCP server or authorized test endpoint configured; only in-process registry checks ran.' },
     { id: 'chat.live_provider_inference', reason: 'No authorized live/staging provider credential.' },
     { id: 'image.live_provider_generation', reason: 'No authorized live/staging provider credential.' },
-    { id: 'video.real_artifact', reason: 'No authorized live/staging video provider; no real MP4 artifact was produced.' },
+    { id: 'video.real_artifact', reason: 'No authorized live/staging video provider. The native procedural MP4 check does not qualify learned or third-party video generation.' },
   ],
   results,
 }

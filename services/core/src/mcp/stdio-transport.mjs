@@ -24,7 +24,6 @@
 // call and never carries a credential value.
 
 import { spawn as nodeSpawn } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
 
 const DEFAULT_MAX_OUTPUT_BYTES = 256 * 1024
 const DEFAULT_TIMEOUT_MS = 30_000

@@ -1,6 +1,6 @@
 # 03 — Implementation status
 
-> **Active product: online-only, with a local Docker workspace and an opt-in hosted BYOK edition.** Docker remains the default loopback-only, single-user deployment; an optional LAN overlay uses shared Basic Auth and Caddy internal HTTPS but is not public hosting. Hosted mode is a separate Vercel/Supabase build with per-user accounts and encrypted provider settings; public registration requires configured transactional email. See [22-self-hosted-deployment.md](22-self-hosted-deployment.md) and [30-hosted-byok.md](30-hosted-byok.md). Suite totals include retained legacy coverage.
+> **Active execution: local-first for direct Core and desktop; hosted BYOK is an explicit separate mode.** See [Universal API/local-runtime evidence](api/implementation-status.md) for launch instructions, contracts and qualification limits. The existing Docker Compose/LAN stack explicitly retains its hosted transport and loopback-published single-user workspace; it is not a strict-offline container inference claim. Hosted Supabase/Vercel deployment remains opt-in. Historical run descriptions below are not new production qualification.
 
 Provider fabric Phase 2 (Chat/local catalogue and adapter framework) remains active; Chat includes in-transcript search/filter tools; Phases 3–9 continue through separate qualification work. Current Provider Connection Center evidence and limitations are recorded in [its implementation report](provider-connection-report.md); the following historical run descriptions are not new live-provider or Docker evidence.
 
@@ -9,13 +9,32 @@ something does not work, it says so and says why.
 
 **Core test environment for this implementation pass:** Node v22.22.3 · Python 3.11.2 · isolated `.venv` with NumPy 2.4.6 · **no GPU**. The workspace contains no active Klyvaron model-weight artifacts; optional legacy Chat/Voice compatibility artifacts are separate and are not prerequisites for the built-in processor. no production model released for trained Chat/Voice or media checkpoints is claimed; the archived model cards and run records are historical records only; native HSG Image/Video are procedural engines, not trained models. Reachable package hosts include `github.com`, `codeload.github.com`, `api.github.com`, `registry.npmjs.org`, `pypi.org` and `files.pythonhosted.org`.
 
-**Test inventory: 2608 cases across the three suites** (Core 1,456, Web 315, Fabric 837). The earlier full CI run [41324293475](https://github.com/rajaram-2005/ragam/actions/runs/41324293475) passed the then-present 1,907 tests (Core 976, Web 109, Fabric 822). An earlier full CI run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed all 1,916 tests and six jobs, including release verification and the loopback-only Docker Compose health/persistence/restore smoke. Since that run, follow-on onboarding, history, project organization, Chat parity, hosted BYOK and Manufacturing Operations media guidance have expanded the suites. In this sandbox, the full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed; the test itself remains unchanged apart from a larger timeout. CI runs Core test files serially and no longer cancels an in-flight acceptance run when a newer commit arrives. The legacy artifacts are downloaded only for that compatibility test, never for application startup or desktop packaging. Web passed 143/143 and the production bundle built. On the historical Arena branch, Fabric passed 837/837 with NumPy, JAX, PyAV and Pillow installed. That run predates native HSG; the current Fabric lock excludes PyAV and Pillow and retains Chat/Voice compatibility dependencies; no optional training test was skipped or failed. Documentation/release consistency tests passed 67/67, and the security regression passed 16/16. Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The isolated Compose persistence smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished. The tracked [36 — Final engineering report](36-final-engineering-report.md) records the passing `main` CI run [42352898134](https://github.com/rajaram-2005/ragam/actions/runs/42352898134) and Desktop run [42352898123](https://github.com/rajaram-2005/ragam/actions/runs/42352898123) on `36fef57`. The documented-provider API contracts use deterministic fixtures, not live vendor access. The Compose smoke verifies a synthetic local single-user workspace, disabled account creation, provider catalogue, restored workspace ID and a SQLite conversation-history marker; it is not a permanent deployment or live-provider inference. A read-only inventory of the external `ragam-core` Supabase project on 2026-11-01 found 28 Ragam public tables with zero rows, zero `auth.users`, zero `storage.objects`, and one private `ragam-media` bucket. For hosted BYOK, migration `20261103110151` now adds an empty, RLS-protected `byok_provider_connections` table. The existing Supabase project Site URL/redirect allow-list now use the production Ragam origin, and sign-up is deliberately disabled until SMTP is configured. Production-only Core environment variables are present in the existing Vercel `ragam-core` project; no production deployment has been made. Vercel currently reports deployment SSO protection for non-custom domains, so public access also needs to be enabled or a custom domain selected. No provider key was created/read/used and no live provider call was made.
+**2026-12-04 Creative Studios update:** Image/Video now have validated-output canvases,
+independent native profile selection, searchable provider catalogues and a unified
+local asset → explicitly approved compatible analysis → edited brief → separately
+approved generation flow. Native JPEG/MP4 encoding defects were corrected; the
+native player uses the stored clip's real frames, without transcoding or autoplay.
+Full local Core: **1,456 passed, 4 existing missing-artifact skips, 0 failed**; Web
+**348 passed**; Fabric **837 passed**; loopback HTTP **23 passed**; security **10 passed**.
+Production build/API checks and dependency audit passed. Local Chromium decoded
+native Image/Video output and scrubbed video; FFprobe read four frames for each
+Video tier. This is not live-provider, trained-model or release qualification.
+See [creative studios and limits](creative-studios.md). Fresh CI for this update is
+separate from the previous head's passing CI.
+
+**2026-12-04 Phases 3–10 update:** Bounded Image/Video approvals, explicit local-voice read-aloud, browser-native document parsing, Memory/MCP safeguards, exact INR draft input and recovery hardening are implemented. Local full Core: **1,454 passed, 4 existing missing-artifact skips, 0 failed**; Web **333 passed**; Fabric **837 passed**; desktop **13 passed**; real loopback HTTP **23 passed**; security fixtures **30 passed**. Build/API checks and dependency audit passed. Fresh CI and live OS/provider/hardware/signing qualification remain separate. See [feature phases](feature-phases.md).
+
+**2026-12-04 Phase 2 update:** Chat now has per-request recipient/model/cost approval, bounded stream validation and cancellation, draft/partial-output retention and safe manual resubmission. Web **322 passed**, focused Core **123 passed**, production build/API checks and 10 repository security checks passed; full npm audit found 0 vulnerabilities. Added only a pinned development test renderer, not a production dependency. Phase 1 CI is green; Phase 2 CI must be checked independently. See [feature phases](feature-phases.md).
+
+**2026-12-04 Phase 1 update:** Chat/connector setup now separates saving from explicit tests and binds exact model selection to the reviewed connection/revision. Local full Core: **1,454 passed, 4 missing-artifact skips, 0 failed**; Web: **310 passed**; build, API consistency and 10 repository security checks passed. See [feature phases](feature-phases.md) for bounded evidence and limitations. This is not live-provider qualification.
+
+**Test inventory: 2729 cases across the three suites** (Core 1,544, Web 348, Fabric 837). The earlier full CI run [41324293475](https://github.com/rajaram-2005/ragam/actions/runs/41324293475) passed the then-present 1,907 tests (Core 976, Web 109, Fabric 822). An earlier full CI run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed all 1,916 tests and six jobs, including release verification and the loopback-only Docker Compose health/persistence/restore smoke. Since that run, follow-on onboarding, history, project organization, Chat parity, hosted BYOK and Manufacturing Operations media guidance have expanded the suites. In this sandbox, the full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed; the test itself remains unchanged apart from a larger timeout. CI runs Core test files serially and no longer cancels an in-flight acceptance run when a newer commit arrives. The legacy artifacts are downloaded only for that compatibility test, never for application startup or desktop packaging. Web passed 143/143 and the production bundle built. On the historical Arena branch, Fabric passed 837/837 with NumPy, JAX, PyAV and Pillow installed. That run predates native HSG; the current Fabric lock excludes PyAV and Pillow and retains Chat/Voice compatibility dependencies; no optional training test was skipped or failed. Documentation/release consistency tests passed 67/67, and the security regression passed 16/16. Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The isolated Compose persistence smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished. The tracked [36 — Final engineering report](36-final-engineering-report.md) records the passing `main` CI run [42352898134](https://github.com/rajaram-2005/ragam/actions/runs/42352898134) and Desktop run [42352898123](https://github.com/rajaram-2005/ragam/actions/runs/42352898123) on `36fef57`. The documented-provider API contracts use deterministic fixtures, not live vendor access. The Compose smoke verifies a synthetic local single-user workspace, disabled account creation, provider catalogue, restored workspace ID and a SQLite conversation-history marker; it is not a permanent deployment or live-provider inference. A read-only inventory of the external `ragam-core` Supabase project on 2026-11-01 found 28 Ragam public tables with zero rows, zero `auth.users`, zero `storage.objects`, and one private `ragam-media` bucket. For hosted BYOK, migration `20261103110151` now adds an empty, RLS-protected `byok_provider_connections` table. The existing Supabase project Site URL/redirect allow-list now use the production Ragam origin, and sign-up is deliberately disabled until SMTP is configured. Production-only Core environment variables are present in the existing Vercel `ragam-core` project; no production deployment has been made. Vercel currently reports deployment SSO protection for non-custom domains, so public access also needs to be enabled or a custom domain selected. No provider key was created/read/used and no live provider call was made.
 
 | Suite | Command | Result |
 |---|---|---|
-| `services/core` | `node --test test/*.test.mjs test/klyvaron-release/*.test.mjs` | **1456 tests** (109 files; previous full suite passed in CI at [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) with Python prerequisites; that CI result does not establish a Klyvaron model release; Baidu Qianfan has deterministic fixture coverage) |
+| `services/core` | `node --test test/*.test.mjs test/klyvaron-release/*.test.mjs` | **1544 tests** (116 files; previous full suite passed in CI at [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) with Python prerequisites; that CI result does not establish a Klyvaron model release; Baidu Qianfan has deterministic fixture coverage) |
 | `services/fabric` | `npm run test:fabric` | **837 tests** (43 files; 837/837 passed on the current Arena branch in an isolated venv with the locked Python dependencies) |
-| `apps/web` | `npm run test:web` | **315 tests** (22 files; see the Provider Connection Center report for the current execution) |
+| `apps/web` | `npm run test:web` | **348 tests** (24 files; see the Provider Connection Center report for the current execution) |
 | `apps/web` build | `npm run build --prefix apps/web` | production bundle built successfully locally |
 
 ### Model-independent Klyvaron processor — implemented, bounded
@@ -267,7 +286,7 @@ Phases 9 and 10 of that programme are summarised in §4 below.
 
 ## 4. Component status
 
-### `services/core` — Current test inventory (1456 tests) — full Core suite passed 1,082/1,086 locally; four genuine legacy-artifact acceptance cases skipped because fixtures are not installed. CI checks are recorded in [36 — Final engineering report](36-final-engineering-report.md).
+### `services/core` — Current test inventory (1544 tests) — full Core suite passed 1,082/1,086 locally; four genuine legacy-artifact acceptance cases skipped because fixtures are not installed. CI checks are recorded in [36 — Final engineering report](36-final-engineering-report.md).
 
 | Subsystem | Status | Notes |
 |---|---|---|
@@ -404,13 +423,13 @@ resolved anywhere. Both tests fail against the previous reader.
 And the model emits mush at this size — 359,616 parameters is enough to beat every
 baseline it was measured against and not enough to hold a conversation.
 
-### `apps/web` — Implemented and tested (315 tests)
+### `apps/web` — Implemented and tested (348 tests)
 
 | Area | Status |
 |---|---|
 | Chat | **Platform parity partial** — streaming SSE, stored catalogue capability evidence, provider-gated text/document/media attachments with explicit Send, knowledge ingest/search/citations, task lifecycle, resumable conversations with continuation disclosure, browser-local projects/custom titles/session pins, manual consent-gated MCP calls, local-only transcript tools (in-transcript search/filter, message pins, Markdown export, keyboard shortcuts, opt-in client-side JSON syntax validation and catalogue context-limit reporting), provider fabric evidence, and a Phase 3–9 local orchestration panel with plan preview and bounded deterministic execution. Transcript tools, provider fabric and orchestration are implemented and contract-tested, not live-verified; provider-native search/tool calling, model inference, sandboxes, deployments and release publication remain refused or blocked. |
-| Image | **Implemented** — job queue, validation display; generation refuses on this host |
-| Video | **Implemented** — as above, plus the genuineness rule |
+| Image | **Implemented** — validated output canvas, native Lite/Pro/Max, explicit external routes, unified reference-to-reviewed-brief workflow and opt-in scene rendering; live external inference unqualified. See [creative studios](creative-studios.md). |
+| Video | **Implemented** — validated player, native Lite/Pro/Max, explicit external routes, shared reference analysis/review flow, storyboard/timeline and the genuineness rule; live external inference unqualified. |
 | Plugins | **Implemented and tested** — manifest validation, install, preflight, invoke, approvals |
 | MCP | **Implemented and tested** — servers, tools, risk gates, elevated-scope approvals |
 
@@ -731,3 +750,96 @@ Ordered by how much it blocks the acceptance criteria.
    downloads that are blocked here. Until it exists, **no superiority claim over
    Mistral, Qwen, Llama, Gemma or DeepSeek is made or implied anywhere in this
    repository.**
+
+## Visual asset governance foundation (combined PR #63 / #64 proposal)
+
+The reviewed metadata foundation from PR #64 follows the Studios in PR #63.
+It adds no collector, Studio panel, upload destination, training worker or learned
+visual weights. Every proposal remains `trainingReady: false`; even consistent
+metadata returns `admitted: false`. Exact media hashes, all four split assignments,
+record digests and evaluation metadata bindings are checked, but bytes and caller
+assertions are not authenticated. See the
+[governance scope](klyvaron-visual-asset-intelligence.md) for implemented boundaries
+and future prerequisites. Neither PR is merged or closed by this integration.
+
+Combined-branch local validation on 2026-12-04: Core **1,483 passed, 4 skipped,
+0 failed / 1,487 total** (legacy trained-artifact fixtures absent); Web **348
+passed**; Fabric **837 passed**. The 27 governance regressions are included in
+Core. Governance/docs/release focused run **92 passed**, HTTP qualification **23
+passed**, repository security checks **10 passed**, API/line inventory checks and
+production Web build passed. These local results do not establish live-provider,
+trained-visual, hardware, signed-release or deployment readiness.
+
+## Universal provider rollout — discovery and first Chat cohort
+
+On 2026-12-04 the next incremental rollout added per-account universal discovery,
+actual selected-model reporting and keyless-configuration health without changing
+routing or granting live qualification. The first **24 Chat providers** now have
+real app/gateway HTTP fixture coverage through both `/api/v1` and
+`/api/aetheris/v1`: discovery, scope/consent denials without provider traffic,
+completion, streaming, exact wire/model/auth headers and safe quota failure without
+fallback. See the [ordered rollout and remaining cohorts](universal-provider-rollout.md).
+
+Validation on this working branch: Core **1,513 passed, 4 skipped, 0 failed / 1,517
+total**; focused provider/universal/security/docs/release tests **150 passed**;
+HTTP qualification **23 passed**; repository security checks **10 passed**;
+API/line inventories and production Web build passed. The four skips remain
+missing retained legacy-artifact fixtures, not provider failures. Web/Fabric
+source is unchanged; their prior executed inventories remain 348/837. The
+preceding combined head `98b8879` passed GitHub Core, Web, Fabric, docs, API,
+Docker, release verification, OSS scanners and all four desktop jobs; its
+production-evidence gate and Supabase preview were skipped. These results do not
+qualify live vendor accounts, billing, hardware or learned visual weights.
+
+## Universal specialized Chat cohort — all 30 Chat providers
+
+The six specialized providers (Anthropic, Gemini, Cohere, Azure OpenAI, Vertex AI,
+Bedrock) now have real-app/gateway isolated HTTP coverage through both universal
+namespaces, completing the **30-provider Chat matrix**. Fixed streaming metadata
+for five native SSE wires, declared tested abort-signal support, and separated
+explicit typed quota exhaustion from rate limits using raw-body-free error
+normalization. Bedrock remains honestly buffered Converse, not native token
+streaming. Tests cover native auth/body/path/model, usage, Vertex JWT signatures
+and token caching, scoped/consented dispatch, failures without fallback, SSE
+truncation and client-abort propagation to the provider socket. The dedicated
+`npm run api:test` CI command now runs both Chat cohorts as well as discovery,
+SDK/scope/security and local-runtime checks.
+
+Local validation on 2026-12-04: Core **1,522 passed, 4 skipped, 0 failed / 1,526
+total**; API qualification **67 passed**; focused native-wire/provider/docs/release
+and specialized checks **129 passed**; specialized/docs/release final checks **74
+passed**; HTTP qualification **23 passed**; repository security **10 passed**;
+production Web build and generated API/line inventories passed. The skips remain
+missing retained legacy-artifact fixtures. Web/Fabric code is unchanged. These
+synthetic checks are not live vendor, billing or hardware qualification. Image
+and Video universal HTTP cohorts and authorized live-account qualification remain
+separate next steps in the [rollout](universal-provider-rollout.md).
+
+## Universal media cohort — complete 45-provider fixture matrix
+
+All ten Image and five Video adapters now have dedicated real-app/gateway HTTP
+fixture coverage through both universal namespaces, completing **45 catalogue
+providers: 30 Chat / 10 Image / 5 Video**. Fixed wrong-modality dispatch before
+transfer, absolute polling URL prefix duplication (Replicate/fal/BFL), explicit
+Replicate POST cancellation, media quota classification, and raw async failure
+text in public job errors/stages. External media approval now requires the current
+reviewed connection revision; the Studios already supply it. OpenAPI/SDK schemas,
+qualification evidence paths and the dedicated API CI command are synchronized.
+
+The media cohort checks scoped/revision-bound consent, exactly one generation
+submission, correct auth/path/model, async polling, real stored PNG/MP4 artifacts,
+account-private content access, keyless delivery-host downloads, redirect/foreign
+poll refusal, malformed/wrong-kind bytes, safe HTTP/operation failures and local
+socket cancellation for every media provider. Best-effort upstream cancellation
+is separately observed for fal, Replicate, Runway and Luma. No cancellation flag
+promises a refund or that an upstream worker stops computing. Firefly's pinned IMS
+host is redirected to the fixture only in test code; it is not live Adobe evidence.
+
+Local combined validation on 2026-12-04: Core **1,540 passed, 4 skipped, 0 failed /
+1,544 total**; Web **348 passed**; Fabric **837 passed**; dedicated universal API
+**85 passed**; focused media/native-route/docs/release tests **141 passed**; HTTP
+qualification **23 passed**; repository security/build/API checks recorded for this
+increment. The four skips remain missing retained legacy-artifact fixtures. The
+[rollout](universal-provider-rollout.md) explicitly keeps real account/model,
+billing, entitlement, regional and hardware qualification unexecuted here. No paid
+provider calls, deployment, training, PR merge or closure is part of this work.

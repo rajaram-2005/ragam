@@ -226,3 +226,19 @@ export function adviceFor(normalised) {
     default: return 'Read the provider\'s error and adjust the request.'
   }
 }
+
+/** Safe HTTP error contract for native Chat and media wires. Classify typed fields, never
+ * forward raw vendor text (which can echo credentials, prompts or account IDs).
+ * RESOURCE_EXHAUSTED/ThrottlingException alone do not prove depleted billing.
+ */
+export function normalizeWireError(status, payload) {
+  const typed = [payload?.error?.code, payload?.error?.type, payload?.code, payload?.__type]
+    .filter(value => typeof value === 'string' && value.length <= 256)
+    .map(value => value.split(/[.:/#]/).pop().toLowerCase())
+  const exhausted = typed.some(value => ['insufficient_quota', 'billing_hard_limit_reached', 'credit_balance_exhausted', 'quota_exceeded', 'servicequotaexceededexception'].includes(value))
+  if (status === 402 || exhausted && [400, 403, 429].includes(status)) return { code: 'provider_quota_exhausted', message: 'The provider reports exhausted quota or billing limits. Check the selected account; no fallback was attempted.' }
+  // Preserve the gateway's established credential/access error contract.
+  if (status === 401 || status === 403) return { code: 'provider_auth_failed', message: 'The provider rejected the credential or access to this model.' }
+  const error = normaliseProviderError({ status })
+  return { code: error.code, message: error.message }
+}

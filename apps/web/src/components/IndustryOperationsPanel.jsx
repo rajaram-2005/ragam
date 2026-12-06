@@ -1,7 +1,7 @@
 import React from 'react'
 import { INDUSTRY_TASKS } from '../industry-operations.js'
 
-export default function IndustryOperationsPanel({ enabled, onEnabledChange, onStartTask, mediaAvailable = true, localOnly = false, onLocalOnlyChange }) {
+export default function IndustryOperationsPanel({ enabled, onEnabledChange, onStartTask, mediaAvailable = true }) {
   return <section className="industry-ops-card" aria-label="Industry operations copilot">
     <div className="industry-ops-heading">
       <div>
@@ -18,18 +18,7 @@ export default function IndustryOperationsPanel({ enabled, onEnabledChange, onSt
         <span>{enabled ? 'On' : 'Off'}</span>
       </label>
     </div>
-    <div className="industry-ops-local-policy">
-      <label className="industry-ops-toggle">
-        <input
-          type="checkbox"
-          aria-label="Local-only mode; block remote model providers"
-          checked={Boolean(localOnly)}
-          onChange={(event) => onLocalOnlyChange?.(event.target.checked)}
-        />
-        <span>Local-only · no vendor API billing</span>
-      </label>
-      <small>{localOnly ? 'Remote inference and hosted BYOK are blocked. Manual Provider Settings tests may still contact a provider; local hardware, electricity, storage and model licences can still cost.' : 'Remote providers may charge; use only after checking terms and approving each request.'}</small>
-    </div>
+    <p className="small">Use your chosen cloud provider or an optional local model server. External services may charge; approve each transfer and check their terms.</p>
     {enabled ? <div className="industry-ops-actions">
       {INDUSTRY_TASKS.map((task) => <button key={task.id} className="btn block" type="button" onClick={() => onStartTask?.(task.prompt)}>{task.label}</button>)}
     </div> : <p className="small">Turn on to apply advisory guidance to supported text, image and video requests.</p>}

@@ -75,7 +75,7 @@ $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
   "RAGAM_LAN_HOSTNAME=$lanHost`n", $utf8NoBom)
 $tempComposeOverride = Join-Path ([System.IO.Path]::GetTempPath()) "ragam-lan-ports-$([System.Guid]::NewGuid().ToString('N')).yaml"
 $portMapping = '      - "' + $bindAddress + ':443:443"'
-$overrideText = "services:`n  caddy:`n    ports:`n$portMapping`n"
+$overrideText = "services:`n  core:`n    ports:`n$portMapping`n"
 [System.IO.File]::WriteAllText($tempComposeOverride, $overrideText, $utf8NoBom)
 
 $composeArgs = @('--env-file', '.env.lan', '-f', 'compose.yaml', '-f', 'compose.lan.yaml', '-f', $tempComposeOverride)

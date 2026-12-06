@@ -49,6 +49,7 @@ export async function runQueue(transport, config, {
   }
   const status = requireSameOrigin(config, statusUrl, 'status URL')
   const resultPath = requireSameOrigin(config, responseUrl, 'result URL')
+  const operationConfig = { ...config, baseUrl: status.url.origin }
 
   // Cancellation is a real provider-side operation, not only a local state. The queue's
   // cancel endpoint is called once, best-effort: the local abort is already the authority on
@@ -61,7 +62,7 @@ export async function runQueue(transport, config, {
     if (!cancelPath) return
     // fal documents cancellation as `PUT {cancel_url}`. The request is best-effort and
     // keyed, but it carries no body; a JSON body here would make the transport send POST.
-    transport(config, cancelPath, { headers: authHeaders(config), method: 'PUT' }).catch(() => {})
+    transport(operationConfig, cancelPath, { headers: authHeaders(config), method: 'PUT' }).catch(() => {})
   }
   signal?.addEventListener('abort', onAbort, { once: true })
 
@@ -74,11 +75,11 @@ export async function runQueue(transport, config, {
     })
     for (let attempt = 0; attempt < schedule.attempts; attempt += 1) {
       await sleep(schedule.next(), signal, 'fal generation was cancelled.')
-      const state = await transport(config, status.path, { headers: authHeaders(config), signal, maxResponseBytes: 2 * 1024 * 1024 })
+      const state = await transport(operationConfig, status.path, { headers: authHeaders(config), signal, maxResponseBytes: 2 * 1024 * 1024 })
       const value = normalisedState(state?.status)
       if (value === 'completed') {
         onProgress?.(85, 'fetching result')
-        const result = await transport(config, resultPath.path, { headers: authHeaders(config), signal, maxResponseBytes: 4 * 1024 * 1024 })
+        const result = await transport(operationConfig, resultPath.path, { headers: authHeaders(config), signal, maxResponseBytes: 4 * 1024 * 1024 })
         return { result, responseUrl: responseUrl ?? null, modelId: model }
       }
       if (['failed', 'error', 'cancelled', 'canceled'].includes(value)) {

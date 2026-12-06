@@ -210,7 +210,7 @@ export class AccountStore {
   prepareLocalSingleUser() {
     const rows = this.db.prepare('SELECT id FROM accounts ORDER BY created_at ASC').all()
     if (rows.length > 1) {
-      throw failure('local_mode_multiple_accounts', 'Local single-user mode cannot safely combine multiple existing accounts. No account data was changed; switch back to account mode and export or remove accounts individually before retrying.', 503)
+      throw failure('local_mode_multiple_accounts', 'Local single-user mode cannot safely combine multiple existing accounts. No account data was changed; keep a stopped-instance backup and export/review accounts separately before retrying. Account-mode startup is no longer supported.', 503)
     }
     const id = rows[0]?.id ?? null
     this.db.exec('PRAGMA secure_delete = ON')

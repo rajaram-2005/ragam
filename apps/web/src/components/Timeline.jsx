@@ -11,8 +11,6 @@ import {
   clipsAtFrame,
   advancePlayhead,
   insertClip,
-  removeClip,
-  trimClip,
   toggleLock,
   toggleHidden,
   sortTracks,

@@ -86,8 +86,7 @@ export async function generate(transport, config, { model, prompt, size, signal,
         break
       }
       if (state === 'failed') {
-        const reason = typeof current?.failure_reason === 'string' ? `: ${current.failure_reason.slice(0, 200)}` : ''
-        throw failure('provider_error', `Ideogram generation failed${reason}`, 502)
+        throw failure('provider_error', 'Ideogram reported a failed generation; no artifact was produced.', 502)
       }
       onProgress?.(Math.min(75, 10 + attempt * 2), state)
     }
@@ -106,3 +105,7 @@ export async function generate(transport, config, { model, prompt, size, signal,
     usage,
   }
 }
+
+export { normalizeWireError as normalizeError } from '../errors.mjs'
+// Local job cancellation aborts the shared transport; vendor work/refunds are separate.
+export const cancellation = true

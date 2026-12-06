@@ -5,6 +5,6 @@ http://localhost {
   respond @health 200
 
   @api path /api /api/*
-  reverse_proxy @api core:8790
-  reverse_proxy web:8080
+  reverse_proxy @api 127.0.0.1:8790
+  reverse_proxy 127.0.0.1:8080
 }

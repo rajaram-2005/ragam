@@ -1,11 +1,9 @@
 // Hybrid Scene Generation — Motion-JPEG-in-MP4 container encoder (§6, Phase 6).
 //
 // Wraps a sequence of JPEG frames into a genuine ISO Base Media File Format
-// (MP4) container using the `mp4v` (MPEG-4 Visual) codec in Motion-JPEG
-// configuration. The result is a real, playable video file with distinct
+// (MP4) container using the `jpeg` visual sample entry for Motion-JPEG. The result is a real, playable video file with distinct
 // frames and motion, not a still image: each MP4 sample is a complete JPEG
-// picture, decoded with the motion-JPEG variants of the ISO/IEC 14496-2
-// visual codec.
+// picture, decoded as standalone baseline JPEG samples.
 //
 // Only Node built-ins (Buffer). The byte layout is hand-built so it stays
 // deterministic and testable:
@@ -75,53 +73,28 @@ function ftypBox() {
   return box('ftyp', payload)
 }
 
-function mvhdBox(timescale, duration, width, height) {
+function mvhdBox(timescale, duration) {
   const payload = Buffer.alloc(100)
-  let o = 0
-  payload.writeUInt32BE(0, o); o += 4 // version 0, flags 0
-  payload.writeUInt32BE(timescale, o); o += 4
-  payload.writeUInt32BE(duration, o); o += 4
-  payload.writeUInt32BE(0x00010000, o); o += 4 // rate 1.0 (fixed 16.16)
-  payload.writeUInt16BE(0x0100, o); o += 2 // volume 1.0
-  payload.writeUInt16BE(0, o); o += 2 // reserved
-  payload.writeUInt32BE(0, o); o += 4 // reserved
-  payload.writeUInt32BE(0, o); o += 4 // reserved
-  // identity matrix (9 fields of 16.16 fixed)
+  payload.writeUInt32BE(timescale, 12); payload.writeUInt32BE(duration, 16)
+  payload.writeUInt32BE(0x00010000, 20); payload.writeUInt16BE(0x0100, 24)
   const matrix = [0x00010000, 0, 0, 0, 0x00010000, 0, 0, 0, 0x40000000]
-  for (const m of matrix) { payload.writeUInt32BE(m, o); o += 4 }
-  for (let i = 0; i < 6; i++) { payload.writeUInt32BE(0, o); o += 4 } // pre-defined
-  payload.writeUInt32BE(2, o); o += 4 // next track id
-  payload.writeUInt32BE(width << 16, o); o += 4
-  payload.writeUInt32BE(height << 16, o); o += 4
+  matrix.forEach((value, i) => payload.writeUInt32BE(value, 36 + i * 4))
+  payload.writeUInt32BE(2, 96)
   return box('mvhd', payload)
 }
 
 function tkhdBox(trackId, duration, width, height) {
-  const payload = Buffer.alloc(112)
-  let o = 0
-  payload.writeUInt32BE(0, o); o += 4 // version 0, flags 0
-  payload.writeUInt32BE(0, o); o += 4 // creation time
-  payload.writeUInt32BE(0, o); o += 4 // modification time
-  payload.writeUInt32BE(trackId, o); o += 4
-  payload.writeUInt32BE(0, o); o += 4 // reserved
-  payload.writeUInt32BE(duration, o); o += 4
-  payload.writeUInt32BE(0, o); o += 4 // reserved
-  payload.writeUInt32BE(0, o); o += 4 // reserved
-  payload.writeUInt32BE(0, o); o += 4 // layer
-  payload.writeUInt32BE(0, o); o += 4 // alternate group
-  payload.writeUInt16BE(0x0100, o); o += 2 // volume
-  payload.writeUInt16BE(0, o); o += 2 // reserved
-  // identity matrix
+  const payload = Buffer.alloc(84)
+  payload.writeUInt32BE(3, 0) // track enabled, in movie
+  payload.writeUInt32BE(trackId, 12); payload.writeUInt32BE(duration, 20)
   const matrix = [0x00010000, 0, 0, 0, 0x00010000, 0, 0, 0, 0x40000000]
-  for (const m of matrix) { payload.writeUInt32BE(m, o); o += 4 }
-  for (let i = 0; i < 6; i++) { payload.writeUInt32BE(0, o); o += 4 } // pre-defined
-  payload.writeUInt32BE(width << 16, o); o += 4
-  payload.writeUInt32BE(height << 16, o); o += 4
+  matrix.forEach((value, i) => payload.writeUInt32BE(value, 40 + i * 4))
+  payload.writeUInt32BE(width * 65536, 76); payload.writeUInt32BE(height * 65536, 80)
   return box('tkhd', payload)
 }
 
 function mdhdBox(timescale, duration) {
-  const payload = Buffer.alloc(32)
+  const payload = Buffer.alloc(24)
   payload.writeUInt32BE(0, 0) // version 0, flags 0
   payload.writeUInt32BE(0, 4) // creation time
   payload.writeUInt32BE(0, 8) // modification time
@@ -167,34 +140,16 @@ function dinfBox() {
   return box('dinf', dref)
 }
 
-function stsdBox(width, height, frameCountForStsd) {
-  // One sample entry: mp4v (MPEG-4 Visual), motion-JPEG configuration.
-  // The visual sample entry carries width/height/depth/resolution.
-  const entry = Buffer.alloc(88)
-  let o = 0
-  entry.write('mp4v', o, 'ascii'); o += 4 // sample entry format
-  entry.writeUInt32BE(0, o); o += 4 // reserved
-  entry.writeUInt16BE(1, o); o += 2 // data reference index
-  entry.writeUInt16BE(0, o); o += 2 // pre-defined
-  entry.writeUInt16BE(0, o); o += 2 // reserved
-  entry.writeUInt32BE(0, o); o += 4 // pre-defined
-  entry.writeUInt32BE(0, o); o += 4 // pre-defined
-  entry.writeUInt32BE(0, o); o += 4 // pre-defined
-  entry.writeUInt16BE(width, o); o += 2
-  entry.writeUInt16BE(height, o); o += 2
-  entry.writeUInt32BE(0x00480000, o); o += 4 // horizontal resolution 72 dpi
-  entry.writeUInt32BE(0x00480000, o); o += 4 // vertical resolution 72 dpi
-  entry.writeUInt32BE(0, o); o += 4 // reserved
-  entry.writeUInt16BE(frameCountForStsd, o); o += 2
-  for (let i = 0; i < 32; i++) entry[o++] = 0x20 // 32-byte compressor name
-  entry.writeUInt16BE(0x18, o); o += 2 // depth
-  entry.writeInt16BE(-1, o); o += 2 // pre-defined
-  const entryBox = box('mp4v', entry)
-
-  const stsdPayload = Buffer.alloc(8)
-  stsdPayload.writeUInt32BE(0, 0) // version/flags
-  stsdPayload.writeUInt32BE(1, 4) // entry count = 1
-  return box('stsd', Buffer.concat([stsdPayload, entryBox]))
+function stsdBox(width, height) {
+  // QuickTime JPEG visual sample entry, not MPEG-4 Visual bitstream data.
+  const entry = Buffer.alloc(78)
+  entry.writeUInt16BE(1, 6) // data reference index
+  entry.writeUInt16BE(width, 24); entry.writeUInt16BE(height, 26)
+  entry.writeUInt32BE(0x00480000, 28); entry.writeUInt32BE(0x00480000, 32)
+  entry.writeUInt16BE(1, 40) // frames per sample
+  entry[42] = 11; entry.write('HSG JPEG v1', 43, 'ascii')
+  entry.writeUInt16BE(24, 74); entry.writeInt16BE(-1, 76)
+  return box('stsd', Buffer.concat([Buffer.from([0, 0, 0, 0, 0, 0, 0, 1]), box('jpeg', entry)]))
 }
 
 function sttsBox(entries) {
@@ -222,11 +177,12 @@ function stscBox(entries) {
   return box('stsc', chunk)
 }
 
-function stszBox(sampleSize, sampleCount) {
+function stszBox(sampleSize, sampleCount, sizes) {
   const chunk = Buffer.alloc(12 + sampleCount * 4)
   chunk.writeUInt32BE(0, 0)
   chunk.writeUInt32BE(sampleSize, 4)
   chunk.writeUInt32BE(sampleCount, 8)
+  sizes.forEach((size, index) => chunk.writeUInt32BE(size, 12 + index * 4))
   return box('stsz', chunk)
 }
 
@@ -239,12 +195,12 @@ function stcoBox(chunkOffsets) {
   return box('stco', chunk)
 }
 
-function stblBox(width, height, sttsEntries, stscEntries, sampleSize, sampleCount, chunkOffsets) {
+function stblBox(width, height, sttsEntries, stscEntries, sampleSize, sampleCount, chunkOffsets, sizes) {
   return box('stbl', Buffer.concat([
-    stsdBox(width, height, sampleCount),
+    stsdBox(width, height),
     sttsBox(sttsEntries),
     stscBox(stscEntries),
-    stszBox(sampleSize, sampleCount),
+    stszBox(sampleSize, sampleCount, sizes),
     stcoBox(chunkOffsets),
   ]))
 }
@@ -274,20 +230,19 @@ export function encodeMp4(frames, fps, width, height, timescale) {
 
   // One chunk holding all samples; compute its offset (everything after the
   // moov box will be appended after we build the header prefix). We build the
-  // file as: [ftyp][moov][mdat], so the chunk offset = size(ftyp) + size(moov).
+  // file as: [ftyp][moov][mdat], so the chunk offset = size(ftyp) + size(moov) + the mdat header (8 bytes).
   // We need moov's size first, which depends on stco's offset — a fixed point.
   // Solution: build moov with a placeholder chunk offset, measure, then rebuild.
-  const mdatPayloadSize = samples.reduce((sum, s) => sum + s.length, 0)
 
   const buildMoov = (chunkOffset) => {
     const stts = [[sampleCount, Math.round(ts / fps)]]
     const stsc = [[1, sampleCount, 1]]
-    const stbl = stblBox(width, height, stts, stsc, 0, sampleCount, [chunkOffset])
-    const minf = Buffer.concat([vmhdBox(0, [0, 0, 0]), dinfBox(), stbl])
-    const mdia = Buffer.concat([mdhdBox(ts, duration), hdlrBoxFixed(), minf])
-    const trak = Buffer.concat([tkhdBox(1, duration, width, height), mdia])
+    const stbl = stblBox(width, height, stts, stsc, 0, sampleCount, [chunkOffset], samples.map(sample => sample.length))
+    const minf = box('minf', Buffer.concat([vmhdBox(0, [0, 0, 0]), dinfBox(), stbl]))
+    const mdia = box('mdia', Buffer.concat([mdhdBox(ts, duration), hdlrBoxFixed(), minf]))
+    const trak = box('trak', Buffer.concat([tkhdBox(1, duration, width, height), mdia]))
     return box('moov', Buffer.concat([
-      mvhdBox(ts, duration, width, height),
+      mvhdBox(ts, duration),
       trak,
     ]))
   }
@@ -295,7 +250,7 @@ export function encodeMp4(frames, fps, width, height, timescale) {
   const ftyp = ftypBox()
   // First pass: measure moov with a dummy offset of the same byte width.
   const dummyMoov = buildMoov(0)
-  const chunkOffset = ftyp.length + dummyMoov.length
+  const chunkOffset = ftyp.length + dummyMoov.length + 8
   const moov = buildMoov(chunkOffset)
 
   const mdat = mdatBox(samples)

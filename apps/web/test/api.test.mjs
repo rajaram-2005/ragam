@@ -277,7 +277,7 @@ test('streamChat surfaces an in-stream error frame', async () => {
   const { restore } = installFetch(() => fakeStream(frames, { chunkEvery: 3 }))
   const seen = []
   try {
-    await streamChat({ prompt: 'hi' }, { onEvent: (event) => seen.push(event) })
+    await assert.rejects(streamChat({ prompt: 'hi' }, { onEvent: (event) => seen.push(event) }), { code: 'provider_error' })
     assert.equal(seen.at(-1).name, 'error')
     assert.equal(seen.at(-1).data.error, 'provider_error')
     assert.equal(seen.at(-1).data.status, 502)
@@ -307,14 +307,13 @@ test('a stream that fails before it starts becomes an ApiError with the server c
   }
 })
 
-test('a malformed data payload degrades to raw text instead of throwing', async () => {
+test('a malformed Chat event fails closed instead of becoming assistant text', async () => {
   const frames = ['event: delta\ndata: {not json}\n\n', 'event: done\ndata: {}\n\n']
   const { restore } = installFetch(() => fakeStream(frames, { chunkEvery: 2 }))
   const seen = []
   try {
-    await streamChat({ prompt: 'hi' }, { onEvent: (event) => seen.push(event) })
-    assert.equal(seen.length, 2)
-    assert.deepEqual(seen[0].data, { text: '{not json}' })
+    await assert.rejects(streamChat({ prompt: 'hi' }, { onEvent: (event) => seen.push(event) }), { code: 'stream_invalid' })
+    assert.equal(seen.length, 0)
   } finally {
     restore()
   }
@@ -554,6 +553,7 @@ function servedByOnlineRouter(path, router) {
   // rather than a literal. The router declares the family; the id and `/content` shape are
   // exercised by services/core/test/online-image.test.mjs.
   if (['image', 'video', 'media'].includes(parts[1]) && parts[2] === 'jobs' && router.includes('mediaJob =')) return true
+  if (parts[1] === 'workspace' && router.includes('const transition =') && ['apply', 'rollback'].includes(parts[2])) return true
   if (!router.includes(`segments[1] === '${parts[1]}'`)) return false
   return parts.slice(2).filter((part) => part && !part.includes('${'))
     .every((part) => router.includes(`'${part}'`))
@@ -597,57 +597,102 @@ test('every endpoint the online UI calls is served by the active online router',
   assert.ok(router.includes("'/api/chat/stream'"), 'the online router must serve the streaming chat route')
 })
 
-test('the sign-in payloads the client sends are the fields the online router reads', async () => {
-  const { calls, restore } = installFetch(() => fakeResponse({
-    body: { authenticated: true, account: { id: 'a1', email: 'owner@example.test', role: 'owner' }, requested: true, reset: true, changed: true },
-  }))
+test('workspace clients stay same-origin and carry explicit approval/digest payloads', async () => {
+  const { calls, restore } = installFetch(() => fakeResponse({ body: { ok: true } }))
   try {
-    await Promise.allSettled([
-      api.auth(),
-      api.login({ email: 'owner@example.test', password: 'a-long-owner-password' }),
-      api.register({ email: 'member@example.test', password: 'a-long-member-password' }),
-      api.logout(),
-      api.changePassword({ currentPassword: 'a-long-owner-password', newPassword: 'a-brand-new-password' }),
-      api.requestPasswordReset('owner@example.test'),
-      api.confirmPasswordReset({ email: 'owner@example.test', code: 'a-single-use-code', password: 'a-brand-new-password' }),
-    ])
+    await api.readWorkspace('src/file with spaces.js')
+    await api.previewWorkspace({ path: 'src/app.js', content: 'replacement' })
+    await api.applyWorkspace('approval-id', { approved: true, expectedDigest: 'reviewed-digest' })
+    await api.rollbackWorkspace('approval-id', { approved: true, expectedDigest: 'current-digest' })
+    assert.ok(calls.every((call) => call.url.startsWith('/api/')))
+    assert.equal(calls[0].method, 'GET')
+    assert.equal(new URL(calls[0].url, 'http://local').searchParams.get('path'), 'src/file with spaces.js')
+    for (const call of calls.filter((call) => call.method === 'POST')) assert.equal(call.headers['x-aetheris-request'], '1')
+    assert.deepEqual(JSON.parse(calls[2].body), { approved: true, expectedDigest: 'reviewed-digest' })
+    assert.deepEqual(JSON.parse(calls[3].body), { approved: true, expectedDigest: 'current-digest' })
+  } finally { restore() }
+})
 
-    const router = readFileSync(ONLINE_APP_MJS, 'utf8')
-    const byPath = new Map(calls.map((call) => [call.url.split('?')[0], call]))
+test('exact model selection can bind the reviewed provider and revision without contacting inference', async () => {
+  const { calls, restore } = installFetch(() => fakeResponse({ body: { selectedModel: 'exact-id' } }))
+  try {
+    await api.selectModel('exact-id', { providerId: 'openai', providerRevision: 12 })
+    await api.selectModel('legacy-exact-id')
+    assert.equal(calls.length, 2)
+    assert.ok(calls.every(call => call.url === '/api/models/selection' && call.method === 'PUT'))
+    assert.deepEqual(JSON.parse(calls[0].body), { model: 'exact-id', providerId: 'openai', providerRevision: 12 })
+    assert.deepEqual(JSON.parse(calls[1].body), { model: 'legacy-exact-id' })
+  } finally { restore() }
+})
 
-    // Every path the client produced exists in the router that is actually running.
-    for (const path of byPath.keys()) {
-      assert.ok(router.includes(`'${path}'`), `the online router does not serve ${path}`)
-    }
 
-    // And the body keys are the keys the server reads. A renamed field is a 400 with a
-    // message about a missing email, which reads like a user error and is a code defect.
-    const bodies = {
-      '/api/auth/login': ['email', 'password'],
-      '/api/auth/register': ['email', 'password'],
-      '/api/auth/password': ['currentPassword', 'newPassword'],
-      '/api/auth/password-reset/request': ['email'],
-      '/api/auth/password-reset/confirm': ['email', 'code', 'password'],
-    }
-    for (const [path, fields] of Object.entries(bodies)) {
-      const call = byPath.get(path)
-      assert.ok(call, `the client never called ${path}`)
-      assert.equal(call.method, 'POST', `${path} must be a mutation`)
-      assert.deepEqual(Object.keys(JSON.parse(call.body)).sort(), [...fields].sort(), `the ${path} body drifted`)
-      for (const field of fields) {
-        assert.ok(router.includes(`body.${field}`), `the online router no longer reads body.${field} for ${path}`)
-      }
-      // Mutations carry the CSRF header the router requires, or they are refused.
-      assert.equal(call.headers['x-aetheris-request'], '1', `${path} must send the non-simple header`)
-      assert.equal(call.headers['content-type'], 'application/json')
-    }
+test('Chat SSE handles CRLF, multiline JSON, comments and split Unicode without retries', async () => {
+  const frames = [': keepalive\r\n\r\n', 'event: extension\r\ndata: ignored\r\n\r\n', 'event: delta\r\ndata: {"text":\r\ndata: "தமிழ் 🌱"}\r\n\r\n', 'event: done\r\ndata: {"text":"தமிழ் 🌱"}\r\n\r\n']
+  const { calls, restore } = installFetch(() => fakeStream(frames, { chunkEvery: 1000 }))
+  const seen = []
+  try {
+    await streamChat({}, { onEvent: event => seen.push(event) })
+    assert.deepEqual(seen.map(event => event.name), ['delta', 'done'])
+    assert.equal(seen[0].data.text, 'தமிழ் 🌱')
+    assert.equal(calls.length, 1)
+  } finally { restore() }
+  const cr = installFetch(() => fakeStream(['event: done\rdata: {"text":"CR-only"}\r\r'], { chunkEvery: 100 }))
+  const crSeen = []
+  try {
+    await streamChat({}, { onEvent: event => crSeen.push(event) })
+    assert.equal(crSeen.at(-1).data.text, 'CR-only')
+  } finally { cr.restore() }
+})
 
-    // The status check is a read: no body, and no credential of any kind in it.
-    assert.equal(byPath.get('/api/auth').method, 'GET')
-    assert.equal(byPath.get('/api/auth').body, null)
-    const sent = calls.map((call) => call.body).filter(Boolean).join(' ')
-    assert.doesNotMatch(sent, /"token"|access[-_ ]?token/i, 'the client must not offer the removed token sign-in')
-  } finally {
-    restore()
+test('invalid terminal Chat events never report successful completion', async () => {
+  for (const payload of ['null', '[]', '{}', '{"text":42}', '{"text":null}']) {
+    const { calls, restore } = installFetch(() => fakeStream([`event: done\ndata: ${payload}\n\n`]))
+    try {
+      await assert.rejects(streamChat({}, { onEvent() { assert.fail('invalid done must not reach the transcript') } }), { code: 'stream_invalid' })
+      assert.equal(calls.length, 1)
+    } finally { restore() }
   }
+})
+
+test('oversized unfinished Chat events are bounded and release the body', async () => {
+  const { calls, restore } = installFetch(() => fakeStream(['data: ' + 'x'.repeat(4 * 1024 * 1024 + 1)]))
+  try {
+    await assert.rejects(streamChat({}), { code: 'stream_invalid' })
+    assert.equal(calls.length, 1)
+  } finally { restore() }
+})
+
+test('stopping during a chunk prevents a later done in the same chunk', async () => {
+  const controller = new AbortController(), seen = []
+  const { calls, restore } = installFetch(() => fakeStream(['event: delta\ndata: {"text":"partial"}\n\nevent: done\ndata: {"text":"finished"}\n\n']))
+  try {
+    await assert.rejects(streamChat({}, { signal: controller.signal, onEvent(event) { seen.push(event.name); controller.abort() } }), { name: 'AbortError' })
+    assert.deepEqual(seen, ['delta'])
+    assert.equal(calls.length, 1)
+  } finally { restore() }
+})
+
+test('stopping cancels a pending body read even if fetch does not wire its signal', async () => {
+  let cancelled = 0
+  const body = new ReadableStream({ cancel() { cancelled++ } })
+  const controller = new AbortController()
+  const { restore } = installFetch(() => ({ ok: true, body }))
+  try {
+    const pending = streamChat({}, { signal: controller.signal })
+    setImmediate(() => controller.abort())
+    await assert.rejects(pending, { name: 'AbortError' })
+    assert.equal(cancelled, 1)
+    assert.equal(body.locked, false)
+  } finally { restore() }
+})
+
+test('HTML responses and invalid UTF-8 cannot become completed Chat replies', async () => {
+  let cancelled = 0
+  const { restore } = installFetch(() => ({ ok: true, headers: new Headers({ 'content-type': 'text/html' }), body: new ReadableStream({ cancel() { cancelled++ } }) }))
+  try {
+    await assert.rejects(streamChat({}), { code: 'stream_invalid' })
+    assert.equal(cancelled, 1)
+  } finally { restore() }
+  const next = installFetch(() => ({ ok: true, body: new ReadableStream({ start(c) { c.enqueue(new Uint8Array([0xff])); c.close() } }) }))
+  try { await assert.rejects(streamChat({}), { code: 'stream_invalid' }) } finally { next.restore() }
 })

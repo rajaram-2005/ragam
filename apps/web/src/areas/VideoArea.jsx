@@ -1,4 +1,6 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import StudioInput from '../components/StudioInput.jsx'
+import { StudioHeader, StudioStage, KlyvaronProfiles, StudioProviders } from '../components/StudioWorkspace.jsx'
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Progress, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
@@ -31,16 +33,22 @@ const when = (value) => {
   return Number.isFinite(time) && time > 0 ? new Date(time).toLocaleString() : '—'
 }
 
-export default function VideoArea({ provider, readiness, refreshReadiness, onSettings, industryMode = false, localOnlyMode = false }) {
+export default function VideoArea({ provider, readiness, refreshReadiness, onSettings, industryMode = false }) {
   const [jobs, setJobs] = useState([])
   const [prompt, setPrompt] = useState('')
   const [promptHistory, setPromptHistory] = useState([])
   const [aspectRatio, setAspectRatio] = useState(ASPECT_RATIOS[0])
   const [resolution, setResolution] = useState(RESOLUTIONS[0])
-  const [remoteConfirmed, setRemoteConfirmed] = useState(false)
+  const [remoteApproval, setRemoteApproval] = useState(null)
+  const submitting = useRef(false)
   const [model, setModel] = useState('')
   const [selectedConnectionId, setSelectedConnectionId] = useState(readiness?.media?.video?.connectionId ?? 'klyvaron-native')
-  useEffect(() => { setSelectedConnectionId(readiness?.media?.video?.connectionId ?? 'klyvaron-native') }, [readiness?.media?.video?.connectionId])
+  const routeInitialized = useRef(Boolean(readiness?.media?.video))
+  useEffect(() => {
+    if (routeInitialized.current || !readiness?.media?.video) return
+    routeInitialized.current = true
+    setSelectedConnectionId(readiness.media.video.connectionId ?? 'klyvaron-native')
+  }, [readiness?.media?.video])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -56,24 +64,41 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   // Same rule as the Image area: the server names the connection a request will use and the
   // controls that wire documents. An empty list means the adapter has no such input, so the
   // field is not rendered and no guessed value is sent.
-  const [videoAnalysisByJob, setVideoAnalysisByJob] = useState({})
+
+  const inputSection = useRef(null)
+  const nativeModels = readiness?.klyvaron?.modelIdentities?.video ?? (readiness?.media?.video?.connectionId === 'klyvaron-native' ? readiness.media.video.models ?? [] : [])
+  const chooseNativeProfile = async id => {
+    if (submitting.current || busy || !nativeModels.includes(id)) return
+    submitting.current = true
+    setBusy(true); setRemoteConfirmed(false); setError(null)
+    try {
+      await api.activateProvider('klyvaron-native', 'video')
+      setSelectedConnectionId('klyvaron-native'); setModel(id)
+      await refreshReadiness?.()
+      setNotice(`Selected ${id}. Review the prompt before generating; no render started.`)
+    } catch (error) { setError(error) } finally { submitting.current = false; setBusy(false) }
+  }
 
   const connection = useMemo(() => {
     const mediaVideo = readiness?.media?.video
     const candidates = (provider?.connections ?? []).filter((entry) => entry.modality === 'video' && entry.configured)
-    const native = mediaVideo?.models?.length ? {
+    const nativeModels = readiness?.klyvaron?.modelIdentities?.video ?? (mediaVideo?.connectionId === 'klyvaron-native' ? mediaVideo.models : [])
+    const native = nativeModels?.length ? {
       id: 'klyvaron-native', label: 'Klyvaron Native (procedural HSG MP4)', firstParty: true,
-      configured: true, models: mediaVideo.models, aspectRatios: mediaVideo.aspectRatios ?? [],
-      resolutions: mediaVideo.resolutions ?? [],
+      configured: true, models: nativeModels, aspectRatios: mediaVideo?.connectionId === 'klyvaron-native' ? (mediaVideo.aspectRatios ?? []) : [],
+      resolutions: mediaVideo?.connectionId === 'klyvaron-native' ? (mediaVideo.resolutions ?? []) : [],
     } : null
     if (selectedConnectionId === 'klyvaron-native') return native
-    if (selectedConnectionId) return candidates.find((entry) => entry.id === selectedConnectionId) ?? native
+    if (selectedConnectionId) return candidates.find((entry) => entry.id === selectedConnectionId) ?? null
     if (mediaVideo?.connectionId === 'klyvaron-native') return native
     return candidates.find((entry) => entry.id === mediaVideo?.connectionId)
-      ?? candidates.find((entry) => entry.configured) ?? native
+      ?? null
   }, [provider, readiness, selectedConnectionId])
+  const review = useMemo(() => ({}), [selectedConnectionId, provider?.revision, model, prompt, docs, shots, editTimeline, aspectRatio, resolution, industryMode])
+  const remoteConfirmed = remoteApproval === review
+  const setRemoteConfirmed = value => setRemoteApproval(value ? review : null)
+  useEffect(() => { setRemoteApproval(null) }, [review])
   const models = connection?.models ?? []
-  const localOnlyUnsupported = Boolean(localOnlyMode && connection && connection.id !== 'klyvaron-native')
   const aspectOptions = connection?.aspectRatios ?? []
   const resolutionOptions = connection?.resolutions ?? []
 
@@ -94,7 +119,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   )
 
   useEffect(() => {
-    if (models.length && !models.includes(model)) setModel(models[0])
+    if (model && !models.includes(model)) setModel('')
     if (!models.length && model) setModel('')
   }, [models, model])
 
@@ -122,7 +147,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     if (!pending) return
     let alive = true
     const id = setInterval(async () => {
-      try { const data = await api.videoJobs(); if (alive) setJobs(data.jobs ?? []) } catch { /* the next tick retries */ }
+      try { const data = await api.videoJobs(); if (alive) setJobs(data.jobs ?? []) } catch { if (alive) setNotice('Job status could not be refreshed. Only status reads retry; no generation is resubmitted.') }
     }, 2000)
     return () => { alive = false; clearInterval(id) }
   }, [pending])
@@ -130,9 +155,10 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const generate = async (event, promptText) => {
     if (event?.preventDefault) event.preventDefault()
     const text = (promptText ?? prompt).trim()
-    if (!connection || !model || !text) return
-    if (localOnlyUnsupported) { setError(Error('Local-only mode blocked this remote video provider. Only verified native Klyvaron video runs without a vendor API call; turn Local-only off to use remote APIs that may bill.')); return }
+    if (submitting.current || busy || !connection || !models.includes(model) || !text) return
+    if (text !== prompt.trim()) { setPrompt(text); setRemoteConfirmed(false); setNotice('Review this changed prompt before generating.'); return }
     if (!connection.firstParty && !remoteConfirmed) { setError(Error('Confirm external provider routing before generating.')); return }
+    submitting.current = true
     setBusy(true); setError(null); setNotice('')
     setPrompt(text)
     setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
@@ -145,7 +171,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
         prompt: text,
         docs,
         referencedIds: refIds,
-        base: { aspectRatio, resolution, model, provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed }, localOnly: localOnlyMode, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
+        base: { aspectRatio, resolution, model, provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed, providerRevision: provider?.revision }, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
       })
       const report = body._referenceReport
       const job = await api.generateVideo(body)
@@ -154,8 +180,8 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       }
       setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
       setPrompt('')
-      setNotice('Generation queued. A provider renders this for minutes; the clip appears here only when its bytes pass validation.')
-    } catch (e) { setError(e) } finally { setBusy(false) }
+      setNotice((report.count ? `Attached ${report.count} document(s), ${report.attachedChars} characters. ` : '') + 'Generation queued. A provider renders this for minutes; the clip appears here only when its bytes pass validation.')
+    } catch (e) { setError(e) } finally { submitting.current = false; setRemoteConfirmed(false); setBusy(false) }
   }
 
   const cancel = async (id) => {
@@ -164,7 +190,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       await api.cancelVideoJob(id)
       const job = await api.videoJob(id)
       setJobs((current) => current.map((entry) => (entry.id === id ? job : entry)))
-      setNotice('Cancellation requested. A running provider request is aborted; no partial clip is shown.')
+      setNotice('Cancellation requested. No partial clip is shown. Provider processing or billing may already have occurred; cancellation is not a refund guarantee.')
     } catch (e) { setError(e) }
   }
 
@@ -213,11 +239,13 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   }
 
   const renderStoryboard = async () => {
+    if (submitting.current || busy) return
     setError(null); setNotice(''); setStoryboardError(null)
     const valid = shots.filter((shot) => shot.prompt.trim())
     if (!valid.length) { setStoryboardError(Error('Add at least one shot with a prompt before rendering.')); return }
-    if (!connection || !model) { setStoryboardError(Error('A video provider and model are required to render a storyboard.')); return }
-    if (!connection.firstParty && (localOnlyMode || !remoteConfirmed)) { setStoryboardError(Error('Turn Local-only off and confirm external provider routing.')); return }
+    if (!connection || !models.includes(model)) { setStoryboardError(Error('A video provider and model are required to render a storyboard.')); return }
+    if (!connection.firstParty && !remoteConfirmed) { setStoryboardError(Error('Confirm external provider routing before sending this request.')); return }
+    submitting.current = true
     setBusy(true)
     try {
       const { referencedDocumentIds, buildGenerationRequest } = await import('../document-generation.js')
@@ -232,8 +260,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
           fps: 30,
           provider: connection.id,
           model,
-          localOnly: connection.firstParty ? true : localOnlyMode,
-          ...(!connection.firstParty ? { authorization: { remoteMediaConfirmed: remoteConfirmed }, aspectRatio, resolution } : {}),
+          ...(!connection.firstParty ? { authorization: { remoteMediaConfirmed: remoteConfirmed, providerRevision: provider?.revision }, aspectRatio, resolution } : {}),
           ...(industryMode ? { industryMode: 'manufacturing' } : {}),
         },
       })
@@ -246,10 +273,139 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       const attached = report.count ? ` Attached ${report.count} referenced document(s) (${report.attachedChars} characters).` : ''
       const skipped = report.skipped?.length ? ` Not attached: ${report.skipped.map((item) => item.filename).join(', ')}.` : ''
       setNotice(`Storyboard render queued with the editable scene timeline submitted.${attached}${skipped}`)
-    } catch (e) { setStoryboardError(e) } finally { setBusy(false) }
+    } catch (e) { setStoryboardError(e) } finally { submitting.current = false; setRemoteConfirmed(false); setBusy(false) }
   }
 
-  return <div className="stack">
+  return <div className="studio-workspace"><StudioHeader kind="video" jobs={jobs} /><div className="studio-layout"><div className="studio-main"><StudioStage kind="video" jobs={jobs} /><KlyvaronProfiles kind="video" models={nativeModels} selected={connection?.firstParty ? model : null} onChoose={chooseNativeProfile} busy={busy} />
+    <Panel title="Generation direction" actions={<Button onClick={() => onSettings?.()}>Provider Settings</Button>}>
+          <Field label="Generation route" hint="Native HSG runs locally. External providers are used only after you select one here; remote APIs may bill.">
+            <select className="select" aria-label="Video generation route" value={selectedConnectionId} onChange={async (event) => {
+              const id = event.target.value
+              if (submitting.current || busy) return
+              submitting.current = true
+              setBusy(true); setRemoteConfirmed(false)
+              try {
+                await api.activateProvider(id, 'video')
+                setSelectedConnectionId(id); setModel('')
+                await refreshReadiness?.()
+                setNotice(id === 'klyvaron-native' ? 'Native Klyvaron HSG selected.' : 'Video provider selection saved for this workspace.')
+              } catch (e) { setError(e) } finally { submitting.current = false; setBusy(false) }
+            }} disabled={busy}>
+              {!connection && selectedConnectionId !== 'klyvaron-native' ? <option value={selectedConnectionId}>Selected route unavailable — choose explicitly</option> : null}
+              <option value="klyvaron-native">Klyvaron Native (default)</option>
+              {(provider?.connections ?? []).filter((entry) => entry.modality === 'video' && entry.configured).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+            </select>
+          </Field>
+    {!connection
+      ? <Banner tone="warn" title="No video provider is configured">
+          <p>Add a video-capable connection in Provider Settings (Google Veo, Runway, Luma, fal.ai video or Replicate video) and test it. A chat or image connection is not reused for video: a model name in another list does not prove video generation.</p>
+          <p>No simulated output or local fallback is ever shown here.</p>
+        </Banner>
+      : null}
+    {connection && !models.length
+      ? <Banner tone="warn" title="This video connection has no models yet">
+          <p>Use <strong>Test connection</strong> in Provider Settings to read the video-model list. A generation without a listed model is refused rather than guessed.</p>
+        </Banner>
+      : null}
+    {connection && connection.id !== 'klyvaron-native' ? <Banner tone="warn" title="Remote video provider may bill"><p>Requests go to {connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.</p></Banner> : null}
+    {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><p>Guidance is appended to video prompts as advisory text. Generated clips are illustrative, not evidence of actual equipment, safe operation or approved procedures.</p></Banner> : null}
+
+    {connection && models.length
+      ? <div className="stack" style={{ gap: 12 }}>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            {aspectOptions.length
+              ? <Field label="Aspect ratio" hint="What the provider is asked for; the artifact records what arrived.">
+                  <select className="select" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)} disabled={busy} style={{ width: 150 }}>
+                    {aspectOptions.map((value) => <option key={value} value={value}>{value}</option>)}
+                  </select>
+                </Field>
+              : null}
+            {resolutionOptions.length
+              ? <Field label="Resolution" hint="The resolutions this adapter documents for the selected provider.">
+                  <select className="select" value={resolution} onChange={(e) => setResolution(e.target.value)} disabled={busy} style={{ width: 150 }}>
+                    {resolutionOptions.map((value) => <option key={value} value={value}>{value}</option>)}
+                  </select>
+                </Field>
+              : null}
+          </div>
+
+          {!connection?.firstParty ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(event) => setRemoteConfirmed(event.target.checked)} /> I approve one video or storyboard request to {connection.label}, exact model {model || 'not selected'}, with the displayed shots, timeline and referenced context. Costs are unknown; provider charges and retention may apply.</label> : null}
+          <PromptComposer
+            workspace="video"
+            context={mentionContext}
+            value={prompt}
+            onChange={setPrompt}
+            onGenerate={(text) => generate(null, text)}
+            models={models}
+            model={model}
+            onModelChange={setModel}
+            history={promptHistory}
+            placeholder="Describe the shot, motion and camera… use @ to reference a model, timeline or file"
+            generateLabel="Generate video"
+            busy={busy}
+            onAttachFiles={() => { inputSection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); inputSection.current?.querySelector('input[type=file]')?.click() }}
+          />
+        </div>
+      : null}
+
+    {error ? <ErrorNote error={error} /> : null}
+    {notice ? <Banner tone="ok" title="Queued"><p>{notice}</p></Banner> : null}
+
+    {jobs.length ? <Stats>
+      <Stat label="Videos stored" value={succeeded.length} note="Validated containers only" />
+      <Stat label="Failed or cancelled" value={failed.length} note="No substitute output" />
+      <Stat label="Jobs shown" value={jobs.length} note="Newest first" />
+    </Stats> : null}
+
+    {jobs.length ? (
+      <div className="video-jobs">
+        {jobs.map((job) => <article className="video-job panel" key={job.id} data-state={job.state}>
+          <div className="row between">
+            <strong>{job.state === 'succeeded' ? 'Generated video' : `Job ${job.state}`}</strong>
+            <small>{when(job.createdAt)}</small>
+          </div>
+          <p className="small"><strong>Prompt:</strong> {job.params?.prompt}</p>
+          {job.params?.industryMode === 'manufacturing' ? <p className="small">Manufacturing prompt guidance applied · illustrative clip only.</p> : null}
+          <p className="small">
+            {job.params?.provider} · {job.result?.model ?? job.params?.model}
+            {job.result?.durationSeconds != null ? ` · ${seconds(job.result.durationSeconds)}` : ''}
+            {job.result?.aspectRatio ? ` · ${job.result.aspectRatio}` : ''}
+            {job.result?.resolution ? ` · ${job.result.resolution}` : ''}
+            {job.artifact ? ` · ${job.artifact.format?.toUpperCase()} · ${bytesOf(job.artifact.byteLength)} · sha256 ${job.artifact.sha256?.slice(0, 12)}…` : ''}
+          </p>
+          {job.state === 'succeeded' && job.artifact
+            ? <div className="video-player-wrapper">
+                {job.params?.provider === 'klyvaron-native' ? <p className="small">Native HSG clip: select this stored result in the canvas above to play or scrub its original frames. The original MP4 download is unchanged.</p> : <video controls playsInline preload="metadata" src={api.videoArtifactUrl(job.id)}>
+                  Your browser cannot play this video. <a href={api.videoArtifactUrl(job.id)}>Download it</a>.
+                </video>}
+              </div>
+            : null}
+          {job.state === 'failed' || job.state === 'cancelled' || job.state === 'timed_out'
+            ? <Banner tone={job.state === 'cancelled' ? 'warn' : 'bad'} title="No video was produced"><p>{job.error ?? 'The job ended without an artifact.'}</p></Banner>
+            : null}
+          {!TERMINAL.has(job.state)
+            ? <div className="job-progress">
+                <div className="job-progress-header">
+                  <span className="small">Provider rendering… {job.stage ?? job.state}</span>
+                  <span className="small">{job.progress ?? 0}%</span>
+                </div>
+                <Progress value={(job.progress ?? 0) / 100} />
+                <p className="small muted">The clip is not shown until its bytes pass validation.</p>
+              </div>
+            : null}
+          <div className="row">
+            {job.artifact ? <a className="button" href={api.videoArtifactUrl(job.id)} download={`video-${job.id.slice(0, 8)}.${job.artifact.format === 'mp4' ? 'mp4' : job.artifact.format}`}>Download</a> : null}
+            {job.artifact ? <CopyButton text={JSON.stringify(job, null, 2)} label="Copy JSON" className="ghost small" /> : null}
+            {!TERMINAL.has(job.state) ? <Button onClick={() => cancel(job.id)}>Cancel</Button> : null}
+            <Button variant="danger" onClick={() => remove(job.id)}>Delete video and record</Button>
+          </div>
+        </article>)}
+      </div>
+    ) : (
+      <EmptyState title="No video jobs yet">Generate a clip to create the first job. A job that fails stays visible with its reason and never becomes a video element.</EmptyState>
+    )}
+  </Panel>
+  <DocumentsPanel docs={docs} onDocsChange={setDocs} />
     <Panel title="Storyboard" actions={<><Button onClick={addShot}>Add shot</Button><Button onClick={() => syncTimelineFromShots()}>Sync shots to timeline</Button></>}>
       <p>Compose a clip as an ordered list of shots. The Core validates the plan and builds the timeline when you render; nothing is sent until you do. A storyboard that fails validation is refused, never partially rendered.</p>
       {shots.map((shot, index) => <div className="row" key={index} style={{ gap: 8, marginBottom: 8, alignItems: 'flex-start' }}>
@@ -283,148 +439,5 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       </Suspense>
     </Panel>
 
-    <Panel title="Online video generation" actions={<Button onClick={onSettings}>Provider Settings</Button>}>
-    {!connection
-      ? <Banner tone="warn" title="No video provider is configured">
-          <p>Add a video-capable connection in Provider Settings (Google Veo, Runway, Luma, fal.ai video or Replicate video) and test it. A chat or image connection is not reused for video: a model name in another list does not prove video generation.</p>
-          <p>No simulated output or local fallback is ever shown here.</p>
-        </Banner>
-      : null}
-    {connection && !models.length
-      ? <Banner tone="warn" title="This video connection has no models yet">
-          <p>Use <strong>Test connection</strong> in Provider Settings to read the video-model list. A generation without a listed model is refused rather than guessed.</p>
-        </Banner>
-      : null}
-    {localOnlyMode && !connection ? <Banner tone="warn" title="No local video model is available"><p>Local-only mode blocks remote video providers. Install a verified Klyvaron video model; no remote request will be sent.</p></Banner> : null}
-    {localOnlyUnsupported ? <Banner tone="warn" title="Remote video provider blocked"><p>Local-only mode prevents this request from reaching {connection?.label ?? 'the selected provider'}. Choose verified native Klyvaron or explicitly turn Local-only off; remote APIs may bill.</p></Banner> : null}
-    {!localOnlyMode && connection && connection.id !== 'klyvaron-native' ? <Banner tone="warn" title="Remote video provider may bill"><p>Local-only is off. Requests go to {connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.</p></Banner> : null}
-    {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><p>Guidance is appended to video prompts as advisory text. Generated clips are illustrative, not evidence of actual equipment, safe operation or approved procedures.</p></Banner> : null}
-
-    {connection && models.length
-      ? <div className="stack" style={{ gap: 12 }}>
-          <div className="row" style={{ flexWrap: 'wrap' }}>
-            {aspectOptions.length
-              ? <Field label="Aspect ratio" hint="What the provider is asked for; the artifact records what arrived.">
-                  <select className="select" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)} disabled={busy} style={{ width: 150 }}>
-                    {aspectOptions.map((value) => <option key={value} value={value}>{value}</option>)}
-                  </select>
-                </Field>
-              : null}
-            {resolutionOptions.length
-              ? <Field label="Resolution" hint="The resolutions this adapter documents for the selected provider.">
-                  <select className="select" value={resolution} onChange={(e) => setResolution(e.target.value)} disabled={busy} style={{ width: 150 }}>
-                    {resolutionOptions.map((value) => <option key={value} value={value}>{value}</option>)}
-                  </select>
-                </Field>
-              : null}
-          </div>
-          <Field label="Generation route" hint="Native HSG runs locally. External providers are used only after you select one here; remote APIs may bill.">
-            <select className="select" value={connection?.id ?? 'klyvaron-native'} onChange={async (event) => {
-              const id = event.target.value
-              setSelectedConnectionId(id); setModel(''); setRemoteConfirmed(false)
-              try {
-                await api.activateProvider(id, 'video')
-                await refreshReadiness?.()
-                setNotice(id === 'klyvaron-native' ? 'Native Klyvaron HSG selected.' : 'Video provider selection saved for this workspace.')
-              } catch (e) { setError(e) }
-            }} disabled={busy}>
-              <option value="klyvaron-native">Klyvaron Native (default)</option>
-              {(provider?.connections ?? []).filter((entry) => entry.modality === 'video' && entry.configured && !localOnlyMode).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
-            </select>
-          </Field>
-          {!connection?.firstParty ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(event) => setRemoteConfirmed(event.target.checked)} /> I confirm prompts and attached context may be sent to this external provider and incur charges.</label> : null}
-          <PromptComposer
-            workspace="video"
-            context={mentionContext}
-            value={prompt}
-            onChange={setPrompt}
-            onGenerate={(text) => generate(null, text)}
-            models={models}
-            model={model}
-            onModelChange={setModel}
-            history={promptHistory}
-            placeholder="Describe the shot, motion and camera… use @ to reference a model, timeline or file"
-            generateLabel="Generate video"
-            busy={busy}
-            onAttachFiles={() => { onSettings?.() }}
-          />
-        </div>
-      : null}
-
-    {error ? <ErrorNote error={error} /> : null}
-    {notice ? <Banner tone="ok" title="Queued"><p>{notice}</p></Banner> : null}
-
-    {jobs.length ? <Stats>
-      <Stat label="Videos stored" value={succeeded.length} note="Validated containers only" />
-      <Stat label="Failed or cancelled" value={failed.length} note="No substitute output" />
-      <Stat label="Jobs shown" value={jobs.length} note="Newest first" />
-    </Stats> : null}
-
-    {jobs.length ? (
-      <div className="video-jobs">
-        {jobs.map((job) => <article className="video-job panel" key={job.id} data-state={job.state}>
-          <div className="row between">
-            <strong>{job.state === 'succeeded' ? 'Generated video' : `Job ${job.state}`}</strong>
-            <small>{when(job.createdAt)}</small>
-          </div>
-          <p className="small"><strong>Prompt:</strong> {job.params?.prompt}</p>
-          {job.params?.industryMode === 'manufacturing' ? <p className="small">Manufacturing prompt guidance applied · illustrative clip only.</p> : null}
-          <p className="small">
-            {job.params?.provider} · {job.result?.model ?? job.params?.model}
-            {job.result?.durationSeconds != null ? ` · ${seconds(job.result.durationSeconds)}` : ''}
-            {job.result?.aspectRatio ? ` · ${job.result.aspectRatio}` : ''}
-            {job.result?.resolution ? ` · ${job.result.resolution}` : ''}
-            {job.artifact ? ` · ${job.artifact.format?.toUpperCase()} · ${bytesOf(job.artifact.byteLength)} · sha256 ${job.artifact.sha256?.slice(0, 12)}…` : ''}
-          </p>
-          {job.state === 'succeeded' && job.artifact
-            ? <div className="video-player-wrapper">
-                <video controls playsInline preload="metadata" src={api.videoArtifactUrl(job.id)}>
-                  Your browser cannot play this video. <a href={api.videoArtifactUrl(job.id)}>Download it</a>.
-                </video>
-              </div>
-            : null}
-          {job.state === 'failed' || job.state === 'cancelled' || job.state === 'timed_out'
-            ? <Banner tone={job.state === 'cancelled' ? 'warn' : 'bad'} title="No video was produced"><p>{job.error ?? 'The job ended without an artifact.'}</p></Banner>
-            : null}
-          {!TERMINAL.has(job.state)
-            ? <div className="job-progress">
-                <div className="job-progress-header">
-                  <span className="small">Provider rendering… {job.stage ?? job.state}</span>
-                  <span className="small">{job.progress ?? 0}%</span>
-                </div>
-                <Progress value={(job.progress ?? 0) / 100} />
-                <p className="small muted">The clip is not shown until its bytes pass validation.</p>
-              </div>
-            : null}
-          {videoAnalysisByJob[job.id]
-            ? <p className="small"><strong>Video temporal analysis ({videoAnalysisByJob[job.id].modelId}):</strong> {videoAnalysisByJob[job.id].description ?? videoAnalysisByJob[job.id].summary}{videoAnalysisByJob[job.id].motion ? ` · motion: ${videoAnalysisByJob[job.id].motion} (${(Number(videoAnalysisByJob[job.id].motionConfidence ?? 0) * 100).toFixed(1)}%) · env: ${videoAnalysisByJob[job.id].environment}` : ''}</p>
-            : null}
-          <div className="row">
-            {job.state === 'succeeded' && job.artifact && readiness?.capabilities?.videoUnderstanding ? (
-              <Button disabled={busy} onClick={async () => {
-                setBusy(true); setError(null)
-                try {
-                  const res = await api.understandVideo({
-                    model: model.startsWith('klyvaron-') ? model : undefined,
-                    sourceJobId: job.id,
-                    localOnly: localOnlyMode,
-                    ...(industryMode ? { industryMode: 'manufacturing' } : {}),
-                  })
-                  setVideoAnalysisByJob((prev) => ({ ...prev, [job.id]: res }))
-                } catch (e) { setError(e) } finally { setBusy(false) }
-              }}>Understand video</Button>
-            ) : null}
-            {job.artifact ? <a className="button" href={api.videoArtifactUrl(job.id)} download={`video-${job.id.slice(0, 8)}.${job.artifact.format === 'mp4' ? 'mp4' : job.artifact.format}`}>Download</a> : null}
-            {job.artifact ? <CopyButton text={JSON.stringify(job, null, 2)} label="Copy JSON" className="ghost small" /> : null}
-            {!TERMINAL.has(job.state) ? <Button onClick={() => cancel(job.id)}>Cancel</Button> : null}
-            <Button variant="danger" onClick={() => remove(job.id)}>Delete video and record</Button>
-          </div>
-        </article>)}
-      </div>
-    ) : (
-      <EmptyState title="No video jobs yet">Generate a clip to create the first job. A job that fails stays visible with its reason and never becomes a video element.</EmptyState>
-    )}
-  </Panel>
-  <DocumentsPanel docs={docs} onDocsChange={setDocs} />
-  </div>
+  </div><aside className="studio-sidebar" ref={inputSection}><StudioInput kind="video" generationBusy={busy} onAnalysisComplete={refreshReadiness} provider={provider} onSettings={onSettings} onApply={text => { setPrompt(text); setRemoteConfirmed(false) }} /><StudioProviders kind="video" provider={provider} onSettings={onSettings} /></aside></div></div>
 }

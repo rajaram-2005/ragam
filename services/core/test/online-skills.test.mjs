@@ -11,7 +11,7 @@ import { createServer } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 import { SkillService } from '../src/skills/product.mjs'
 import { renderSkillDocument } from '../src/skills/lifecycle.mjs'
 import { SKILL_STATES } from '../src/skills/registry.mjs'
@@ -44,8 +44,8 @@ async function fixture(t) {
   f.owner = { email: 'owner@example.test', password: 'a-long-owner-password' }
   f.member = { email: 'member@example.test', password: 'a-long-member-password' }
   f.login = async (account = f.owner) => {
-    let r = await f.request('POST', '/api/auth/register', account)
-    if (r.status !== 201) r = await f.request('POST', '/api/auth/login', account)
+    let r = await fixtureAccount(f.app, account)
+
     f.cookie = r.headers.get('set-cookie').split(';')[0]
     return r
   }

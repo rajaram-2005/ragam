@@ -13,6 +13,9 @@ import { contextRoutes } from './context-routes.mjs'
 import { AccountStore, ROLES, DEFAULT_MAX_ACCOUNTS } from './accounts.mjs'
 import { AuditLedger } from '../audit/ledger.mjs'
 import { UsageMeter } from './usage-meter.mjs'
+import { BillingStore } from './billing.mjs'
+import { PaymentContact } from './payment-contact.mjs'
+import { Workspace } from './workspace.mjs'
 import { ApiKeyStore } from './api-keys.mjs'
 import { AutomationStudio } from '../orchestration/automation-studio.mjs'
 import { createMarketplace } from '../plugins/marketplace.mjs'
@@ -24,7 +27,7 @@ import { auditWording } from '../adaptive/wording.mjs'
 import { MediaJobQueue } from '../media/jobs.mjs'
 import { createStoryboard, StoryboardError } from '../media/storyboard.mjs'
 import { KnowledgePipeline } from '../knowledge/pipeline.mjs'
-import { classifyText, redactDeep } from '../policy/classify.mjs'
+import { classifyText } from '../policy/classify.mjs'
 import { mostSensitiveDataClass } from '../policy/egress.mjs'
 import { PluginRegistry } from '../plugins/registry.mjs'
 import { McpRegistry, RISK, SERVER_KINDS } from '../mcp/layer.mjs'
@@ -32,6 +35,7 @@ import { RemoteServerManager } from './remote-servers.mjs'
 import { PROVIDERS, catalogueReport, describeProvider } from '../providers/catalog.mjs'
 import { createAetherisApi } from './aetheris-api.mjs'
 import { createApiVersion } from './api-version.mjs'
+import { nativeOperationPath, resolveCapability } from './capability-manifest.mjs'
 import { apiKeyScopesFor } from './api-key-policy.mjs'
 import { buildProviderFabricSnapshot } from '../providers/fabric.mjs'
 import { authenticationManifest, validateAuthenticationManifests } from '../providers/auth-manifest.mjs'
@@ -128,7 +132,7 @@ function localIdentityFor(dir, accounts) {
   }
   const existing = accounts.list()
   if (existing.length > 1) {
-    throw failure('local_mode_multiple_accounts', 'Local single-user mode cannot safely combine multiple existing accounts. No account data was changed; switch back to account mode and export or remove accounts individually before retrying.', 503)
+    throw failure('local_mode_multiple_accounts', 'Local single-user mode cannot safely combine multiple existing accounts. No account data was changed; keep a stopped-instance backup and export/review accounts separately before retrying. Account-mode startup is no longer supported.', 503)
   }
   if (saved && existing[0] && existing[0].id !== saved.accountId) {
     throw failure('local_identity_mismatch', 'The saved local workspace identity does not match the existing account. No account data was changed.', 503)
@@ -167,14 +171,6 @@ export const PROVIDER_ROUTES = Object.freeze({
 export const PROVIDER_CONNECTION_PREFIX = '/api/providers/'
 const PROVIDER_CONNECTION = new RegExp(`^${PROVIDER_CONNECTION_PREFIX}([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)(/test)?$`)
 
-/** Answered identically for a known and an unknown address, on purpose. */
-export const RESET_REQUESTED_MESSAGE = 'If an account on this installation uses that email address, a single-use reset code is available through its configured recovery method. It expires in 15 minutes.'
-// Unknown and known-account reset requests perform comparable scrypt work, then
-// share a bounded 500ms response floor. The delay is capped at this floor so it
-// cannot accumulate or become an unbounded request hold.
-export const RESET_REQUEST_MIN_RESPONSE_MS = 500
-
-
 // Rules whose presence in a reply is a product failure rather than a style note. These are the
 // claims the directive forbids absolutely: consciousness, dependence, manipulation, invented
 // emotional history and an inferred sensitive attribute. The wording layer names the rules;
@@ -205,7 +201,8 @@ function requestedLocalOnly(body) {
   if (body?.localOnly !== undefined && typeof body.localOnly !== 'boolean') {
     throw failure('invalid_local_only_mode', 'Local-only mode must be a boolean.', 400)
   }
-  return body?.localOnly !== false
+  // Legacy API callers may still explicitly constrain a request; there is no product offline mode.
+  return body?.localOnly === true
 }
 
 function localOnlyAllows(config, modality) {
@@ -320,7 +317,7 @@ export function readInstallationDoc(name) {
 
 
 export class OnlineApp {
-  constructor({ dataDir, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = true, onResetCode = null, localSingleUser = false, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, telemetry = null, apiKeyStore = null, automationStudio = null }) {
+  constructor({ dataDir, workspaceRoot = null, providerPublicOrigin = null, providerOAuthClients = {}, cloudflareAccess = {}, githubApp = null, googleADCOptions = {}, googleADCEnabled = false, entraAzureCLIOptions = {}, entraInferenceEnabled = false, trustedOrigins = [], trustedWebOrigins = [], secureCookie = true, cookieSameSite = 'strict', timeoutMs = 120_000, maxAccounts = DEFAULT_MAX_ACCOUNTS, ownerEmail = undefined, registrationEnabled = false, onResetCode = null, localSingleUser = true, logger = null, sessionStore = null, accountStore = null, styleStore = null, contextStoreFactory = null, providerStore = null, auditLedger = null, telemetry = null, apiKeyStore = null, automationStudio = null }) {
     // Checked before anything is created on disk: a configuration this service refuses
     // should refuse without leaving a half-written data directory behind.
     const sameSite = String(cookieSameSite ?? 'strict').trim().toLowerCase()
@@ -475,7 +472,20 @@ export class OnlineApp {
     // model weights, or external generation service is required.
     this.imageStudio = new ImageStudio({ ledger: this.ledger })
     this.videoStudio = new VideoStudio({ ledger: this.ledger })
+    this.billing = new BillingStore(join(this.dir, 'billing.sqlite'))
+    this.paymentContact = new PaymentContact(this.billing.db)
+    this.workspace = workspaceRoot ? new Workspace({ root: workspaceRoot, stateDir: join(this.dir, 'workspace-approvals'), ledger: this.ledger }) : null
 
+  }
+  async runtimeRoutes(req, res, path, session, signal) {
+    if (!path.startsWith('/api/workspace/')) return false
+    if (session.mode === 'api_key' || session.role !== ROLES.OWNER) throw failure('owner_required', 'Workspace operations require an interactive owner.', 403)
+    if (!this.workspace) throw failure('workspace_disabled', 'Set AETHERIS_WORKSPACE_ROOT explicitly to enable bounded workspace operations.', 409)
+    if (req.method === 'GET' && path === '/api/workspace/read') return sendJson(res, 200, this.workspace.read(new URL(req.url, 'http://local').searchParams.get('path')))
+    if (req.method === 'POST' && path === '/api/workspace/preview') return sendJson(res, 200, this.workspace.preview(await readBody(req, { principal: session.accountId }), session.accountId))
+    const transition = /^\/api\/workspace\/([a-f0-9-]{36})\/(apply|rollback)$/.exec(path)
+    if (req.method === 'POST' && transition) return sendJson(res, 200, this.workspace.transition(transition[1], { ...await readBody(req, { principal: session.accountId }), signal }, session.accountId, transition[2] === 'rollback'))
+    return false
   }
   close() {
     void this.nativeKlyvaron.close()
@@ -496,6 +506,7 @@ export class OnlineApp {
     }
     this.contexts.clear()
     this.accounts.close()
+    this.billing.close()
     this.ledger.close()
   }
   /**
@@ -802,6 +813,7 @@ export class OnlineApp {
     const localOnly = requestedLocalOnly(body)
     if (localOnly && !['comfyui'].includes(body.provider)) throw failure('local_only_blocked', 'Local-only mode blocks remote media providers.', 409)
     if (body.authorization?.remoteMediaConfirmed !== true) throw failure('consent_required', 'Confirm sending this prompt and selected context to the external provider; charges may apply.', 403)
+    if (body.authorization.providerRevision !== this.store.revision) throw failure('provider_changed', 'Image connection settings changed or approval omitted its revision. Review and approve the current connection before generating.', 409)
     const industryMode = requestedIndustryMode(body)
     if (!body.provider || body.provider === 'klyvaron-native') throw failure('provider_not_configured', 'Select a configured external image provider.', 409)
     const config = this.providerConfig(body.provider)
@@ -812,7 +824,7 @@ export class OnlineApp {
     if (!model) throw failure('model_unavailable', 'Test the image connection to list its models, then choose one.', 409)
     if (models.length && !models.includes(model)) throw failure('model_unavailable', 'Choose a model this connection listed. No substitution is performed.', 409)
     const wire = wireFor(config.wire)
-    if (typeof wire.generate !== 'function') throw failure('capability_unavailable', 'That connection does not generate images.', 409)
+    if (wire.modality !== 'image' || typeof wire.generate !== 'function') throw failure('capability_unavailable', 'That connection does not generate images.', 409)
     const { userPrompt, prompt, referenceAudit } = mediaPromptFor(body, 'image', 'generate')
     // Refused here rather than inside the asynchronous job: an unsupported size must be a 400 in
     // front of the person who chose it, not a failed record they discover by polling. A wire with
@@ -838,14 +850,6 @@ export class OnlineApp {
     })
     this.ledger.record({ category: 'media', action: 'image_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: config.id, model } })
     return job
-  }
-
-  async startImageEdit() {
-    throw failure('capability_unavailable', 'Native HSG currently supports procedural image generation only; image editing is not implemented.', 410)
-  }
-
-  async understandImage() {
-    throw failure('capability_unavailable', 'Native HSG does not currently support image understanding.', 410)
   }
 
   /** Use an explicitly selected Video adapter, otherwise queue native HSG. */
@@ -977,6 +981,7 @@ export class OnlineApp {
     const localOnly = requestedLocalOnly(body)
     if (localOnly && !['comfyui'].includes(body.provider)) throw failure('local_only_blocked', 'Local-only mode blocks remote media providers.', 409)
     if (body.authorization?.remoteMediaConfirmed !== true) throw failure('consent_required', 'Confirm sending this prompt and selected context to the external provider; charges may apply.', 403)
+    if (body.authorization.providerRevision !== this.store.revision) throw failure('provider_changed', 'Video connection settings changed or approval omitted its revision. Review and approve the current connection before generating.', 409)
     const industryMode = requestedIndustryMode(body)
     if (!body.provider || body.provider === 'klyvaron-native') throw failure('provider_not_configured', 'Select a configured external video provider.', 409)
     const config = this.providerConfig(body.provider)
@@ -987,7 +992,7 @@ export class OnlineApp {
     if (!model) throw failure('model_unavailable', 'Test the video connection to list its models, then choose one.', 409)
     if (models.length && !models.includes(model)) throw failure('model_unavailable', 'Choose a model this connection listed. No substitution is performed.', 409)
     const wire = wireFor(config.wire)
-    if (typeof wire.generate !== 'function') throw failure('capability_unavailable', 'That connection does not generate video.', 409)
+    if (wire.modality !== 'video' || typeof wire.generate !== 'function') throw failure('capability_unavailable', 'That connection does not generate video.', 409)
     const { userPrompt, prompt, referenceAudit } = mediaPromptFor(body, 'video', 'generate')
     // A wire with an empty list does not send that control at all. Replicate video, for
     // example, documents no common geometry input across its models; sending one would be a
@@ -1025,18 +1030,6 @@ export class OnlineApp {
     })
     this.ledger.record({ category: 'media', action: 'video_generate', outcome: 'queued', subject: session.accountId, detail: { jobId: job.id, provider: config.id, model } })
     return job
-  }
-
-  async understandVideo() {
-    throw failure('capability_unavailable', 'Native HSG does not currently support video understanding.', 410)
-  }
-
-  async startVoiceSynthesis() {
-    throw failure('capability_unavailable', 'The shared Klyvaron processor does not synthesize speech. No separate voice model weights are loaded.', 410)
-  }
-
-  async transcribeVoice() {
-    throw failure('capability_unavailable', 'The shared Klyvaron processor does not transcribe audio. No separate voice model weights are loaded.', 410)
   }
 
   async configure(body, { session, kind, createAccount = false } = {}) {
@@ -1208,6 +1201,7 @@ export class OnlineApp {
       const attempted = new Date().toISOString()
       try {
         const result = await wire.chat(this.gateway.request.bind(this.gateway), config, { model: body.model, messages: [{ role: 'user', content: 'Reply OK.' }], maxTokens: 16, temperature: 0, signal })
+        this.billing.recordUsage({ eventId: randomUUID(), accountId: session.accountId, provider: config.id, model: body.model, usage: result?.usage, kind: 'verification', providerKind: config.kind })
         if (typeof result?.text !== 'string' || !result.text.trim()) throw failure('invalid_completion', 'The provider returned no verification text.', 502)
         if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed during inference verification. Result discarded.', 409)
         const now = new Date().toISOString()
@@ -1239,7 +1233,7 @@ export class OnlineApp {
   }
   async performChat(body, { signal, emit, session } = {}) {
     if (!session?.accountId) throw failure('unauthenticated', 'Sign in to this Aetheris installation.', 401)
-    if (body.executionMode && body.executionMode !== 'online') throw failure('online_only', 'Local and hybrid inference are not available.', 400)
+    if (body.executionMode && body.executionMode !== 'online') throw failure('online_only', 'Choose a configured cloud or local-model connector; there is no separate inference execution mode.', 400)
     const localOnly = requestedLocalOnly(body)
     if (body.industryMode !== undefined && body.industryMode !== null && body.industryMode !== false
       && body.industryMode !== '' && body.industryMode !== MANUFACTURING_MODE) {
@@ -1322,6 +1316,7 @@ export class OnlineApp {
     const nativeSearch = body.nativeSearch === true
     if (nativeSearch && body.authorization?.nativeSearchConfirmed !== true) throw failure('search_consent_required', 'Explicitly approve provider-native search for this request.', 403)
     if (nativeSearch && wire.chatNativeSearch !== true) throw failure('capability_unavailable', `${config.label ?? config.id} does not expose provider-native search through this Chat wire. No fallback is performed.`, 409)
+    const billingRate = this.billing.rateFor(config.id, model)
     const result = await wire.chat(gatewayTransport(this.gateway, localOnly), config, {
       model,
       messages: redacted.value,
@@ -1333,6 +1328,8 @@ export class OnlineApp {
       nativeSearch,
       onText: emit ? (delta) => emit('delta', { text: delta }) : null,
     })
+    // Capture observed provider usage even if later response/policy validation refuses it.
+    this.billing.recordUsage({ eventId: randomUUID(), accountId: session.accountId, provider: config.id, model, usage: result.usage, rate: billingRate, providerKind: config.kind })
     const proposedToolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : []
     const offeredNames = new Set(tools.map((tool) => tool.name))
     if (proposedToolCalls.length > 8 || proposedToolCalls.some((call) => !offeredNames.has(call?.name)
@@ -1505,7 +1502,9 @@ export class OnlineApp {
       try {
         if (typeof this.store.refresh === 'function') await this.store.refresh()
         const url = new URL(req.url, 'http://core.invalid'), originalPath = url.pathname
-        let path = decodeURIComponent(originalPath).replace(/\/+$/, '') || '/'
+        let path
+        try { path = decodeURIComponent(originalPath).replace(/\/+$/, '') || '/' } catch { throw failure('invalid_path', 'Malformed API path encoding.', 400) }
+        if (/[?#\\\x00-\x1f]/.test(path)) throw failure('invalid_path', 'API path contains reserved delimiters or control characters.', 400)
         if (this.localSingleUser && !isLoopbackWebHost(req.headers.host)) {
           throw failure('local_only', 'This single-user workspace is restricted to localhost.', 403)
         }
@@ -1534,83 +1533,12 @@ export class OnlineApp {
             if (!sameHost && !this.trustedWebOrigins.has(parsedOrigin.origin)) throw failure('origin_rejected', 'Cross-origin request refused.', 403)
           }
         }
-        // --- public auth surface: traditional pages, email address and password ----
-        // There is exactly one way in. The operator access-token file, its login route
-        // and its `token` body field are gone, so there is no second credential to
-        // phish, no shared secret to leak in a screenshot, and no way to be signed in
-        // without an account this installation created.
+        // Personal workspace identity only. No hosted account, login or recovery routes.
         if (req.method === 'GET' && path === '/api/auth') return sendJson(res, 200, await this.authStatus(req))
-        if (this.localSingleUser && path.startsWith('/api/auth/')) {
-          throw failure('accounts_disabled', 'Sign-in, account creation and email recovery are disabled for this local workspace.', 404)
-        }
-        if (req.method === 'GET' && path === '/api/auth/microsoft-entra/start') {
-          await this.throttleAuth('entra_sso_start', 'microsoft-entra', req.socket.remoteAddress, { perAddress: 30, perSource: 30, perInstallation: 60 })
-          if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Microsoft Entra SSO is not configured for this installation.', 404)
-          const result = await this.genericProviderOAuth.beginSignIn('microsoft-entra')
-          res.writeHead(302, { location: result.authorizationUrl, 'set-cookie': result.cookie, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); res.end(); return
-        }
-        if (req.method === 'GET' && path === '/api/auth/microsoft-entra/callback') {
-          await this.throttleAuth('entra_sso_callback', 'microsoft-entra', req.socket.remoteAddress, { perAddress: 60, perSource: 30, perInstallation: 60 })
-          if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Microsoft Entra SSO is not configured for this installation.', 404)
-          res.setHeader('referrer-policy', 'no-referrer')
-          const result = await this.genericProviderOAuth.completeSignIn('microsoft-entra', req, url)
-          res.writeHead(303, { location: result.location, 'set-cookie': result.cookies, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); res.end(); return
-        }
-        if (req.method === 'POST' && path === '/api/auth/cloudflare-access') {
-          await this.throttleAuth('cloudflare_access_login', 'cf-access', req.socket.remoteAddress)
-          const result = await this.cloudflareAccessAuth.login(req)
-          res.setHeader('set-cookie', this.cookie(result.token))
-          this.ledger.record({ category: 'authentication', action: 'login', outcome: 'success', subject: result.account.id, detail: { provider: 'cloudflare-access' } })
-          return sendJson(res, 200, { authenticated: true, account: result.account, provider: 'cloudflare-access' })
-        }
-        if (req.method === 'POST' && path === '/api/auth/register') {
-          const body = await readBody(req)
-          await this.throttleAuth('register', body.email, req.socket.remoteAddress)
-          const account = await this.accounts.register({ email: body.email, password: body.password })
-          if (!this.injectedAccountStore) this.adoptLegacyContext(account)
-          // Registering signs you in. Making a person repeat a password they typed ten
-          // seconds ago is not a security control, it is a form.
-          const token = await this.createSession(account)
-          res.setHeader('set-cookie', this.cookie(token)); return sendJson(res, 201, { authenticated: true, account })
-        }
-        if (req.method === 'POST' && path === '/api/auth/login') {
-          const body = await readBody(req)
-          await this.throttleAuth('login', body.email, req.socket.remoteAddress)
-          const account = await this.accounts.authenticate({ email: body.email, password: body.password })
-          const token = await this.createSession(account)
-          res.setHeader('set-cookie', this.cookie(token)); return sendJson(res, 200, { authenticated: true, account })
-        }
-        if (req.method === 'POST' && path === '/api/auth/password-reset/request') {
-          const body = await readBody(req)
-          const resetStartedAt = performance.now()
-          await this.throttleAuth('password_reset', body.email, req.socket.remoteAddress)
-          await this.accounts.requestReset(body.email)
-          const remainingFloorMs = RESET_REQUEST_MIN_RESPONSE_MS - (performance.now() - resetStartedAt)
-          if (remainingFloorMs > 0) await new Promise((resolveDelay) => setTimeout(resolveDelay, remainingFloorMs))
-          // Identical answer for a known and an unknown address. The code goes only
-          // through the configured recovery channel, never into this response: the
-          // person asking has not yet proved who they are.
-          return sendJson(res, 202, { requested: true, message: RESET_REQUESTED_MESSAGE })
-        }
-        if (req.method === 'POST' && path === '/api/auth/password-reset/confirm') {
-          const body = await readBody(req)
-          await this.throttleAuth('password_reset_confirm', body.email, req.socket.remoteAddress)
-          const account = await this.accounts.confirmReset({ email: body.email, code: body.code, password: body.password })
-          // A password reset is how you recover an account, so it also ends every
-          // session that was holding it — including one an attacker may have opened.
-          await this.revokeSessions(account.id)
-          return sendJson(res, 200, { reset: true, message: 'Your password is changed. Sign in with the new one.' })
-        }
+        if (path.startsWith('/api/auth/')) throw failure('accounts_disabled', 'Hosted account endpoints have been removed. Use your private personal workspace.', 404)
         const session = await this.sessionFor(req)
         if (!session) throw failure('unauthenticated', 'Sign in to this Aetheris installation.', 401)
-        // Both namespaces resolve to the same dispatcher or native operation and scope gate.
-        const versioned = /^\/api\/(?:aetheris\/)?v1(?:\/(.*))?$/.exec(path)
-        if (versioned) {
-          const suffix = versioned[1] ?? ''
-          if (/^(?:ready|models|chat|image|video|voice|media|klyvaron)(?:\/|$)/.test(suffix)) {
-            path = `/api/${suffix}`
-          } else path = `/api/v1/${suffix}`
-        }
+        path = nativeOperationPath(req.method, path)
         if (path.startsWith('/api/providers') || path.startsWith('/api/v1/providers') || path.startsWith('/api/provider-auth') || path === '/api/models/probe') await this.throttleAuth('provider_management', session.accountId, req.socket.remoteAddress, { perAddress: 120, perSource: 180, perInstallation: 240 })
         if (session.mode === 'api_key') {
           const scopes = apiKeyScopesFor(req.method, path)
@@ -1619,17 +1547,16 @@ export class OnlineApp {
             throw failure('scope_denied', 'This API key does not authorize this operation. Use an interactive owner session for administration.', 403)
           }
         }
+        const operation = resolveCapability(req.method, path)
+        if (operation) {
+          this.ledger.record({ category: 'api_operation', action: 'request', outcome: 'success', subject: session.accountId, detail: { operationId: operation.id, keyId: session.mode === 'api_key' ? session.token.slice(4) : null } })
+          res.once('finish', () => { try { this.ledger.record({ category: 'api_operation', action: 'response', outcome: res.statusCode < 400 ? 'success' : 'failure', subject: session.accountId, detail: { operationId: operation.id, status: res.statusCode } }) } catch { /* shutdown must not throw from a response event */ } })
+        }
+        if (await this.runtimeRoutes?.(req, res, path, session, controller.signal)) return
         if (path.startsWith('/api/v1/')) {
           const providers = createAetherisApi({ connections: this.store.public().connections, readiness: () => this.readiness(), ledger: this.ledger })
           const api = createApiVersion({ usage: this.usage, readiness: () => this.readiness(), providers, apiKeys: this.apiKeys, ledger: this.ledger })
           return sendJson(res, 200, api.dispatch({ method: req.method, path: path.slice('/api/v1/'.length), session, app: this }))
-        }
-        if (req.method === 'POST' && path === '/api/auth/logout') { await this.revokeSession(session.token); res.setHeader('set-cookie', this.cookie('', 0)); return sendJson(res, 200, { authenticated: false }) }
-        if (req.method === 'POST' && path === '/api/auth/password') {
-          const body = await readBody(req, { principal: session.accountId })
-          const account = await this.accounts.changePassword({ accountId: session.accountId, currentPassword: body.currentPassword, newPassword: body.newPassword })
-          await this.revokeSessions(account.id, session.token)
-          return sendJson(res, 200, { changed: true, account })
         }
         if (req.method === 'GET' && path === '/api/config') return sendJson(res, 200, { policy: 'online_only', offlineEnforced: false, auth: this.localSingleUser ? { mode: 'local', account: { role: session.role } } : { mode: 'accounts', account: { email: session.email, role: session.role } } })
         if (req.method === 'GET' && path === '/api/ready') return sendJson(res, 200, this.readiness())
@@ -1660,6 +1587,34 @@ export class OnlineApp {
         const requireInteractiveOwner = () => {
           requireOwner()
           if (session.mode === 'api_key') throw failure('interactive_owner_required', 'Manage API keys from the signed-in owner session.', 403)
+        }
+        if (req.method === 'GET' && path === '/api/billing/contact') return sendJson(res, 200, this.paymentContact.view({ owner: session.role === ROLES.OWNER && session.mode !== 'api_key' }))
+        if (req.method === 'PUT' && path === '/api/billing/contact') {
+          requireInteractiveOwner()
+          const contact = this.paymentContact.configure(await readBody(req, { principal: session.accountId, maxBytes: 4096 }))
+          this.ledger.record({ category: 'billing', action: 'contact_configure', outcome: 'success', subject: session.accountId, detail: { revision: contact.revision, enabled: contact.enabled } })
+          return sendJson(res, 200, contact)
+        }
+        if (req.method === 'GET' && path === '/api/billing/statement') return sendJson(res, 200, this.billing.statement(session.accountId, url.searchParams.get('period') ?? undefined, url.searchParams.has('before') ? Number(url.searchParams.get('before')) : undefined))
+        if (path === '/api/billing/config' && ['GET', 'PUT'].includes(req.method)) {
+          requireInteractiveOwner()
+          if (req.method === 'GET') return sendJson(res, 200, this.billing.config())
+          const body = await readBody(req, { principal: session.accountId, maxBytes: 128 * 1024 })
+          if (!Array.isArray(body.rates) || !Array.isArray(body.customers)) throw failure('invalid_billing_configuration', 'Supply model rates and customer policies.', 400)
+          const accounts = new Set((await this.accounts.list()).map((a) => a.id))
+          if (this.localAccountId) accounts.add(this.localAccountId)
+          for (const r of body.rates) {
+            const connection = this.store.public().connections.find((c) => c.id === r?.provider)
+            if (!connection?.models?.includes(r?.model)) throw failure('billing_model_unavailable', 'Rates require an exact saved connection and discovered model. Configure and test the connection first.', 409)
+          }
+          if (body.customers.some((c) => !accounts.has(c?.accountId))) throw failure('billing_account_unavailable', 'Credit policies require existing installation accounts.', 409)
+          const config = this.billing.configure(body)
+          this.ledger.record({ category: 'billing', action: 'configure', outcome: 'success', subject: session.accountId, detail: { revision: config.revision, rates: config.rates.length, customers: config.customers.length, setupOnly: true } })
+          return sendJson(res, 200, config)
+        }
+        if (req.method === 'GET' && path === '/api/billing/provider-costs') {
+          requireInteractiveOwner()
+          return sendJson(res, 200, this.billing.providerCosts(url.searchParams.get('period') ?? undefined))
         }
         if (req.method === 'GET' && path === '/api/api-keys') {
           requireInteractiveOwner()
@@ -1857,7 +1812,13 @@ export class OnlineApp {
         }
         if (req.method === 'GET' && path === '/api/models') return sendJson(res, 200, { models: this.models(), selectedModel: this.defaultSelectedModel() })
         if (req.method === 'PUT' && path === '/api/models/selection') {
-          const { model } = await readBody(req, { principal: session.accountId })
+          const { model, providerId, providerRevision } = await readBody(req, { principal: session.accountId })
+          // Connection Center binds selection to the connection/revision the person reviewed.
+          // Reject a stale tab even when another provider advertises the same model ID.
+          if ((providerId !== undefined || providerRevision !== undefined)
+            && (providerId !== this.store.kind() || providerRevision !== this.store.state.revision)) {
+            throw failure('provider_changed', 'The active provider or its settings changed. Refresh and review the connection before selecting a model.', 409)
+          }
           if (this.nativeKlyvaron.isKnownFirstPartyId(model)) {
             throw failure('model_independent_architecture', 'Tier-specific native weights are retired. Select a listed provider model instead.', 410)
           }
@@ -1878,12 +1839,12 @@ export class OnlineApp {
         }
         // Generated media is per account, like history: the queue is opened under the account id
         // and a job id from another account is a 404 here, not a record with a different owner.
-        const mediaJob = /^\/api\/(?:image|video|voice|audio|media)\/jobs\/([0-9a-f-]{36})(\/content)?$/.exec(path)
-        const mediaCancel = /^\/api\/(?:image|video|voice|audio|media)\/jobs\/([0-9a-f-]{36})\/cancel$/.exec(path)
+        const mediaJob = /^\/api\/(?:image|video|media)\/jobs\/([0-9a-f-]{36})(\/content)?$/.exec(path)
+        const mediaCancel = /^\/api\/(?:image|video|media)\/jobs\/([0-9a-f-]{36})\/cancel$/.exec(path)
         const mediaStore = (await this.contextFor(session.accountId)).media
         const mediaId = mediaJob?.[1] ?? mediaCancel?.[1]
         if (mediaId && !path.startsWith('/api/media/')) {
-          const expectedKind = path.split('/')[2]
+          const expectedKind = ['voice', 'audio'].includes(path.split('/')[2]) ? 'audio' : path.split('/')[2]
           const job = await mediaStore.get(mediaId)
           if (!job || job.kind !== expectedKind) throw failure('job_not_found', 'No such media job for this modality.', 404)
         }
@@ -1894,14 +1855,6 @@ export class OnlineApp {
           const job = await this.startImage(await readBody(req, { principal: session.accountId }), session, controller.signal)
           return sendJson(res, 202, job)
         }
-        if (req.method === 'POST' && path === '/api/image/edit') {
-          const job = await this.startImageEdit(await readBody(req, { principal: session.accountId }), session, controller.signal)
-          return sendJson(res, 202, job)
-        }
-        if (req.method === 'POST' && path === '/api/image/understand') {
-          const analysis = await this.understandImage(await readBody(req, { principal: session.accountId }), session)
-          return sendJson(res, 200, analysis)
-        }
         if (req.method === 'POST' && path === '/api/video/generate') {
           const job = await this.startVideo(await readBody(req, { principal: session.accountId }), session, controller.signal)
           return sendJson(res, 202, job)
@@ -1909,18 +1862,6 @@ export class OnlineApp {
         if (req.method === 'POST' && path === '/api/video/storyboard') {
           const job = await this.startStoryboard(await readBody(req, { principal: session.accountId }), session, controller.signal)
           return sendJson(res, 202, job)
-        }
-        if (req.method === 'POST' && path === '/api/video/understand') {
-          const analysis = await this.understandVideo(await readBody(req, { principal: session.accountId }), session)
-          return sendJson(res, 200, analysis)
-        }
-        if (req.method === 'POST' && path === '/api/voice/synthesize') {
-          const synth = await this.startVoiceSynthesis(await readBody(req, { principal: session.accountId }), session)
-          return sendJson(res, 202, synth)
-        }
-        if (req.method === 'POST' && path === '/api/voice/transcribe') {
-          const transcript = await this.transcribeVoice(await readBody(req, { principal: session.accountId }), session)
-          return sendJson(res, 200, transcript)
         }
         if (mediaCancel && req.method === 'POST') {
           const media = mediaStore

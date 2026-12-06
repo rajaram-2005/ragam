@@ -8,7 +8,7 @@ import { PROVIDERS } from '../src/providers/catalog.mjs'
 import { wireFor } from '../src/providers/wires/index.mjs'
 import { authenticationManifest, validateAuthenticationManifests, AUTH_CLASSIFICATIONS } from '../src/providers/auth-manifest.mjs'
 import { OnlineStore, STORE_SCHEMA } from '../src/online/store.mjs'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 import { ProviderAuthorization, pkceChallenge } from '../src/online/provider-authorization.mjs'
 import { connectionHealth, normaliseConnectionCheck } from '../src/online/provider-verification.mjs'
 import * as bedrock from '../src/providers/wires/bedrock.mjs'
@@ -30,16 +30,14 @@ test('authentication manifests cover exactly the authoritative catalogue and pre
     if (entry.classification !== 'adapter_pending') assert.ok(wireFor(entry.wire))
     if (entry.classification === 'local_endpoint') assert.equal(entry.apiBaseUrl, null)
   }
-  assert.equal(PROVIDERS.length, 46)
+  assert.equal(PROVIDERS.length, 45)
   const imageProviders = entries.filter((entry) => entry.modality === 'image')
   const videoProviders = entries.filter((entry) => entry.modality === 'video')
   assert.equal(imageProviders.length, 10)
   assert.equal(videoProviders.length, 5)
   assert.ok(imageProviders.some((entry) => entry.providerId === 'comfyui'))
   assert.ok(videoProviders.some((entry) => entry.providerId === 'runway'))
-  const diffusers = entries.find((entry) => entry.providerId === 'diffusers')
-  assert.equal(diffusers.classification, 'adapter_pending')
-  assert.equal(diffusers.wire, null)
+  assert.equal(PROVIDERS.some((entry) => entry.id === 'diffusers'), false)
   assert.equal(entries.find((entry) => entry.providerId === 'vertex').classification, 'service_account_required')
   assert.equal(entries.find((entry) => entry.providerId === 'bedrock').classification, 'manual_configuration')
   assert.equal(entries.find((entry) => entry.providerId === 'openrouter').oauth.pkce, 'S256')
@@ -51,11 +49,8 @@ test('verification records are finite, redacted, and never infer authentication 
   assert.equal(safe.authentication, 'not_checked')
   assert.equal(safe.errorCategory, null)
   assert.equal(JSON.stringify(safe).includes(SYNTHETIC_KEY), false)
-  const pending = PROVIDERS.find((provider) => provider.id === 'diffusers')
-  assert.ok(pending)
-  assert.equal(pending.status, 'pending')
-  assert.equal(pending.wire, null)
-  assert.equal(PROVIDERS.length, 46)
+  assert.ok(PROVIDERS.every((provider) => provider.wire && provider.status !== 'pending'))
+  assert.equal(PROVIDERS.length, 45)
 })
 
 test('vault replacement, permissions, non-activating checks, deletion, restart and backup restoration', (t) => {
@@ -215,7 +210,7 @@ async function apiFixture(t, options = {}) {
   }
   t.after(async () => { release?.(); await close(server); await close(peer); app.close() })
   if (!options.localSingleUser) {
-    const owner = await request('POST', '/api/auth/register', { email: 'owner@example.test', password: 'fixture-password-long-enough' })
+    const owner = await fixtureAccount(app, { email: 'owner@example.test', password: 'fixture-password-long-enough' })
     assert.equal(owner.status, 201, JSON.stringify(owner.data))
     cookie = owner.headers.get('set-cookie').split(';')[0]
   }
@@ -278,17 +273,17 @@ test('local single-user provider catalogue is readable without any saved provide
   assert.equal(status.data.mode, 'local')
   const catalog = await f.request('GET', '/api/providers/catalog')
   assert.equal(catalog.status, 200, JSON.stringify(catalog.data))
-  assert.equal(catalog.data.providers.length, 46)
-  assert.equal(catalog.data.providers.find((entry) => entry.id === 'diffusers').health.state, 'adapter_pending')
+  assert.equal(catalog.data.providers.length, 45)
+  assert.equal(catalog.data.providers.some((entry) => entry.id === 'diffusers'), false)
   assert.equal(catalog.data.providers.find((entry) => entry.id === 'openai').readiness.state, 'not_configured')
   assert.equal(f.calls.length, 0, 'catalogue reads must never contact a provider')
 })
 
-test('Core exposes the complete 46-entry multimodal catalogue without probing providers', async (t) => {
+test('Core exposes the complete 45-entry multimodal catalogue without probing providers', async (t) => {
   const f = await apiFixture(t)
   const catalog = await f.request('GET', '/api/providers/catalog')
   assert.deepEqual(catalog.data.providers.map((entry) => entry.id), PROVIDERS.map((entry) => entry.id))
-  assert.equal(catalog.data.providers.length, 46)
+  assert.equal(catalog.data.providers.length, 45)
   assert.ok(catalog.data.providers.every((entry) => entry.status === 'pending'
     ? entry.health.state === 'adapter_pending'
     : ['not_configured', 'credential_saved'].includes(entry.health.state)))
@@ -299,7 +294,7 @@ test('Core exposes the complete 46-entry multimodal catalogue without probing pr
   assert.equal(f.calls.length, 0)
   const pending = await f.request('PUT', '/api/providers/diffusers', { baseUrl: f.peerUrl, apiKey: 'fixture' })
   assert.equal(pending.status, 400)
-  assert.equal(pending.data.error, 'adapter_pending')
+  assert.equal(pending.data.error, 'invalid_runtime')
   const unknown = await f.request('PUT', '/api/providers/not-a-provider', { baseUrl: f.peerUrl, apiKey: 'fixture' })
   assert.equal(unknown.status, 400)
   assert.equal(unknown.data.error, 'invalid_runtime')
@@ -389,7 +384,7 @@ test('connection management stays owner-only, authenticated, CSRF-protected and 
   assert.equal((await f.request('PUT', '/api/providers/openai', { baseUrl: f.peerUrl, apiKey: 'fixture\r\ninjection' })).data.error, 'invalid_key')
   assert.equal((await f.request('POST', '/api/providers/openai/test', {}, { 'x-aetheris-request': '' })).data.error, 'csrf_rejected')
   assert.equal((await f.request('POST', '/api/providers/openai/test', {}, { origin: 'https://attacker.example.test' })).data.error, 'origin_rejected')
-  const member = await f.request('POST', '/api/auth/register', { email: 'member@example.test', password: 'fixture-member-password-long' })
+  const member = await fixtureAccount(f.app, { email: 'member@example.test', password: 'fixture-member-password-long' })
   f.cookie(member.headers.get('set-cookie').split(';')[0])
   for (const [method, path, body] of [['POST', '/api/provider-auth/openrouter/start', {}], ['POST', '/api/provider-auth/google/adc', {}], ['POST', '/api/provider-auth/microsoft-entra/azure-cli', {}], ['POST', '/api/provider-auth/github-app/installations/987/probe', {}], ['POST', '/api/provider-auth/github-app/installations/987/revoke-tokens', {}], ['POST', '/api/providers/openai/test', {}], ['POST', '/api/providers/openai/verify-inference', {}], ['DELETE', '/api/providers/openai', {}]]) {
     assert.equal((await f.request(method, path, body)).data.error, 'owner_required')
@@ -655,27 +650,7 @@ test('GitHub App status and installation probe are owner-only and never return i
 })
 
 
-test('Cloudflare Access login route sets the Core session cookie without returning its token in JSON', async (t) => {
-  const f = await apiFixture(t)
-  const account = await f.app.accounts.owner()
-  f.app.cloudflareAccessAuth = {
-    close() {},
-    async login(req) {
-      assert.equal(req.headers['cf-access-jwt-assertion'], 'signed-cloudflare-assertion-fixture')
-      return { token: 'core-session-cookie-token', account }
-    },
-  }
-  const result = await f.request('POST', '/api/auth/cloudflare-access', {}, {
-    'cf-access-jwt-assertion': 'signed-cloudflare-assertion-fixture',
-  })
-  assert.equal(result.status, 200)
-  assert.equal(result.data.authenticated, true)
-  assert.equal(result.data.provider, 'cloudflare-access')
-  assert.equal(result.data.account.id, account.id)
-  assert.equal(JSON.stringify(result.data).includes('core-session-cookie-token'), false)
-  assert.match(result.headers.get('set-cookie'), /HttpOnly/)
-  assert.match(result.headers.get('set-cookie'), /core-session-cookie-token/)
-})
+
 
 test('Cloudflare Access all-user revocation route is owner-gated and forwards explicit options', async (t) => {
   const f = await apiFixture(t)
@@ -705,45 +680,7 @@ test('Cloudflare Access all-user revocation route is owner-gated and forwards ex
 })
 
 
-test('Microsoft Entra SSO start and callback routes work before local session authentication', async (t) => {
-  const f = await apiFixture(t)
-  const calls = []
-  f.app.genericProviderOAuth = {
-    close() {},
-    async beginSignIn(providerId) {
-      calls.push({ action: 'start', providerId })
-      return {
-        authorizationUrl: 'https://login.microsoftonline.com/tenant/oauth2/v2.0/authorize?state=fixture-state',
-        cookie: 'ragam_entra_sso=fixture-binding; Path=/api/auth/microsoft-entra/callback; HttpOnly; SameSite=Lax; Secure',
-      }
-    },
-    async completeSignIn(providerId, req, url) {
-      calls.push({ action: 'callback', providerId, cookie: req.headers.cookie, path: url.pathname })
-      return {
-        location: 'https://ragam.example.test/#signed-in',
-        cookies: [
-          'aetheris_session=fixture-session; HttpOnly; SameSite=Lax; Path=/api; Secure',
-          'ragam_entra_sso=; Path=/api/auth/microsoft-entra/callback; HttpOnly; SameSite=Lax; Max-Age=0; Secure',
-        ],
-        account: { id: 'entra-account', email: 'owner@example.test', role: 'owner' },
-      }
-    },
-  }
-  f.cookie('')
-  const start = await fetch(f.url + '/api/auth/microsoft-entra/start', { redirect: 'manual' })
-  assert.equal(start.status, 302)
-  assert.equal(start.headers.get('location'), 'https://login.microsoftonline.com/tenant/oauth2/v2.0/authorize?state=fixture-state')
-  const bindingCookie = start.headers.get('set-cookie').split(';')[0]
-  const callback = await fetch(f.url + '/api/auth/microsoft-entra/callback?state=fixture-state&code=fixture-code', {
-    redirect: 'manual',
-    headers: { cookie: bindingCookie },
-  })
-  assert.equal(callback.status, 303)
-  assert.equal(callback.headers.get('location'), 'https://ragam.example.test/#signed-in')
-  assert.ok(callback.headers.get('set-cookie').includes('aetheris_session=fixture-session'))
-  assert.deepEqual(calls.map((entry) => entry.action), ['start', 'callback'])
-  assert.equal(calls[1].cookie, bindingCookie)
-})
+
 
 test('GitHub App status, probe and token revocation routes are owner-only and return sanitized results', async (t) => {
   const f = await apiFixture(t)
@@ -774,7 +711,7 @@ test('GitHub App status, probe and token revocation routes are owner-only and re
   assert.equal(calls[0].ownerAccountId, ownerSession.accountId)
   assert.deepEqual(calls[1].options, { confirm: true })
 
-  const member = await f.request('POST', '/api/auth/register', { email: 'github-app-member@example.test', password: 'fixture-member-password-long' })
+  const member = await fixtureAccount(f.app, { email: 'github-app-member@example.test', password: 'fixture-member-password-long' })
   f.cookie(member.headers.get('set-cookie').split(';')[0])
   assert.equal((await f.request('GET', '/api/provider-auth/github-app/status')).data.error, 'owner_required')
   assert.equal((await f.request('POST', '/api/provider-auth/github-app/installations/987/probe', {})).data.error, 'owner_required')
@@ -956,4 +893,23 @@ test('ADC supports the global endpoint and streamed Vertex completions through t
   assert.equal(result.text, 'OK')
   assert.deepEqual(parts, ['OK'])
   assert.equal(requests, 1)
+})
+
+test('reviewed Chat model selection rejects stale provider/revision without network calls or fallback', async (t) => {
+  const f = await apiFixture(t)
+  await f.save('openai')
+  assert.equal(f.calls.length, 0, 'saving must not contact any provider endpoint')
+  await f.request('POST', '/api/providers/openai/test', {})
+  await f.request('PUT', '/api/providers/active', { id: 'openai', modality: 'chat' })
+  const revision = f.app.store.state.revision, before = f.calls.length
+  const guard = { model: 'fixture-model', providerId: 'openai', providerRevision: revision }
+  assert.equal((await f.request('PUT', '/api/models/selection', { ...guard, providerRevision: revision - 1 })).data.error, 'provider_changed')
+  assert.equal((await f.request('PUT', '/api/models/selection', { ...guard, providerId: 'other' })).data.error, 'provider_changed')
+  assert.equal((await f.request('PUT', '/api/models/selection', { model: 'fixture-model', providerId: 'openai' })).data.error, 'provider_changed')
+  assert.equal(f.app.store.state.selectedModel, '')
+  assert.equal((await f.request('PUT', '/api/models/selection', { ...guard, model: 'invented-model' })).data.error, 'model_unavailable')
+  assert.equal((await f.request('PUT', '/api/models/selection', guard)).status, 200)
+  assert.equal(f.app.store.state.selectedModel, 'fixture-model')
+  assert.equal((await f.request('PUT', '/api/models/selection', guard)).data.error, 'provider_changed')
+  assert.equal(f.calls.length, before)
 })

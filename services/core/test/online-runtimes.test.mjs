@@ -10,7 +10,7 @@ import { createServer } from 'node:http'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 import { OnlineStore } from '../src/online/store.mjs'
 import { RUNTIMES, runtimeFor } from '../src/online/gateway.mjs'
 
@@ -49,8 +49,8 @@ async function fixture(t, { trustedOrigins = [] } = {}) {
     return { status: response.status, data, headers: response.headers }
   }
   f.login = async (email = 'owner@example.test') => {
-    let r = await f.request('POST', '/api/auth/register', { email, password: 'a-long-owner-password' })
-    if (r.status !== 201) r = await f.request('POST', '/api/auth/login', { email, password: 'a-long-owner-password' })
+    let r = await fixtureAccount(f.app, { email, password: 'a-long-owner-password' })
+
     f.cookie = r.headers.get('set-cookie').split(';')[0]; return r
   }
   f.dir = dir
@@ -95,7 +95,7 @@ test('the runtime family is closed: unknown ids and pending adapters are refused
     const adapter = runtimeFor(id)
     assert.ok(adapter.wire, id)
   }
-  assert.throws(() => runtimeFor('diffusers'), (error) => error.code === 'adapter_pending')
+  assert.throws(() => runtimeFor('diffusers'), (error) => error.code === 'invalid_runtime')
   // And anything the catalogue does not know is still refused rather than defaulted.
   assert.throws(() => runtimeFor('not-a-provider'), (e) => e.code === 'invalid_runtime')
   assert.throws(() => runtimeFor('__proto__'), (e) => e.code === 'invalid_runtime')

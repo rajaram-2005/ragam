@@ -1,6 +1,6 @@
 # 04 — Setup
 
-> **Active product: online-only (Phase 2), with two deployment modes.** The default Docker Compose workspace is local, single-user and loopback-only, with an optional shared-password Caddy mode for trusted LANs. The opt-in hosted BYOK edition uses Supabase Auth/Postgres and Vercel Node functions; see [Hosted BYOK setup and security](30-hosted-byok.md). The web client build flag is off unless explicitly enabled. Legacy local/research code remains for reference and regression tests; suite totals include retained coverage.
+> **Active execution: independent per-person self-host, with cloud or optional local-model connectors. No offline mode or central account is required.** See [personal setup](personal-self-host.md). Historical offline and Vercel/Supabase descriptions below are not active launch instructions or production qualification.
 
 Every command below was run on the host described in
 [`03-status.md`](./03-status.md). Nothing here is aspirational.
@@ -27,7 +27,7 @@ The built-in, model-independent deterministic text processor for Klyvaron Chat a
 
 ## 2. Quick start
 
-**The default end-user deployment is Docker Compose.** Use the [self-hosted Docker guide](22-self-hosted-deployment.md), including the Windows double-click launcher, to run an independent local instance with persistent storage. A separate, opt-in hosted BYOK edition is available for Vercel/Supabase; it has a distinct auth/data path and requires production SMTP before public registration. See [docs/30](30-hosted-byok.md). The Node/Vite steps below are for repository development and tests.
+**The end-user target is an independent installation on each person’s computer.** Use `npm ci --prefix apps/web` then `npm run self-host` for the personal Node launcher, or the desktop app. Docker Compose remains supported. Use the [self-hosted Docker guide](22-self-hosted-deployment.md), including the Windows double-click launcher, to run an independent local instance with persistent storage. The Vercel/Supabase hosted edition has been removed. See [docs/30](30-hosted-byok.md). The Node/Vite steps below are for repository development and tests.
 
 ```bash
 git clone https://github.com/rajaram-2005/ragam.git aetheris-omni
@@ -50,10 +50,10 @@ see [the self-hosted deployment guide](22-self-hosted-deployment.md).
 Expected startup banner from the core, on a fresh installation:
 
 ```
-Aetheris online-only API listening on 127.0.0.1:8790
+Aetheris personal self-host API listening on 127.0.0.1:8790
   data dir   /home/you/aetheris-omni/.aetheris-data/online
   access     single-user workspace, localhost only; no account or email login
-Configure a supported provider in Provider Settings. Model ids are fetched from its configured account; no local inference, guessed model list or automatic fallback.
+Configure your own cloud or local-model connector in Provider Settings. No model downloads, provider substitution or external requests are approved automatically.
 ```
 
 A `(node:NNNN) ExperimentalWarning: SQLite is an experimental feature` line above
@@ -78,18 +78,17 @@ npm run core
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `AETHERIS_CORE_HOST` | `0.0.0.0` with account mode; `127.0.0.1` in local single-user mode | Bind address. Compose keeps Core private and exposes only localhost through Caddy |
+| `AETHERIS_CORE_HOST` | `127.0.0.1` (loopback only) | Bind address. Compose keeps Core private and exposes only localhost through Caddy |
 | `AETHERIS_CORE_PORT` | `8790` | Explicit bind-port override; when unset, the active entry uses the host-provided `PORT` before falling back to `8790` |
 | `PORT` | *(optional)* | Generic Node hosting port; ignored when `AETHERIS_CORE_PORT` is explicitly set. Docker Compose sets the Core port explicitly. |
 | `AETHERIS_ONLINE_DATA_DIR` | `./.aetheris-data/online` | Active online workspace/provider/SQLite data directory; place on persistent storage |
-| `AETHERIS_LOCAL_SINGLE_USER` | `false` for direct Core; fixed `true` in Compose | Opens directly without accounts; restricts browser Host headers to localhost and disables account endpoints |
 | `AETHERIS_TRUSTED_WEB_ORIGINS` | *(empty)* | Optional exact HTTPS origins for a frontend served on a separate origin; comma-separated, no paths or wildcards. The Docker Compose app is same-origin and needs no entry. |
 | `AETHERIS_COOKIE_SECURE` | `true` | Keep Secure on for production HTTPS cookies |
 | `AETHERIS_COOKIE_SAMESITE` | `strict` | Same-origin default; `none` is only for genuinely cross-site embedding and requires Secure |
 | `AETHERIS_ONLINE_TIMEOUT_MS` | `120000` | Upstream gateway time budget |
 | `AETHERIS_MODEL_CATALOG_FILE` | unset | Optional operator-owned versioned catalog-source JSON; metadata only, no automatic remote refresh. See [17](./17-model-catalog.md) |
 | `AETHERIS_DATA_DIR` | `./.aetheris-data` | SQLite files, media artifacts, audit ledger |
-| `AETHERIS_RUNTIME_POLICY` | `strict_offline` | `strict_offline` \| `hybrid` \| `online_enabled` |
+| `AETHERIS_RUNTIME_POLICY` | Legacy library only | Not read by the active personal self-host; no product offline mode |
 | `AETHERIS_ALLOWED_ORIGIN` | *(empty)* | CORS. Empty means same-origin only |
 
 The full variable list, with the semantics of each, is in
@@ -119,9 +118,8 @@ appears in `src/`.
 
 **Local-workspace production:** `npm run build`, then serve `dist/` from anything that can also
 proxy `/api` to the core service (nginx, Caddy, or the core itself behind a
-reverse proxy). No absolute backend URL is baked into the bundle. The separate hosted BYOK
-build uses `VITE_HOSTED_BYOK=true` and the fixed `/api/hosted/*` rewrite; see
-[docs/30](30-hosted-byok.md) for Vercel/Supabase configuration and the SMTP launch gate.
+reverse proxy). No absolute backend URL is baked into the bundle. The hosted BYOK build and serverless rewrite have been removed; see
+[retirement and data preservation](30-hosted-byok.md).
 
 ### Native desktop preview (Windows, macOS, Linux)
 
@@ -293,16 +291,16 @@ PATH="$PWD/.venv/bin:$PATH" node --test services/core/test/*.test.mjs services/c
 The provisioner downloads only Pro/Max Chat and Voice compatibility files from a pinned historical commit, verifies their SHA-256 digests, and never downloads Image or Video checkpoints. CI uses the same script. The old full source archive is retained as historical evidence but is no longer fetched by CI or installation instructions. The Core service still declares zero npm dependencies.
 
 
-# 1456
+# 1544
 
 # 837 —
 
 ```bash
-all three suites (2608 tests)
+all three suites (2729 tests)
 
-PATH="$PWD/.venv/bin:$PATH" npm test  # Core 1456, Web 315, Fabric 837
-npm run test:core                  # 1456
-npm run test:web                   # 315
+PATH="$PWD/.venv/bin:$PATH" npm test  # Core 1544, Web 348, Fabric 837
+npm run test:core                  # 1544
+npm run test:web                   # 348
 npm run test:fabric                # 837 — needs numpy + pytest on the interpreter
 ```
 
@@ -361,11 +359,11 @@ when something else changes would not notice.
 
 | Job | What it proves |
 |---|---|
-| **Core service** | Current suite: 1456 tests; verifies `services/core` still declares **zero** dependencies and confirms no `services/core/node_modules` exists. Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) is a historical CI result and does not establish a Klyvaron model release; Baidu Qianfan is covered by local contract fixtures. |
+| **Core service** | Current suite: 1544 tests; verifies `services/core` still declares **zero** dependencies and confirms no `services/core/node_modules` exists. Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) is a historical CI result and does not establish a Klyvaron model release; Baidu Qianfan is covered by local contract fixtures. |
 | **Fabric** | 837 tests pass; `torch` is **not** importable; the release gate is exercised end to end in both directions; and `scripts/audit_python_deps.py` checks numpy and the test tooling against the GitHub Advisory Database, failing on a covered version **and** on being unable to reach the database |
-| **Web app** | `npm ci`, 315 tests, **two `npm audit` gates** (production clean at every severity; full tree failing on high/critical), production build, then a scan of the built artifact for an absolute loopback backend URL and for credential-shaped strings |
+| **Web app** | `npm ci`, 348 tests, **two `npm audit` gates** (production clean at every severity; full tree failing on high/critical), production build, then a scan of the built artifact for an absolute loopback backend URL and for credential-shaped strings |
 | **Docker Compose** | Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed: builds both images, starts Core/web/Caddy on loopback, checks local-workspace health and the provider catalogue with account creation disabled, then cold-backs up and restores the named volume and verifies workspace identity plus a SQLite history marker. Synthetic CI only: no live provider inference or persistent-deployment guarantee. |
-| **Docs** | The 52-test documentation-accuracy suite, checked out with full history because it asserts the model card records a real git SHA and was re-verified at a *different* revision; plus a check that the four licence copies are present and untruncated |
+| **Docs** | The 50-test documentation-accuracy suite, checked out with full history because it asserts the model card records a real git SHA and was re-verified at a *different* revision; plus a check that the four licence copies are present and untruncated |
 | **Release** | Runs all three suites with TAP output, counts what they reported, and passes those counts to `services/core/scripts/release-check.mjs`; then runs the benchmark harness and fails if any benchmark failed. This is the job that makes "the documents state the measured totals" a checked claim rather than a convention |
 
 The Fabric job's release-gate step is the one worth reading, because it asserts the
@@ -476,7 +474,7 @@ and use its `/v1` base URL; a key is only needed if you started it with `--api-k
 The **exact origin** must be trusted by Core, for example:
 
 ```bash
-AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11431 npm run core
+AETHERIS_MODE=self_hosted AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11431 npm run core
 ```
 
 If Core runs in Docker, `127.0.0.1` means the Core container, not the host. Use a local

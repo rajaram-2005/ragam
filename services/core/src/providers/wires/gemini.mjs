@@ -141,3 +141,9 @@ export function blockedMessage(data) {
   const safe = typeof reason === 'string' && /^[A-Z][A-Z0-9_]{0,39}$/.test(reason) ? ` (${reason})` : ''
   return `Gemini returned no text${safe}. No model was substituted.`
 }
+
+export { normalizeWireError as normalizeError } from '../errors.mjs'
+// Native SSE is implemented in chat(..., { onText }); no separate stream export.
+export const streaming = true
+// The request signal is passed through to the shared transport.
+export const cancellation = true

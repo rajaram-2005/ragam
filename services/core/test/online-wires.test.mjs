@@ -30,7 +30,7 @@ import { createVerify, generateKeyPairSync } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 import { bodyFor as anthropicBody } from '../src/providers/wires/anthropic.mjs'
 import { bodyFor as geminiBody } from '../src/providers/wires/gemini.mjs'
 import { anthropicContent, geminiParts, openAIContent } from '../src/providers/wires/common.mjs'
@@ -312,8 +312,8 @@ async function fixture(t) {
   }
   f.account = { email: 'owner@example.test', password: 'a-long-owner-password' }
   f.login = async () => {
-    let r = await f.request('POST', '/api/auth/register', f.account)
-    if (r.status !== 201) r = await f.request('POST', '/api/auth/login', f.account)
+    let r = await fixtureAccount(f.app, f.account)
+
     f.cookie = r.headers.get('set-cookie').split(';')[0]
     return r
   }
@@ -1079,4 +1079,35 @@ test('the builders refuse a conversation that starts with the assistant and expo
   assert.equal(wireFor('gcp_vertex').wire, 'gcp_vertex')
   assert.equal(wireFor('aws_bedrock').wire, 'aws_bedrock')
   assert.throws(() => wireFor('not_a_wire'), (e) => e.code === 'wire_not_implemented')
+})
+
+test('Studio analysis request uses the guarded multimodal Chat wire without auto-generation or saved conversation', async t => {
+  const { studioAnalysisRequest } = await import('../../../apps/web/src/studio-input.js')
+  const f = await fixture(t)
+  await f.login()
+  await f.request('PUT', '/api/providers/gemini', { baseUrl: `${f.vendorUrl}/v1beta`, apiKey: GEMINI_KEY })
+  await f.request('POST', '/api/providers/gemini/test', {})
+  const provider = f.app.store.public()
+  const assets = [
+    { kind: 'image', name: 'photo.jpg', mimeType: 'image/jpeg', size: 8, data: Buffer.from([0xff, 0xd8, 0xff, 0, 0, 0, 0, 0]).toString('base64') },
+    { kind: 'audio', name: 'voice.flac', mimeType: 'audio/flac', size: 8, data: Buffer.from('fLaCtest').toString('base64') },
+    { kind: 'video', name: 'clip.mp4', mimeType: 'video/mp4', size: 12, data: Buffer.from([0, 0, 0, 12, 0x66, 0x74, 0x79, 0x70, 0, 0, 0, 0]).toString('base64') },
+  ]
+  const body = studioAnalysisRequest({ kind: 'video', assets, goal: 'a coastal sequence', provider, model: 'gemini-2.0-flash', confirmed: true })
+  const before = f.calls.length
+  const denied = await f.request('POST', '/api/chat', { ...body, authorization: { ...body.authorization, mediaConfirmed: false } })
+  assert.equal(denied.status, 403)
+  assert.equal(f.calls.length, before)
+  const reply = await f.request('POST', '/api/chat', body)
+  assert.equal(reply.status, 200, JSON.stringify(reply.data))
+  const parts = f.calls.at(-1).body.contents[0].parts
+  assert.match(parts[0].text, /production brief/)
+  assert.deepEqual(parts.slice(1).map(part => part.inline_data.mime_type), assets.map(asset => asset.mimeType))
+  assert.equal(f.calls.length, before + 1)
+  assert.equal((await f.request('GET', '/api/image/jobs')).data.jobs.length, 0)
+  assert.equal((await f.request('GET', '/api/video/jobs')).data.jobs.length, 0)
+  assert.equal((await f.request('GET', '/api/sessions')).data.sessions.length, 0)
+  const stale = await f.request('POST', '/api/chat', { ...body, authorization: { ...body.authorization, providerRevision: -1 } })
+  assert.equal(stale.status, 403)
+  assert.equal(f.calls.length, before + 1, 'stale approval cannot cause egress or fallback')
 })

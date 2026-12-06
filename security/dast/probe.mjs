@@ -1,21 +1,20 @@
-import { randomBytes } from 'node:crypto'
 
 const base = process.env.RAGAM_DAST_BASE_URL
 if (base !== 'http://edge:8080') {
   console.log(`RAGAM_DAST_PROBE_JSON=${JSON.stringify({ schema: 'ragam-dast-authz-probes/1', probes: [], fatal: 'refused_non_local_target' })}`)
   process.exit(2)
 }
-const origin = base
+const origin = 'http://localhost:8080'
 const probes = []
 
-async function request(method, path, { body, cookie } = {}) {
+async function request(method, path, { body, authorization, csrf = true, requestOrigin = origin } = {}) {
   const headers = {
     accept: 'application/json',
-    origin,
-    'x-aetheris-request': '1',
+    origin: requestOrigin,
+    ...(csrf ? { 'x-aetheris-request': '1' } : {}),
   }
   if (body !== undefined) headers['content-type'] = 'application/json'
-  if (cookie) headers.cookie = cookie
+  if (authorization) headers.authorization = authorization
   const response = await fetch(`${base}${path}`, {
     method,
     headers,
@@ -49,68 +48,85 @@ function record({ id, method, path, expectedStatus, result, predicate = null, ex
   return passed
 }
 
-function sessionCookie(header) {
-  const match = /(?:^|;\s*)aetheris_session=([A-Za-z0-9_-]+)/.exec(header)
-  return match ? `aetheris_session=${match[1]}` : null
+const specs = {
+  "personal-workspace-identity": {
+    "method": "GET",
+    "path": "/api/auth",
+    "expectedStatus": 200,
+    "expectedAuthenticated": true,
+    "expectedRole": "owner"
+  },
+  "invalid-bearer-private-config-rejected": {
+    "method": "GET",
+    "path": "/api/config",
+    "expectedStatus": 401
+  },
+  "removed-account-registration": {
+    "method": "POST",
+    "path": "/api/auth/register",
+    "expectedStatus": 404
+  },
+  "personal-owner-role": {
+    "method": "GET",
+    "path": "/api/auth",
+    "expectedStatus": 200,
+    "expectedAuthenticated": true,
+    "expectedRole": "owner"
+  },
+  "removed-account-login": {
+    "method": "POST",
+    "path": "/api/auth/login",
+    "expectedStatus": 404
+  },
+  "invalid-bearer-cannot-probe-models": {
+    "method": "POST",
+    "path": "/api/models/probe",
+    "expectedStatus": 401
+  },
+  "cross-origin-provider-change-rejected": {
+    "method": "PUT",
+    "path": "/api/providers/active",
+    "expectedStatus": 403
+  },
+  "missing-csrf-provider-test-rejected": {
+    "method": "POST",
+    "path": "/api/providers/ollama/test",
+    "expectedStatus": 403
+  },
+  "invalid-bearer-cannot-read-hardware": {
+    "method": "GET",
+    "path": "/api/providers/ollama/hardware",
+    "expectedStatus": 401
+  },
+  "invalid-bearer-cannot-connect-plugin": {
+    "method": "POST",
+    "path": "/api/plugins/connect",
+    "expectedStatus": 401
+  },
+  "scoped-key-cannot-administer": {
+    "method": "POST",
+    "path": "/api/models/probe",
+    "expectedStatus": 403
+  }
 }
-
 async function main() {
-  let failed = false
-  const check = (item) => { if (!record(item)) failed = true }
-  const anonymousAuth = await request('GET', '/api/auth')
-  check({
-    id: 'anonymous-session-is-not-authenticated', method: 'GET', path: '/api/auth', expectedStatus: 200,
-    result: anonymousAuth, expectedAuthenticated: false, predicate: (value) => value.data?.authenticated === false,
-  })
-  const anonymousConfig = await request('GET', '/api/config')
-  check({ id: 'anonymous-private-config-rejected', method: 'GET', path: '/api/config', expectedStatus: 401, result: anonymousConfig })
-
-  const ownerPassword = randomBytes(32).toString('base64url')
-  const ownerRegistration = await request('POST', '/api/auth/register', {
-    body: { email: 'security-owner@example.invalid', password: ownerPassword },
-  })
-  const ownerCookie = sessionCookie(ownerRegistration.setCookie)
-  check({ id: 'synthetic-owner-bootstrap', method: 'POST', path: '/api/auth/register', expectedStatus: 201, result: ownerRegistration, expectedRole: 'owner', predicate: (value) => Boolean(ownerCookie) && value.data?.account?.role === 'owner' })
-
-  if (ownerCookie) {
-    const ownerAuth = await request('GET', '/api/auth', { cookie: ownerCookie })
-    check({ id: 'synthetic-owner-session-role', method: 'GET', path: '/api/auth', expectedStatus: 200, result: ownerAuth, expectedAuthenticated: true, expectedRole: 'owner', predicate: (value) => value.data?.authenticated === true && value.data?.account?.role === 'owner' })
+  for (const [id, spec] of Object.entries(specs)) {
+    const options = spec.method === 'GET' ? {} : { body: {} }
+    if (id.startsWith('invalid-bearer-')) options.authorization = 'Bearer ragam_invalid_fixture'
+    if (id.startsWith('cross-origin-')) options.requestOrigin = 'https://attacker.invalid'
+    if (id.startsWith('missing-csrf-')) options.csrf = false
+    if (id === 'scoped-key-cannot-administer') {
+      const issued = await request('POST', '/api/api-keys', { body: { label: 'Ephemeral DAST fixture', scopes: ['usage.read'] } })
+      if (issued.status !== 201 || typeof issued.data?.secret !== 'string') throw Error('Fixture key setup failed')
+      options.authorization = `Bearer ${issued.data.secret}`
+    }
+    const result = await request(spec.method, spec.path, options)
+    record({ id, ...spec, result,
+      ...(id === 'personal-workspace-identity' ? { predicate: value => value.data?.mode === 'local' && !value.setCookie && !('email' in value.data.account) } : {}),
+    })
   }
-
-  const memberPassword = randomBytes(32).toString('base64url')
-  const memberRegistration = await request('POST', '/api/auth/register', {
-    body: { email: 'security-member@example.invalid', password: memberPassword },
-  })
-  const memberCookie = sessionCookie(memberRegistration.setCookie)
-  check({ id: 'synthetic-member-registration', method: 'POST', path: '/api/auth/register', expectedStatus: 201, result: memberRegistration, expectedRole: 'member', predicate: (value) => Boolean(memberCookie) && value.data?.account?.role === 'member' })
-
-  if (memberCookie) {
-    const memberAuth = await request('GET', '/api/auth', { cookie: memberCookie })
-    check({ id: 'synthetic-member-session-role', method: 'GET', path: '/api/auth', expectedStatus: 200, result: memberAuth, expectedAuthenticated: true, expectedRole: 'member', predicate: (value) => value.data?.authenticated === true && value.data?.account?.role === 'member' })
-
-    // These routes check owner authorization before reading a body, touching saved
-    // provider configuration, or making any provider/network call.
-    const ownerProbe = await request('POST', '/api/models/probe', { cookie: memberCookie, body: {} })
-    check({ id: 'member-cannot-probe-provider-models', method: 'POST', path: '/api/models/probe', expectedStatus: 403, result: ownerProbe })
-    const ownerActivate = await request('PUT', '/api/providers/active', { cookie: memberCookie, body: { id: 'ollama' } })
-    check({ id: 'member-cannot-change-active-provider', method: 'PUT', path: '/api/providers/active', expectedStatus: 403, result: ownerActivate })
-    const providerTest = await request('POST', '/api/providers/ollama/test', { cookie: memberCookie, body: {} })
-    check({ id: 'member-cannot-test-provider-connection', method: 'POST', path: '/api/providers/ollama/test', expectedStatus: 403, result: providerTest })
-    const providerHardware = await request('GET', '/api/providers/ollama/hardware', { cookie: memberCookie })
-    check({ id: 'member-cannot-read-owner-provider-hardware', method: 'GET', path: '/api/providers/ollama/hardware', expectedStatus: 403, result: providerHardware })
-    const pluginConnect = await request('POST', '/api/plugins/connect', { cookie: memberCookie, body: {} })
-    check({ id: 'member-cannot-connect-owner-plugin', method: 'POST', path: '/api/plugins/connect', expectedStatus: 403, result: pluginConnect })
-  }
-
-  const report = {
-    schema: 'ragam-dast-authz-probes/1',
-    target: base,
-    generatedAt: new Date().toISOString(),
-    accounts: 'synthetic in-memory credentials; values and session cookies are not recorded',
-    probes,
-  }
-  console.log(`RAGAM_DAST_PROBE_JSON=${JSON.stringify(report)}`)
-  if (failed || probes.some((probe) => !probe.passed)) process.exitCode = 1
+  console.log(`RAGAM_DAST_PROBE_JSON=${JSON.stringify({ schema: 'ragam-dast-authz-probes/1', target: base, generatedAt: new Date().toISOString(), probes })}`)
+  if (probes.some(probe => !probe.passed)) process.exitCode = 1
 }
 
 main().catch(() => {

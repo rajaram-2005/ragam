@@ -1,16 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { api, streamChat } from '../api.js'
-import { Banner, Button, CopyButton, Field, Panel } from '../components/ui.jsx'
+import { Banner, Button, CopyButton, Field } from '../components/ui.jsx'
 import { KnowledgePanel, MemoryPanel, HistoryPanel, SkillsPanel } from '../components/ContextPanels.jsx'
 import GettingStarted from '../components/GettingStarted.jsx'
 import ChatToolRunner from '../components/ChatToolRunner.jsx'
+import ChatRequestReview from '../components/ChatRequestReview.jsx'
+import LocalReadAloud from '../components/LocalReadAloud.jsx'
+import { chatFailureAdvice, chatReviewMatches } from '../chat-workflow.js'
 import { recommendationsForProfile } from '../profile.js'
 import { CHAT_FILE_LIMITS, messageWithChatFiles, readChatAttachment } from '../chat-files.js'
 import { CHAT_TRANSCRIPT_SEARCH_LIMIT, cleanPinnedIds, contextLimitLabel, downloadMarkdownFile, highlightSegments, isClearSearchKey, isSearchShortcut, isStopShortcut, messageText, normalizeSearchQuery, outputLimitLabel, replaceLastMessage, replaceLastTurn, selectVisibleMessages, transcriptToMarkdown, validateStructuredOutput, withMessageId } from '../chat-transcript.js'
 import { buildLocalOrchestrationContext, buildLocalOrchestrationEnvelope, ORCHESTRATION_CAPABILITY_OPTIONS } from '../orchestration-client.js'
 import { setSetupGuideDismissed, setupGuideDismissed } from '../onboarding.js'
 
-const LOCAL_CHAT_CONNECTIONS = new Set(['ollama', 'llamacpp', 'vllm', 'localai'])
 const PROCESSOR_PROFILE_TASK_LIMITS = Object.freeze({ lite: 2, pro: 5, max: 8 })
 const PROCESSOR_TASK_OPTIONS = Object.freeze([
   { id: 'summarize', label: 'Extractive summary' }, { id: 'inspect', label: 'Inspect input' },
@@ -25,7 +27,7 @@ const BUILT_IN_RECOMMENDATIONS = [
   { id: 'outline', number: '04', title: 'Build a short outline', detail: 'Create an outline from headings and source sentences', prompt: 'Build a short outline from the following text:\n\n' },
 ]
 
-export default function ChatArea({ provider, readiness, refreshReadiness, onSettings, onProfile, profile, account, industryMode = false, localOnlyMode = false, industryPrompt = '', onIndustryPromptConsumed }) {
+export default function ChatArea({ provider, readiness, refreshReadiness, onSettings, onProfile, profile, account, industryMode = false, industryPrompt = '', onIndustryPromptConsumed }) {
   const gatewayModels = provider?.models ?? []
   const hasSelectableModels = gatewayModels.length > 0
   const preferredDefault = readiness?.provider?.selectedModel || provider?.selectedModel || ''
@@ -38,6 +40,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
   const [offeredTools, setOfferedTools] = useState([]), [toolsConsent, setToolsConsent] = useState(false), [nativeSearchConsent, setNativeSearchConsent] = useState(false)
   const [useKnowledge, setUseKnowledge] = useState(false), [useMemory, setUseMemory] = useState(false), [allowSensitive, setAllowSensitive] = useState(false)
   const [processingMode, setProcessingMode] = useState('klyvaron')
+  useEffect(() => { if (readiness?.localRuntime) setProcessingMode('provider') }, [Boolean(readiness?.localRuntime)])
   const [processorTier, setProcessorTier] = useState('lite'), [processorTask, setProcessorTask] = useState('summarize')
   const [processorAdditionalTasks, setProcessorAdditionalTasks] = useState([])
   const processorTasks = [processorTask, ...processorAdditionalTasks.filter((task) => task !== processorTask)]
@@ -52,6 +55,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
   const [orchestrationError, setOrchestrationError] = useState(''), [orchestrationBusy, setOrchestrationBusy] = useState(false)
   const orchestrationAbort = useRef(null)
   const [temperature, setTemperature] = useState('0.2'), [maxTokens, setMaxTokens] = useState('512'), [sessionId, setSessionId] = useState(null), [skill, setSkill] = useState(''), [style, setStyle] = useState(''), [styles, setStyles] = useState([])
+  const [approvedReview, setApprovedReview] = useState(null), [requestStatus, setRequestStatus] = useState('')
   const abort = useRef(null), thread = useRef(null), composerInput = useRef(null), searchInput = useRef(null)
   const normalizedSearchQuery = normalizeSearchQuery(searchQuery)
   const visibleMessages = useMemo(() => selectVisibleMessages(messages, { query: normalizedSearchQuery, pinnedOnly, pinnedIds }), [messages, normalizedSearchQuery, pinnedOnly, pinnedIds])
@@ -104,9 +108,23 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [busy, searchQuery, pinnedOnly])
 
+  const requestReview = useMemo(() => ({
+    provider: provider?.kind, endpoint: provider?.baseUrl, revision: provider?.revision,
+    model, processingMode, prompt, attachments, messages, sessionId,
+    temperature, maxTokens, useKnowledge, useMemory, allowSensitive,
+    nativeSearchConsent, toolsConsent, offeredTools, skill, style, industryMode,
+  }), [provider?.kind, provider?.baseUrl, provider?.revision, model, processingMode,
+    prompt, attachments, messages, sessionId, temperature, maxTokens, useKnowledge,
+    useMemory, allowSensitive, nativeSearchConsent, toolsConsent, offeredTools, skill, style, industryMode])
+  const requestApproved = chatReviewMatches(approvedReview, requestReview)
+  useEffect(() => { setApprovedReview(null) }, [requestReview])
+  useEffect(() => {
+    setApprovedReview(null); setMediaConsent(false); setToolsConsent(false)
+    setNativeSearchConsent(false); setAllowSensitive(false)
+  }, [provider?.revision, provider?.kind, model, processingMode])
+
   const selectedModelEvidence = provider?.modelDetails?.find((entry) => entry.id === model) ?? null
   const industryUnsupported = Boolean(!modelIndependent && industryMode && selectedModelEvidence?.instructionTuned === false)
-  const localOnlyUnsupported = Boolean(!modelIndependent && localOnlyMode && !LOCAL_CHAT_CONNECTIONS.has(provider?.kind))
   const selectedModelReady = Boolean(model && gatewayModels.includes(model))
   const setSetupGuideOpen = (open) => {
     setShowSetupGuide(open)
@@ -114,11 +132,11 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
   }
 
   const send = async (event) => {
-    event.preventDefault(); if (busy || saving || (!prompt.trim() && !attachments.length) || (!modelIndependent && !model)) return
+    event.preventDefault(); if (abort.current || busy || saving || (!prompt.trim() && !attachments.length) || (!modelIndependent && !model)) return
     if (modelIndependent && processorTaskLimitExceeded) { setError(Error(`The ${processorTier.toUpperCase()} profile permits at most ${PROCESSOR_PROFILE_TASK_LIMITS[processorTier]} task(s). Remove a processing step or choose a larger profile.`)); return }
     if (modelIndependent && processorTasks.includes('compare') && !comparisonInput.trim()) { setError(Error('Add comparison text for the lexical comparison task.')); return }
-    if (!modelIndependent && localOnlyUnsupported) { setError(Error('Local-only mode blocks this provider. Select an allowed self-hosted local endpoint, or turn Local-only off to use remote APIs that may bill.')); return }
     if (!modelIndependent && industryUnsupported) { setError(Error('Manufacturing Operations mode needs a model documented as instruction-tuned. Switch the mode off or choose a compatible Chat model.')); return }
+    if (!modelIndependent && !requestApproved) { setError(Error('Review the recipient, exact model and possible charges, then approve this one Chat request.')); return }
     const content = messageWithChatFiles(prompt, attachments)
     const mediaAttachments = attachments.filter((file) => ['image', 'audio', 'video'].includes(file.kind))
     if (modelIndependent && mediaAttachments.length) {
@@ -155,8 +173,8 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
     const history = [...messages.filter((m) => !m.failed).map(({ role, content }) => ({ role, content })), { role: 'user', content: providerContent }]
     const attachmentLabels = attachments.map(({ name, kind, size }) => ({ name, kind, size }))
     const userMessage = withMessageId({ role: 'user', content, draftPrompt: prompt, attachments: attachmentLabels })
-    const assistantMessage = withMessageId({ role: 'assistant', content: '', pending: true })
-    setBusy(true); setError(null); setAllowSensitive(false)
+    const assistantMessage = withMessageId({ role: 'assistant', content: '', pending: true, requestLabel: modelIndependent ? 'Klyvaron Processor' : `${provider?.name ?? 'Selected provider'} · ${model}` })
+    setBusy(true); setError(null); setAllowSensitive(false); setApprovedReview(null); setRequestStatus('Preparing request…')
     setMessages((old) => [...old, userMessage, assistantMessage])
     let text = '', completed = false
     try {
@@ -181,7 +199,6 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
         await streamChat({
           messages: history,
           model,
-          localOnly: localOnlyMode,
           sessionId: id,
           temperature: Number(temperature),
           maxTokens: Number(maxTokens),
@@ -204,30 +221,36 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
         }, {
           signal: controller.signal,
           onEvent: ({ name, data }) => {
-            if (name === 'error') throw Object.assign(new Error(data.message), { code: data.error })
-            if (name === 'delta') { text += data.text; setMessages((old) => replaceLastMessage(old, { role: 'assistant', content: text, pending: true, failed: false })) }
+            if (name === 'redaction') setMessages(old => replaceLastMessage(old, { redacted: data.findings.length > 0 }))
+            if (name === 'delta') { setRequestStatus('Receiving response…'); text += data.text; setMessages((old) => replaceLastMessage(old, { role: 'assistant', content: text, pending: true, failed: false })) }
             if (name === 'done') { completed = true; setMessages((old) => replaceLastMessage(old, { role: 'assistant', content: data.text, meta: data, pending: false, failed: false })) }
           },
         })
       }
       if (!completed) throw Error('The response did not complete. Your draft is retained.')
+      setRequestStatus('Response completed. No follow-up request was sent.')
       setPrompt((draft) => draft.trim() === prompt.trim() ? '' : draft)
       setAttachments([])
       setAttachmentError('')
     } catch (e) {
-      setError(controller.signal.aborted ? Error('Generation stopped. Partial output is not saved to history; your draft is retained.') : e)
+      const advice = chatFailureAdvice(e, { stopped: controller.signal.aborted })
+      setError(Object.assign(Error(advice.message), { recovery: advice.recovery }))
+      setRequestStatus(controller.signal.aborted ? 'Stopped; review before sending again.' : 'Not completed; review before sending again.')
       setMessages((old) => replaceLastTurn(old, { failed: true }, { content: text, failed: true, pending: false }))
     } finally { abort.current = null; setBusy(false); setMediaConsent(false); setToolsConsent(false); setNativeSearchConsent(false); setSaveProcessedInput(false); refreshReadiness?.() }
   }
 
-  const retry = async (index) => {
-    // Find the failed user message and resend it
+  const retry = (index) => {
+    // Restore text only: never resend, remove partial output or reuse approvals.
+    if (abort.current || busy || saving) return
     const failedUser = messages[index]
-    if (!failedUser || failedUser.role !== 'user') return
-    setMessages((old) => old.filter((_, i) => i !== index && i !== index + 1))
+    if (!failedUser?.failed || failedUser.role !== 'user') return
+    setAttachments([]); setApprovedReview(null); setToolsConsent(false); setNativeSearchConsent(false); setAllowSensitive(false)
+    setTranscriptNotice('Draft text restored without sending. Reattach any files and review the current recipient and charges. Earlier partial output is retained.')
     setAttachmentError('')
     setMediaConsent(false)
     setPrompt(failedUser.draftPrompt ?? failedUser.content)
+    composerInput.current?.focus()
   }
 
   const useStarter = (value, task) => {
@@ -340,10 +363,12 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
   }
 
   const openSavedSession = (session) => {
+    if (abort.current || busy || saving) return
     if (!session?.id || !Array.isArray(session.turns)) {
       setError(Error('This saved conversation could not be opened because its transcript was unavailable.'))
       return
     }
+    setRequestStatus(''); setApprovedReview(null)
     setMessages(session.turns
       .filter((turn) => ['user', 'assistant'].includes(turn.role))
       .map((turn) => withMessageId({ role: turn.role, content: turn.content, historical: true })))
@@ -369,14 +394,14 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
   }
 
   const resetConversation = () => {
+    if (abort.current || busy || saving) return
+    setRequestStatus(''); setApprovedReview(null)
     setMessages([]); setSessionId(null); setLoadedSavedSession(false); setLoadedSavedSessionHasMedia(false)
     setMediaConsent(false); setToolsConsent(false); setNativeSearchConsent(false); setError(null)
     setPrompt(''); setAttachments([]); setAttachmentError(''); clearTranscriptState()
   }
 
   return <div className="online-chat chat-shell">
-    {localOnlyMode ? <Banner tone="info" title="Local-only mode is active"><p>{modelIndependent ? 'The built-in Klyvaron processor runs deterministic text workflows on this Core host without a model, provider, or network request.' : 'Remote gateways are blocked for this request. Only an allowed self-hosted local Chat endpoint can run; no external model provider is contacted.'}</p></Banner> : null}
-    {localOnlyUnsupported ? <Banner tone="warn" title="Selected model is remote"><p>Local-only mode prevents sending this Chat request to {provider?.name ?? 'the selected provider'}. Choose an allowed local model or turn Local-only off; remote APIs may bill.</p></Banner> : null}
     {industryMode ? <Banner tone="info" title="Manufacturing Operations mode is active"><p>{modelIndependent ? 'The deterministic Klyvaron processor can inspect or summarize supplied text, but it does not provide manufacturing advice or operate equipment.' : 'Safety-first context is added to this text Chat request for the selected gateway model. This does not train model weights or guarantee correct advice. Retrieved files are included only when you separately enable Knowledge and approve context transfer; verify every action against approved site procedures.'}</p></Banner> : null}
     {industryUnsupported ? <Banner tone="bad" title="The selected model cannot use this mode"><p>The provider's catalogue does not mark this model as instruction-tuned. Turn Manufacturing Operations mode off or choose a compatible Chat model; Ragam will not switch models for you.</p></Banner> : null}
 
@@ -443,7 +468,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
             <span className="chat-provider-value"><i className="chat-provider-dot" aria-hidden="true" />{modelIndependent ? 'Not used by built-in processor' : (provider?.name ?? 'No provider connected')}</span>
           </Field>
           <Field label="Optional model" hint="Used only with the optional provider engine. No silent substitution: the built-in Klyvaron processor never loads weights.">
-            <select aria-label="Model" className="select" value={model} disabled={modelIndependent || busy || saving || !hasSelectableModels} onChange={async (e) => { const next = e.target.value; setSaving(true); setError(null); try { await api.selectModel(next); setModel(next); setMediaConsent(false); setToolsConsent(false); setNativeSearchConsent(false); await refreshReadiness?.() } catch (err) { setError(err) } finally { setSaving(false) } }}>
+            <select aria-label="Model" className="select" value={model} disabled={modelIndependent || busy || saving || !hasSelectableModels} onChange={async (e) => { const next = e.target.value; setSaving(true); setError(null); try { await api.selectModel(next, { providerId: provider?.kind, providerRevision: provider?.revision }); setModel(next); setMediaConsent(false); setToolsConsent(false); setNativeSearchConsent(false); await refreshReadiness?.() } catch (err) { setError(err) } finally { setSaving(false) } }}>
               <option value="" disabled>Choose a model</option>
               {gatewayModels.map((id) => <option key={id} value={id}>{id}</option>)}
             </select>
@@ -548,7 +573,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
         {visibleMessages.length ? visibleMessages.map(({ message: m, index: i }) => (
           <div className={`message ${m.role}${pinnedIds.has(m.id) ? ' pinned' : ''}`} data-role={m.role} key={m.id ?? i}>
             <div className="message-head">
-              <strong className="message-role">{m.historical && m.role === 'assistant' ? 'Earlier assistant reply' : m.role === 'user' ? 'You' : m.meta?.engine ? 'Klyvaron Processor' : m.meta?.modelId ?? model}</strong>
+              <strong className="message-role">{m.historical && m.role === 'assistant' ? 'Earlier assistant reply' : m.role === 'user' ? 'You' : m.meta?.engine ? 'Klyvaron Processor' : m.meta?.modelId ?? m.requestLabel ?? model}</strong>
               <div className="message-actions" style={{ marginLeft: 'auto' }}>
                 {messageText(m) ? <CopyButton text={messageText(m)} label="Copy" className="ghost small" /> : null}
                 <Button type="button" className="ghost small" aria-pressed={pinnedIds.has(m.id)} aria-label={pinnedIds.has(m.id) ? `Unpin message ${i + 1}` : `Pin message ${i + 1}`} onClick={() => togglePinned(m.id)}>{pinnedIds.has(m.id) ? 'Unpin' : 'Pin'}</Button>
@@ -558,8 +583,10 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
             {(() => { const check = structuredValidationFor(m); return check ? <small className={check.ok ? 'chat-json-ok' : 'chat-json-fail'}>Client-side JSON syntax check: {check.ok ? `PASS (${check.kind})` : `FAIL — ${check.error}`}. No provider schema was enforced; the reply is shown unchanged.</small> : null })()}
             {m.meta?.toolCalls?.length ? <div className="chat-tool-proposals" role="status"><strong>Provider function-call proposals — not executed</strong><p className="small">Review these untrusted model-proposed arguments. No provider or MCP tool runs unless you separately choose it in the manual tool panel.</p>{m.meta.toolCalls.map((call, index) => <details key={`${call.name}-${index}`}><summary>{call.name}</summary><pre className="code">{JSON.stringify(call.arguments, null, 2)}</pre></details>)}</div> : null}
             {(() => { const sources = m.meta?.grounding?.sources ?? m.meta?.grounding?.provider?.sources ?? []; return sources.length ? <div className="chat-grounding-sources"><strong>Provider search sources</strong><ul>{sources.map((source, index) => <li key={`${source.url}-${index}`}><a href={source.url} target="_blank" rel="noreferrer">{source.title || source.url}</a></li>)}</ul><small>Sources were returned by the provider; verify them independently.</small></div> : null })()}
+            {m.role === 'assistant' && !m.pending && !m.failed && messageText(m) ? <LocalReadAloud text={messageText(m)} /> : null}
             {m.attachments?.length ? <small>Attached: {m.attachments.map((file) => `${file.kind} ${file.name}`).join(', ')}. Binary content is not stored in this transcript.</small> : null}
-            {m.failed ? <small>Not completed {m.role === 'user' ? <Button className="ghost small" onClick={() => retry(i)}>Retry</Button> : null}</small> : null}
+            {m.redacted ? <small>Credential-like content was redacted before transfer.</small> : null}
+            {m.failed ? <small>Not completed {m.role === 'user' ? <Button type="button" className="ghost small" disabled={busy || saving} onClick={() => retry(i)}>Restore draft</Button> : null}</small> : null}
             {m.meta ? (m.meta.engine === 'klyvaron-deterministic-v1' ? <small>Processed by {m.meta.engine} · tier {m.meta.tier} · modelUsed: false · weightsUsed: false · networkUsed: false{m.meta.persistence?.requested ? ' · saved to local knowledge by explicit request' : ''}</small> : <small>Executed online via {m.meta.provider ?? provider?.name ?? 'the gateway'}{m.meta.redaction?.findings?.length ? ' · credentials redacted' : ''}</small>) : null}
             {typeof m.meta?.providerModel === 'string' && m.meta.providerModel !== m.meta.modelId ? <small>Reported model: {m.meta.providerModel}</small> : null}
             {m.meta?.industryMode === 'manufacturing' ? <small>Manufacturing Operations guidance was applied to this text Chat request; verify the answer against your approved procedures.</small> : null}
@@ -583,7 +610,8 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
         </div>}
       </div>
 
-      {error ? <Banner tone="bad" title={error.message} /> : null}
+      {requestStatus ? <p className="small" role="status">{requestStatus}</p> : null}
+      {error ? <Banner tone="bad" title={error.message}>{error.recovery ? <p>{error.recovery}</p> : null}</Banner> : null}
       <form onSubmit={send}>
         <div className="composer">
           <div className="composer-row">
@@ -598,10 +626,16 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
               disabled={busy}
               rows={1}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(e) }
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing && !e.isComposing) { e.preventDefault(); send(e) }
               }}
             />
           </div>
+          {!modelIndependent ? <ChatRequestReview
+            provider={provider} model={model} historyCount={messages.filter(message => !message.failed).length}
+            useKnowledge={useKnowledge} useMemory={useMemory} approved={requestApproved}
+            disabled={busy || saving || !selectedModelReady}
+            onApprove={approved => setApprovedReview(approved ? requestReview : null)}
+          /> : null}
           <div className="chat-attachment-box">
             <p className="small">Attach up to {CHAT_FILE_LIMITS.files} files. {modelIndependent ? 'Text/PDF text extraction stays in this browser; only extracted text is processed locally. Image, audio and video bytes are not interpreted by this engine.' : 'Text/PDF extraction stays in this browser; the extracted text joins your message only when you press Send. Images, audio and video are encoded only when you press Send, after the per-turn transfer approval below. Binary media is not saved in conversation history. File selection never calls a provider. Actual model modality may be unknown; unsupported models can refuse, with no fallback. Vendor use may incur charges.'}</p>
             <Field label="Attach text, PDF, image, audio or video">
@@ -650,10 +684,10 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
                 </Field>
               </div>
             </details>
-            {busy ? <Button variant="danger" onClick={() => abort.current?.abort()}>{modelIndependent ? 'Stop processing' : 'Stop generation'}</Button> : <Button type="submit" variant="primary" disabled={saving || (modelIndependent && processorTaskLimitExceeded) || (!modelIndependent && !model) || industryUnsupported || localOnlyUnsupported || (!prompt.trim() && !attachments.length)}>Send</Button>}
+            {busy ? <Button type="button" variant="danger" onClick={() => abort.current?.abort()}>{modelIndependent ? 'Stop processing' : 'Stop generation'}</Button> : <Button type="submit" variant="primary" disabled={saving || (modelIndependent && processorTaskLimitExceeded) || (!modelIndependent && (!selectedModelReady || !requestApproved)) || industryUnsupported || (!prompt.trim() && !attachments.length)}>Send</Button>}
           </div>
         </div>
-        <div className="chat-composer-foot"><span>Enter to send <b>·</b> Shift + Enter for a new line <b>·</b> Ctrl/⌘+K search <b>·</b> Esc clear <b>·</b> Ctrl/⌘+Shift+S stop</span><span>{modelIndependent ? `Klyvaron ${processorTier.toUpperCase()} · deterministic local processing · no model, weights or network` : localOnlyMode && LOCAL_CHAT_CONNECTIONS.has(provider?.kind) ? 'Sent only to the configured self-hosted runtime · remote vendor requests blocked' : localOnlyMode ? 'Local-only mode · remote requests blocked' : 'Sent to the selected provider · charges and retention policies may apply'}</span></div>
+        <div className="chat-composer-foot"><span>Enter to send <b>·</b> Shift + Enter for a new line <b>·</b> Ctrl/⌘+K search <b>·</b> Esc clear <b>·</b> Ctrl/⌘+Shift+S stop</span><span>{modelIndependent ? `Klyvaron ${processorTier.toUpperCase()} · deterministic local processing · no model, weights or network` : 'Sent to the selected provider · charges and retention policies may apply'}</span></div>
       </form>
     </main>
   </div>

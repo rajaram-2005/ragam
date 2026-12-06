@@ -40,7 +40,7 @@ import { MAX_WIDTH, MAX_HEIGHT } from './render.mjs'
 import { defineHsgPlugin } from './plugin.mjs'
 import { hsgMcpTools } from './mcp.mjs'
 import { RISK } from '../../mcp/layer.mjs'
-import { ELEVATED_SCOPES, FORBIDDEN_SCOPES, SCOPES } from '../../plugins/manifest.mjs'
+import { ELEVATED_SCOPES, FORBIDDEN_SCOPES } from '../../plugins/manifest.mjs'
 
 /** Qualification report schema version. */
 export const HSG_QUALIFICATION_VERSION = 2

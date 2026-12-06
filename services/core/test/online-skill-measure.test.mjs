@@ -11,7 +11,7 @@ import { createServer } from 'node:http'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 
 const listen = (s) => new Promise((done) => s.listen(0, '127.0.0.1', () => done(`http://127.0.0.1:${s.address().port}`)))
 const close = (s) => new Promise((done) => { s.closeAllConnections(); s.close(done) })
@@ -47,8 +47,8 @@ async function fixture(t) {
   f.owner = { email: 'measure-owner@example.test', password: 'a-long-measure-password' }
   f.member = { email: 'measure-member@example.test', password: 'a-long-member-password' }
   f.login = async (account = f.owner) => {
-    let r = await f.request('POST', '/api/auth/register', account)
-    if (r.status !== 201) r = await f.request('POST', '/api/auth/login', account)
+    let r = await fixtureAccount(f.app, account)
+
     cookie = r.headers.get('set-cookie').split(';')[0]
     return r
   }
@@ -183,7 +183,7 @@ test('measurements survive a restart and are listed with the skill', async (t) =
   const again = new OnlineApp({ dataDir: f.dir, trustedOrigins: [f.gatewayUrl], timeoutMs: 2000 })
   const server = again.server(); const url = await listen(server)
   try {
-    const login = await fetch(`${url}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-aetheris-request': '1' }, body: JSON.stringify(f.owner) })
+    const login = await fixtureAccount(again, f.owner)
     const cookie = login.headers.get('set-cookie').split(';')[0]
     const described = await fetch(`${url}/api/skills/measured-procedure`, { headers: { cookie } })
     const body = await described.json()

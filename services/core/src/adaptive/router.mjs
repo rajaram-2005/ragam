@@ -15,7 +15,7 @@
 //     with no cost data is not treated as free; it is treated as unknown, and it is only
 //     selected when nothing measured is available -- with the decision record saying so.
 
-import { PRIVACY_MODES, PRIVACY_MODES as _PRIVACY, providesAll, validateCapability, withinScope } from './capability.mjs'
+import { PRIVACY_MODES, providesAll, validateCapability, withinScope } from './capability.mjs'
 import { DETERMINISM } from './capability.mjs'
 
 export const REFUSAL_CODES = Object.freeze({

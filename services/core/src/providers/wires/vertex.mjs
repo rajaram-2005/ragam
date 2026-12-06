@@ -230,3 +230,9 @@ export async function chat(transport, config, { model, messages, maxTokens, temp
   if (!finished) throw failure('provider_interrupted', 'Vertex stream ended without a finish reason.', 502)
   return { text, model: reported, usage }
 }
+
+export { normalizeWireError as normalizeError } from '../errors.mjs'
+// Native SSE is implemented in chat(..., { onText }); no separate stream export.
+export const streaming = true
+// The request signal is passed through to the shared transport.
+export const cancellation = true

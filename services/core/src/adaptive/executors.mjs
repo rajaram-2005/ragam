@@ -20,7 +20,7 @@
 // different cost on this machine, and the router chooses between them by measurement.
 
 import { closeSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs'
-import { join, relative, resolve, sep } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 
 import { assertMayRead, validateCapability } from './capability.mjs'
 

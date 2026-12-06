@@ -97,8 +97,7 @@ export async function generate(transport, config, {
       }
     }
     if (state === 'failed') {
-      const reason = typeof generation?.failure_reason === 'string' && generation.failure_reason ? `: ${generation.failure_reason.slice(0, 300)}` : ''
-      throw failure('provider_error', `Luma generation failed${reason}`, 502)
+      throw failure('provider_error', 'Luma reported a failed generation; no artifact was produced.', 502)
     }
     onProgress?.(Math.min(75, 10 + attempt * 2), state)
   }
@@ -107,3 +106,7 @@ export async function generate(transport, config, {
     signal?.removeEventListener('abort', onAbort)
   }
 }
+
+export { normalizeWireError as normalizeError } from '../errors.mjs'
+// Local job cancellation aborts the shared transport; vendor work/refunds are separate.
+export const cancellation = true

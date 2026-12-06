@@ -1,5 +1,7 @@
 # Self-hosted deployment (Docker Compose)
 
+> **Current product direction:** each person hosts their own workspace. There is no offline-mode toggle. Desktop and the [cross-platform Node launcher](personal-self-host.md) expose the full connector settings with optional local-model runtimes. The Vercel/Supabase sections below describe historical code, not the active Web build. No centralized production deployment is required.
+
 The default Compose deployment is **one local single-user instance**: the owner runs Core,
 the Vite-built web app, and Caddy with Docker on their computer. Caddy serves the web bundle
 and proxies `/api/*` to Core; workspace data remains in the named `ragam-data` volume.
@@ -51,7 +53,7 @@ creates default local settings if needed, builds the containers and opens `http:
 There is no email, account creation, sign-in or password recovery. To stop the containers without deleting local
 data, double-click `scripts/Stop-Ragam.cmd`; named volumes are retained. For a backup or
 restore, use the double-click `scripts/Backup-Ragam.cmd` and `scripts/Restore-Ragam.cmd`
-launchers below; they use file pickers, stop Core for a cold archive, and keep a safety
+launchers below; they use file pickers, stop the shared-network stack for a cold archive, and keep a safety
 copy before a restore. Choose a BitLocker-protected location because the archive contains
 private conversations and provider credentials.
 
@@ -120,7 +122,7 @@ to a public issue. Do not copy SQLite files while Core is running.
 
 For Windows + Docker Desktop, double-click `scripts/Backup-Ragam.cmd` in File Explorer.
 Choose a save location on an encrypted drive, approve the pause, and keep the generated
-`.tar.gz` archive and matching `.sha256` file together. Core is stopped only for the cold
+`.tar.gz` archive and matching `.sha256` file together. The shared-network stack is stopped only for the cold
 copy and the launcher restarts it afterward. Double-click `scripts/Restore-Ragam.cmd` to
 choose an archive; it checks the archive/checksum, creates a safety backup of the current
 volume beside it, restores the selected volume, and confirms health plus workspace identity.
@@ -132,14 +134,15 @@ host and the directory containing `compose.yaml`:
 
 ```sh
 mkdir -p backups
-# Stop only Core; Caddy and the static web container can remain up.
-docker compose -f compose.yaml stop core
+# Stop/remove the shared-network containers, but retain all named volumes.
+# Never add --volumes: this is a container lifecycle change, not data deletion.
+docker compose -f compose.yaml down
 # Create a cold archive without mounting the data volume read/write in the helper.
 docker run --rm \
   -v ragam-data:/source:ro \
   -v "$PWD/backups:/backup" \
   busybox:1.36 tar -czf /backup/ragam-data.tar.gz -C /source .
-docker compose -f compose.yaml start core
+docker compose -f compose.yaml up -d --wait --wait-timeout 180
 ```
 
 In default loopback mode, Caddy state is regenerable and the app data that matters is in
@@ -180,3 +183,18 @@ node scripts/self-host-smoke.mjs
 ```
 
 The new deterministic vault tests exercise credential replacement/deletion, private file permissions, process reconstruction and copied-directory backup restoration without any real provider key. These do not replace the container health/persistence smoke.
+
+
+### Recovery policy hardening
+
+The Windows launchers arm restart recovery **before** requesting Compose shutdown,
+so a partial shutdown failure does not silently strand a stopped Core. Rollback
+always stops all namespace-sharing containers before restoring the safety copy.
+Named data volumes are retained during shutdown; no `--volumes` flag is used.
+
+Restore rechecks archive paths/types before extraction, refusing traversal, absolute
+paths, symbolic/hard links and special files. A missing SHA-256 sidecar requires a
+separate default-No trust warning; matching a checksum is integrity evidence, not
+proof of the archive author's identity. Protect both files and keep an independent
+copy. `scripts/Test-RagamRecovery.ps1` exercises the pure path/type policy in CI.
+These checks do not replace a tested recovery drill on your own Windows installation.

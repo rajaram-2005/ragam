@@ -67,21 +67,18 @@ async function request(method, path, body, { signal } = {}) {
 }
 
 export const api = {
-  // --- sign-in --------------------------------------------------------------
-  // One way in: an account on this installation. The operator access token, its file on
-  // the Core host and its `{ token }` login body are gone, so nothing here can offer a
-  // second sign-in method. `auth()` is the only call that works signed-out, and it says
-  // no more than whether this browser holds a session and whose it is.
+  paymentContact: () => request('GET', '/api/billing/contact'),
+  savePaymentContact: (body) => request('PUT', '/api/billing/contact', body),
+  billingConfig: () => request('GET', '/api/billing/config'),
+  saveBillingConfig: (body) => request('PUT', '/api/billing/config', body),
+  billingStatement: (period, before) => request('GET', `/api/billing/statement?${new URLSearchParams({ period, ...(before ? { before: String(before) } : {}) })}`),
+  billingProviderCosts: (period) => request('GET', `/api/billing/provider-costs?${new URLSearchParams({ period })}`),
+  readWorkspace: (path) => request('GET', `/api/workspace/read?${new URLSearchParams({ path })}`),
+  previewWorkspace: (body) => request('POST', '/api/workspace/preview', body),
+  applyWorkspace: (id, body) => request('POST', `/api/workspace/${encodeURIComponent(id)}/apply`, body),
+  rollbackWorkspace: (id, body) => request('POST', `/api/workspace/${encodeURIComponent(id)}/rollback`, body),
+  // Read the identity of this private workspace. There is no account-login API.
   auth: () => request('GET', '/api/auth'),
-  login: ({ email, password }) => request('POST', '/api/auth/login', { email, password }),
-  register: ({ email, password }) => request('POST', '/api/auth/register', { email, password }),
-  logout: () => request('POST', '/api/auth/logout', {}),
-  changePassword: ({ currentPassword, newPassword }) => request('POST', '/api/auth/password', { currentPassword, newPassword }),
-  // A reset code is never returned to the browser: it is delivered on the Core host, and
-  // this request answers identically whether or not the address has an account.
-  requestPasswordReset: (email) => request('POST', '/api/auth/password-reset/request', { email }),
-  confirmPasswordReset: ({ email, code, password }) => request('POST', '/api/auth/password-reset/confirm', { email, code, password }),
-
   provider: () => request('GET', '/api/providers'),
   // The capability catalogue is metadata about providers in general, not about this connection.
   catalog: () => request('GET', '/api/providers/catalog'),
@@ -112,7 +109,7 @@ export const api = {
   klyvaron: () => request('GET', '/api/klyvaron'),
   klyvaronProcessor: () => request('GET', '/api/klyvaron/processor'),
   processKlyvaron: (body, options) => request('POST', '/api/klyvaron/process', body, options),
-  selectModel: (model) => request('PUT', '/api/models/selection', { model }),
+  selectModel: (model, guard = {}) => request('PUT', '/api/models/selection', { model, ...(guard.providerId !== undefined ? { providerId: guard.providerId } : {}), ...(guard.providerRevision !== undefined ? { providerRevision: guard.providerRevision } : {}) }),
   modelCatalog: (q = '') => request('GET', `/api/models/catalog?q=${encodeURIComponent(q)}`),
   refreshCatalog: (sourceId, authorizeNetwork = false) => request('POST', '/api/models/catalog/refresh', { sourceId, authorizeNetwork }),
   get: (path, options) => request('GET', path, undefined, options),
@@ -194,18 +191,13 @@ export const api = {
   // Generation is a job: the POST returns a record (202) and the area polls it. The bytes are
   // fetched from the job the Core validated, never from a provider-supplied URL.
   generateImage: (body) => request('POST', '/api/image/generate', body),
-  editImage: (body) => request('POST', '/api/image/edit', body),
-  understandImage: (body) => request('POST', '/api/image/understand', body),
   imageJobs: () => request('GET', '/api/image/jobs'),
   imageJob: (id) => request('GET', `/api/image/jobs/${encodeURIComponent(id)}`),
   deleteImageJob: (id) => request('DELETE', `/api/image/jobs/${encodeURIComponent(id)}`, {}),
   generateVideo: (body) => request('POST', '/api/video/generate', body),
-  understandVideo: (body) => request('POST', '/api/video/understand', body),
   videoJobs: () => request('GET', '/api/video/jobs'),
   videoJob: (id) => request('GET', `/api/video/jobs/${encodeURIComponent(id)}`),
   deleteVideoJob: (id) => request('DELETE', `/api/video/jobs/${encodeURIComponent(id)}`, {}),
-  synthesizeVoice: (body) => request('POST', '/api/voice/synthesize', body),
-  transcribeVoice: (body) => request('POST', '/api/voice/transcribe', body),
   cancelMediaJob: (jobId) => request('POST', `/api/media/jobs/${encodeURIComponent(jobId)}/cancel`, {}),
   cancelVideoJob: (jobId) => request('POST', `/api/video/jobs/${encodeURIComponent(jobId)}/cancel`, {}),
   // Direct URLs for an <img>/<video>/<audio> tag. Only valid for a succeeded job. Each is a literal
@@ -300,33 +292,69 @@ export async function streamChat(body, { onEvent, signal } = {}) {
     })
   }
 
+  const contentType = response.headers?.get('content-type')
+  if (contentType && !/^text\/event-stream(?:;|$)/i.test(contentType)) {
+    await response.body.cancel().catch(() => {})
+    throw new ApiError('Core returned an unexpected stream format.', { code: 'stream_invalid' })
+  }
   const reader = response.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  const limit = 4 * 1024 * 1024 // bounded incomplete event, including multiline data
+  let buffer = '', eventName = '', dataLines = [], frameSize = 0
+  const invalid = () => new ApiError('Core returned an unreadable Chat event. Keep the draft and review before resending.', { code: 'stream_invalid' })
+  const dispatch = () => {
+    if (!dataLines.length) { eventName = ''; frameSize = 0; return false }
+    const name = eventName || 'message'
+    const raw = dataLines.join('\n')
+    eventName = ''; dataLines = []; frameSize = 0
+    // SSE allows extensions; only the documented Chat events affect the transcript.
+    if (!['delta', 'done', 'error', 'redaction'].includes(name)) return false
+    let data
+    try { data = JSON.parse(raw) } catch { throw invalid() }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw invalid()
+    if (['delta', 'done'].includes(name) && typeof data.text !== 'string') throw invalid()
+    if (name === 'redaction' && !Array.isArray(data.findings)) throw invalid()
+    signal?.throwIfAborted()
+    onEvent?.({ name, data })
+    if (name === 'error') throw new ApiError('The Chat provider request failed.', { code: typeof data.error === 'string' ? data.error : 'request_failed', status: Number.isInteger(data.status) ? data.status : 0 })
+    return name === 'done'
+  }
+  // An explicit listener also stops a pending read if a fetch implementation does
+  // not propagate AbortSignal into the response body.
+  const cancel = () => { void reader.cancel().catch(() => {}) }
+  signal?.addEventListener('abort', cancel, { once: true })
   try {
     for (;;) {
+      signal?.throwIfAborted()
       const { done, value } = await reader.read()
-      if (done) throw new ApiError('stream ended before a completion or error; keep the draft and retry', { code: 'stream_interrupted' })
-      buffer += decoder.decode(value, { stream: true })
-      let boundary = buffer.indexOf('\n\n')
-      while (boundary !== -1) {
-        const frame = buffer.slice(0, boundary)
-        buffer = buffer.slice(boundary + 2)
-        boundary = buffer.indexOf('\n\n')
-        if (!frame.trim()) continue
-        const name = /^event:\s*(.+)$/m.exec(frame)?.[1]?.trim() ?? 'message'
-        const raw = /^data:\s*(.+)$/m.exec(frame)?.[1]
-        let data = null
-        if (raw) {
-          try { data = JSON.parse(raw) } catch { data = { text: raw } }
-        }
-        onEvent?.({ name, data })
-        if (name === 'done' || name === 'error') return
+      signal?.throwIfAborted()
+      if (done) {
+        try { buffer += decoder.decode() } catch { throw invalid() }
+        if (buffer === '\r' && dispatch()) return
+        throw new ApiError('stream ended before a completion or error; keep the draft and retry', { code: 'stream_interrupted' })
       }
+      try { buffer += decoder.decode(value, { stream: true }) } catch { throw invalid() }
+      for (;;) {
+        const boundary = buffer.search(/[\r\n]/)
+        if (boundary === -1) break
+        // A trailing CR may be the first half of CRLF across network chunks.
+        if (buffer[boundary] === '\r' && boundary === buffer.length - 1) break
+        const line = buffer.slice(0, boundary)
+        buffer = buffer.slice(boundary + (buffer.slice(boundary, boundary + 2) === '\r\n' ? 2 : 1))
+        frameSize += line.length
+        if (frameSize > limit) throw invalid()
+        if (!line) { if (dispatch()) return; continue }
+        if (line.startsWith(':')) continue
+        const colon = line.indexOf(':')
+        const field = colon === -1 ? line : line.slice(0, colon)
+        const raw = colon === -1 ? '' : line.slice(colon + 1).replace(/^ /, '')
+        if (field === 'event') eventName = raw
+        if (field === 'data') dataLines.push(raw)
+      }
+      if (buffer.length + frameSize > limit) throw invalid()
     }
   } finally {
-    // Breaking/aborting consumption must close the body and release its reader.
+    signal?.removeEventListener('abort', cancel)
     await reader.cancel().catch(() => {})
     reader.releaseLock()
   }

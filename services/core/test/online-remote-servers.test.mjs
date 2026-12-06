@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 
 const listen = (server) => new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)))
 const close = (server) => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve) })
@@ -30,12 +30,13 @@ async function fixture(t) {
     return { status: response.status, data }
   }
   const login = async (email = 'owner@example.test', password = 'correct horse battery staple') => {
-    const result = await request('POST', '/api/auth/login', { email, password }, { captureCookie: true })
+    const result = await fixtureAccount(app, { email, password })
+    cookie = result.headers.get('set-cookie').split(';')[0]
     assert.equal(result.status, 200, JSON.stringify(result.data))
   }
-  const owner = await request('POST', '/api/auth/register', { email: 'owner@example.test', password: 'correct horse battery staple' })
+  const owner = await fixtureAccount(app, { email: 'owner@example.test', password: 'correct horse battery staple' })
   assert.equal(owner.status, 201)
-  const member = await request('POST', '/api/auth/register', { email: 'member@example.test', password: 'correct horse battery staple' })
+  const member = await fixtureAccount(app, { email: 'member@example.test', password: 'correct horse battery staple' })
   assert.equal(member.status, 201)
   t.after(async () => { await close(server); app.close(); rmSync(dir, { recursive: true, force: true }) })
   return { app, request, login, member }

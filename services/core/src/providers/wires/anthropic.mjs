@@ -151,3 +151,9 @@ function textOf(content) {
     .map((block) => block.text)
     .join('')
 }
+
+export { normalizeWireError as normalizeError } from '../errors.mjs'
+// Native SSE is implemented in chat(..., { onText }); no separate stream export.
+export const streaming = true
+// The request signal is passed through to the shared transport.
+export const cancellation = true

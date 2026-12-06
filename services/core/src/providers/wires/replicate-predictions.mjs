@@ -60,6 +60,8 @@ export async function runPrediction(transport, config, { model, input, signal, o
   const getUrl = firstUrl(submitted?.urls?.get)
   if (!getUrl) throw failure('invalid_completion', 'Replicate returned no prediction URL.', 502)
   const get = requireSameOrigin(config, getUrl, 'prediction URL')
+  // Returned URLs are origin-absolute, not relative to the configured /v1 prefix.
+  const operationConfig = { ...config, baseUrl: get.url.origin }
 
   const cancelUrl = firstUrl(submitted?.urls?.cancel)
   let cancelPath = null
@@ -68,7 +70,7 @@ export async function runPrediction(transport, config, { model, input, signal, o
     if (!cancelPath) return
     // `POST /v1/predictions/{id}/cancel` is the documented cancellation. `urls.cancel`
     // is the provider-supplied form of the same endpoint; it is used verbatim.
-    transport(config, cancelPath, { headers: authHeaders(config) }).catch(() => {})
+    transport(operationConfig, cancelPath, { headers: authHeaders(config), method: 'POST' }).catch(() => {})
   }
   signal?.addEventListener('abort', onAbort, { once: true })
 
@@ -84,11 +86,10 @@ export async function runPrediction(transport, config, { model, input, signal, o
       const state = normalisedState(prediction?.status)
       if (state === 'succeeded') return prediction
       if (['failed', 'canceled', 'cancelled'].includes(state)) {
-        const reason = typeof prediction?.error === 'string' && prediction.error ? `: ${prediction.error.slice(0, 300)}` : ''
-        throw failure(state === 'failed' ? 'provider_error' : 'cancelled', `Replicate prediction ended ${state}${reason}`, state === 'failed' ? 502 : 499)
+        throw failure(state === 'failed' ? 'provider_error' : 'cancelled', `Replicate prediction ended ${state}; no artifact was produced.`, state === 'failed' ? 502 : 499)
       }
       await sleep(schedule.next(), signal, 'Replicate generation was cancelled.')
-      prediction = await transport(config, get.path, { headers: authHeaders(config), signal, maxResponseBytes: 4 * 1024 * 1024 })
+      prediction = await transport(operationConfig, get.path, { headers: authHeaders(config), signal, maxResponseBytes: 4 * 1024 * 1024 })
       onProgress?.(Math.min(75, 10 + attempt * 2), normalisedState(prediction?.status))
     }
     throw failure('provider_timeout', 'The Replicate prediction did not finish within the polling budget.', 504)

@@ -17,7 +17,7 @@ import { Chip, EmptyState, Panel } from './ui.jsx'
 let enginePromise = null
 /** Load (and cache) the document engine as a separate chunk. */
 function getEngine() {
-  if (!enginePromise) enginePromise = import('../documents.js')
+  if (!enginePromise) enginePromise = import('../documents.js').catch(error => { enginePromise = null; throw error })
   return enginePromise
 }
 
@@ -30,16 +30,22 @@ function formatBytes(n) {
   return `${(n / (1024 * 1024)).toFixed(2)} MB`
 }
 
-export default function DocumentsPanel({ docs: initialDocs = [], onDocsChange }) {
+const EMPTY_DOCS = Object.freeze([])
+let documentSequence = 0
+
+export default function DocumentsPanel({ docs: initialDocs = EMPTY_DOCS, onDocsChange }) {
   const [docs, setDocs] = useState(initialDocs)
   const [engineReady, setEngineReady] = useState(false)
   const [dragOver, setDragOver] = useState(false)
+  const [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const reading = useRef(false), readers = useRef(new Set()), mounted = useRef(true)
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; for (const reader of readers.current) reader.abort() } }, [])
   const inputRef = useRef(null)
 
   // Load the engine in the background on mount.
   useEffect(() => {
     let alive = true
-    getEngine().then(() => { if (alive) setEngineReady(true) }).catch(() => { if (alive) setEngineReady(true) })
+    getEngine().then(() => { if (alive) setEngineReady(true) }).catch(() => { if (alive) setError('The local document parser could not load. Retry an upload explicitly or reload this page.') })
     return () => { alive = false }
   }, [])
 
@@ -55,20 +61,33 @@ export default function DocumentsPanel({ docs: initialDocs = [], onDocsChange })
   }, [onDocsChange])
 
   const ingestFiles = useCallback(async (fileList) => {
-    const { ingestDocument } = await getEngine()
-    const readers = Array.from(fileList).map((file) =>
-      new Promise((resolve) => {
-        const reader = new FileReader()
-        reader.onload = () => {
-          const doc = ingestDocument({ buffer: Buffer.from(reader.result), filename: file.name })
-          resolve({ ...doc, kind: file.type || doc.mime })
-        }
-        reader.onerror = () => resolve({ id: file.name, filename: file.name, label: 'Read error', support: 'unsupported', warnings: ['The file could not be read.'], originalPreserved: true, size: 0, mime: '', text: null })
-        reader.readAsArrayBuffer(file)
-      }),
-    )
-    const ingested = await Promise.all(readers)
-    publish([...docs, ...ingested])
+    if (reading.current) return
+    const files = Array.from(fileList)
+    if (!files.length) return
+    if (files.length + docs.length > 20 || files.some(file => file.size > 10 * 1024 * 1024)
+      || [...files, ...docs].reduce((sum, file) => sum + (file.size ?? 0), 0) > 50 * 1024 * 1024) {
+      setError('Upload at most 20 files, 10 MiB per file and 50 MiB total. No files were read.'); return
+    }
+    reading.current = true; setBusy(true); setError('')
+    try {
+      const { ingestDocument } = await getEngine()
+      const ingested = []
+      for (const file of files) {
+        if (!mounted.current) return
+        const buffer = await new Promise((resolve, reject) => {
+          const reader = new FileReader(); readers.current.add(reader)
+          const finish = () => readers.current.delete(reader)
+          reader.onload = () => { finish(); resolve(reader.result) }
+          reader.onerror = reader.onabort = () => { finish(); reject(Error('A file could not be read. No new files were added.')) }
+          reader.readAsArrayBuffer(file)
+        })
+        const doc = ingestDocument({ buffer: new Uint8Array(buffer), filename: file.name })
+        documentSequence += 1
+        ingested.push({ ...doc, id: `document-${globalThis.crypto?.randomUUID?.() ?? documentSequence}`, kind: file.type || doc.mime })
+      }
+      if (mounted.current) publish([...docs, ...ingested])
+    } catch { if (mounted.current) setError('Document ingestion failed. No new files were added; existing documents are kept. Retry explicitly.') }
+    finally { reading.current = false; if (mounted.current) setBusy(false) }
   }, [docs, publish])
 
   const onDrop = (event) => {
@@ -86,12 +105,13 @@ export default function DocumentsPanel({ docs: initialDocs = [], onDocsChange })
     <Panel
       title="Documents"
       eyebrow="Universal ingestion"
-      actions={<button className="btn" type="button" onClick={() => inputRef.current?.click()}>Upload</button>}
+      actions={<button className="btn" type="button" disabled={busy} onClick={() => inputRef.current?.click()}>Upload</button>}
     >
       <input
         ref={inputRef}
         type="file"
         multiple
+        disabled={busy}
         className="prompt-file-input"
         onChange={(event) => { if (event.target.files?.length) ingestFiles(event.target.files); event.target.value = '' }}
         aria-hidden="true"
@@ -111,6 +131,9 @@ export default function DocumentsPanel({ docs: initialDocs = [], onDocsChange })
         <span className="small muted">{engineReady ? 'Identified by content, parsed where a parser exists, never overwritten.' : 'Preparing ingestion…'}</span>
       </div>
 
+      <p className="small">Files stay in this browser until you explicitly reference extracted text in a request. Limits: 20 files, 10 MiB each, 50 MiB total. Uploading is not permission to send context.</p>
+      {busy ? <p role="status">Reading documents locally…</p> : null}
+      {error ? <p role="alert">{error}</p> : null}
       {docs.length ? (
         <>
           <div className="row" style={{ margin: '10px 0', flexWrap: 'wrap' }}>
@@ -128,7 +151,7 @@ export default function DocumentsPanel({ docs: initialDocs = [], onDocsChange })
                   </div>
                   <div className="row" style={{ gap: 8 }}>
                     <small className="muted">{formatBytes(doc.size)}</small>
-                    <button className="btn ghost small" type="button" onClick={() => remove(doc.id)}>Remove</button>
+                    <button className="btn ghost small" type="button" disabled={busy} onClick={() => remove(doc.id)}>Remove</button>
                   </div>
                 </div>
                 <div className="row small muted" style={{ gap: 8, flexWrap: 'wrap', marginTop: 4 }}>

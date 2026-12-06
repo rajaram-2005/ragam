@@ -14,6 +14,15 @@
 // video containers are marked honestly; PDF text extraction is provided by
 // the web layer's pdfjs adapter and is wired in separately.
 
+// Native web byte handling: Buffer is not a browser global.
+const bytesOf = value => {
+  if (value instanceof Uint8Array) return value
+  if (value instanceof ArrayBuffer) return new Uint8Array(value)
+  if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength)
+  return new TextEncoder().encode(value ?? '')
+}
+const decode = (bytes, encoding = 'utf-8') => new TextDecoder(encoding).decode(bytes)
+
 // --- format catalogue ------------------------------------------------------
 
 /** The category of a document format. */
@@ -132,7 +141,7 @@ const SIGNATURES = [
 
 /** Detect a format from the buffer's magic bytes, then the filename. */
 export function detectFormat(buffer, filename = '') {
-  const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer ?? '')
+  const buf = bytesOf(buffer)
   const ext = (filename.split('.').pop() ?? '').toLowerCase()
 
   // Content signature first.
@@ -141,14 +150,14 @@ export function detectFormat(buffer, filename = '') {
       const match = sig.bytes.every((byte, i) => buf[sig.at + i] === byte)
       if (!match) continue
       // Disambiguate containers that share a signature.
-      if (sig.id === 'webp' && buf.slice(8, 12).toString('ascii') !== 'WEBP') continue
-      if (sig.id === 'wav' && buf.slice(8, 12).toString('ascii') !== 'WAVE') continue
+      if (sig.id === 'webp' && decode(buf.slice(8, 12), 'ascii') !== 'WEBP') continue
+      if (sig.id === 'wav' && decode(buf.slice(8, 12), 'ascii') !== 'WAVE') continue
       if (sig.id === 'zip') {
         // PK.. is a container: map by extension to the office format.
         return resolveZipContainer(ext)
       }
       if (sig.id === 'mp4' || sig.id === 'm4a') {
-        const brand = buf.slice(8, 12).toString('ascii')
+        const brand = decode(buf.slice(8, 12), 'ascii')
         if (sig.id === 'm4a' && /^(M4A|mp42|mp41|isom)/i.test(brand)) return { ...formatEntry('m4a'), detectedBy: 'signature' }
         if (sig.id === 'mp4') return { ...formatEntry('mp4'), detectedBy: 'signature' }
       }
@@ -192,7 +201,7 @@ function resolveZipContainer(ext) {
  *     warnings, originalPreserved }
  */
 export function ingestDocument({ buffer, filename }) {
-  const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer ?? '')
+  const buf = bytesOf(buffer)
   const detected = detectFormat(buf, filename)
   const warnings = []
 
@@ -233,7 +242,7 @@ function extractMetadata(buf, formatId) {
 
 /** Dispatch to the parser for a 'full' format. */
 function parseDocument(buf, formatId) {
-  const text = buf.toString('utf8')
+  const text = decode(buf)
   switch (formatId) {
     case 'json':
       return parseJson(text)
@@ -390,10 +399,11 @@ function extractLooseStructure(text) {
 
 /** Extract pixel dimensions from common image headers. */
 export function extractImageDimensions(buf, formatId) {
-  if (!Buffer.isBuffer(buf)) return null
+  if (!(buf instanceof Uint8Array)) return null
+  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength)
   try {
     if (formatId === 'png' && buf.length >= 24) {
-      return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) }
+      return { width: view.getUint32(16), height: view.getUint32(20) }
     }
     if (formatId === 'jpeg') {
       let offset = 2
@@ -401,23 +411,23 @@ export function extractImageDimensions(buf, formatId) {
         if (buf[offset] !== 0xff) { offset++; continue }
         const marker = buf[offset + 1]
         if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-          return { width: buf.readUInt16BE(offset + 7), height: buf.readUInt16BE(offset + 5) }
+          return { width: view.getUint16(offset + 7), height: view.getUint16(offset + 5) }
         }
-        const length = buf.readUInt16BE(offset + 2)
+        const length = view.getUint16(offset + 2)
         offset += 2 + length
       }
     }
     if (formatId === 'gif' && buf.length > 10) {
-      return { width: buf.readUInt16LE(6), height: buf.readUInt16LE(8) }
+      return { width: view.getUint16(6, true), height: view.getUint16(8, true) }
     }
     if (formatId === 'bmp' && buf.length > 22) {
-      return { width: Math.abs(buf.readInt32LE(18)), height: Math.abs(buf.readInt32LE(22)) }
+      return { width: Math.abs(view.getInt32(18, true)), height: Math.abs(view.getInt32(22, true)) }
     }
     if (formatId === 'webp' && buf.length > 30) {
-      const chunk = buf.slice(12, 16).toString('ascii')
-      if (chunk === 'VP8 ') return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff }
-      if (chunk === 'VP8L') return { width: (buf.readUInt16LE(24) & 0x3fff) + 1, height: ((buf.readUInt16LE(24) >> 14) & 0x3fff) + 1 }
-      if (chunk === 'VP8X') return { width: (buf.readUInt32LE(24) & 0xffffff) + 1, height: (buf.readUInt32LE(27) & 0xffffff) + 1 }
+      const chunk = decode(buf.slice(12, 16), 'ascii')
+      if (chunk === 'VP8 ') return { width: view.getUint16(26, true) & 0x3fff, height: view.getUint16(28, true) & 0x3fff }
+      if (chunk === 'VP8L') return { width: (view.getUint16(24, true) & 0x3fff) + 1, height: ((view.getUint16(24, true) >> 14) & 0x3fff) + 1 }
+      if (chunk === 'VP8X') return { width: (view.getUint32(24, true) & 0xffffff) + 1, height: (view.getUint32(27, true) & 0xffffff) + 1 }
     }
   } catch {
     return null

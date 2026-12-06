@@ -11,13 +11,15 @@ services:
     stop_grace_period: 30s
     environment:
       NODE_ENV: production
-      AETHERIS_CORE_HOST: 0.0.0.0
+      AETHERIS_MODE: self_hosted
+      AETHERIS_CORE_HOST: 127.0.0.1
       AETHERIS_CORE_PORT: 8790
       AETHERIS_ONLINE_DATA_DIR: /var/lib/ragam/online
-      AETHERIS_LOCAL_SINGLE_USER: 'true'
       AETHERIS_PROVIDER_PUBLIC_ORIGIN: ${AETHERIS_PROVIDER_PUBLIC_ORIGIN:-}
       AETHERIS_TRUSTED_ORIGINS: ${AETHERIS_TRUSTED_ORIGINS:-}
       AETHERIS_ONLINE_TIMEOUT_MS: ${AETHERIS_ONLINE_TIMEOUT_MS:-120000}
+    ports:
+      - "127.0.0.1:80:80"
     volumes:
       - ragam-data:/var/lib/ragam
     expose:
@@ -41,6 +43,10 @@ services:
       retries: 3
 
   web:
+    network_mode: "service:core"
+    depends_on:
+      core:
+        condition: service_healthy
     build:
       context: .
       dockerfile: Dockerfile.web
@@ -54,8 +60,6 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    expose:
-      - "8080"
     healthcheck:
       test: [CMD, nc, -z, -w, '2', 127.0.0.1, '8080']
       interval: 30s
@@ -64,6 +68,7 @@ services:
       retries: 3
 
   caddy:
+    network_mode: "service:core"
     image: caddy:2.11.9-alpine@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
     restart: unless-stopped
     init: true
@@ -72,12 +77,6 @@ services:
         condition: service_healthy
       web:
         condition: service_healthy
-    # The UI and unauthenticated single-user API are intentionally host-loopback only.
-    # Do not publish them on a LAN or public interface.
-    ports:
-      # Keep the account-free base profile hard-bound to loopback. LAN access is
-      # added only by compose.lan.yaml after the launcher validates a private IPv4.
-      - "127.0.0.1:80:80"
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

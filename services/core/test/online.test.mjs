@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { OnlineApp } from '../src/online/app.mjs'
+import { OnlineApp, fixtureAccount } from './helpers/account-session.mjs'
 import { OnlineStore, migrateState, STORE_SCHEMA } from '../src/online/store.mjs'
 import { gatewayUrl, privateAddress, OnlineGateway } from '../src/online/gateway.mjs'
 const listen = (s) => new Promise((done) => s.listen(0, '127.0.0.1', () => done(`http://127.0.0.1:${s.address().port}`)))
@@ -40,8 +40,8 @@ async function fixture(t, options = {}) {
   // an installation is its owner, which is the one allowed to change the gateway.
   f.account = { email: 'owner@example.test', password: 'a-long-owner-password' }
   f.login = async () => {
-    let r = await f.request('POST','/api/auth/register',f.account)
-    if (r.status !== 201) r = await f.request('POST','/api/auth/login',f.account)
+    let r = await fixtureAccount(f.app, f.account)
+
     f.cookie = r.headers.get('set-cookie').split(';')[0]; f.accountId = r.data.account.id; return r
   }
   f.configure = async () => { await f.login(); const r = await f.request('PUT','/api/providers/openai',{ baseUrl: f.gatewayUrl+'/v1', apiKey: 'synthetic-gateway-secret' }); assert.equal(r.status,200); const checked = await f.request('POST','/api/models/probe',{}); assert.equal(checked.status,200); return checked.data }
@@ -92,9 +92,9 @@ test('the provider catalogue is authenticated, read-only and carries no secrets'
   assert.equal(r.status, 200)
   assert.equal(r.data.valid, true)
   assert.equal(r.data.counts.ready, 23, '8 Chat plus 15 modality-specific media adapters have contract-tested wires')
-  assert.equal(r.data.counts.pending, 1, 'Diffusers remains catalogued but not selectable without an adapter')
+  assert.equal(r.data.counts.pending, 0, 'only implemented adapters are catalogued')
   assert.equal(r.data.counts.gateway_only, 22, 'the remaining Chat entries are explicitly gateway-only')
-  assert.equal(r.data.providers.length, 46)
+  assert.equal(r.data.providers.length, 45)
   assert.equal(r.data.providers.filter((entry) => entry.authentication.modality === 'image').length, 10)
   assert.equal(r.data.providers.filter((entry) => entry.authentication.modality === 'video').length, 5)
   assert.match(r.data.summary, /^23 ready/)
@@ -174,13 +174,7 @@ test('Phase 3–9 orchestration routes are authenticated, local-only and leak no
   assert.doesNotMatch(text, /synthetic-gateway-secret|"apiKey"|"token"|"secret"|Authorization:/i)
 })
 
-test('owner login uses an HttpOnly secure cookie; wrong passwords and cross-origin mutations fail', async (t) => {
- const f = await fixture(t); assert.equal((await f.request('POST','/api/auth/login',{email:f.account.email,password:'a-long-wrong-password'})).status,401)
- const r = await f.login(); assert.match(r.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/); assert.match(r.headers.get('set-cookie'),/Secure/)
- assert.equal((await f.request('POST','/api/auth/logout',{}, {headers:{origin:'https://attacker.example'}})).status,403)
- assert.equal((await f.request('POST','/api/auth/logout',{}, {headers:{'x-aetheris-request':''}})).status,403)
- assert.equal((await f.request('POST','/api/auth/logout',{})).status,200); assert.equal((await f.request('GET','/api/providers')).status,401)
-})
+
 test('a private gateway needs an exactly matching trusted origin, and nothing is stored without one', async (t) => {
  // "Bring your own gateway" includes a gateway on your own machine fronting a local
  // runtime, and this refusal is what keeps that from meaning "anybody who can reach the
@@ -295,9 +289,8 @@ test('manufacturing operations guidance reaches the selected gateway; retired na
  assert.equal(f.calls.length,requestCount,'Local-only must block before contacting a remote gateway')
  const defaultBody=f.chat(); delete defaultBody.localOnly
  const defaultBlocked=await f.request('POST','/api/chat',defaultBody)
- assert.equal(defaultBlocked.status,409,'omitted mode defaults to Local-only on the server')
- assert.equal(defaultBlocked.data.error,'local_only_blocked')
- assert.equal(f.calls.length,requestCount)
+ assert.equal(defaultBlocked.status,200,'omitted mode uses the chosen connector without an offline gate')
+ assert.equal(f.calls.length,requestCount+1)
  const external=await f.request('POST','/api/chat',f.chat({industryMode:'manufacturing'}))
  assert.equal(external.status,200,JSON.stringify(external.data))
  const sent=f.calls.at(-1).body.messages
@@ -555,7 +548,7 @@ test('separate Image and Video adapters can be configured without replacing Chat
     'the report must not return OS details, process arguments or filesystem metadata')
   const pending = await f.request('PUT', '/api/providers/diffusers', { baseUrl: f.gatewayUrl, activate: false })
   assert.equal(pending.status, 400)
-  assert.equal(pending.data.error, 'adapter_pending')
+  assert.equal(pending.data.error, 'invalid_runtime')
   const unknown = await f.request('PUT', '/api/providers/not-a-real-provider', { baseUrl: 'https://example.test', apiKey: 'x' })
   assert.equal(unknown.status, 400)
   assert.equal(unknown.data.error, 'invalid_runtime')

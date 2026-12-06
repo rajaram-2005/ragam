@@ -9,7 +9,7 @@ https://__RAGAM_LAN_HOSTNAME__ {
   }
 
   @api path /api /api/*
-  reverse_proxy @api core:8790 {
+  reverse_proxy @api 127.0.0.1:8790 {
     # Keep Core's local-single-user host check intact. The request's browser Origin
     # remains the LAN HTTPS origin and is checked against the exact Core allow-list.
     header_up Host localhost
@@ -17,5 +17,5 @@ https://__RAGAM_LAN_HOSTNAME__ {
     header_up -Authorization
   }
 
-  reverse_proxy web:8080
+  reverse_proxy 127.0.0.1:8080
 }
