@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { addChatProject, readChatOrganization, updateChatSessionOrganization, writeChatOrganization } from '../chat-organization.js'
 import { Banner, Button, Chip, EmptyState, ErrorNote, Field, Panel, Stat, Stats, Table, formatValue } from './ui.jsx'
@@ -202,6 +202,8 @@ export function KnowledgePanel() {
 
 
 export function MemoryPanel() {
+  const [wipeConfirmed, setWipeConfirmed] = useState(false)
+  const mutating = useRef(false)
   const [data, setData] = useState(null)
   const [draft, setDraft] = useState('')
   const [kind, setKind] = useState('fact')
@@ -233,6 +235,9 @@ export function MemoryPanel() {
   // memory from a duplicate, and says how many rows a wipe removed, so the confirmation can
   // state what actually happened instead of a sentence that is true either way.
   const run = async (key, action, message) => {
+    if (mutating.current || busy) return false
+    mutating.current = true
+    setWipeConfirmed(false)
     setBusy(key)
     setError(null)
     setNotice(null)
@@ -245,6 +250,7 @@ export function MemoryPanel() {
       setError(caught)
       return false
     } finally {
+      mutating.current = false
       setBusy(null)
     }
   }
@@ -479,10 +485,12 @@ export function MemoryPanel() {
         {memories.length || candidates.length ? (
           <div className="row between">
             <span className="small">Deleting removes the memory and its index entry. A tombstone records that a deletion happened, never what it said.</span>
+            <label className="checkbox"><input type="checkbox" checked={wipeConfirmed} disabled={Boolean(busy)} onChange={event => setWipeConfirmed(event.target.checked)} />I understand this deletes all local memories and proposals. Export a copy first if needed.</label>
             <Button
               variant="danger"
+              disabled={Boolean(busy) || !wipeConfirmed}
               busy={busy === 'wipe'}
-              onClick={() => run(
+              onClick={() => wipeConfirmed && run(
                 'wipe',
                 () => api.forgetAllMemory(),
                 (result) => `Removed ${result?.deletedMemories ?? 0} memories and ${result?.deletedCandidates ?? 0} proposals.`,

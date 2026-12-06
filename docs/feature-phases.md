@@ -130,3 +130,15 @@ Voice training code still needs its separately qualified artifacts and is not
 advertised as a production speech service. Four mounted/pure phase tests passed.
 Actual OS voice installation, acoustics and browser interoperability remain NOT
 TESTED here; browser `localService` metadata is the trust boundary, not an OS audit.
+
+### Phase 6 implementation — Documents and Memory
+
+Fixed browser document ingestion's dependency on the nonexistent Node `Buffer`
+global: detection/text parsing/header dimensions now use Uint8Array, TextDecoder
+and DataView, with existing format regressions retained. Uploads have 20-file,
+10-MiB/file and 50-MiB total limits, unique per-upload IDs, serialized reads,
+parser/read error recovery and unmount cancellation; no context transfer on upload.
+Memory bulk deletion requires fresh confirmation, offers existing export separately,
+and blocks duplicate mutations. Existing account isolation/consent semantics remain.
+Document suite: 29 passed; accumulated phase interaction/unit tests: 6 passed.
+No OCR or unsupported-format understanding was added or claimed.

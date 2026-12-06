@@ -6,12 +6,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import React from 'react'
 import TestRenderer, { act } from 'react-test-renderer'
 import { rolldown } from 'rolldown'
+import { ingestDocument } from '../src/documents.js'
 import { createLocalSpeech, localSpeechVoices } from '../src/local-speech.js'
 
 const web = fileURLToPath(new URL('..', import.meta.url))
 const out = resolve(web, 'node_modules/.cache/ragam-phases')
 mkdirSync(out, { recursive: true })
-writeFileSync(resolve(out, 'entry.jsx'), `export { default as ImageArea } from '${resolve(web, 'src/areas/ImageArea.jsx')}'; export { default as VideoArea } from '${resolve(web, 'src/areas/VideoArea.jsx')}'; export { default as LocalReadAloud } from '${resolve(web, 'src/components/LocalReadAloud.jsx')}';`)
+writeFileSync(resolve(out, 'entry.jsx'), `export { default as ImageArea } from '${resolve(web, 'src/areas/ImageArea.jsx')}'; export { default as VideoArea } from '${resolve(web, 'src/areas/VideoArea.jsx')}'; export { default as LocalReadAloud } from '${resolve(web, 'src/components/LocalReadAloud.jsx')}'; export { MemoryPanel } from '${resolve(web, 'src/components/ContextPanels.jsx')}';`)
 const bundle = await rolldown({ input: resolve(out, 'entry.jsx'), external: ['react', 'react-dom'], onwarn() {}, plugins: [{ name: 'isolate-visual-editors', load(id) { if (/\/(Viewport3D|LayersPanel|Timeline)\.jsx$/.test(id)) return 'export default function Editor(){return null}; export const LayersPanel=Editor; export const Timeline=Editor;' } }] })
 const { output } = await bundle.generate({ format: 'esm', inlineDynamicImports: true })
 writeFileSync(resolve(out, 'components.mjs'), "import {createRequire} from 'node:module'; const require=createRequire(import.meta.url);\n" + output[0].code)
@@ -114,4 +115,30 @@ test('mounted local read-aloud is explicit, stops on text changes and cleans up 
   await f.update({ text: 'changed reply' })
   assert.equal(cancelled, 1)
   assert.equal(played.length, 1)
+})
+
+
+test('document ingestion works with web bytes when the Node Buffer global is absent', () => {
+  const old = globalThis.Buffer
+  try {
+    globalThis.Buffer = undefined
+    const bytes = new TextEncoder().encode('# Heading\nReference text')
+    const doc = ingestDocument({ buffer: bytes.buffer, filename: 'brief.md' })
+    assert.equal(doc.support, 'full')
+    assert.match(doc.text, /Reference text/)
+    assert.equal(bytes[0], 35, 'input bytes remain unmodified')
+  } finally { globalThis.Buffer = old }
+})
+
+test('Memory wipe requires fresh explicit confirmation and blocks duplicate mutations', async t => {
+  const f = await mount(t, 'MemoryPanel', {}, () => ({ memories: [{ id: 'm1', text: 'fixture memory', kind: 'fact', dataClass: 'internal' }], candidates: [], deletedMemories: 1 }))
+  const wipe = () => f.renderer.root.findAllByType('button').find(node => textOf(node).trim() === 'Delete everything')
+  assert.equal(wipe().props.disabled, true)
+  await act(async () => wipe().props.onClick())
+  assert.equal(f.calls.filter(call => call.init?.method === 'DELETE').length, 0)
+  const confirmation = f.renderer.root.findAllByType('label').find(node => textOf(node).includes('deletes all local memories')).findByType('input')
+  await act(async () => confirmation.props.onChange({ target: { checked: true } }))
+  await act(async () => { const click = wipe().props.onClick; await Promise.all([click(), click()]) })
+  assert.equal(f.calls.filter(call => call.init?.method === 'DELETE').length, 1)
+  assert.equal(wipe().props.disabled, true)
 })
