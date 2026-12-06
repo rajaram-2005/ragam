@@ -1,7 +1,8 @@
 $paths = @(
   'scripts/Ragam-Volume.ps1',
   'scripts/Backup-Ragam.ps1',
-  'scripts/Restore-Ragam.ps1'
+  'scripts/Restore-Ragam.ps1',
+  'scripts/Test-RagamRecovery.ps1'
 )
 
 foreach ($path in $paths) {

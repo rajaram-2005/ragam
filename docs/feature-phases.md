@@ -165,3 +165,16 @@ malformed amounts without crashing. Provider costs remain separate; drafts stay
 non-payable, limits unenforced, WhatsApp unconfigured/disabled, with no collection.
 Accumulated phase tests: 9 passed; Core billing/contact suite: 20 passed. No invoice,
 payment, phone configuration or vendor cost/FX lookup was performed.
+
+### Phase 9 implementation — Personal-install recovery
+
+Backup/restore now arm restart recovery before requesting stack shutdown, covering
+partial Compose failures. Rollback stops all shared-network containers even if Core
+is already down. Restore validates archive paths and entry types before extraction,
+refusing traversal, absolute paths, links and devices; missing checksums require a
+separate default-No warning. Every restore, including safety rollback, rechecks the
+archive. Data volume shutdown never uses `--volumes`. Added pure PowerShell policy
+regressions to Docker CI plus a local lifecycle/source regression. Desktop/launcher
+suite: 13 passed. PowerShell execution, Docker extraction and interactive Windows
+recovery were NOT run locally; fresh CI must independently execute the policy and
+container smoke. Checksums are not authenticity/signing evidence.

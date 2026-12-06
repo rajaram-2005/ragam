@@ -21,14 +21,19 @@ try {
   $dialog.InitialDirectory = [Environment]::GetFolderPath('MyDocuments')
   if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { exit 0 }
   $archive = $dialog.FileName
+  if (!(Test-Path -LiteralPath "$archive.sha256")) {
+    $checksumWarning = 'This archive has no SHA-256 sidecar. Its integrity is not verified. Continue only if you independently trust and verified this backup.'
+    if ([System.Windows.Forms.MessageBox]::Show($checksumWarning, 'Unverified backup', 'YesNo', 'Warning', 'Button2') -ne [System.Windows.Forms.DialogResult]::Yes) { exit 0 }
+  }
   Test-RagamArchive -Path $archive
   $expectedArchive = Get-RagamArchiveIdentity -Path $archive
 
   $warning = "Restore replaces the current Ragam data volume. A safety copy of the current volume will first be saved beside the selected archive. The archive contains private conversation history and provider credentials.`n`nContinue with this restore?"
   if ([System.Windows.Forms.MessageBox]::Show($warning, 'Confirm Ragam restore', 'YesNo', 'Warning') -ne [System.Windows.Forms.DialogResult]::Yes) { exit 0 }
 
-  Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'down')
+  # Recovery must run even if Compose only partially stops before failing.
   $stopped = $true
+  Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'down')
   $directory = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($archive))
   $safetyArchive = Join-Path $directory "ragam-before-restore-$((Get-Date).ToString('yyyyMMdd-HHmmss-fff')).tar.gz"
   Save-RagamVolumeArchive -Path $safetyArchive | Out-Null
@@ -44,8 +49,8 @@ try {
   $failure = $_.Exception.Message
   if ($modified -and $safetyArchive -and (Test-Path -LiteralPath $safetyArchive)) {
     try {
-      $running = Get-RagamRunningServices
-      if ($running -contains 'core') { Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'down') }
+      # Stop every namespace-sharing container before rollback, even if Core is already down.
+      Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'down')
       Restore-RagamVolumeArchive -Path $safetyArchive
       Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'up', '-d', '--wait', '--wait-timeout', '180')
       $stopped = $false

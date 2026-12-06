@@ -38,6 +38,21 @@ function Save-RagamVolumeArchive {
   return $hash
 }
 
+# Fail closed before extracting anything into the private volume. Archive listings
+# come from pinned BusyBox tar. Symlinks, hardlinks, devices and traversal are refused.
+function Assert-RagamArchiveEntries {
+  param([string[]]$Names, [string[]]$Modes)
+  if (!$Names -or !$Modes -or $Names.Count -ne $Modes.Count) { throw 'The backup has no consistent file listing.' }
+  foreach ($name in $Names) {
+    if (!$name -or $name.StartsWith('/') -or $name.Contains('\') -or $name -match '^[A-Za-z]:' -or (($name -split '/') -contains '..')) {
+      throw 'The backup contains an unsafe archive path. The volume was not changed.'
+    }
+  }
+  foreach ($mode in $Modes) {
+    if ($mode -notmatch '^[d-][rwxstST-]{9}\s') { throw 'The backup contains a link or special file. The volume was not changed.' }
+  }
+}
+
 function Test-RagamArchive {
   param([Parameter(Mandatory = $true)][string]$Path)
   $directory = [IO.Path]::GetFullPath([IO.Path]::GetDirectoryName($Path))
@@ -52,12 +67,10 @@ function Test-RagamArchive {
     $actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($expected -notmatch '^[a-f0-9]{64}$' -or $expected -ne $actual) { throw 'The backup SHA-256 checksum does not match. The volume was not changed.' }
   }
-  Invoke-RagamDocker @(
-    'run', '--rm',
-    '--mount', "type=bind,source=$directory,target=/backup,readonly",
-    'busybox:1.36', 'tar', '-tzf', "/backup/$name"
-  ) *> $null
-  if ($LASTEXITCODE -ne 0) { throw 'The selected file is not a readable Ragam backup archive.' }
+  $mount = "type=bind,source=$directory,target=/backup,readonly"
+  $names = @(Invoke-RagamDocker @('run', '--rm', '--mount', $mount, 'busybox:1.36', 'tar', '-tzf', "/backup/$name"))
+  $modes = @(Invoke-RagamDocker @('run', '--rm', '--mount', $mount, 'busybox:1.36', 'tar', '-tvzf', "/backup/$name"))
+  Assert-RagamArchiveEntries -Names $names -Modes $modes
 }
 
 function Get-RagamArchiveIdentity {
@@ -78,6 +91,7 @@ function Get-RagamArchiveIdentity {
 
 function Restore-RagamVolumeArchive {
   param([Parameter(Mandatory = $true)][string]$Path)
+  Test-RagamArchive -Path $Path
   $directory = [IO.Path]::GetFullPath([IO.Path]::GetDirectoryName($Path))
   $name = [IO.Path]::GetFileName($Path)
   Assert-RagamMountPath $directory

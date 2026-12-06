@@ -24,8 +24,9 @@ try {
   $warning = 'This archive contains private conversation history, provider settings and the provider-encryption key. Save it only in a location protected by device encryption (such as BitLocker). The application will pause briefly during the cold backup. Continue?'
   if ([System.Windows.Forms.MessageBox]::Show($warning, 'Sensitive Ragam backup', 'YesNo', 'Warning') -ne [System.Windows.Forms.DialogResult]::Yes) { exit 0 }
 
-  Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'down')
+  # Recovery must run even if Compose only partially stops before failing.
   $stopped = $true
+  Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'down')
   $hash = Save-RagamVolumeArchive -Path $archive
 } catch {
   $failure = $_.Exception.Message

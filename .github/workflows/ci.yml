@@ -282,9 +282,11 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Parse the Windows backup and restore launchers
+      - name: Parse Windows recovery launchers and test archive policy
         shell: pwsh
-        run: ./scripts/release/validate-windows-backup-scripts.ps1
+        run: |
+          ./scripts/release/validate-windows-backup-scripts.ps1
+          ./scripts/Test-RagamRecovery.ps1
 
       - name: Validate Compose configuration and build images
         run: |

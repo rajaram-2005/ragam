@@ -143,3 +143,19 @@ test('reviewed workspace operations remain available without offline mode, with 
   assert.equal((await f.request('POST', '/api/workspace/' + plan.body.id + '/rollback', { approved: true, expectedDigest: plan.body.afterDigest })).body.verified, true)
   assert.equal(readFileSync(file, 'utf8'), 'original')
 })
+
+
+test('cold recovery handles partial shutdown and validates archives before volume mutation', () => {
+  for (const name of ['Backup-Ragam.ps1', 'Restore-Ragam.ps1']) {
+    const script = readFileSync(new URL(`../../../scripts/${name}`, import.meta.url), 'utf8')
+    const stop = script.indexOf("Invoke-RagamDocker @('compose', '-f', 'compose.yaml', 'down')")
+    assert.ok(script.indexOf('$stopped = $true') < stop, 'recovery is armed before partial shutdown can fail')
+    assert.doesNotMatch(script, /--volumes/)
+  }
+  const helper = readFileSync(new URL('../../../scripts/Ragam-Volume.ps1', import.meta.url), 'utf8')
+  const restore = helper.slice(helper.indexOf('function Restore-RagamVolumeArchive'))
+  assert.ok(restore.indexOf('Test-RagamArchive -Path $Path') < restore.indexOf('find /target'))
+  assert.match(helper, /Assert-RagamArchiveEntries -Names \$names -Modes \$modes/)
+  const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8')
+  assert.match(workflow, /scripts\/Test-RagamRecovery.ps1/)
+})
