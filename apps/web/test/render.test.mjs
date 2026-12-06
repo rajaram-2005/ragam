@@ -420,7 +420,7 @@ test('Chat exposes Phase 3–9 local orchestration without claiming live verific
 test('Chat shows provider fabric evidence without claiming live verification', () => {
   const readiness = {
     providerFabric: {
-      counts: { total: 46, local: 6, cloud: 40, unknown: 0 },
+      counts: { total: 44, local: 4, cloud: 40, unknown: 0 },
       evidenceState: 'contract-tested',
       liveQualification: { state: 'not_requested' },
     },
@@ -428,7 +428,7 @@ test('Chat shows provider fabric evidence without claiming live verification', (
   const markup = render('ChatArea (provider fabric)', React.createElement(components.ChatArea, { readiness }))
   assert.match(markup, /Provider fabric:/)
   assert.match(markup, /44 catalogued/)
-  assert.match(markup, /6 local/)
+  assert.match(markup, /4 local/)
   assert.match(markup, /40 cloud/)
   assert.match(markup, /contract-tested/)
   assert.match(markup, /not_requested/)
