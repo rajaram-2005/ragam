@@ -438,7 +438,7 @@ Klyvaron Image and Klyvaron Video use the first-party Hybrid Scene Generation (H
 - Video uses persistent scene state and deterministic temporal motion, then encodes a validated MP4.
 - The six native engine identities are Lite/Pro/Max Image and Lite/Pro/Max Video.
 - The selected tier controls a documented resource profile. These are algorithmic profiles over shared HSG code, not six trained neural networks.
-- No API key or external service is required for native HSG generation. Optional Image/Video adapters require the provider's documented API credential or a separately installed and trusted ComfyUI endpoint. Diffusers remains pending; HSG does not download checkpoints or require PyAV/Pillow.
+- No API key or external service is required for native HSG generation. Optional Image/Video adapters require the provider's documented API credential as separately selected hosted Image/Video provider adapters. Diffusers remains pending; HSG does not download checkpoints or require PyAV/Pillow.
 - The current prompt compiler has a bounded vocabulary. This is not unrestricted photorealistic image synthesis or general-purpose cinematic text-to-video. Image editing, image understanding and video understanding are not currently implemented.
 
 ComfyUI and hosted Image/Video provider adapters remain optional, explicitly configured routes in the active catalogue and wire registry. Diffusers is pending and not selectable. Historical trained-model cards and run records remain marked `retired_legacy`; they are not HSG model manifests or release evidence.
@@ -509,7 +509,7 @@ The active online application uses the shared OpenAI-compatible provider wires a
 
 The active provider catalogue and wire registry contain modality-specific Chat, Image and Video adapters. The 46 entries are 23 `ready`, 22 `gateway_only` and 1 `pending`; provider status is contract/fixture evidence, not a live vendor call. FreeLLMAPI remains excluded. See [docs/27](27-provider-framework.md).
 
-Image and Video default to the native HSG ImageStudio and VideoStudio in Core. The user can explicitly choose one of the configured Image or Video adapters; remote generation requires explicit provider selection and revision-bound consent. ComfyUI is an optional local endpoint. Diffusers remains pending and is not selectable. Native HSG does not install providers, download model checkpoints or silently fall back to a remote service.
+Image and Video default to the native HSG ImageStudio and VideoStudio in Core. The user can explicitly choose one of the configured Image or Video adapters; remote generation requires explicit provider selection and revision-bound consent. There is no OSS model execution route in native Klyvaron. Hosted provider adapters remain optional, separately selected Ragam capabilities and cannot be invoked by a native HSG request. Native HSG does not install providers, download model checkpoints or silently fall back to a remote service.
 
 Optional metadata-only sources can still be configured using `AETHERIS_MODEL_CATALOG_FILE`; see [17 — Model catalog](./17-model-catalog.md). Metadata refresh is separate from inference authorization. Catalog metadata never proves that a model is installed or that inference has been verified.
 
