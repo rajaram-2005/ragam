@@ -1171,7 +1171,14 @@ export class OnlineApp {
       const previous = normaliseConnectionCheck(record.connectionCheck)
       const attempted = new Date().toISOString()
       try {
-        const result = await wire.chat(this.gateway.request.bind(this.gateway), config, { model: body.model, messages: [{ role: 'user', content: 'Reply OK.' }], maxTokens: 16, temperature: 0, signal })
+        const qwen3Ollama = config.id === 'ollama' && /^qwen3(?::|$)/i.test(body.model)
+        const result = await wire.chat(this.gateway.request.bind(this.gateway), config, {
+          model: body.model,
+          messages: [{ role: 'user', content: qwen3Ollama ? 'Reply with exactly OK. /no_think' : 'Reply OK.' }],
+          maxTokens: qwen3Ollama ? 64 : 16,
+          temperature: 0,
+          signal,
+        })
         this.billing.recordUsage({ eventId: randomUUID(), accountId: session.accountId, provider: config.id, model: body.model, usage: result?.usage, kind: 'verification', providerKind: config.kind })
         if (typeof result?.text !== 'string' || !result.text.trim()) throw failure('invalid_completion', 'The provider returned no verification text.', 502)
         if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed during inference verification. Result discarded.', 409)
