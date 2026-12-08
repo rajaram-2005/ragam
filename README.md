@@ -35,7 +35,7 @@ references into an editable brief; generation is a separate reviewed action. See
 is not live vendor qualification; native HSG is procedural, not learned photorealism.
 
 **Five product areas:** Chat · Image · Video · Plugins · MCP<br>
-**Product version:** 0.2.0 · [Release notes](docs/26-release.md) · [MIT license](LICENSE)
+**Product version:** 0.2.0 · [Release notes](docs/26-release.md) · [MIT license](LICENSE) · [Founder Edition 1.0 release scope](docs/38-founder-edition-1.0.md)
 
 > **Provider connections:** the self-hosted workspace includes a searchable [Provider Connection Center](docs/provider-connection-center.md). See the [implementation/evidence report](docs/provider-connection-report.md) for fixture-tested support, the qualified OpenRouter PKCE key flow and pending cloud/identity work. No live vendor connection is implied by catalogue coverage.
 
