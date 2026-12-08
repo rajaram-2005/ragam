@@ -2268,7 +2268,7 @@ test('the provider matrix in docs/27 is the catalogue, not a retyped copy', () =
 
   const landscape = read('docs/31-provider-landscape.md')
   assert.equal(RECOMMENDED_PROVIDER_IDS.length, 44)
-  assert.match(landscape, /curated set of 45 Chat\/Image\/Video\/local entries/)
+  assert.match(landscape, /curated set of 44 Chat\/Image\/Video\/local entries/)
   assert.match(landscape, /not a live verification, quality\/reliability ranking, capability guarantee, or price endorsement/)
   assert.match(landscape, /All 44 catalogue entries have implemented wires/)
   assert.match(landscape, /Self-hosted runtimes for Chat:\*\* Ollama, llama\.cpp, vLLM, and LocalAI/)
