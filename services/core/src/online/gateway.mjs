@@ -22,8 +22,9 @@ export { failure }
  * The runtimes Provider Settings can point at.
  *
  * A local Ollama or llama.cpp server usually needs no key, and a key is sent only if one is
- * stored (`llama-server --api-key` is the case that needs one). Local runtimes are still ONLINE
- * inference: the request leaves this process for the configured endpoint, and the UI and ledger say so.
+ * stored (`llama-server --api-key` is the case that needs one). The application and provider
+ * transport are online-capable; when the configured endpoint hosts downloaded weights, inference
+ * executes on that Core host rather than at a cloud vendor. The UI and ledger retain that distinction.
  */
 export const RUNTIMES = Object.freeze({
   ollama: Object.freeze({ id: 'ollama', label: 'Ollama', keyRequired: false, credential: 'api_key' }),
@@ -90,7 +91,7 @@ export function gatewayUrl(value, trustedOrigins = []) {
 
 export class OnlineGateway {
   constructor({ trustedOrigins = [], timeoutMs = 120_000, maxBytes = 2 * 1024 * 1024 } = {}) { Object.assign(this, { trustedOrigins, timeoutMs, maxBytes }) }
-  async request(config, path, { body, signal, onFrame, headers, contentType, doneOnEnd = false, maxResponseBytes, maxRequestBytes, binary = false, method: requestedMethod = null, trustEndpoint = false, includeHeaders = false, allowEmpty = false, localOnly = false } = {}) {
+  async request(config, path, { body, signal, onFrame, headers, contentType, doneOnEnd = false, maxResponseBytes, maxRequestBytes, binary = false, method: requestedMethod = null, trustEndpoint = false, includeHeaders = false, allowEmpty = false } = {}) {
     const runtime = runtimeFor(config.kind ?? config.id), label = config.label ?? runtime.label
     const endpointOrigin = (() => { try { return new URL(config.baseUrl).origin } catch { return null } })()
     const requestTrustedOrigins = trustEndpoint && endpointOrigin
@@ -122,7 +123,7 @@ export class OnlineGateway {
       const abort = () => done(failure('cancelled', 'Request cancelled.', 499))
       const safeLookup = (hostname, options, callback) => lookup(hostname, { ...options, all: true }, (error, addresses) => {
         if (error) return callback(error)
-        const allowed = addresses.filter((entry) => localOnly ? privateAddress(entry.address) : trusted || !privateAddress(entry.address))
+        const allowed = addresses.filter((entry) => trusted || !privateAddress(entry.address))
         if (!allowed.length) return callback(failure('endpoint_blocked', 'Gateway DNS resolves only to blocked addresses.', 403))
         if (options.all) callback(null, allowed)
         else callback(null, allowed[0].address, allowed[0].family)

@@ -115,7 +115,7 @@ test('SDK parses split UTF-8 event frames and cancels abandoned readers', async 
 
 test('provider qualification contains all implemented identities without converting fixtures into live evidence', () => {
   const matrix = providerQualificationMatrix()
-  assert.equal(matrix.length, 45)
+  assert.equal(matrix.length, 44)
   assert.deepEqual(matrix.map((row) => row.id), PROVIDERS.map((row) => row.id))
   assert.equal(matrix.filter((row) => row.adapter === 'PENDING').length, 0)
   for (const row of matrix) {

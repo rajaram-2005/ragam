@@ -45,7 +45,7 @@ async function fixture(t, options = {}) {
     f.cookie = r.headers.get('set-cookie').split(';')[0]; f.accountId = r.data.account.id; return r
   }
   f.configure = async () => { await f.login(); const r = await f.request('PUT','/api/providers/openai',{ baseUrl: f.gatewayUrl+'/v1', apiKey: 'synthetic-gateway-secret' }); assert.equal(r.status,200); const checked = await f.request('POST','/api/models/probe',{}); assert.equal(checked.status,200); return checked.data }
-  f.chat = (extra = {}) => ({ prompt: 'ordinary question', model: 'model-a', localOnly: false, authorization: { confirmed: true, providerRevision: f.app.store.state.revision }, ...extra })
+  f.chat = (extra = {}) => ({ prompt: 'ordinary question', model: 'model-a', authorization: { confirmed: true, providerRevision: f.app.store.state.revision }, ...extra })
   // Calling the app in process, rather than over HTTP, still has to say who is asking:
   // history, memory and knowledge are resolved from the session's account.
   f.session = () => f.app.sessionFor({ headers: { cookie: f.cookie } })
@@ -91,13 +91,13 @@ test('the provider catalogue is authenticated, read-only and carries no secrets'
   const r = await f.request('GET', '/api/providers/catalog')
   assert.equal(r.status, 200)
   assert.equal(r.data.valid, true)
-  assert.equal(r.data.counts.ready, 23, '8 Chat plus 15 modality-specific media adapters have contract-tested wires')
+  assert.equal(r.data.counts.ready, 22, '8 Chat plus 14 modality-specific media adapters have contract-tested wires')
   assert.equal(r.data.counts.pending, 0, 'only implemented adapters are catalogued')
   assert.equal(r.data.counts.gateway_only, 22, 'the remaining Chat entries are explicitly gateway-only')
-  assert.equal(r.data.providers.length, 45)
-  assert.equal(r.data.providers.filter((entry) => entry.authentication.modality === 'image').length, 10)
+  assert.equal(r.data.providers.length, 44)
+  assert.equal(r.data.providers.filter((entry) => entry.authentication.modality === 'image').length, 9)
   assert.equal(r.data.providers.filter((entry) => entry.authentication.modality === 'video').length, 5)
-  assert.match(r.data.summary, /^23 ready/)
+  assert.match(r.data.summary, /^22 ready/)
   for (const provider of r.data.providers) {
     assert.ok(provider.docsUrl.startsWith('https://'), `${provider.id} must cite documentation`)
     // A descriptor has no credential field, so there is nothing to redact — but assert it anyway,
@@ -284,10 +284,10 @@ test('manufacturing operations guidance reaches the selected gateway; retired na
  const f=await fixture(t); await f.configure()
  const requestCount=f.calls.length
  const blockedRemote=await f.request('POST','/api/chat',f.chat({localOnly:true}))
- assert.equal(blockedRemote.status,409)
- assert.equal(blockedRemote.data.error,'local_only_blocked')
- assert.equal(f.calls.length,requestCount,'Local-only must block before contacting a remote gateway')
- const defaultBody=f.chat(); delete defaultBody.localOnly
+ assert.equal(blockedRemote.status,400)
+ assert.equal(blockedRemote.data.error,'unsupported_option')
+ assert.equal(f.calls.length,requestCount,'retired mode flags must be rejected before contacting a provider')
+ const defaultBody=f.chat()
  const defaultBlocked=await f.request('POST','/api/chat',defaultBody)
  assert.equal(defaultBlocked.status,200,'omitted mode uses the chosen connector without an offline gate')
  assert.equal(f.calls.length,requestCount+1)
@@ -310,16 +310,9 @@ test('manufacturing operations guidance reaches the selected gateway; retired na
  assert.equal(localSaved.status,200,JSON.stringify(localSaved.data))
  const localProbe=await f.request('POST','/api/models/probe',{})
  assert.equal(localProbe.status,200,JSON.stringify(localProbe.data))
- const localGateway=await f.request('POST','/api/chat',f.chat({localOnly:true}))
+ const localGateway=await f.request('POST','/api/chat',f.chat())
  assert.equal(localGateway.status,200,JSON.stringify(localGateway.data))
- assert.equal(f.calls.at(-1).path,'/v1/chat/completions','verified private Ollama-compatible endpoints remain usable in Local-only mode')
- const ollamaConfig=f.app.store.connections.find((connection)=>connection.id==='ollama')
- ollamaConfig.baseUrl='https://8.8.8.8/v1'
- const beforePublicAttempt=f.calls.length
- const publicEndpoint=await f.request('POST','/api/chat',f.chat({localOnly:true}))
- assert.equal(publicEndpoint.status,409)
- assert.equal(publicEndpoint.data.error,'local_only_blocked')
- assert.equal(f.calls.length,beforePublicAttempt,'a local-provider ID cannot bless a public endpoint')
+ assert.equal(f.calls.at(-1).path,'/v1/chat/completions','the explicitly selected downloaded-model runtime is used directly')
 })
 test('only reviewed built-in tools execute; custom installs and removed features are unavailable', async (t) => {
  const f=await fixture(t);await f.login()
@@ -501,57 +494,15 @@ test('a second provider connection is stored beside the first, with its own key'
   assert.equal(f.app.store.config().apiKey, 'synthetic-gateway-secret')
 })
 
-test('separate Image and Video adapters can be configured without replacing Chat or silently invoking them', async (t) => {
-  const f = await fixture(t)
-  await f.login()
-  const chat = await f.request('PUT', '/api/providers/openai', { baseUrl: f.gatewayUrl + '/v1', apiKey: 'synthetic-chat-key', activate: true })
-  assert.equal(chat.status, 200)
-
-  const image = await f.request('PUT', '/api/providers/openai-images', {
-    baseUrl: f.gatewayUrl + '/v1', apiKey: 'synthetic-image-key',
-  })
-  assert.equal(image.status, 200, JSON.stringify(image.data))
-  const video = await f.request('PUT', '/api/providers/runway', {
-    baseUrl: f.gatewayUrl, apiKey: 'synthetic-video-key',
-  })
-  assert.equal(video.status, 200, JSON.stringify(video.data))
-  const localImage = await f.request('PUT', '/api/providers/comfyui', {
-    baseUrl: f.gatewayUrl,
-  })
-  assert.equal(localImage.status, 200, JSON.stringify(localImage.data))
-
-  const settings = await f.request('GET', '/api/providers')
-  assert.equal(settings.status, 200)
-  assert.equal(settings.data.active, 'openai', 'media setup must not replace the active Chat connection')
-  const invalidActivation = await f.request('PUT', '/api/providers/active', { id: 'openai-images' })
-  assert.equal(invalidActivation.status, 409)
-  assert.equal(invalidActivation.data.error, 'invalid_modality')
-  const byId = new Map(settings.data.connections.map((entry) => [entry.id, entry]))
-  assert.equal(byId.get('openai-images').wire, 'openai_images')
-  assert.equal(byId.get('runway').wire, 'runway_video')
-  assert.equal(byId.get('comfyui').wire, 'comfyui_images')
-  for (const connection of byId.values()) {
-    assert.equal('apiKey' in connection, false)
-    assert.equal('key' in connection, false)
-  }
-  assert.equal(f.calls.length, 0, 'saving a connection must not probe, infer or generate')
+test('retired ComfyUI diffusion adapter is absent and legacy hardware routes are unavailable', async (t) => {
+  const f = await fixture(t); await f.login()
+  const catalog = await f.request('GET', '/api/providers/catalog')
+  assert.equal(catalog.status, 200)
+  assert.equal(catalog.data.providers.some((entry) => entry.id === 'comfyui'), false)
+  const save = await f.request('PUT', '/api/providers/comfyui', { baseUrl: f.gatewayUrl })
+  assert.equal(save.status, 400); assert.equal(save.data.error, 'invalid_runtime')
   const hardware = await f.request('GET', '/api/providers/comfyui/hardware')
-  assert.equal(hardware.status, 200, JSON.stringify(hardware.data))
-  assert.equal(hardware.data.source, 'comfyui_system_stats')
-  assert.equal(hardware.data.devices[0].name, 'fixture GPU')
-  assert.equal(hardware.data.devices[0].backend, 'cuda')
-  assert.equal(hardware.data.devices[0].vramTotalBytes, 8)
-  assert.equal(hardware.data.devices[0].vramFreeBytes, 4)
-  assert.equal('os' in hardware.data, false)
-  assert.equal('argv' in hardware.data, false)
-  assert.equal(JSON.stringify(hardware.data).includes('private'), false,
-    'the report must not return OS details, process arguments or filesystem metadata')
-  const pending = await f.request('PUT', '/api/providers/diffusers', { baseUrl: f.gatewayUrl, activate: false })
-  assert.equal(pending.status, 400)
-  assert.equal(pending.data.error, 'invalid_runtime')
-  const unknown = await f.request('PUT', '/api/providers/not-a-real-provider', { baseUrl: 'https://example.test', apiKey: 'x' })
-  assert.equal(unknown.status, 400)
-  assert.equal(unknown.data.error, 'invalid_runtime')
+  assert.equal(hardware.status, 404); assert.equal(f.calls.length, 0)
 })
 
 test('a named custom OpenAI-compatible endpoint is a first-class connection', async (t) => {

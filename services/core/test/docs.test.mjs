@@ -518,16 +518,11 @@ test('every document that restates a suite total agrees with docs/03', () => {
 test('the documented module line counts match the filesystem', () => {
   execFileSync(process.execPath, ['scripts/api/sync-inventory.mjs', '--check'], { cwd: REPO })
   const table = doc.architecture()
-  // `[a-z/.]` silently excluded every module with a digit in its name, so
-  // `knowledge/bm25.mjs` was never checked -- and its row set drifted unnoticed.
-  const rows = [...table.matchAll(/^\| `([\w/.-]+\.mjs)` \| ([\d,]+) \|/gm)]
-  assert.ok(rows.length >= 20, `expected the full module table, found ${rows.length} rows`)
+  const rows = [...table.matchAll(/^\| `([\w/.-]+\.mjs)` \| ([\d,]+) \|([^\n]*)/gm)]
+  const activeRows = rows.filter(([, , , description]) => !/\bRetired\b/.test(description))
+  assert.ok(rows.length >= 20, `expected the complete module history, found ${rows.length} rows`)
 
   const countLines = (path) => readFileSync(resolve(CORE, 'src', path), 'utf8').split('\n').length - 1
-
-  // Compare the documented set against the filesystem rather than trusting a count:
-  // "at least 20 rows" passes when a module is missing, and a pattern that cannot see
-  // a file is indistinguishable from a file that is not there.
   const onDisk = []
   const walkModules = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -537,26 +532,26 @@ test('the documented module line counts match the filesystem', () => {
     }
   }
   walkModules(resolve(CORE, 'src'))
-  const documented = new Set(rows.map(([, file]) => file))
 
-  const missing = onDisk.filter((file) => !documented.has(file)).sort()
-  assert.deepEqual(missing, [],
-    `every module must have a row; ${missing.join(', ')} is on disk but missing from the table`)
-  assert.equal(rows.length, onDisk.length,
-    `the table has ${rows.length} rows for ${onDisk.length} modules on disk`)
+  const documented = activeRows.map(([, file]) => file)
+  const missing = onDisk.filter((file) => !documented.includes(file)).sort()
+  const extra = documented.filter((file) => !onDisk.includes(file)).sort()
+  assert.deepEqual(missing, [], `active modules missing from docs: ${missing.join(', ')}`)
+  assert.deepEqual(extra, [], `nonexistent modules marked active in docs: ${extra.join(', ')}`)
+  assert.equal(new Set(rows.map(([, file]) => file)).size, rows.length, 'module history rows must be unique')
+  assert.equal(activeRows.length, onDisk.length, 'active source rows must exactly match source modules')
 
-  for (const [, file, claimed] of rows) {
+  for (const [, file, claimed] of activeRows) {
     const actual = countLines(file)
     assert.equal(actual, Number(claimed.replace(/,/g, '')), `${file} is ${actual} lines, docs claim ${claimed}`)
   }
 
   const claimedTotal = table.match(/\| ([\d,]+) total \|/)
   if (claimedTotal) {
-    const sum = rows.reduce((acc, [, file]) => acc + countLines(file), 0)
-    assert.equal(sum, Number(claimedTotal[1].replace(/,/g, '')), 'the documented total must equal the sum of its rows')
+    const sum = activeRows.reduce((total, [, file]) => total + countLines(file), 0)
+    assert.equal(sum, Number(claimedTotal[1].replace(/,/g, '')), 'the active source total must equal the sum of active rows')
   }
 })
-
 // ---------------------------------------------------------------------------
 // Security doc
 // ---------------------------------------------------------------------------
@@ -2267,10 +2262,10 @@ test('the provider matrix in docs/27 is the catalogue, not a retyped copy', () =
   assert.ok(text.includes('No live provider call was made'), 'the absence of live verification must be stated')
 
   const landscape = read('docs/31-provider-landscape.md')
-  assert.equal(RECOMMENDED_PROVIDER_IDS.length, 45)
-  assert.match(landscape, /curated set of 45 Chat\/Image\/Video\/local entries/)
+  assert.equal(RECOMMENDED_PROVIDER_IDS.length, 44)
+  assert.match(landscape, /curated set of 44 Chat\/Image\/Video\/local entries/)
   assert.match(landscape, /not a live verification, quality\/reliability ranking, capability guarantee, or price endorsement/)
-  assert.match(landscape, /All 45 catalogue entries have implemented wires/)
+  assert.match(landscape, /All 44 catalogue entries have implemented wires/)
   assert.match(landscape, /Self-hosted runtimes for Chat:\*\* Ollama, llama\.cpp, vLLM, and LocalAI/)
   for (const label of ['OpenAI', 'Anthropic Claude', 'OpenRouter', 'Hugging Face Inference Providers', 'Baidu Qianfan', 'Alibaba Cloud Model Studio', 'Sarvam AI', 'SiliconFlow', 'SambaNova', 'Ollama', 'llama.cpp', 'vLLM', 'LocalAI']) {
     assert.ok(landscape.includes(label), `docs/31 must include recommended ${label}`)

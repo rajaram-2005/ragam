@@ -50,7 +50,7 @@ export const normalizeError = (status, payload) => {
   return { code: 'provider_request_rejected', message: `OpenAI rejected the request (HTTP ${status}). Check the model and request limits.` }
 }
 
-export async function chat(transport, config, { model, messages, maxTokens, temperature, signal, onText, maxRequestBytes, tools = [], nativeSearch = false }) {
+export async function chat(transport, config, { model, messages, maxTokens, temperature, signal, onText, maxRequestBytes, tools = [], nativeSearch = false, allowReasoningFallback = false }) {
   if (nativeSearch) return chatResponses(transport, config, { path: '/responses', headers: headers(config), model, messages, maxTokens, temperature, signal, onText, maxRequestBytes, tools, nativeSearch })
   let reported = null
   let usage = null
@@ -75,7 +75,9 @@ export async function chat(transport, config, { model, messages, maxTokens, temp
   })
   if (onText) return { text, model: reported, usage, toolCalls: finishOpenAIToolDeltas(toolDeltas) }
   const message = data?.choices?.[0]?.message
-  const completion = message?.content
+  const completion = typeof message?.content === 'string' && message.content.length > 0
+    ? message.content
+    : (allowReasoningFallback ? (message?.reasoning_content ?? message?.reasoning ?? message?.thinking) : message?.content)
   const toolCalls = openAIToolCalls(message?.tool_calls ?? [])
   if (typeof completion !== 'string' && !toolCalls.length) {
     throw failure('invalid_completion', 'This model did not return a text completion. No model was substituted.', 502)

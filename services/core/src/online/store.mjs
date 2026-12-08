@@ -57,11 +57,9 @@ export function migrateState(raw) {
       const providerId = id.split('--acct-')[0]
       if (id !== 'litellm' && CONNECTION_ID.test(id)) connections[id] = normaliseRecord(id, record)
     }
-    const active = typeof raw.active === 'string' && Object.hasOwn(connections, raw.active)
-      && (wireFor(runtimeFor(raw.active.split('--acct-')[0]).wire).modality ?? 'chat') === 'chat'
-      ? raw.active : (Object.keys(connections).find((id) => {
-          try { return (wireFor(runtimeFor(id.split('--acct-')[0]).wire).modality ?? 'chat') === 'chat' && !id.includes('--acct-') } catch { return false }
-        }) ?? null)
+    const isChatConnection = (id) => { try { return (wireFor(runtimeFor(id.split('--acct-')[0]).wire).modality ?? 'chat') === 'chat' } catch { return false } }
+    const active = typeof raw.active === 'string' && Object.hasOwn(connections, raw.active) && isChatConnection(raw.active)
+      ? raw.active : (Object.keys(connections).find((id) => isChatConnection(id) && !id.includes('--acct-')) ?? null)
     const activeByModality = {}
     for (const modality of ['image', 'video']) {
       const selected = raw.activeByModality?.[modality]

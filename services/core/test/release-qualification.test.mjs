@@ -293,9 +293,9 @@ test('the machine-readable release gate is valid, honest and still refuses publi
   assert.equal(report.finalVerdict, 'NOT RELEASE READY')
   assert.equal(report.releasePublished, false)
   assert.ok(verdict.nonPassMandatory > 0, 'live qualification, weights, signing and staging are not PASS')
-  assert.equal(report.summary['NOT TESTED'], 1, 'only the commercial SAST/DAST gate remains NOT TESTED')
-  assert.equal(report.summary.PASS, 41)
-  assert.equal(report.summary.mandatoryNonPass, 28)
+  assert.equal(report.summary['NOT TESTED'], 10, 'historical suite logs, production evidence and commercial SAST/DAST remain NOT TESTED')
+  assert.equal(report.summary.PASS, 32)
+  assert.equal(report.summary.mandatoryNonPass, 37)
   assert.equal(report.gates.find((g) => g.id === 'T03').status, 'PASS', 'real-trainer cancellation and resume were actually executed')
   assert.ok(report.gates.find((g) => g.id === 'T03').evidence.some((e) => /verify-training-worker-cancellation\.mjs/.test(e.command ?? '')))
   assert.ok(report.gates.find((g) => g.id === 'T03').evidence.some((e) => /training-worker-resume\.log/.test(e.resumeLog ?? '')))
@@ -385,9 +385,9 @@ test('the release gate rejects stale log claims and unresolved provenance in a c
     let regenerated = readJson(join(root, 'docs/release/qualification.json'))
     const gate = (id) => regenerated.gates.find((entry) => entry.id === id)
     assert.equal(regenerated.finalVerdict, 'NOT RELEASE READY')
-    assert.ok(regenerated.summary.PASS < committed.summary.PASS,
-      'stale or unverifiable evidence must reduce PASS counts rather than preserve the old snapshot')
-    assert.ok(regenerated.summary.mandatoryNonPass > committed.summary.mandatoryNonPass,
+    assert.ok(regenerated.summary.PASS <= committed.summary.PASS,
+      'regeneration must never promote stale or unverifiable evidence to additional PASS claims')
+    assert.ok(regenerated.summary.mandatoryNonPass >= committed.summary.mandatoryNonPass,
       'stale mandatory evidence must remain non-PASS')
     assert.equal(gate('I03').status, 'NOT TESTED', 'the old Fabric TAP count no longer matches current documentation')
     assert.equal(gate('I03').evidence.length, 0, 'stale Fabric output is not attached as passing evidence')

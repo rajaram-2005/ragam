@@ -65,7 +65,6 @@ export const WIRE_FORMATS = Object.freeze({
   RUNWAY_VIDEO: 'runway_video',
   LUMA_VIDEO: 'luma_video',
   FIREFLY_IMAGES: 'firefly_images',
-  COMFYUI_IMAGES: 'comfyui_images',
 })
 
 /**
@@ -199,7 +198,7 @@ const native = (id, label, doc, wire, auth, { streaming: streams = true, capabil
 
 // Curation, not a live quality/reliability rating. These IDs cover major direct model/cloud APIs
 // and established multi-model/model-specific API platforms across Chat, Image and Video. Local
-// runtimes remain catalogued but are identified separately by their Local-only UI.
+// runtimes remain catalogued but are identified separately by their downloaded local-model runtime UI.
 export const RECOMMENDED_PROVIDER_IDS = Object.freeze([
   'openai', 'anthropic', 'gemini', 'azure-openai', 'vertex', 'bedrock', 'cohere', 'mistral', 'xai', 'deepseek',
   'baidu-qianfan', 'alibaba-model-studio', 'minimax', 'moonshot', 'sarvam',
@@ -207,8 +206,8 @@ export const RECOMMENDED_PROVIDER_IDS = Object.freeze([
   'siliconflow', 'novita', 'sambanova',
   'openai-images', 'gemini-images', 'stability', 'recraft', 'ideogram', 'black-forest-labs', 'firefly',
   'fal', 'replicate', 'veo', 'runway', 'luma', 'fal-video', 'replicate-video',
-  // Selected self-hosted endpoints are recommended specifically for Local-only deployments.
-  'ollama', 'llamacpp', 'vllm', 'localai', 'comfyui',
+  // Selected self-hosted endpoints are recommended specifically for self-hosted model-runtime deployments.
+  'ollama', 'llamacpp', 'vllm', 'localai',
 ])
 
 export const PROVIDERS = Object.freeze([
@@ -274,7 +273,6 @@ export const PROVIDERS = Object.freeze([
   imageNative('fal', 'fal.ai', 'https://docs.fal.ai/model-apis/model-endpoints/queue', WIRE_FORMATS.FAL_IMAGES, AUTH_KINDS.BEARER),
   imageNative('replicate', 'Replicate', 'https://replicate.com/docs/reference/http', WIRE_FORMATS.REPLICATE_IMAGES, AUTH_KINDS.BEARER),
   imageNative('firefly', 'Adobe Firefly', 'https://developer.adobe.com/firefly-services/docs/firefly-api/', WIRE_FORMATS.FIREFLY_IMAGES, AUTH_KINDS.OAUTH2),
-  localImageNative('comfyui', 'ComfyUI (local)', 'https://docs.comfy.org/development/comfyui-server/comms_routes', WIRE_FORMATS.COMFYUI_IMAGES),
 
   // Video vendors with a tested wire. Each adapter implements the vendor's own asynchronous
   // task contract, including bounded polling and cancellation.

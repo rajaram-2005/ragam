@@ -19,7 +19,7 @@
 
 # Aetheris Omni
 
-Aetheris Omni is an AI workspace, not a model. **Each person runs their own private installation on a laptop or another supported computer.** No central Ragam server, account, Vercel project or Supabase database is required. Use the desktop app, the [cross-platform personal launcher](docs/personal-self-host.md), or Docker at **http://localhost**. There is **no product offline mode**: choose your own cloud connector or optionally run downloaded models in Ollama, llama.cpp or another supported local runtime. Cloud use still needs your own credentials and explicit request approval; the provider bills your account.
+Aetheris Omni is an AI workspace, not a model. **Ragam Founder Edition 1.0 targets one owner-operated installation on the founder's Windows PC.** Team and enterprise capabilities remain optional future expansion. No central Ragam server, account, Vercel project or Supabase database is required. Use the desktop app, the [cross-platform personal launcher](docs/personal-self-host.md), or Docker at **http://localhost**. There is **no product offline mode**: choose your own cloud connector or optionally run downloaded models in Ollama, llama.cpp or another supported local runtime. Cloud use still needs your own credentials and explicit request approval; the provider bills your account.
 
 **Klyvaron's built-in Chat path is model-independent.** It uses deterministic parsing, extractive summaries, lexical comparison, local BM25 retrieval and bounded workflows; it does not require model training, model weights, a download, provider credentials or network access. Lite, Pro and Max change context and workflow limits, not model identity. This is not open-ended language reasoning; unsupported inference is not implied. See [model-independent Klyvaron](docs/33-model-independent-klyvaron.md).
 
@@ -35,7 +35,7 @@ references into an editable brief; generation is a separate reviewed action. See
 is not live vendor qualification; native HSG is procedural, not learned photorealism.
 
 **Five product areas:** Chat · Image · Video · Plugins · MCP<br>
-**Product version:** 0.2.0 · [Release notes](docs/26-release.md) · [MIT license](LICENSE)
+**Product version:** 0.2.0 · [Release notes](docs/26-release.md) · [MIT license](LICENSE) · [Founder Edition 1.0 release scope](docs/38-founder-edition-1.0.md)
 
 > **Provider connections:** the self-hosted workspace includes a searchable [Provider Connection Center](docs/provider-connection-center.md). See the [implementation/evidence report](docs/provider-connection-report.md) for fixture-tested support, the qualified OpenRouter PKCE key flow and pending cloud/identity work. No live vendor connection is implied by catalogue coverage.
 
@@ -310,7 +310,7 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 52,946 | 34,931 | **zero npm packages** | 1545 |
+| `services/core` | Node 22 ESM | 52,717 | 34,894 | **zero npm packages** | 1545 |
 | `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
 | `apps/web` | React 18 + Vite | 12,399 | 4,887 | pdfjs-dist, react, react-dom | 348 |
 
