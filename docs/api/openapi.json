@@ -1151,6 +1151,9 @@
                     "minLength": 1,
                     "maxLength": 256
                   },
+                  "localOnly": {
+                    "type": "boolean"
+                  },
                   "messages": {
                     "type": "array",
                     "maxItems": 200,
@@ -1240,6 +1243,9 @@
                     "minLength": 1,
                     "maxLength": 256
                   },
+                  "localOnly": {
+                    "type": "boolean"
+                  },
                   "messages": {
                     "type": "array",
                     "maxItems": 200,
@@ -1328,6 +1334,9 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 256
+                  },
+                  "localOnly": {
+                    "type": "boolean"
                   },
                   "messages": {
                     "type": "array",
@@ -1515,6 +1524,9 @@
                     "minLength": 1,
                     "maxLength": 256
                   },
+                  "localOnly": {
+                    "type": "boolean"
+                  },
                   "messages": {
                     "type": "array",
                     "maxItems": 200,
@@ -1651,6 +1663,9 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 256
+                  },
+                  "localOnly": {
+                    "type": "boolean"
                   },
                   "messages": {
                     "type": "array",
