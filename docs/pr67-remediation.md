@@ -4,6 +4,10 @@
 
 Target: [PR #67 — Unify online Ragam with downloaded local model runtimes](https://github.com/rajaram-2005/ragam/pull/67), inspected at `f2a7be2106315f06cb210c09ae80de015d93c87b`.
 
+The target subsequently advanced to `0926a5a5810ec25e1b22959396422c5c0c69fdaf`
+with documentation-only inventory refreshes; those changes were also integrated
+and the inventories regenerated for the combined source.
+
 This Arena session is fixed to `arena/132a266b-ragam`, not PR #67's
 `feature/unified-model-runtime` branch. The target head was integrated into the
 session branch without switching branches, preserving the preceding local-security
