@@ -341,6 +341,7 @@ test('model refresh is non-activating; inference is explicit, minimal and separa
   assert.equal(qwenResult.status, 200, JSON.stringify(qwenResult.data))
   assert.equal(qwen.calls.at(-1).body.max_tokens, 64)
   assert.deepEqual(qwen.calls.at(-1).body.messages, [{ role: 'user', content: 'Reply with exactly OK. /no_think' }])
+  assert.equal(qwenResult.data.connections.find((entry) => entry.id === 'ollama').connectionCheck.inference, 'verified')
 })
 
 test('OpenRouter tests check credentials independently of the public model catalogue', async (t) => {
