@@ -122,7 +122,7 @@ The provider fabric adds evidence-aware metadata, modality, locality, health, me
 
 ## Verification status
 
-- Catalogue integrity: 45 unique descriptors, all with implemented wires.
+- Catalogue integrity: 44 unique descriptors, all with implemented wires.
 - Chat adapters: contract/fixture-tested according to the catalogue; no live vendor calls.
 - Image and Video adapters: contract/fixture-tested according to the catalogue; live credentials and vendor inference remain unqualified.
 - Native HSG Image/Video: Core route and provenance tests; no claim of neural model quality or photorealistic generation.
@@ -131,7 +131,7 @@ The provider fabric adds evidence-aware metadata, modality, locality, health, me
 ## Universal API rollout
 
 See the [step-by-step rollout](universal-provider-rollout.md) for current evidence.
-All 45 universal discovery descriptors expose per-account health and implemented
+All 44 universal discovery descriptors expose per-account health and implemented
 adapter contracts. All 30 Chat providers have completion/denial/error coverage through both universal
 HTTP namespaces and isolated provider peers. The specialized cohort also checks
 native SSE termination, usage and cancellation; Bedrock intentionally returns a
