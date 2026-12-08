@@ -58,10 +58,10 @@ The checklist provides bounded recovery advice for expired credentials, quota, r
 
 Configure your own provider and choose an exact returned model ID. Chat, Image and Video have separate connections. Discovery and inference verification are distinct actions; remote checks/inference may cost money.
 
-For optional downloaded models:
+For optional downloaded local language models:
 
-1. Install and run a supported service yourself, such as Ollama, llama.cpp, vLLM, LocalAI or ComfyUI. Follow that service's licensing/security requirements and explicitly download a model suitable for your hardware.
-2. Point Ragam's corresponding connector at that service. Ollama and llama.cpp use their OpenAI-compatible `/v1` API in the regular connector workflow; ComfyUI needs its own compatible workflow configuration.
+1. Install and run Ollama (or another supported local inference server) on the Core host. Download a model explicitly, for example: ollama pull qwen3:8b, if that tag is available for your Ollama version and hardware. Model names/tags are examples; Ragam never assumes that a model is installed.
+2. Point Ragam's Ollama connector at that service. Ollama's OpenAI-compatible /v1 API is used for discovery and inference. Ragam reads the exact model IDs returned by the running Ollama server; select that exact ID in Chat. The model weights remain managed by Ollama and inference runs on the local host.
 3. Permit only the service's **exact origin** through `AETHERIS_TRUSTED_ORIGINS` before starting Ragam. For example, for a host-local Ollama service on its usual port:
 
    macOS/Linux:
@@ -78,7 +78,7 @@ For optional downloaded models:
    Enter `http://127.0.0.1:11434/v1` as the Ollama base URL. This is an example endpoint, not a promise the service is installed or reachable. Docker has a different network namespace: its `127.0.0.1` is the container, not the host laptop.
 4. Test discovery and select an installed model. Ragam does not pull weights, start services or fall back to a cloud model if the chosen runtime fails. Downloading in the external runtime remains the user's deliberate action.
 
-A local model is an optional connection, not an offline product mode. A self-hosted provider can itself call external services; check its configuration. The legacy request field `localOnly: true` is still honored conservatively for older API clients, but the current UI neither exposes nor persists a Local-only switch. Omitted requests use the selected connector and still require approval.
+A downloaded local model is an optional on-device inference backend inside the online-capable Ragam application, not a separate offline product mode. A self-hosted provider can itself call external services; check its configuration. The legacy request field `localOnly: true` is still honored conservatively for older API clients, but the current UI neither exposes nor persists a Local-only switch. Omitted requests use the selected connector and still require approval.
 
 ## Security and migration
 

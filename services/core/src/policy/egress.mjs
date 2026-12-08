@@ -1,3 +1,4 @@
+// LEGACY COMPATIBILITY ONLY: policy modes below are used by AetherisOmniApp tests, not by the active online provider gateway.
 // Runtime policy + network egress enforcement.
 //
 // This is the single choke point for every outbound request Aetheris Omni makes.

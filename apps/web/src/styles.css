@@ -1518,7 +1518,7 @@ pre.code {
 }
 
 /* A short neutral hold state prevents sign-in/create-account forms flashing while
-   the local-only workspace mode is discovered from Core. */
+   the online workspace readiness state is discovered from Core. */
 .workspace-loading { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 12px; background: var(--bg); color: var(--text-muted); font-size: var(--font-size-sm); }
 .workspace-loading-mark { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid rgba(115, 223, 180, 0.34); border-radius: 14px; background: var(--mint-dim); color: var(--mint); font-size: 19px; font-weight: 750; }
 
@@ -2434,7 +2434,7 @@ body {
 .layers-actions { display: flex; gap: 4px; }
 .layers-empty { font-size: 12px; color: var(--text-muted); padding: 12px; text-align: center; }
 
-/* Phase 1: local-only connector setup guidance, separate from explicit checks. */
+/* Provider connector setup guidance, separate from explicit checks. */
 .cc-setup { padding: 14px; margin: 12px 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
 .cc-setup h4 { margin: 0 0 10px; }
 .cc-setup ol { padding-left: 20px; margin: 0; display: grid; gap: 8px; font-size: var(--font-size-sm); line-height: 1.6; }

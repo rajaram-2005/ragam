@@ -1,5 +1,7 @@
 # RAGAM — Current-State Repository Audit
 
+> **Historical baseline audit — superseded.** This describes the repository before the online-first migration and before the ComfyUI/Diffusers retirement. The current active catalogue has 44 entries; see [current status](../03-status.md) and [media retirement audit](../oss-media-runtime-retirement-audit.md).
+>
 > **Phase 0 deliverable.** Produced by inspecting the actual source tree of
 > `rajaram-2005/ragam` on branch `arena/bf13f5b0-ragam` (session branch, based on
 > `main` @ `2f9a1d8`), `VERSION` `0.2.0`, Node v22.22.3, Python 3.11.2, no GPU,

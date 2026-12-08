@@ -45,8 +45,8 @@ except ImportError:  # pragma: no cover - depends on the caller's environment
 API = "https://api.github.com/advisories"
 
 # The Python packages this project actually installs. services/fabric checks both
-# numerical/multimodal runtime libraries and test tooling against GitHub Advisories.
-RUNTIME_PACKAGES = ("numpy", "jax", "av", "Pillow")
+# numerical runtime libraries and test tooling against GitHub Advisories.
+RUNTIME_PACKAGES = ("numpy", "jax")
 TEST_PACKAGES = ("pytest", "pluggy", "iniconfig", "packaging")
 
 

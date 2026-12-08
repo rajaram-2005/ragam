@@ -1,5 +1,7 @@
 # 12 — Final release-readiness verdict
 
+> **Historical release-readiness snapshot.** This verdict predates the current online-first provider and media retirement work. The active catalogue now has 44 entries; this document is retained as an audit record and does not describe current CI status.
+
 ## **NOT RELEASE READY**
 
 Machine-readable gate: [qualification.json](qualification.json). The committed file remains an older generated evidence snapshot. An earlier supplementary diagnostic, run before the exact artifact provenance commit was fetched below, emitted **35 PASS, 25 BLOCKED, 7 NOT TESTED, 4 NOT APPLICABLE** (34 mandatory gates non-PASS), still **NOT RELEASE READY**. I did not adopt that output as the committed qualification because its inputs include historical evidence from another Arena branch and it does not establish a full current-branch release run. The generator now records the actual current Git context, refuses CI evidence unless branch, HEAD and a clean worktree match, validates Fabric and release-check totals against current docs, reruns artifact checksum checks, and requires locally resolved commit/tree provenance. The regression suite also proves that stale totals, unresolved provenance, and a present-but-failing audit log do not produce PASS. This earlier diagnostic is not a current qualification result; the later artifact-only verification below does not rerun or replace it.
@@ -49,7 +51,7 @@ Implementation-level confidence was recorded as independently verifiable: the fu
 
 | Area | Status | Exact unblock requirement |
 |---|---|---|
-| Live third-party provider qualification (45 providers) | **BLOCKED** | Explicitly authorized test/staging credentials via the exact config fields in [provider-register.json](provider-register.json), plus owner authorization for one real call per provider |
+| Live third-party provider qualification (44 providers) | **BLOCKED** | Explicitly authorized test/staging credentials via the exact config fields in [provider-register.json](provider-register.json), plus owner authorization for one real call per provider |
 | Klyvaron Lite/Pro/Max weights, load and inference | **BLOCKED** | Licensed weight payloads with trusted SHA-256 manifests, compatible hardware and an install procedure outside Git |
 | User-consented training on a private dataset | **BLOCKED** | Explicit consent, owned/validated dataset and fingerprint |
 | Foundation/adapter training | **BLOCKED** | Weights, architecture, hardware, consent and a reviewed implementation |

@@ -17,12 +17,12 @@ Native HSG is the default Image/Video generation path. The obsolete Image/Video 
 | Image/Video training tests and dependencies | Fabric multimodal tests and `requirements.lock` | Image/Video trainer tests removed; PyAV and Pillow removed from lock |
 | Legacy checkpoint-backed multimodal host | `services/core/src/klyvaron/multimodal-host.mjs` | Deleted; OnlineApp no longer imports or constructs it |
 | Legacy Node worker launcher | `services/core/src/klyvaron/worker-exec.mjs` | Deleted; no remaining imports |
-| Legacy ComfyUI checkpoint installer/runtime dependency | Historical media setup and model-weight path | Not part of native HSG; the explicit ComfyUI wire adapter remains in the provider registry |
-| External Image provider wires | OpenAI Images, Gemini Images, Stability, Recraft, Ideogram, Black Forest Labs, fal.ai, Replicate, Firefly and ComfyUI | Preserved as explicit optional routes; not used by native HSG |
-| External Video provider wires | Veo, Runway, Luma, fal.ai and Replicate | Preserved as explicit optional routes; not used by native HSG |
+| Legacy ComfyUI checkpoint installer/runtime dependency | Historical media setup and model-weight path | Not part of native HSG; the ComfyUI wire adapter has been deleted from the provider registry |
+| External Image provider wires | OpenAI Images, Gemini Images, Stability, Recraft, Ideogram, Black Forest Labs, fal.ai, Replicate and Firefly | Preserved as explicit hosted API routes; not used by native HSG |
+| External Video provider wires | Veo, Runway, Luma, fal.ai and Replicate | Preserved as explicit hosted API routes; not used by native HSG |
 | Shared media polling helpers | fal queue and Replicate prediction helpers | Retained with the provider-specific asynchronous adapters |
 | Media provider auth and setup records | Provider catalogue, auth manifest, endpoint instructions, Provider Settings metadata | Retained separately from Chat connections |
-| Media provider route tests | Image/Video wire and ComfyUI tests | Preserve contract fixtures; native HSG route tests are additional coverage |
+| Media provider route tests | Image/Video wire tests plus explicit ComfyUI retirement assertions | Preserve contract fixtures; native HSG route tests are additional coverage |
 
 ## Retained components and boundaries
 
@@ -30,7 +30,7 @@ Native HSG is the default Image/Video generation path. The obsolete Image/Video 
 - Six identities remain active: Lite/Pro/Max Image and Lite/Pro/Max Video. They are algorithmic resource profiles over shared HSG code, not trained neural networks.
 - `services/fabric/fabric/multimodal/voice_model.py`, Voice adapter/training and `services/fabric/scripts/worker_exec.py` remain for Voice compatibility. The worker explicitly refuses Image/Video modalities.
 - `services/core/src/klyvaron/python-executable.mjs` remains for the retained Chat/Voice worker path; it is not used by native HSG.
-- The provider catalogue retains 46 entries: 23 ready adapters (8 Chat/local Chat, 10 Image, 5 Video), 22 gateway-only Chat adapters and one pending Diffusers entry. The media adapters are selectable only after configuration and explicit selection; native HSG remains the default.
+- The active provider catalogue now contains 44 entries: 22 ready adapters (8 Chat/local Chat, 9 Image, 5 Video), 22 gateway-only Chat adapters and no pending entries. The local ComfyUI diffusion/checkpoint adapter and Diffusers entry are retired. The media adapters are selectable only after configuration and explicit selection; native HSG remains the default.
 - Dockerfiles and Compose files do not install media runtimes, checkpoints or hosted generation services; no Docker runtime change was required.
 
 ## CI, installation and release artifact review
@@ -40,7 +40,7 @@ Native HSG is the default Image/Video generation path. The obsolete Image/Video 
 - The setup guide no longer instructs users to install ComfyUI or a media model runtime.
 - Historical 0.2.0 source/web archives and their manifest, checksums, SBOM and provenance remain immutable in Git. They predate this migration and are explicitly marked superseded.
 - `.gitattributes` marks `docs/release/artifacts/**` as `export-ignore`, so future source bundles do not nest the old archives. Git history and published artifacts were not rewritten.
-- Historical trained-weight Image/Video cards and run records are marked `retired_legacy`; they are not active model manifests or release evidence.
+- Historical trained-weight Image/Video cards and run records are marked `retired_legacy`; they are not active model manifests or release evidence. See the [current OSS media runtime retirement audit](./oss-media-runtime-retirement-audit.md) for the complete ComfyUI/Diffusers source, UI, Docker, dependency and artifact inventory.
 
 ## Native route and qualification changes
 

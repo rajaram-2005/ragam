@@ -77,7 +77,7 @@ test('removed account, offline-runtime and stub media APIs return 404 and are ab
     assert.ok(!CAPABILITY_MANIFEST.some(op => op.path === path), path)
   }
   const catalog = await fetch(base + '/api/providers/catalog').then(r => r.json())
-  assert.equal(catalog.providers.length, 45)
+  assert.equal(catalog.providers.length, 44)
   assert.ok(catalog.providers.every(entry => entry.wire && entry.status !== 'pending'))
   assert.ok(catalog.providers.some(entry => entry.id === 'ollama'))
   assert.ok(catalog.providers.some(entry => entry.id === 'openai'))

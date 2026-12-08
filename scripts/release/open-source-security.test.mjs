@@ -126,7 +126,7 @@ test('the OSS workflow blocks scanner failures on PRs and every configured ref',
   const runnerTestsJob = workflow.slice(workflow.indexOf('  security-runner-tests:'), qualificationStart)
   assert.doesNotMatch(runnerTestsJob, /continue-on-error:/, 'security runner regression tests remain blocking')
   const desktop = readFileSync(new URL('../../.github/workflows/desktop.yml', import.meta.url), 'utf8')
-  assert.match(desktop, /npm audit --prefix apps\/desktop --audit-level=high/)
+  assert.match(desktop, /npm audit --prefix apps\/desktop --audit-level=low/)
   const auditStep = desktop.slice(desktop.indexOf('      - name: Audit desktop'), desktop.indexOf('      - name: Verify the cross-platform'))
   assert.doesNotMatch(auditStep, /continue-on-error|\|\| true/)
   assert(desktop.indexOf('Audit desktop') < desktop.indexOf('Build the React app'))

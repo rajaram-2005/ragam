@@ -29,8 +29,9 @@ The GitHub scanner step is **blocking on every configured ref**, including pull
 requests and `arena/**`. Failures and incomplete evidence must be resolved before
 merge/release; there is no `continue-on-error` exception for scanner execution.
 Sanitized reports are still uploaded with `if: always()` for diagnosis. Desktop
-packaging also runs an explicit npm audit gate: high/critical findings block builds.
-Moderate advisories remain visible and require triage, not silent suppression.
+packaging also runs an explicit npm audit gate: low/moderate/high/critical findings
+block builds. Its dependency graph excludes the unused auto-installed Squirrel peer,
+not advisory reports; see [desktop build dependencies](../../apps/desktop/README.md).
 Repository branch-protection settings are managed separately; this change does not
 claim to configure GitHub's required-check policy.
 

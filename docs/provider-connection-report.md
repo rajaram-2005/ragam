@@ -1,6 +1,6 @@
 # Provider Connection Center — current implementation report
 
-**Current catalogue:** 45 entries — 23 ready adapters (8 Chat/local Chat, 10 Image, 5 Video), 22 individually adapted Chat providers (contract tested; live verification pending), and no pending adapters.
+**Current catalogue:** 44 entries — 22 ready adapters (8 Chat/local Chat, 9 Image, 5 Video), 22 gateway-only Chat providers (contract tested; live verification pending), and no pending adapters.
 **Live vendor authentication/inference:** 0 verified.  
 **Image/Video generation:** native Klyvaron HSG remains the default; configured image/video adapters remain available as separate, explicit routes.  
 **Chat:** the Provider Connection Center retains the multi-provider catalogue, encrypted credentials, identity integrations, and explicit request authorization.
@@ -9,7 +9,7 @@
 
 Provider adapters are modality-specific. Chat connections remain separate from Image and Video connections; saving or selecting a media provider never changes the active Chat destination. Native HSG is the default for Image and Video, and an external media adapter is used only when explicitly selected in its Studio. No automatic fallback or cross-provider substitution occurs.
 
-The 45 individually adapted/ready catalogue paths are fixture-tested, not live-qualified. The unimplemented Diffusers entry has been removed rather than advertised. No vendor API call, live authentication, quota check, or billable inference has been performed as part of this repository qualification.
+The 44 catalogue paths are fixture-tested, not live-qualified. The local ComfyUI diffusion/checkpoint adapter and unimplemented Diffusers entry have been removed from the active catalogue and wire registry. No vendor API call, live authentication, quota check, or billable inference has been performed as part of this repository qualification.
 
 ## Native HSG generation
 

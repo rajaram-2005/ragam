@@ -2,6 +2,15 @@
 
 **Reviewed revision:** `7d798df` on `arena/132a266b-ragam` (PR #65).
 
+## Subsequent PR #67 integration
+
+The later [PR #67 repair record](docs/pr67-remediation.md) supersedes the dependency
+status and delivery state below: the unused Squirrel packaging chain has now been
+removed from the explicit desktop dependency graph, a clean install reports **zero
+npm advisories**, and the desktop audit gate blocks all severities. Prior baseline
+and remediation results below are retained as historical evidence, not current
+unresolved-finding counts. The latest combined Core inventory is 1,582 cases.
+
 ## Remediation update — 2026-12-04
 
 The findings below describe the **original reviewed revision**, not the updated working tree. The user subsequently authorized fixes. Seven findings have targeted fixes; R1 is mitigated but retains moderate dependency advisories. Changes have not been committed, pushed, merged or deployed by this remediation turn.

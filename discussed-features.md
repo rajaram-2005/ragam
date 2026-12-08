@@ -8,6 +8,8 @@ Recovered from the available conversation and the repository's phased delivery r
 - **Prepared:** scripts/guides exist; actual installation or connectivity is not established.
 - **Partial / pending:** important requested scope or qualification remains unfinished.
 
+PR #67 subsequently makes **Founder Edition (one owner on Windows)** the immediate release target; company features below remain optional retained infrastructure, not Founder Edition blockers. The later verification record is `docs/pr67-remediation.md`.
+
 The five product areas remain **Chat, Image, Video, Plugins and MCP**. Provider Settings is a dialog; Company workspace is inside Chat.
 
 ## A. Product and ownership
@@ -106,7 +108,7 @@ The five product areas remain **Chat, Image, Video, Plugins and MCP**. Provider 
 | 65 | Cross-platform desktop packaging | **Implemented build workflow / qualification pending.** Windows/macOS/Linux configurations exist; packages are not established signed public releases. |
 | 66 | INR selling-rate/credit drafts and provider-cost separation | **Partial by design.** Exact integer-paise validation, revision checks and owner writes. Drafts are non-payable; no enforced billing, collection or configured WhatsApp payment/contact workflow. |
 | 67 | Privacy, request guards and approval boundaries | **Implemented targeted controls.** Includes Fabric loopback/Origin/JSON guards, no silent context transfer and explicit external-action review; not a penetration-test certificate. |
-| 68 | Blocking security CI, regression checks and release-policy consistency | **Implemented source/workflow fixes.** High/critical desktop gate and blocking scanner execution; GitHub required-check configuration and complete external scanner qualification remain separate. Eight moderate desktop packaging advisories remain. |
+| 68 | Blocking security CI, regression checks and release-policy consistency | **Implemented source/workflow fixes.** High/critical desktop gate and blocking scanner execution; GitHub required-check configuration and complete external scanner qualification remain separate. The later PR #67 repair clears the desktop audit to zero by excluding the unused Squirrel peer chain; fresh target-platform CI remains required. |
 
 ## Explicitly unfinished or outside the current bounded product
 
@@ -118,7 +120,7 @@ The five product areas remain **Chat, Image, Video, Plugins and MCP**. Provider 
 - Company SSO, multi-workspace connections, federation, E2EE, HA scaling, immutable audit archives and full export UI.
 - General OCR, arbitrary media conversion, unrestricted image-to-image/video-to-video generation and photorealistic native-model parity.
 - Out-of-box qualified trained speech/general-purpose reasoning models.
-- Signed public desktop releases, native target-OS qualification and elimination of all desktop build-tool advisories.
+- Signed public desktop releases and native target-OS qualification. The latest desktop dependency audit is clean, but future advisory publication still requires ongoing checks.
 - Full external security qualification. Local tests/fixtures are not live-vendor or production evidence.
 
 ## Evidence and source map

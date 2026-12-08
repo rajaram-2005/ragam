@@ -134,3 +134,27 @@ test('patched cross-spawn preserves arguments without shell interpretation', asy
   assert.deepEqual(JSON.parse(result.stdout), args)
   assert.equal(require('cross-spawn/package.json').version, '7.1.1')
 })
+
+
+test('configured installer targets load without the unused Squirrel peer chain', async () => {
+  const { createRequire } = await import('node:module'), require = createRequire(import.meta.url)
+  const { readFile } = await import('node:fs/promises')
+  const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+  const lock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url), 'utf8'))
+  const npmrc = await readFile(new URL('../.npmrc', import.meta.url), 'utf8')
+  assert.match(npmrc, /^legacy-peer-deps=true$/m)
+  assert.deepEqual(manifest.build.win.target, ['nsis'])
+  for (const name of ['electron-builder-squirrel-windows', 'electron-winstaller', 'temp', 'rimraf']) {
+    assert.equal(lock.packages[`node_modules/${name}`], undefined, name)
+  }
+  assert.equal(require('glob/package.json').version, '14.0.6')
+  assert.throws(() => require.resolve('electron-builder-squirrel-windows'), { code: 'MODULE_NOT_FOUND' })
+  assert.ok(require('electron-builder'))
+  const { WinPackager } = require('app-builder-lib/out/winPackager')
+  const targets = []
+  WinPackager.prototype.createTargets.call({}, manifest.build.win.target, (name, factory) => { targets.push(name); assert.equal(typeof factory, 'function') })
+  assert.deepEqual(targets, ['nsis'])
+  assert.ok(require('dmg-builder'))
+  assert.ok(require('app-builder-lib/out/targets/appimage/AppImageTarget'))
+  assert.ok(require('app-builder-lib/out/targets/FpmTarget'))
+})

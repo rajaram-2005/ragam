@@ -108,7 +108,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
 
   const connection = useMemo(() => {
     const mediaImage = readiness?.media?.image
-    const candidates = (provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured)
+    const candidates = (provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured && (entry.providerId ?? entry.id.split('--acct-')[0]) !== 'comfyui')
     const nativeModels = readiness?.klyvaron?.modelIdentities?.image ?? (mediaImage?.connectionId === 'klyvaron-native' ? mediaImage.models : [])
     const native = nativeModels?.length ? {
       id: 'klyvaron-native', label: 'Klyvaron Native (procedural HSG)', firstParty: true,
@@ -258,12 +258,12 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
             }} disabled={busy}>
               {!connection && selectedConnectionId !== 'klyvaron-native' ? <option value={selectedConnectionId}>Selected route unavailable — choose explicitly</option> : null}
               <option value="klyvaron-native">Klyvaron Native (default)</option>
-              {(provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured).map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+              {(provider?.connections ?? []).filter((entry) => entry.modality === 'image' && entry.configured && (entry.providerId ?? entry.id.split('--acct-')[0]) !== 'comfyui').map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
             </select>
           </Field>
     {!connection
       ? <Banner tone="warn" title="No image provider is configured">
-          <p>Add an image-capable connection in Provider Settings (OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, FLUX, fal.ai, Replicate, Adobe Firefly or ComfyUI) and test it. A chat connection is not reused as an image provider: a model name in a chat list does not prove image generation.</p>
+          <p>Add an image-capable connection in Provider Settings (OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, FLUX, fal.ai, Replicate, Adobe Firefly) and test it. A chat connection is not reused as an image provider: a model name in a chat list does not prove image generation.</p>
           <p>No simulated output or local fallback is ever shown here.</p>
         </Banner>
       : null}
@@ -272,7 +272,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
           <p>Use <strong>Test connection</strong> in Provider Settings to read the image-model list. A generation without a listed model is refused rather than guessed.</p>
         </Banner>
       : null}
-    {connection && !['klyvaron-native', 'comfyui'].includes(connection.id) ? <Banner tone="warn" title="Remote image provider may bill"><p>Requests go to {connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.</p></Banner> : null}
+    {connection && connection.id !== 'klyvaron-native' ? <Banner tone="warn" title="Remote image provider may bill"><p>Requests go to {connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.</p></Banner> : null}
     {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><p>Guidance is appended to image prompts as advisory text. Generated images are illustrative, not evidence of actual equipment, safe operation or approved procedures.</p></Banner> : null}
 
     {connection && models.length

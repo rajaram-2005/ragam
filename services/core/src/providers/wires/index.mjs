@@ -12,7 +12,6 @@ import * as azure from './azure.mjs'
 import * as bedrock from './bedrock.mjs'
 import * as bflImages from './bfl-images.mjs'
 import * as cohere from './cohere.mjs'
-import * as comfyuiImages from './comfyui-images.mjs'
 import * as falImages from './fal-images.mjs'
 import * as falVideo from './fal-video.mjs'
 import * as fireflyImages from './firefly-images.mjs'
@@ -74,7 +73,6 @@ const WIRES = Object.freeze({
   [localai.wire]: localai,
   [anthropic.wire]: anthropic,
   [cohere.wire]: cohere,
-  [comfyuiImages.wire]: comfyuiImages,
   [gemini.wire]: gemini,
   [azure.wire]: azure,
   [bedrock.wire]: bedrock,

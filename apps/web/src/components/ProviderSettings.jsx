@@ -9,12 +9,11 @@ import KlyvaronTiers from './KlyvaronTiers.jsx'
 // would hand that member control of the owner's provider connection. A member still sees the connection and can
 // use it, and is told why the controls are disabled rather than finding them inert.
 //
-// The runtime is a choice of destination, not a setting of the model. Each option is ONLINE
-// inference: the request is sent to the endpoint entered here. A local Ollama or llama.cpp
-// server is online in that sense, and the dialog says so rather than calling it local.
+// A local runtime executes inference against models already downloaded on the Core host.
+// Cloud providers execute remotely. Neither path downloads or switches models automatically.
 export const RUNTIME_OPTIONS = Object.freeze([
-  { id: 'ollama', label: 'Ollama (on the Core host)', keyRequired: false, credential: 'api_key', placeholder: 'http://<core-host>:11434/v1', hint: 'Ollama\u2019s OpenAI-compatible base. The Core host must list this exact origin in AETHERIS_TRUSTED_ORIGINS. A key is optional.' },
-  { id: 'llamacpp', label: 'llama.cpp server (on the Core host)', keyRequired: false, credential: 'api_key', placeholder: 'http://<core-host>:8080/v1', hint: 'Base of a running llama-server. The Core host must list this exact origin in AETHERIS_TRUSTED_ORIGINS. A key is needed only if the server was started with --api-key.' },
+  { id: 'ollama', label: 'Ollama (downloaded models on the Core host)', keyRequired: false, credential: 'api_key', placeholder: 'http://<core-host>:11434/v1', hint: 'Use the Ollama OpenAI-compatible base after downloading a model with ollama pull. Ragam discovers exact installed model IDs; inference then runs on the Core host. A key is optional.' },
+  { id: 'llamacpp', label: 'llama.cpp server (local model inference)', keyRequired: false, credential: 'api_key', placeholder: 'http://<core-host>:8080/v1', hint: 'Base of a running llama-server. The Core host must list this exact origin in AETHERIS_TRUSTED_ORIGINS. A key is needed only if the server was started with --api-key.' },
 ])
 // A connection may be one of the built-in local runtimes, a catalogue vendor whose wire this build speaks,
 // or a named custom endpoint. Pending adapters are never offered: the server refuses them, and an
@@ -33,7 +32,7 @@ const CREDENTIAL_FOR_KIND = Object.freeze({
   client_credentials: { label: 'Adobe client JSON', hint: '{"clientId":"\u2026","clientSecret":"\u2026"} from the Adobe Developer Console. Both are sealed server-side; the secret is never returned.' },
 })
 const credentialFor = (kind) => CREDENTIAL_FOR_KIND[kind] ?? CREDENTIAL_FOR_KIND.api_key
-const gibibytes = (value) => Number.isSafeInteger(value) && value >= 0 ? `${(value / 1024 ** 3).toFixed(1)} GiB` : 'not reported'
+const RETIRED_PROVIDER_IDS = new Set(['comfyui'])
 // A saved connection that is not one of the built-in local runtimes still needs a label and a key rule on
 // screen. Deriving both from the record the server returned is the only way this stays true when a
 // catalogue entry is added: the client must not keep a second copy of the catalogue's facts.
@@ -52,9 +51,10 @@ const connectionOption = (connection) => ({
 export default function ProviderSettings({ account, onClose, onChanged, provider: loaded = null }) {
   const owner = account?.role === 'owner'
   const dialog = useRef(null)
-  const [provider, setProvider] = useState(loaded), [kind, setKind] = useState(loaded?.kind ?? 'ollama'), [url, setUrl] = useState(loaded?.baseUrl ?? ''), [key, setKey] = useState('')
+  const loadedKind = loaded?.kind ?? 'ollama'
+  const retiredLoadedKind = RETIRED_PROVIDER_IDS.has(loadedKind)
+  const [provider, setProvider] = useState(loaded), [kind, setKind] = useState(retiredLoadedKind ? 'ollama' : loadedKind), [url, setUrl] = useState(retiredLoadedKind ? '' : loaded?.baseUrl ?? ''), [key, setKey] = useState('')
   const [busy, setBusy] = useState(false), [error, setError] = useState(null), [notice, setNotice] = useState('')
-  const [hardwareInfo, setHardwareInfo] = useState(null), [hardwareError, setHardwareError] = useState(null), [hardwareBusy, setHardwareBusy] = useState(false)
   // Non-fatal: the catalogue is information, and failing to load it must not stop somebody from
   // configuring or testing their connection.
   const [catalog, setCatalog] = useState(null)
@@ -70,11 +70,14 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   const [addAccountLabel, setAddAccountLabel] = useState('Additional account')
   const [addScopes, setAddScopes] = useState('')
   const connections = provider?.connections ?? []
+  const isRetiredConnection = (connection) => RETIRED_PROVIDER_IDS.has(connection.providerId ?? connection.id.split('--acct-')[0])
+  const activeConnections = connections.filter((connection) => !isRetiredConnection(connection))
+  const retiredConnections = connections.filter(isRetiredConnection)
   // The saved connection, when it is for the runtime on screen. Test and remove act on that.
-  const saved = connections.find((connection) => connection.id === kind) ?? null
+  const saved = activeConnections.find((connection) => connection.id === kind) ?? null
   const selectedEvidence = saved?.modelDetails?.find((entry) => entry.id === saved?.selectedModel) ?? null
   const selectedVerification = saved?.verified?.[saved?.selectedModel] ?? null
-  const runtimeOptions = [...RUNTIME_OPTIONS, ...connections
+  const runtimeOptions = [...RUNTIME_OPTIONS, ...activeConnections
     .filter((connection) => !RUNTIME_OPTIONS.some((option) => option.id === connection.id))
     .map(connectionOption)]
     .map((option) => ({
@@ -94,7 +97,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
       // OpenAI-compatible transport. `pending` is excluded because the server refuses it.
       .filter((entry) => entry.status !== 'pending' && entry.wire !== null)
       .map((entry) => {
-        const hasAccount = connections.some((connection) => (connection.providerId ?? connection.id.split('--acct-')[0]) === entry.id)
+        const hasAccount = activeConnections.some((connection) => (connection.providerId ?? connection.id.split('--acct-')[0]) === entry.id)
         return {
           id: entry.id,
           label: `${entry.recommended ? 'Recommended · ' : ''}${entry.label}${hasAccount ? ' — add another account' : ''}${entry.integrationType === 'gateway-routed' ? ' (gateway-routed API)' : entry.integrationType === 'openai-compatible' ? ' (OpenAI-compatible API)' : entry.integrationType === 'native-vendor' ? ' (native API)' : ''}`,
@@ -111,7 +114,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   // whether a new connection is an additional account or a new provider connection.
   const nextAddKind = addOptions.some((option) => option.id === addKind) ? addKind : (addOptions[0]?.id ?? '')
   const nextAdd = addOptions.find((option) => option.id === nextAddKind) ?? CUSTOM_OPTION
-  const nextAddHasAccounts = connections.some((connection) => (connection.providerId ?? connection.id.split('--acct-')[0]) === nextAddKind)
+  const nextAddHasAccounts = activeConnections.some((connection) => (connection.providerId ?? connection.id.split('--acct-')[0]) === nextAddKind)
   const addCredential = credentialFor(nextAdd.credential)
   const refreshOAuthState = async () => {
     const snapshot = await api.providerAuthCatalog()
@@ -168,18 +171,14 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
     return () => { dialog.current?.close() }
   }, [])
   const act = async (action) => {
-    setBusy(true); setError(null); setNotice(''); setHardwareInfo(null); setHardwareError(null)
+    setBusy(true); setError(null); setNotice('')
     try {
       const result = await action(); setProvider(result); setKind(result.kind ?? kind); setUrl(result.baseUrl); setKey(''); await onChanged?.()
       return result
     } catch (e) { setError(e); return null } finally { setBusy(false) }
   }
-  const inspectComfyHardware = async (connectionId = kind) => {
-    setHardwareBusy(true); setHardwareError(null)
-    try { setHardwareInfo(await api.providerHardware(connectionId)) } catch (e) { setHardwareError(e) } finally { setHardwareBusy(false) }
-  }
   const chooseRuntime = (id) => {
-    setKind(id); setKey(''); setError(null); setNotice(''); setHardwareInfo(null); setHardwareError(null)
+    setKind(id); setKey(''); setError(null); setNotice('')
     // A different runtime is a different recipient, so its endpoint is entered afresh, never copied from the old one.
     const saved = provider?.connections?.find((connection) => connection.id === id)
     setUrl(saved?.baseUrl ?? (provider && provider.kind === id ? provider.baseUrl : ''))
@@ -187,7 +186,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   }
   return <dialog className="provider-dialog" ref={dialog} onCancel={(e) => { e.preventDefault(); if (!busy) onClose() }} aria-labelledby="provider-settings-title">
     <div className="row between"><h2 id="provider-settings-title">Provider Settings</h2><Button disabled={busy} onClick={onClose}>Close</Button></div>
-    <p>Connect cloud APIs (OpenAI/ChatGPT, Anthropic/Claude, Google Gemini and others) or an operator-run local service. “Recommended” marks major model providers and API platforms plus selected self-hosted runtimes for optional downloaded models; it is not a live check or a guarantee of quality, reliability, capability, or price. Chat, Image and Video use separate provider connections. Configure Image Studio and Video Studio generation routes in their respective workspaces; each request goes only to the selected connection, with no automatic fallback. API access and charges are controlled by the provider; a ChatGPT or Claude consumer subscription should not be assumed to include API usage. Local Ollama, llama.cpp and ComfyUI endpoints must be reachable from Core and their exact origins listed in AETHERIS_TRUSTED_ORIGINS. Ragam does not install local services or model weights.</p>
+    <p>Connect cloud APIs (OpenAI/ChatGPT, Anthropic/Claude, Google Gemini and others) or an operator-run local service. “Recommended” marks major model providers and API platforms plus selected self-hosted runtimes for optional downloaded models; it is not a live check or a guarantee of quality, reliability, capability, or price. Chat, Image and Video use separate provider connections. Configure Image Studio and Video Studio generation routes in their respective workspaces; each request goes only to the selected connection, with no automatic fallback. API access and charges are controlled by the provider; a ChatGPT or Claude consumer subscription should not be assumed to include API usage. Local Ollama and llama.cpp endpoints must be reachable from Core and their exact origins listed in AETHERIS_TRUSTED_ORIGINS. Ragam does not install local services or model weights.</p>
     {owner ? null : <Banner tone="info" title="Read-only for this account"><p>Only the owner account of this installation can change its gateway connection or key. You can still choose a model and chat through the connection that is configured.</p></Banner>}
     {error ? <Banner tone="bad" title={error.message} /> : null}
     {notice ? <Banner tone="info" title={notice} /> : null}
@@ -322,30 +321,10 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
         const s = await act(() => api.testProvider(kind))
         if (s) {
           setNotice(`Model-list check completed: ${s.connections?.find((entry) => entry.id === kind)?.models.length ?? 0} listed models. Curated lists do not verify authentication or endpoint health; inference is separate.`)
-          if (kind === 'comfyui') await inspectComfyHardware(kind)
         }
       }}>Test connection &amp; refresh models</Button>
       <Button variant="danger" disabled={busy || !owner || !saved} onClick={async () => { if (window.confirm('Remove the connection and any stored key? Your conversations are kept.')) { if (await act(() => api.removeProvider(kind))) setNotice('Connection and stored credential removed.') } }}>Remove connection</Button>
     </div>
-    {runtime.wire === 'comfyui_images' ? <section className="provider-hardware" aria-label="ComfyUI hardware report">
-      <div className="row between">
-        <strong>ComfyUI hardware and checkpoints</strong>
-        <Button busy={hardwareBusy} disabled={!owner || !saved?.configured || busy} onClick={() => inspectComfyHardware(kind)}>{hardwareInfo ? 'Refresh hardware report' : 'Detect hardware'}</Button>
-      </div>
-      <p className="small">ComfyUI must be reachable from the Core container. After testing the connection, Ragam reads ComfyUI’s own device report. This works even when Core runs in Docker and cannot inspect the Windows host directly.</p>
-      {hardwareError ? <Banner tone="warn" title="Hardware report unavailable"><p>{hardwareError.message}</p></Banner> : null}
-      {hardwareInfo ? <>
-        {hardwareInfo.devices.length
-          ? <ul className="small">{hardwareInfo.devices.map((device) => <li key={`${device.index}-${device.name ?? 'device'}`}>
-              {device.name ?? `Device ${device.index + 1}`} · {device.backend ?? 'backend not reported'} · VRAM {gibibytes(device.vramTotalBytes)} total, {gibibytes(device.vramFreeBytes)} free at detection
-            </li>)}</ul>
-          : <p className="small">ComfyUI reported no accelerator devices. This does not prove that the service is CPU-only.</p>}
-        <p className="small"><strong>Installed checkpoints:</strong> {saved?.models?.length
-          ? `${saved.models.slice(0, 10).join(', ')}${saved.models.length > 10 ? `, and ${saved.models.length - 10} more (available in the Image model list)` : ''}`
-          : 'none listed; use Test connection & refresh models to discover them.'}</p>
-        <p className="small">This report does not qualify a checkpoint’s hardware compatibility or a Klyvaron tier. Ragam does not choose, download or silently substitute a model.</p>
-      </> : null}
-    </section> : null}
     {selectedEvidence ? <p className="small" aria-label="Selected model capability evidence">
       Catalogue evidence for <strong>{selectedEvidence.name}</strong>: input {selectedEvidence.capabilities.input.join(', ')}, output {selectedEvidence.capabilities.output.join(', ')}
       {selectedEvidence.capabilities.contextTokens ? `, context window ${selectedEvidence.capabilities.contextTokens.toLocaleString()} tokens` : ''}.
@@ -353,11 +332,11 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
       {selectedVerification ? ` A text inference succeeded at ${selectedVerification}; this does not qualify streaming or other capabilities.` : ' No successful text inference has been recorded for this model yet.'}
     </p> : null}
     <p className="small">Model selection lives in Chat. Model-list success is not inference verification. No automatic fallback. Remote requests may incur provider charges; this catalogue does not certify free tiers or quotas. Self-hosted inference avoids a vendor API bill but still uses your hardware, electricity and appropriately licensed weights. Image and Video default to native Klyvaron; optional adapters are selected separately in each Studio and are never used as automatic fallbacks.</p>
-    {provider ? <details className="connections" style={{ marginTop: 20 }} open={(provider.connections?.length ?? 0) > 1}>
-      <summary>Saved connections ({provider.connections?.length ?? 0})</summary>
+    {provider ? <details className="connections" style={{ marginTop: 20 }} open={activeConnections.length > 1}>
+      <summary>Saved connections ({activeConnections.length})</summary>
       <p className="small">Each connection has its own encrypted credential. Only Chat connections can become the active Chat destination. Image and Video connections are selected separately in their Studio areas.</p>
       <ul className="small" aria-label="Saved connections">
-        {(provider.connections ?? []).map((connection) => <li key={connection.id}>
+        {activeConnections.map((connection) => <li key={connection.id}>
           <strong>{connection.label}</strong>{connection.accountLabel && connection.accountLabel !== 'Default account' ? ` · ${connection.accountLabel}` : ''} — {connection.configured ? (connection.baseUrl || 'configured') : 'not configured'}
           {connection.modality === 'image'
             ? <span> · Image Studio</span>
@@ -428,6 +407,20 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
         </Field>}
         <Button type="submit" disabled={busy || !owner || !addUrl}>Save and use</Button>
       </form> : null}
+    </details> : null}
+    {retiredConnections.length ? <details className="connections retired-connections" style={{ marginTop: 12 }}>
+      <summary>Retired connections ({retiredConnections.length})</summary>
+      <p className="small">These saved credentials came from a retired integration. They cannot be selected, tested or used for generation; remove them to erase the stored credential.</p>
+      <ul className="small" aria-label="Retired connections">
+        {retiredConnections.map((connection) => <li key={connection.id}>
+          <strong>{connection.label}</strong>{connection.accountLabel && connection.accountLabel !== 'Default account' ? ` · ${connection.accountLabel}` : ''} — retired
+          <Button variant="danger" disabled={busy || !owner} onClick={async () => {
+            if (window.confirm(`Remove the retired ${connection.label} connection and its stored key?`)) {
+              if (await act(() => api.removeProvider(connection.id))) setNotice('Retired connection and stored credential removed.')
+            }
+          }}>Remove stored credentials</Button>
+        </li>)}
+      </ul>
     </details> : null}
     <KlyvaronTiers providers={provider} owner={owner} onChanged={onChanged} />
     <ProviderCatalogue catalog={catalog} />

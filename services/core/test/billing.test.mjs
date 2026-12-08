@@ -160,7 +160,7 @@ test('real Chat/provider fixture path records usage, keeps keys encrypted and ne
   assert.equal((await f.request('PUT', '/api/billing/config', settings({ expectedRevision: 1, customers: [{ accountId: 'not-an-account', creditLimitPaise: 10 }] }), owner)).data.error, 'billing_account_unavailable')
   assert.equal((await f.request('PUT', '/api/models/selection', { model: rate.model }, owner)).status, 200)
   const current = await f.request('GET', '/api/providers', null, owner)
-  const chat = await f.request('POST', '/api/chat', { prompt: 'Say hello.', model: rate.model, localOnly: false, authorization: { confirmed: true, providerRevision: current.data.revision } }, owner)
+  const chat = await f.request('POST', '/api/chat', { prompt: 'Say hello.', model: rate.model, authorization: { confirmed: true, providerRevision: current.data.revision } }, owner)
   assert.equal(chat.status, 200, JSON.stringify(chat.data))
   const s = await f.request('GET', '/api/aetheris/v1/billing/statement', null, owner)
   assert.equal(s.data.totalMicroPaise, '800'); assert.equal(s.data.paymentsEnabled, false)

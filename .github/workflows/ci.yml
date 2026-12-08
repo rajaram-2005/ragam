@@ -378,6 +378,7 @@ jobs:
   release:
     name: Release verification (measured, not remembered)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
@@ -404,6 +405,50 @@ jobs:
         id: hsg-benchmark
         continue-on-error: true
         run: node services/core/scripts/benchmark-klyvaron-hsg.mjs > /tmp/klyvaron-hsg-benchmark.json
+
+      - name: Ensure independent FFmpeg decoder is available
+        timeout-minutes: 5
+        if: always()
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install --no-install-recommends -y ffmpeg
+          fi
+          ffmpeg -version
+          ffprobe -version
+
+      - name: Independently decode native Klyvaron Image and Video outputs
+        timeout-minutes: 10
+        if: always()
+        run: node services/core/scripts/verify-native-hsg-media.mjs
+
+      - name: Install Ollama runtime
+        timeout-minutes: 10
+        run: |
+          curl -fsSL --connect-timeout 15 --max-time 120 https://ollama.com/install.sh -o /tmp/ollama-install.sh
+          sh /tmp/ollama-install.sh
+          ollama --version
+
+      - name: Start Ollama and download Qwen3 0.6B
+        timeout-minutes: 15
+        run: |
+          if ! curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null; then
+            nohup ollama serve >/tmp/ollama.log 2>&1 &
+          fi
+          for attempt in $(seq 1 60); do
+            if curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null
+          ollama pull qwen3:0.6b
+          ollama list
+
+      - name: Verify actual Ragam inference through downloaded Ollama Qwen3
+        timeout-minutes: 10
+        env:
+          OLLAMA_BASE_URL: http://127.0.0.1:11434/v1
+          OLLAMA_MODEL: qwen3:0.6b
+        run: node services/core/scripts/verify-ollama-inference.mjs
 
       - name: Summarize native HSG measurements
         if: always()

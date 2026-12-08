@@ -12,9 +12,9 @@ const providers = PROVIDERS.map((provider) => ({
 }))
 const modality = (kind) => providers.filter((provider) => provider.authentication.modality === kind)
 
-test('provider search is driven by the complete 45-entry Core catalogue', () => {
-  assert.equal(PROVIDERS.length, 45)
-  assert.equal(filterConnections(providers).length, 45)
+test('provider search is driven by the complete 44-entry Core catalogue', () => {
+  assert.equal(PROVIDERS.length, 44)
+  assert.equal(filterConnections(providers).length, 44)
   assert.ok(filterConnections(providers, { search: '  OPENAI ' }).every((provider) => provider.label.includes('OpenAI')))
   assert.deepEqual(filterConnections(providers, { search: 'diffusers' }).map((provider) => provider.id), [])
   assert.deepEqual(filterConnections(providers, { search: 'not-a-real-provider' }), [])
@@ -26,17 +26,16 @@ test('Chat, local, Image and Video filters preserve separate provider modalities
     assert.ok(actual.length > 0, `expected providers for ${category}`)
     assert.ok(actual.every((entry) => entry.authentication.category === category || entry.authentication.modality === category))
   }
-  assert.equal(modality('image').length, 10)
+  assert.equal(modality('image').length, 9)
   assert.equal(modality('video').length, 5)
-  assert.ok(modality('image').some((entry) => entry.id === 'comfyui'))
+  assert.equal(modality('image').some((entry) => entry.id === 'comfyui'), false)
   assert.ok(modality('video').some((entry) => entry.id === 'veo'))
   assert.deepEqual(filterConnections(providers, { authentication: 'adapter_pending', status: 'adapter_pending' }).map((provider) => provider.id), [])
   assert.equal(PROVIDERS.some((entry) => entry.id === 'diffusers'), false)
 
   const settings = readFileSync(new URL('../src/components/ProviderSettings.jsx', import.meta.url), 'utf8')
   assert.match(settings, /Chat, Image and Video use separate provider connections/)
-  assert.match(settings, /ComfyUI/)
-  assert.match(settings, /providerHardware/)
+  assert.doesNotMatch(settings, /ComfyUI|providerHardware/)
   assert.doesNotMatch(settings, /External provider connections are Chat-only/)
   const oauth = filterConnections(providers, { authentication: 'oauth_supported' })
   assert.deepEqual(oauth.map((provider) => provider.id), ['openrouter'])
