@@ -26,13 +26,19 @@ const inventory = {
 }
 const format = (value) => value.toLocaleString('en-US')
 let architecture = read('docs/02-architecture.md'), readme = read('README.md')
-const documented = [...architecture.matchAll(/^\| `([\w/.-]+\.mjs)` \| ([\d,]+) \|/gm)].map((match) => match[1])
+const documentedRows = [...architecture.matchAll(/^\\| `([\\w/.-]+\\.mjs)` \\| ([\\d,]+) \\|([^\\n]*)/gm)]
+const documented = documentedRows.map((match) => match[1])
+const activeRows = documentedRows.filter((match) => !/\\bRetired\\b/.test(match[3]))
+const active = activeRows.map((match) => match[1])
 const onDisk = coreModules.map((path) => path.slice('services/core/src/'.length))
-const missing = onDisk.filter((path) => !documented.includes(path))
-const extra = documented.filter((path) => !onDisk.includes(path))
-if (missing.length || extra.length || new Set(documented).size !== documented.length) throw new Error(`Review module descriptions first. Missing: ${missing.join(', ')}; removed: ${extra.join(', ')}`)
-architecture = architecture.replace(/^(\| `([\w/.-]+\.mjs)` \| )([\d,]+)( \|)/gm, (_, prefix, path, count, suffix) => `${prefix}${format(lineCount(`services/core/src/${path}`))}${suffix}`)
-architecture = architecture.replace(/^\| \*\*Source module total\*\*[^\n]*/m, `| **Source module total** | **${format(inventory['services/core'].source)} total** | Counted from all ${coreModules.length} source-module rows above |`)
+const missing = onDisk.filter((path) => !active.includes(path))
+const extra = active.filter((path) => !onDisk.includes(path))
+if (missing.length || extra.length || new Set(documented).size !== documented.length) throw new Error(`Review module descriptions first. Missing active: ${missing.join(', ')}; extra active: ${extra.join(', ')}`)
+architecture = architecture.replace(/^(\\| `([\\w/.-]+\\.mjs)` \\| )([\\d,]+)( \\|[^\\n]*)/gm, (_, prefix, path, count, suffix) => {
+  if (/\\bRetired\\b/.test(suffix)) return `${prefix}${count}${suffix}`
+  return `${prefix}${format(lineCount(`services/core/src/${path}`))}${suffix}`
+})
+architecture = architecture.replace(/^\\| \\*\\*Source module total\\*\\*[^\\n]*/m, `| **Source module total** | **${format(inventory['services/core'].source)} total** | Counted from all ${coreModules.length} active source modules; retired history rows excluded |`)
 for (const [component, counts] of Object.entries(inventory)) {
   const escaped = component.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const header = new RegExp('(### `' + escaped + '` — )[\\d,]+ source lines, [\\d,]+ test lines')
