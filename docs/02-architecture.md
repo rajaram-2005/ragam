@@ -233,6 +233,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/errors.mjs` | 244 | One failure shape for every provider: status→code mapping, retryability decided by code, bounded `Retry-After`, and messages redacted against six credential patterns before they can reach a log |
 | `orchestration/full.mjs` | 723 | Phases 3–9: versioned task envelope, bounded DAG validation, local-only deterministic workflow execution, explicit refusals for live/model/sandbox/deployment capabilities, benchmark evidence validation and platform-readiness evidence; no provider call, credential, model weight or release publication |
 | `orchestration/automation-studio.mjs` | 212 | Automation Studio (Phase 8): a persisted, owner-scoped workspace for saved workflows that validates each definition fail-closed on save, plans and runs it through the deterministic engine, refuses external execution without explicit consent, and audits every create/update/delete/plan/run |
+| `providers/wires/comfyui-images.mjs` | 167 | Retired ComfyUI image adapter; removed from the active wire registry and catalogue |
 | `providers/wires/openai.mjs` | 87 | OpenAI-compatible chat: `{base}/models`, `{base}/chat/completions`, SSE with a `[DONE]` sentinel |
 | `providers/wires/openai-responses.mjs` | 116 | Shared OpenAI Responses API native web search, completion streaming, citations and proposal parsing for vendor and compatible wires |
 | `providers/wires/baidu-qianfan.mjs` | 21 | Baidu Qianfan Chat Completions and model discovery, filtered to chat models not explicitly marked offline |
@@ -299,7 +300,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/provider-qualification.mjs` | 22 | All-provider evidence inventory with live and hardware status separated |
 | `online/workspace.mjs` | 76 | Bounded account-bound preview, approval, atomic apply and guarded rollback |
 | `klyvaron/visual-assets.mjs` | 210 | Isolated metadata-only visual dataset proposals, exact record/split integrity and fail-closed training admission; no byte inspection, collector, worker or Studio route |
-| **Source module total** | **52,748 total** | Counted from all 223 source-module rows above |
+| **Source module total** | **52,748 total** | Counted from all 224 source-module rows above |
 
 ### `services/fabric` — 15,757 source lines, 10,880 test lines
 
