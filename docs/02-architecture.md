@@ -300,7 +300,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/provider-qualification.mjs` | 22 | All-provider evidence inventory with live and hardware status separated |
 | `online/workspace.mjs` | 76 | Bounded account-bound preview, approval, atomic apply and guarded rollback |
 | `klyvaron/visual-assets.mjs` | 210 | Isolated metadata-only visual dataset proposals, exact record/split integrity and fail-closed training admission; no byte inspection, collector, worker or Studio route |
-| **Source module total** | **52,748 total** | Counted from all 224 source-module rows above |
+| **Source module total** | **52,748 total** | Counted from all 223 active source-module rows above; retired ComfyUI row retained for history |
 
 ### `services/fabric` — 15,757 source lines, 10,880 test lines
 
