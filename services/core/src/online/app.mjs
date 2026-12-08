@@ -1177,6 +1177,7 @@ export class OnlineApp {
           messages: [{ role: 'user', content: qwen3Ollama ? 'Reply with exactly OK. /no_think' : 'Reply OK.' }],
           maxTokens: qwen3Ollama ? 64 : 16,
           temperature: 0,
+          allowReasoningFallback: qwen3Ollama,
           signal,
         })
         this.billing.recordUsage({ eventId: randomUUID(), accountId: session.accountId, provider: config.id, model: body.model, usage: result?.usage, kind: 'verification', providerKind: config.kind })
