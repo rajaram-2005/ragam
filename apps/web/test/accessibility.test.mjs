@@ -6,31 +6,34 @@
 // layout degrades. Rendered via the same rolldown SSR harness as
 // render.test.mjs so the assertions run against real markup.
 
-import test from 'node:test'
+import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
 import { rolldown } from 'rolldown'
 import { renderToStaticMarkup } from 'react-dom/server'
 import React from 'react'
-import { readFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const WEB = resolve(HERE, '..')
-const OUT_DIR = resolve(HERE, '.a11y-build')
-const OUT_FILE = resolve(OUT_DIR, 'components.mjs')
+const CACHE = resolve(WEB, 'node_modules/.cache')
+const generated = new Set()
+after(() => { for (const path of generated) rmSync(path, { recursive: true, force: true }) })
 
 async function loadComponents() {
-  rmSync(OUT_DIR, { recursive: true, force: true })
-  mkdirSync(OUT_DIR, { recursive: true })
+  mkdirSync(CACHE, { recursive: true })
+  const OUT_DIR = mkdtempSync(resolve(CACHE, 'ragam-a11y-'))
+  generated.add(OUT_DIR)
+  const OUT_FILE = resolve(OUT_DIR, 'components.mjs')
   const entry = resolve(OUT_DIR, 'entry.jsx')
   writeFileSync(entry, [
-    "export { default as ImageArea } from '../../src/areas/ImageArea.jsx'",
-    "export { default as VideoArea } from '../../src/areas/VideoArea.jsx'",
-    "export { Viewport3D } from '../../src/components/Viewport3D.jsx'",
-    "export { Timeline } from '../../src/components/Timeline.jsx'",
-    "export { default as DocumentsPanel } from '../../src/components/DocumentsPanel.jsx'",
-    "export { default as PromptComposer } from '../../src/components/PromptComposer.jsx'",
+    `export { default as ImageArea } from ${JSON.stringify(resolve(WEB, 'src/areas/ImageArea.jsx'))}`,
+    `export { default as VideoArea } from ${JSON.stringify(resolve(WEB, 'src/areas/VideoArea.jsx'))}`,
+    `export { Viewport3D } from ${JSON.stringify(resolve(WEB, 'src/components/Viewport3D.jsx'))}`,
+    `export { Timeline } from ${JSON.stringify(resolve(WEB, 'src/components/Timeline.jsx'))}`,
+    `export { default as DocumentsPanel } from ${JSON.stringify(resolve(WEB, 'src/components/DocumentsPanel.jsx'))}`,
+    `export { default as PromptComposer } from ${JSON.stringify(resolve(WEB, 'src/components/PromptComposer.jsx'))}`,
   ].join('\n'))
   const bundle = await rolldown({
     input: entry,

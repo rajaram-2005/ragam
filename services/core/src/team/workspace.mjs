@@ -199,7 +199,7 @@ export class CompanyWorkspace {
   }
   state(actor) {
     const me = this.member(actor)
-    return { name: this.name, me, syncCursor: this.cursor(actor), channels: this.db.prepare('SELECT * FROM channels ORDER BY name').all().filter(channel => this.canRead(me, channel)).map(({ dm_key, ...channel }) => channel),
+    return { name: this.name, me, syncCursor: this.cursor(actor), historyRevision: `${this.liveId}:${this.contextRevision}`, channels: this.db.prepare('SELECT * FROM channels ORDER BY name').all().filter(channel => this.canRead(me, channel)).map(({ dm_key, ...channel }) => channel),
       members: this.db.prepare('SELECT id,name,role,ai,active FROM members WHERE active=1 OR ?=1 ORDER BY name').all(Number(me.role === 'owner')).map(m => ({ ...m, ai: Boolean(m.ai), active: Boolean(m.active) })),
       ai: { configured: Boolean(this.core && this.allowedRoutes.length) && this.policy().enabled, dailyAttemptLimit: this.policy().dailyAiLimit, workspaceDailyLimit: this.policy().workspaceDailyLimit, routes: this.allowedRoutes, automaticReading: false },
     }

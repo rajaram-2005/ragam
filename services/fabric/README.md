@@ -144,3 +144,7 @@ no-regression rule come from [`sparsiz`](https://github.com/rajaram-2005/sparsiz
 (Unlicense / public domain). Upstream *computed* its quality terms and benchmark
 scores with `random.uniform`; every number here is measured. See
 `../../third-party/NOTICES.md` and `../../docs/01-audit.md`.
+
+## Local HTTP request guards
+
+The optional Fabric HTTP service remains unauthenticated and loopback-only; it is not a public endpoint or a browser API. Requests require a numeric loopback/localhost Host; browser Origin and cross-site metadata are rejected without CORS. POST requests additionally require `Content-Type: application/json` and `x-aetheris-request: 1`. `npm run fabric:run` includes that header. Stalled socket reads have a 15-second deadline, and oversized declared bodies are rejected without draining unbounded input. These checks do not authenticate other processes already running as your OS user.

@@ -20,7 +20,7 @@ const field = (root, label, type) => root.findAllByType('label').find(node => te
 const submit = async form => act(async () => { form.props.onSubmit({ preventDefault() {} }); await new Promise(resolve => setImmediate(resolve)) })
 const change = (node, value, checked) => act(async () => node.props.onChange({ target: { value, checked } }))
 const me = { id: 'owner-id', name: 'Company owner', role: 'owner', ai: true }
-const state = { name: 'Fixture company', me, channels: [{ id: 'channel-id', name: 'general', kind: 'human' }, { id: 'ai-id', name: 'shared-ai', kind: 'ai' }], members: [me], ai: { configured: true, dailyAttemptLimit: 10 } }
+const state = { historyRevision: 'history:0', name: 'Fixture company', me, channels: [{ id: 'channel-id', name: 'general', kind: 'human' }, { id: 'ai-id', name: 'shared-ai', kind: 'ai' }], members: [me], ai: { configured: true, dailyAttemptLimit: 10 } }
 async function mount(t, respond, options = {}) {
   const original = globalThis.fetch, calls = []
   globalThis.fetch = async (path, init = {}) => {
@@ -173,6 +173,8 @@ test('model and local text document context enter only the explicit AI review, n
   await change(field(f.root, 'Company AI model', 'select'), JSON.stringify(route))
   await act(async () => { field(f.root, 'Reviewed text documents', 'input').props.onChange({ target: { files: [{ name: 'brief.md', size: 24, text: async () => 'Reviewed document text' }], value: 'brief.md' } }); await new Promise(resolve => setImmediate(resolve)) })
   assert(!f.calls.some(call => call.path.includes('/ai/')))
+  assert(text(f.renderer.toJSON()).includes('sends the selected document text and prompt to your company server'))
+  assert(text(f.renderer.toJSON()).includes('Only final approval sends that reviewed request to the configured AI provider'))
   await change(field(f.root, 'Your AI prompt', 'textarea'), 'Review this')
   await submit(f.root.findAllByType('form').find(form => text(form).includes('Review exact AI request')))
   assert.deepEqual(f.calls.find(call => call.path.endsWith('/ai/review')).body, { prompt: 'Review this', messageIds: [], route, documents: [{ name: 'brief.md', text: 'Reviewed document text' }] })
@@ -276,4 +278,22 @@ test('live timeline respects reading position and offers a deliberate jump to ne
   await act(async () => button(f.root, 'New messages · Jump to latest ↓').props.onClick())
   assert.equal(timeline.scrollTop, 1200)
   assert.equal(button(f.root, 'New messages · Jump to latest ↓'), undefined)
+})
+
+
+test('loaded older history survives normal live updates, but retention revisions clear cached rows', async t => {
+  let release, phase = 0
+  const row = { id: 100, kind: 'human', author: 'Fixture', at: Date.now(), text: 'Current message' }
+  const f = await mount(t, path => path.endsWith('/connection') ? { connected: true } : path.endsWith('/workspace') ? { ...state, syncCursor: `live:${phase}`, historyRevision: phase === 2 ? 'history:1' : 'history:0' } : path.endsWith('/sync') ? new Promise(resolve => { release = resolve }) : path.endsWith('/history') ? { messages: [{ ...row, id: 99, text: 'Older loaded message' }] } : { messages: phase ? [row, { ...row, id: 101, text: 'Latest live message' }] : [row] })
+  await act(async () => { button(f.root, 'Load older messages').props.onClick(); await new Promise(resolve => setImmediate(resolve)) })
+  assert(text(f.root.findByProps({ 'aria-label': 'Channel messages' })).includes('Older loaded message'))
+  await act(async () => { phase = 1; release({ changed: true, cursor: 'live:1' }); await new Promise(resolve => setImmediate(resolve)) })
+  let timeline = text(f.root.findByProps({ 'aria-label': 'Channel messages' }))
+  assert(timeline.includes('Older loaded message')); assert(timeline.includes('Latest live message'))
+  assert.equal(f.root.findByProps({ 'aria-label': 'Channel messages' }).findAllByType('article').length, 3, 'overlapping pages must deduplicate')
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 2100)) })
+  await act(async () => { phase = 2; release({ changed: true, cursor: 'live:2' }); await new Promise(resolve => setImmediate(resolve)) })
+  timeline = text(f.root.findByProps({ 'aria-label': 'Channel messages' }))
+  assert(!timeline.includes('Older loaded message'), 'retention revision must remove rows not in the revalidated window')
+  assert(timeline.includes('Latest live message'))
 })

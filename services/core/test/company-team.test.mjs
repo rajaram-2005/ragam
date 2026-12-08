@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdtempSync, rmSync, readFileSync, statSync, existsSync, writeFileSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { CompanyConnector } from '../src/team/connector.mjs'
 import { CompanyWorkspace } from '../src/team/workspace.mjs'
 import { createCompanyServer } from '../src/team/server.mjs'
 import { companyCoreBridge, companyOrigin, teamJson } from '../src/team/transport.mjs'
@@ -735,4 +736,49 @@ test('Windows optional logon task is non-admin, passwordless and explicitly not 
   assert.doesNotMatch(task, /ExecutionPolicy Bypass|-Password|-AtStartup|-Force/)
   const guide = readFileSync(new URL('../../../docs/company-windows-deployment.md', import.meta.url), 'utf8')
   for (const boundary of ['CGNAT', '51820', '8795', 'private key', 'not deployed', 'Windows PowerShell 5.1', 'WireGuard']) assert(guide.includes(boundary), boundary)
+})
+
+
+test('disconnect invalidates an in-flight join and revokes a late remote credential without saving it', async t => {
+  let release, arrived
+  const accepted = new Promise(resolve => { arrived = resolve }), calls = []
+  const server = createServer(async (req, res) => {
+    for await (const chunk of req) {} // Complete body before pausing the response.
+    calls.push(req.url)
+    if (req.url === '/v1/join') { arrived(); await new Promise(resolve => { release = resolve }) }
+    res.setHeader('content-type', 'application/json')
+    res.end(JSON.stringify(req.url === '/v1/join' ? { token: 'a'.repeat(43), expiresAt: Date.now() + 60000 } : { disconnected: true }))
+  })
+  const origin = await listen(server); t.after(() => close(server))
+  const connector = new CompanyConnector(temporary(t))
+  const pending = connector.connect({ origin, confirmed: true, allowHttp: true, invitation: 'b'.repeat(43) })
+  const rejected = assert.rejects(pending, code('team_connection_cancelled'))
+  await accepted
+  await connector.disconnect()
+  assert.equal(connector.state().connected, false)
+  release(); await rejected
+  assert.equal(connector.state().connected, false)
+  assert(!existsSync(connector.path)); assert(calls.includes('/v1/logout'))
+})
+
+test('connector serializes concurrent joins and clears local credentials before a delayed logout', async t => {
+  let releaseJoin, arrivedJoin, releaseLogout, arrivedLogout
+  const joined = new Promise(resolve => { arrivedJoin = resolve }), loggingOut = new Promise(resolve => { arrivedLogout = resolve })
+  let joins = 0
+  const server = createServer(async (req, res) => {
+    for await (const chunk of req) {}
+    if (req.url === '/v1/join') { joins++; arrivedJoin(); await new Promise(resolve => { releaseJoin = resolve }) }
+    else { arrivedLogout(); await new Promise(resolve => { releaseLogout = resolve }) }
+    res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(req.url === '/v1/join' ? { token: 'a'.repeat(43), expiresAt: Date.now() + 60000 } : { disconnected: true }))
+  })
+  const origin = await listen(server); t.after(() => close(server))
+  const connector = new CompanyConnector(temporary(t)), input = { origin, confirmed: true, allowHttp: true, invitation: 'b'.repeat(43) }
+  const first = connector.connect(input); await joined
+  await assert.rejects(connector.connect(input), code('team_connection_busy'))
+  assert.equal(joins, 1); releaseJoin(); await first
+  const leaving = connector.disconnect(); await loggingOut
+  assert.equal(connector.state().connected, false, 'logout network delay must not retain local credentials')
+  await assert.rejects(connector.connect(input), code('team_connection_busy'))
+  releaseLogout(); assert.equal((await leaving).remoteRevocation, 'confirmed')
+  assert.equal(connector.state().connected, false)
 })

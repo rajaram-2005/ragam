@@ -46,11 +46,9 @@ jobs:
         with:
           python-version: '3.11'
       - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
-      # On PRs and Arena work branches, keep the qualification result visible without
-      # making this remediation check a merge gate. Main/release refs remain fail-closed.
+      # Scanner failures are blocking on PRs as well as main/release/Arena refs.
       - name: Run the four independent OSS release gates
         id: oss-qualification
-        continue-on-error: ${{ github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/arena/') }}
         env:
           RAGAM_SECURITY_OUTPUT_DIR: ${{ runner.temp }}/ragam-security-qualification
         run: npm run release:security:full
@@ -60,12 +58,8 @@ jobs:
         run: |
           {
             echo "## OSS qualification status policy"
-            if [[ "$GITHUB_EVENT_NAME" == "pull_request" || "$GITHUB_REF" == refs/heads/arena/* ]]; then
-              echo "This scanner result is advisory for PR/Arena CI status. Inspect the scanner step outcome and sanitized artifact; workflow success does not mean qualification passed."
-            else
-              echo "The OSS qualification remains blocking on main/release refs and must pass all required gates."
-            fi
-            echo 'The qualification report remains fail-closed; continue-on-error does not convert any finding or gate to PASS or establish release readiness.'
+            echo "All four qualification gates are blocking on every configured ref, including pull requests."
+            echo "Failure, unavailable evidence or incomplete scans must be resolved before merge/release."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload sanitized OSS scanner reports and unified evidence
         if: always()

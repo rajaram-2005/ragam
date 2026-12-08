@@ -107,3 +107,30 @@ test('desktop web server refuses encoded path traversal instead of serving outsi
   assert.equal(result.status, 403)
   assert.doesNotMatch(result.body, /root:/)
 })
+
+test('patched desktop archive dependencies round-trip ASAR and tar content', async () => {
+  const { createRequire } = await import('node:module'), require = createRequire(import.meta.url)
+  const { readFile } = await import('node:fs/promises')
+  const asar = require('@electron/asar'), tar = require('tar')
+  const root = await webRoot(), archive = join(root, 'app.asar'), restored = join(root, 'restored')
+  await writeFile(join(root, 'assets', 'package.json'), JSON.stringify({ name: 'archive-fixture' }))
+  await asar.createPackage(join(root, 'assets'), archive)
+  assert.deepEqual(await require('app-builder-lib/out/asar/asar').readAsarJson(archive, 'package.json'), { name: 'archive-fixture' })
+  assert.equal(asar.extractFile(archive, 'app-12345678.js').toString(), 'globalThis.ragam = true')
+  await tar.c({ cwd: root, file: join(root, 'app.tar.gz'), gzip: true }, ['assets'])
+  await mkdir(restored)
+  await tar.x({ cwd: restored, file: join(root, 'app.tar.gz') })
+  assert.equal(await readFile(join(restored, 'assets', 'app-12345678.js'), 'utf8'), 'globalThis.ragam = true')
+  assert.equal(require('tar/package.json').version, '8.1.5')
+  assert.equal(require('minimatch/package.json').version, '11.0.11')
+})
+
+test('patched cross-spawn preserves arguments without shell interpretation', async () => {
+  const { createRequire } = await import('node:module'), require = createRequire(import.meta.url)
+  const spawn = require('cross-spawn')
+  const args = ['space separated', 'quote"value', 'backslash\\"value', 'literal&whoami', 'literal;echo']
+  const result = spawn.sync(process.execPath, ['-e', 'console.log(JSON.stringify(process.argv.slice(1)))', ...args], { encoding: 'utf8', shell: false })
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(JSON.parse(result.stdout), args)
+  assert.equal(require('cross-spawn/package.json').version, '7.1.1')
+})

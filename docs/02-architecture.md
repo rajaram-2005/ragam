@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 53,637 source lines, 35,647 test lines
+### `services/core` — 53,652 source lines, 35,698 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -303,10 +303,10 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `team/workspace.mjs` | 446 | Company SQLite membership, hashed credentials, private-channel ACLs, scoped live cursors and revision-bound single-use AI approvals; no personal context |
 | `team/transport.mjs` | 70 | Bounded fixed-origin, no-redirect company transport and scoped company Core Chat bridge |
 | `team/server.mjs` | 79 | Membership-authenticated company HTTP with private ACL management and cancellable live waits; no personal owner/provider routes |
-| `team/connector.mjs` | 92 | Private personal-owner-only company connector with encrypted local session storage and same-origin proxy routes |
-| **Source module total** | **53,637 total** | Counted from all 228 source-module rows above |
+| `team/connector.mjs` | 107 | Private personal-owner-only company connector with encrypted local session storage and same-origin proxy routes |
+| **Source module total** | **53,652 total** | Counted from all 228 source-module rows above |
 
-### `services/fabric` — 15,757 source lines, 10,880 test lines
+### `services/fabric` — 15,801 source lines, 10,946 test lines
 
 Data validation → base selection → domain training → SFT → preference
 optimization → distillation → evaluation → release, as a single reproducible
@@ -316,7 +316,7 @@ dual encoder whose **five parameter gradients all match central finite differenc
 and a prototype that trains the two differentiator parts in the same loss as the language objective.
 See its own [`README`](../services/fabric/README.md).
 
-### `apps/web` — 12,943 source lines, 5,172 test lines
+### `apps/web` — 12,949 source lines, 5,195 test lines
 
 Five workspace area components, the personal self-host shell, shared primitives and a same-origin API client. Hosted/account pages and stub-only media controls are removed. Provider OAuth is separate from workspace identity. Design tokens and the shell's visual structure come from upstream Aetheris
 (see [`../third-party/NOTICES.md`](../third-party/NOTICES.md) §1.1).

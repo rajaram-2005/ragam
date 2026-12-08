@@ -101,3 +101,6 @@ apps/web/test/.render-build/
 # OSS scanner qualification is generated for each run and uploaded as sanitized evidence.
 # Keep it outside source identity/clean-checkout checks so repeated gates remain reproducible.
 docs/release/evidence/open-source-security-qualification.json
+
+# Accessibility test bundles are per-run cache, never source.
+apps/web/test/.a11y-build/

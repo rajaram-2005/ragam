@@ -8,7 +8,7 @@ import { readBody, sendJson } from '../online/http.mjs'
 import { companyOrigin, teamJson } from './transport.mjs'
 
 export class CompanyConnector {
-  constructor(dir) { this.dir = join(dir, 'company-connector'); this.path = join(this.dir, 'session.json'); this.keyPath = join(this.dir, 'session.key') }
+  constructor(dir) { this.generation = 0; this.connecting = false; this.disconnecting = 0; this.dir = join(dir, 'company-connector'); this.path = join(this.dir, 'session.json'); this.keyPath = join(this.dir, 'session.key') }
   key() {
     mkdirSync(this.dir, { recursive: true, mode: 0o700 })
     if (!existsSync(this.keyPath)) writeFileSync(this.keyPath, randomBytes(32), { mode: 0o600, flag: 'wx' })
@@ -36,14 +36,24 @@ export class CompanyConnector {
   }
   state() { const data = this.load(); return { connected: Boolean(data), origin: data?.origin ?? null, expiresAt: data?.expiresAt ?? null } }
   async connect(input, signal) {
+    if (this.connecting || this.disconnecting) throw failure('team_connection_busy', 'Wait for the current company connection transition to finish.', 409)
     if (this.load()) throw failure('team_already_connected', 'Disconnect the current company session before changing destination.', 409)
     if (input.confirmed !== true) throw failure('team_destination_approval_required', 'Explicitly approve connecting and sending the invitation to this company server.', 403)
     const origin = companyOrigin(input.origin, input.allowHttp === true)
     if (typeof input.invitation !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(input.invitation)) throw failure('team_invitation_invalid', 'Paste a one-use company invitation.')
-    const result = await teamJson(origin, 'POST', '/v1/join', { body: { invitation: input.invitation }, signal })
-    if (typeof result.token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(result.token) || !Number.isSafeInteger(result.expiresAt)) throw failure('team_invalid_response', 'Company server returned an invalid session.', 502)
-    this.save({ origin, token: result.token, expiresAt: result.expiresAt })
-    return this.state()
+    const generation = this.generation
+    this.connecting = true
+    try {
+      const result = await teamJson(origin, 'POST', '/v1/join', { body: { invitation: input.invitation }, signal })
+      if (typeof result.token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(result.token) || !Number.isSafeInteger(result.expiresAt)) throw failure('team_invalid_response', 'Company server returned an invalid session.', 502)
+      if (generation !== this.generation || signal?.aborted) {
+        // A later disconnect wins. Revoke a known late join without ever persisting it.
+        try { await teamJson(origin, 'POST', '/v1/logout', { token: result.token, body: {}, timeoutMs: 5000 }) } catch { /* Remote revocation is best-effort; the credential is never saved locally. */ }
+        throw failure('team_connection_cancelled', 'Connection was cancelled by a later disconnect. No company session was saved.', 409)
+      }
+      this.save({ origin, token: result.token, expiresAt: result.expiresAt })
+      return this.state()
+    } finally { this.connecting = false }
   }
   async remote(method, path, body, signal) {
     const data = this.load()
@@ -52,12 +62,17 @@ export class CompanyConnector {
     return teamJson(data.origin, method, path, { token: data.token, body, signal })
   }
   async disconnect(signal) {
-    let data
-    try { data = this.load() } catch { rmSync(this.path, { force: true }); return { disconnected: true, remoteRevocation: 'not_established' } }
-    let remoteRevocation = 'not_connected'
-    if (data) { try { await teamJson(data.origin, 'POST', '/v1/logout', { token: data.token, body: {}, signal, timeoutMs: 5000 }); remoteRevocation = 'confirmed' } catch { remoteRevocation = 'not_established' } }
-    rmSync(this.path, { force: true })
-    return { disconnected: true, remoteRevocation }
+    this.generation++ // Invalidates joins before awaiting any remote logout.
+    this.disconnecting++
+    try {
+      let data
+      try { data = this.load() } catch { rmSync(this.path, { force: true }); return { disconnected: true, remoteRevocation: 'not_established' } }
+      // Clear locally first; a slow/unreachable server cannot retain the connection.
+      rmSync(this.path, { force: true })
+      let remoteRevocation = this.connecting ? 'not_established' : 'not_connected'
+      if (data) { try { await teamJson(data.origin, 'POST', '/v1/logout', { token: data.token, body: {}, signal, timeoutMs: 5000 }); remoteRevocation = 'confirmed' } catch { remoteRevocation = 'not_established' } }
+      return { disconnected: true, remoteRevocation }
+    } finally { this.disconnecting-- }
   }
 }
 

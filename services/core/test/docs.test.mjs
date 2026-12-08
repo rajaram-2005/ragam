@@ -267,6 +267,11 @@ test('DEFAULT_CONFIG still holds the security-relevant defaults', () => {
 // ---------------------------------------------------------------------------
 
 test('the documented lifecycle is the real lifecycle', () => {
+  const version = read('VERSION').trim(), security = read('SECURITY.md')
+  assert.equal(JSON.parse(read('package.json')).version, version)
+  assert(security.includes(`**${version}**`), 'security policy must name the current repository version')
+  const line = version.split('.').slice(0, 2).join('.') + '.x'
+  assert(security.split('\n').some(row => row.startsWith(`| ${line}`) && row.includes('Yes')), 'current release line must be supported')
   assert.deepEqual(
     [...LIFECYCLE],
     ['understand', 'plan', 'retrieve', 'route', 'execute', 'observe', 'verify', 'synthesize'],
@@ -789,12 +794,12 @@ test('the status doc reports the real test totals', () => {
   assert.equal(count('services/fabric/tests', /^test_.*\.py$/), 43)
 
   const status = squash(doc.status())
-  assert.ok(status.includes('**1579 tests**'), 'current core test inventory must be stated')
-  assert.ok(status.includes('**837 tests**'), 'fabric test inventory must be stated')
-  assert.ok(status.includes('**364 tests**'), 'web test inventory must be stated')
-  assert.ok(status.includes('2780 cases across the three suites'), 'the grand total must equal the current suite inventory')
+  assert.ok(status.includes('**1581 tests**'), 'current core test inventory must be stated')
+  assert.ok(status.includes('**841 tests**'), 'fabric test inventory must be stated')
+  assert.ok(status.includes('**365 tests**'), 'web test inventory must be stated')
+  assert.ok(status.includes('2787 cases across the three suites'), 'the grand total must equal the current suite inventory')
   // README and docs/03 must state the *same* total.
-  assert.ok(squash(doc.readme()).includes('2780 tests: core 1579, web 364, fabric 837'),
+  assert.ok(squash(doc.readme()).includes('2787 tests: core 1581, web 365, fabric 841'),
     'README must state the current inventory as docs/03 does')
   assert.ok(squash(doc.readme()).includes('An earlier full CI run')
     && squash(doc.readme()).includes('41394564087')
@@ -808,14 +813,14 @@ test('the status doc reports the real test totals', () => {
   const perComponent = [...doc.status().matchAll(/^### `[^`]+` [^(]*\((\d+) tests?\)/gm)].map((m) => Number(m[1]))
   assert.equal(perComponent.length, 3, `expected three component headings, found ${JSON.stringify(perComponent)}`)
   const fromHeadings = perComponent
-  assert.ok(fromHeadings.includes(1579), `core heading must say 1579, found ${JSON.stringify(fromHeadings)}`)
-  assert.ok(fromHeadings.includes(837), `fabric heading must say 837, found ${JSON.stringify(fromHeadings)}`)
-  assert.ok(fromHeadings.includes(364), `web heading must say 364, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(1581), `core heading must say 1581, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(841), `fabric heading must say 841, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(365), `web heading must say 365, found ${JSON.stringify(fromHeadings)}`)
   // And the headings must sum to the stated grand total, not merely contain it.
   assert.equal(
     fromHeadings.reduce((a, b) => a + b, 0),
-    2780,
-    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2780`,
+    2787,
+    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2787`,
   )
 })
 

@@ -65,6 +65,9 @@ jobs:
           npm ci --prefix apps/web
           npm ci --prefix apps/desktop
 
+      - name: Audit desktop packaging dependencies (high and critical block)
+        run: npm audit --prefix apps/desktop --audit-level=high
+
       - name: Verify the cross-platform CPU model runtime
         run: node --test services/core/test/klyvaron-runtime.test.mjs
 

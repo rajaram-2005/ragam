@@ -45,7 +45,7 @@ export default function TeamChat() {
       if (!live) return
       const previous = workspaceRef.current, current = channelRef.current
       const before = previous?.channels.find(c => c.id === current), after = value.channels.find(c => c.id === current)
-      if (!after || before?.acl_revision !== after.acl_revision || previous?.me.ai !== value.me.ai) {
+      if (!after || before?.acl_revision !== after.acl_revision || previous?.me.ai !== value.me.ai || !value.historyRevision || previous?.historyRevision !== value.historyRevision) {
         generation.current++; setMessages([]); setReview(null); setSelected([])
       }
       searchEpoch.current++; setResults([]); setSearchPage(null); setSearchResult(null)
@@ -91,7 +91,7 @@ export default function TeamChat() {
     const controller = new AbortController(), version = generation.current
     const request = threadRoot ? api.teamHistory(channelId, { rootId: threadRoot }, { signal: controller.signal }) : api.teamMessages(channelId, { signal: controller.signal })
     request.then(value => {
-      if (live && generation.current === version) setMessages(threadRoot ? [...value.messages].reverse() : value.messages)
+      if (live && generation.current === version) setMessages(rows => mergeTimeline(rows, value.messages))
     }).catch(e => { if (live && e.name !== 'AbortError') { setMessages([]); setReview(null); setSelected([]); setError(e.message) } }).finally(() => { if (live && generation.current === version) setMessagesLoading(false) })
     return () => { live = false; controller.abort() }
   }, [channelId, connection, syncVersion, threadRoot])
@@ -111,7 +111,7 @@ export default function TeamChat() {
     followingLatest.current = true; setHasNewMessages(false)
     if (timelineRef.current) timelineRef.current.scrollTop = timelineRef.current.scrollHeight
   }
-  const refreshMessages = async (id) => { const version = generation.current, value = threadRoot ? await api.teamHistory(id, { rootId: threadRoot }) : await api.teamMessages(id); if (channelRef.current === id && generation.current === version) setMessages(threadRoot ? [...value.messages].reverse() : value.messages) }
+  const refreshMessages = async (id) => { const version = generation.current, value = threadRoot ? await api.teamHistory(id, { rootId: threadRoot }) : await api.teamMessages(id); if (channelRef.current === id && generation.current === version) setMessages(rows => mergeTimeline(rows, value.messages)) }
   const refreshWorkspace = async () => setWorkspace(await api.teamWorkspace())
   const openThread = root => { if (root === threadRoot) return; generation.current++; followingLatest.current = true; historyAnchor.current = null; lastMessage.current = null; setHasNewMessages(false); setMessages([]); setThreadRoot(root); setSelected([]); setReview(null); setDocuments([]) }
   const searchMessages = async (onlyMentions, before) => {
@@ -207,7 +207,8 @@ export default function TeamChat() {
               </div></article></React.Fragment>)}
           </div>
           {hasNewMessages ? <button className="team-new-messages" type="button" onClick={jumpToLatest}>New messages · Jump to latest ↓</button> : null}
-          <button className="team-history-button" type="button" disabled={busy || !messages.length} onClick={() => run(async () => { const version = generation.current, page = await api.teamHistory(channelId, { before: messages[0].id, ...(threadRoot ? { rootId: threadRoot } : {}) }); if (generation.current === version) { if (timelineRef.current && page.messages.length) historyAnchor.current = { height: timelineRef.current.scrollHeight, top: timelineRef.current.scrollTop }; setMessages(rows => [...page.messages].reverse().concat(rows)); if (!page.messages.length) setNotice('No older messages in this conversation.') } })}>Load older messages</button>
+          <button className="team-history-button" type="button" disabled={busy || !messages.length || messages.length >= 1000} onClick={() => run(async () => { const version = generation.current, page = await api.teamHistory(channelId, { before: messages[0].id, ...(threadRoot ? { rootId: threadRoot } : {}) }); if (generation.current === version) { if (timelineRef.current && page.messages.length) historyAnchor.current = { height: timelineRef.current.scrollHeight, top: timelineRef.current.scrollTop }; setMessages(rows => mergeTimeline(rows, page.messages)); if (!page.messages.length) setNotice('No older messages in this conversation.') } })}>Load older messages</button>
+          {messages.length >= 1000 ? <p className="team-muted" role="status">Showing the latest 1,000 loaded messages. Use company search to find older history.</p> : null}
           <form className="team-compose" onSubmit={e => { e.preventDefault(); if (busy || !canWrite || !draft.trim() || !channelId) return; followingLatest.current = true; setHasNewMessages(false); run(async () => { const id = channelId; await api.teamPost(id, draft, { ...(threadRoot ? { rootId: threadRoot } : {}), ...(mentionIds.length ? { mentionIds } : {}) }); setMentionIds([]); setDraft(''); await refreshMessages(id) }) }}>
             <label><span className="team-sr-only">Message to # {channel?.name}</span><textarea required rows={2} maxLength={4000} placeholder={threadRoot ? 'Reply to this thread…' : channel?.kind === 'dm' ? 'Write a direct message…' : `Message #${channel?.name ?? 'channel'}…`} value={draft} disabled={busy || !canWrite || !channelId} onChange={e => setDraft(e.target.value)} onKeyDown={e => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!busy && canWrite && draft.trim() && channelId) e.currentTarget.form?.requestSubmit() }
@@ -222,7 +223,7 @@ export default function TeamChat() {
             }) }}><label>Your AI prompt<textarea maxLength={4000} required value={prompt} disabled={busy} onChange={e => { setPrompt(e.target.value); setReview(null) }} /></label>
               <label>Company AI model<select value={aiRoute} disabled={busy} onChange={e => { setAiRoute(e.target.value); setReview(null) }}><option value="">Currently selected company model</option>{(workspace.ai.routes ?? []).map(route => <option key={JSON.stringify(route)} value={JSON.stringify(route)}>{route.provider} / {route.model}</option>)}</select></label>
               <label>Reviewed text documents<input type="file" accept=".txt,.md,.csv,.json" multiple disabled={busy} onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ''; setReview(null); run(() => readDocuments(files)) }} /></label>
-              <p className="team-muted">Documents are read locally. Only text displayed in the exact AI review is sent after approval. No PDF/OCR, automatic uploads or tools. The active company provider must match your chosen route.</p>
+              <p className="team-muted">Files are read locally when selected. Clicking “Review exact AI request” sends the selected document text and prompt to your company server to prepare the review. Only final approval sends that reviewed request to the configured AI provider. No PDF/OCR, automatic uploads or tools. The active company provider must match your chosen route.</p>
               {documents.map(doc => <details key={doc.name}><summary>{doc.name} · {doc.text.length} characters</summary><pre>{doc.text}</pre></details>)}
               {documents.length ? <button type="button" disabled={busy} onClick={() => { setDocuments([]); setReview(null) }}>Remove document context</button> : null}
               <button type="submit" disabled={busy || !prompt.trim()}>Review exact AI request</button></form>
@@ -301,3 +302,8 @@ function initials(name = '') {
 function dayKey(at) { return new Date(at).toDateString() }
 function dayLabel(at) { return new Date(at).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }
 function roleLabel(role) { return ({ owner: 'Workspace owner', admin: 'Channel admin', member: 'Member', viewer: 'Viewer' })[role] ?? 'Member' }
+
+// Merge only within the current authorized history revision; access/retention/restart resets clear first.
+function mergeTimeline(current, incoming) {
+  return [...new Map([...current, ...incoming].map(message => [message.id, message])).values()].sort((a, b) => a.id - b.id).slice(-1000)
+}
