@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 52,946 source lines, 34,931 test lines
+### `services/core` — 52,748 source lines, 34,931 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -276,7 +276,6 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/wires/replicate-images.mjs` | 58 | Replicate image predictions adapter with explicit model/version selection and bounded output download |
 | `providers/wires/replicate-predictions.mjs` | 106 | Shared Replicate prediction lifecycle: model/version lookup, bounded polling, state mapping and artifact retrieval |
 | `providers/wires/firefly-images.mjs` | 153 | Adobe Firefly image generation using client credentials, token lifecycle, documented controls and validated image bytes |
-| `providers/wires/comfyui-images.mjs` | 167 | Explicitly configured local ComfyUI image adapter: checkpoint discovery, bounded workflow submission, output validation and sanitized device/VRAM report |
 | `providers/wires/media-common.mjs` | 226 | Shared media-adapter validation, prompt/model bounds, safe artifact downloading, byte ceilings, cancellation and bounded polling helpers |
 | `providers/wires/veo.mjs` | 177 | Google Veo long-running video operations: prompt/ratio/resolution request, cancellable polling and validated MP4 retrieval |
 | `providers/wires/runway-video.mjs` | 128 | Runway video tasks: documented request/version headers, bounded status polling, task cancellation and validated clip retrieval |
@@ -300,7 +299,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/provider-qualification.mjs` | 22 | All-provider evidence inventory with live and hardware status separated |
 | `online/workspace.mjs` | 76 | Bounded account-bound preview, approval, atomic apply and guarded rollback |
 | `klyvaron/visual-assets.mjs` | 210 | Isolated metadata-only visual dataset proposals, exact record/split integrity and fail-closed training admission; no byte inspection, collector, worker or Studio route |
-| **Source module total** | **52,946 total** | Counted from all 224 source-module rows above |
+| **Source module total** | **52,748 total** | Counted from all 223 source-module rows above |
 
 ### `services/fabric` — 15,757 source lines, 10,880 test lines
 
