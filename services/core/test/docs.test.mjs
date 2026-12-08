@@ -166,13 +166,7 @@ test('.env.example documents active deployment variables without exposing accoun
     'RAGAM_SAST_DAST_REPORT', 'RAGAM_SAST_DAST_REPORT_SHA256',
     'RAGAM_SAST_DAST_COMMIT', 'RAGAM_SAST_DAST_CONFIRM',
   ])
-  const legacyLibraryOnly = new Set([
-    'AETHERIS_RUNTIME_POLICY', 'AETHERIS_EXTERNAL_DATA_CEILING', 'AETHERIS_ONLINE_ALLOWLIST',
-    'AETHERIS_LOCAL_ALLOWLIST', 'OLLAMA_ENABLED', 'OLLAMA_BASE_URL', 'LLAMACPP_ENABLED',
-    'LLAMACPP_BASE_URL', 'LLAMACPP_RUNTIME', 'LLAMACPP_API_KEY', 'LLAMACPP_API_KEY_FILE',
-    'AETHERIS_EMBEDDING_MODEL',
-  ])
-  const deployment = new Set([...real, ...releaseQualificationInputs].filter((name) => !directAccountMode.has(name) && !legacyLibraryOnly.has(name)))
+  const deployment = new Set([...real, ...releaseQualificationInputs].filter((name) => !directAccountMode.has(name)))
 
   const invented = [...documented].filter((name) => !deployment.has(name))
   assert.deepEqual(invented, [], `.env.example documents variables not used by the active deployment: ${invented.join(', ')}`)
@@ -223,10 +217,10 @@ test('.env.example states the real defaults, not plausible ones', async () => {
   // The active personal entry is loopback-only; loaded.host belongs to the retained library server.
   assert.equal(documented('AETHERIS_MODE'), 'self_hosted')
   assert.equal(documented('AETHERIS_CORE_HOST'), '127.0.0.1')
-  assert.doesNotMatch(text, /^\\s*AETHERIS_RUNTIME_POLICY=/m, 'the active self-host must not expose a product offline-mode switch')
-  assert.doesNotMatch(text, /^\\s*OLLAMA_ENABLED=/m, 'local runtimes are configured as provider connections, not runtime flags')
-  assert.match(text, /AETHERIS_TRUSTED_ORIGINS=/, 'private local inference endpoints require explicit origin trust')
-  const truthy = (value) => ['1', 'true', 'yes', 'on'].includes(String(value).toLowerCase())
+  assert.equal(documented('AETHERIS_RUNTIME_POLICY'), loaded.policy)
+  assert.equal(documented('AETHERIS_EXTERNAL_DATA_CEILING'), loaded.externalCeiling)
+  assert.equal(documented('OLLAMA_BASE_URL'), loaded.ollama.baseUrl)
+  assert.equal(documented('LLAMACPP_BASE_URL'), loaded.llamaCpp.baseUrl)
   assert.equal(documented('AETHERIS_FABRIC_URL'), loaded.fabric.baseUrl)
   assert.equal(documented('AETHERIS_MEDIA_CONCURRENCY'), String(loaded.media.concurrency))
   assert.equal(documented('AETHERIS_VIDEO_TIMEOUT_MS'), String(loaded.media.videoTimeoutMs))
@@ -238,10 +232,20 @@ test('.env.example states the real defaults, not plausible ones', async () => {
   // The variable is *_MAX_MS even though the config field is maxDurationMs.
   assert.equal(documented('AETHERIS_GODMODE_MAX_MS'), String(loaded.godMode.maxDurationMs))
 
+  const truthy = (value) => ['1', 'true', 'yes', 'on'].includes(String(value).toLowerCase())
+  assert.equal(truthy(documented('OLLAMA_ENABLED')), loaded.ollama.enabled)
+  assert.equal(truthy(documented('LLAMACPP_ENABLED')), loaded.llamaCpp.enabled)
   assert.equal(truthy(documented('AETHERIS_FABRIC_ENABLED')), loaded.fabric.enabled)
   assert.equal(truthy(documented('AETHERIS_GODMODE_ENABLED')), loaded.godMode.enabled)
 
-  // Provider credentials live in the encrypted Provider Settings vault, not in .env.example.
+  // Nothing that looks like a credential may carry a sample value, and the *_FILE
+  // form must be offered so a secret need not sit in the process environment.
+  for (const name of ['LLAMACPP_API_KEY']) {
+    assert.equal(documented(name), '', `${name} must be documented empty, never with a sample secret`)
+    assert.equal(documented(`${name}_FILE`).length > 0, true, `${name}_FILE must show a usable path`)
+    assert.ok(new RegExp(`^#\\s*${name}=$`, 'm').test(text),
+      `${name} must ship commented out, so copying .env.example never activates a credential`)
+  }
   assert.ok(!/^(?!#).*(_API_KEY|_SECRET|_PASSWORD|_TOKEN)=(?!\s*$)\S/m.test(text),
     '.env.example must not contain an uncommented credential with a value')
 })
@@ -785,12 +789,12 @@ test('the status doc reports the real test totals', () => {
   assert.equal(count('services/fabric/tests', /^test_.*\.py$/), 43)
 
   const status = squash(doc.status())
-  assert.ok(status.includes('**1544 tests**'), 'current core test inventory must be stated')
+  assert.ok(status.includes('**1545 tests**'), 'current core test inventory must be stated')
   assert.ok(status.includes('**837 tests**'), 'fabric test inventory must be stated')
   assert.ok(status.includes('**348 tests**'), 'web test inventory must be stated')
-  assert.ok(status.includes('2729 cases across the three suites'), 'the grand total must equal the current suite inventory')
+  assert.ok(status.includes('2730 cases across the three suites'), 'the grand total must equal the current suite inventory')
   // README and docs/03 must state the *same* total.
-  assert.ok(squash(doc.readme()).includes('2729 tests: core 1544, web 348, fabric 837'),
+  assert.ok(squash(doc.readme()).includes('2730 tests: core 1545, web 348, fabric 837'),
     'README must state the current inventory as docs/03 does')
   assert.ok(squash(doc.readme()).includes('An earlier full CI run')
     && squash(doc.readme()).includes('41394564087')
@@ -804,14 +808,14 @@ test('the status doc reports the real test totals', () => {
   const perComponent = [...doc.status().matchAll(/^### `[^`]+` [^(]*\((\d+) tests?\)/gm)].map((m) => Number(m[1]))
   assert.equal(perComponent.length, 3, `expected three component headings, found ${JSON.stringify(perComponent)}`)
   const fromHeadings = perComponent
-  assert.ok(fromHeadings.includes(1544), `core heading must say 1544, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(1545), `core heading must say 1545, found ${JSON.stringify(fromHeadings)}`)
   assert.ok(fromHeadings.includes(837), `fabric heading must say 837, found ${JSON.stringify(fromHeadings)}`)
   assert.ok(fromHeadings.includes(348), `web heading must say 348, found ${JSON.stringify(fromHeadings)}`)
   // And the headings must sum to the stated grand total, not merely contain it.
   assert.equal(
     fromHeadings.reduce((a, b) => a + b, 0),
-    2729,
-    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2729`,
+    2730,
+    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2730`,
   )
 })
 
@@ -824,7 +828,7 @@ test('the setup guide describes built-in processing and optional provider paths'
     'built-in, model-independent deterministic text processor',
     'default **Klyvaron built-in** engine works without a model or provider',
     'Optional connected AI provider',
-    'AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11434 npm run core',
+    'AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11431 npm run core',
     '**exact origin**',
     'endpoint_blocked',
     'Aetheris personal self-host API listening',
@@ -2263,10 +2267,10 @@ test('the provider matrix in docs/27 is the catalogue, not a retyped copy', () =
   assert.ok(text.includes('No live provider call was made'), 'the absence of live verification must be stated')
 
   const landscape = read('docs/31-provider-landscape.md')
-  assert.equal(RECOMMENDED_PROVIDER_IDS.length, 44)
-  assert.match(landscape, /curated set of 44 Chat\/Image\/Video\/local entries/)
+  assert.equal(RECOMMENDED_PROVIDER_IDS.length, 45)
+  assert.match(landscape, /curated set of 45 Chat\/Image\/Video\/local entries/)
   assert.match(landscape, /not a live verification, quality\/reliability ranking, capability guarantee, or price endorsement/)
-  assert.match(landscape, /All 44 catalogue entries have implemented wires/)
+  assert.match(landscape, /All 45 catalogue entries have implemented wires/)
   assert.match(landscape, /Self-hosted runtimes for Chat:\*\* Ollama, llama\.cpp, vLLM, and LocalAI/)
   for (const label of ['OpenAI', 'Anthropic Claude', 'OpenRouter', 'Hugging Face Inference Providers', 'Baidu Qianfan', 'Alibaba Cloud Model Studio', 'Sarvam AI', 'SiliconFlow', 'SambaNova', 'Ollama', 'llama.cpp', 'vLLM', 'LocalAI']) {
     assert.ok(landscape.includes(label), `docs/31 must include recommended ${label}`)

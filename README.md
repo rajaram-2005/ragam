@@ -19,13 +19,13 @@
 
 # Aetheris Omni
 
-Aetheris Omni is an AI workspace, not a model. **Each person runs their own private installation on a laptop or another supported computer.** No central Ragam server, account, Vercel project or Supabase database is required. Use the desktop app, the [cross-platform personal launcher](docs/personal-self-host.md), or Docker at **http://localhost**. Ragam and Klyvaron are online-capable products. Choose a cloud connector or optionally run downloaded models through Ollama/llama.cpp on the Core host; those model requests execute locally against the exact installed model, without automatic cloud fallback. Cloud use still needs your own credentials and explicit request approval; the provider bills your account.
+Aetheris Omni is an AI workspace, not a model. **Each person runs their own private installation on a laptop or another supported computer.** No central Ragam server, account, Vercel project or Supabase database is required. Use the desktop app, the [cross-platform personal launcher](docs/personal-self-host.md), or Docker at **http://localhost**. There is **no product offline mode**: choose your own cloud connector or optionally run downloaded models in Ollama, llama.cpp or another supported local runtime. Cloud use still needs your own credentials and explicit request approval; the provider bills your account.
 
-**Klyvaron's built-in Chat path is model-independent.** It uses deterministic parsing, extractive summaries, lexical comparison, local BM25 retrieval and bounded workflows; it does not require model training, model weights, a download, provider credentials or network access. Lite, Pro and Max change context and workflow limits, not model identity. This is not open-ended language reasoning; unsupported inference is not implied. See [runtime and OSS media retirement audit](docs/oss-media-runtime-retirement-audit.md) for retirement and qualification gates. See [model-independent Klyvaron](docs/33-model-independent-klyvaron.md).
+**Klyvaron's built-in Chat path is model-independent.** It uses deterministic parsing, extractive summaries, lexical comparison, local BM25 retrieval and bounded workflows; it does not require model training, model weights, a download, provider credentials or network access. Lite, Pro and Max change context and workflow limits, not model identity. This is not open-ended language reasoning; unsupported inference is not implied. See [model-independent Klyvaron](docs/33-model-independent-klyvaron.md).
 
 **Tokenizer correction (2026-11-06):** the JavaScript and Python stemmers now index the parts of hyphenated terms with cross-language parity. This changes archived retriever measurements: the 0.1.0 configuration now measures MRR 0.787269 instead of the archived 0.849702. The archived model card is dated-corrected, no weight payload is present in this checkout, and no replacement model artifact or production release is claimed. See [the improvement-cycle erratum](docs/07-improvement-cycle.md).
 
-> **Important distinction:** “hosted locally” describes where the Aetheris Omni app and its workspace run. The built-in Klyvaron text processor is local and deterministic. If you switch to an optional cloud-model provider, the prompts you send go to that provider and its usage terms and charges apply. Native Klyvaron Image and Video use procedural HSG engines in Core by default; configured media adapters remain optional and are called only when explicitly selected. No pretrained HSG weights are required. CI independently decodes the PNG/MP4 outputs for all six native HSG Image/Video profiles with FFmpeg/FFprobe. The release-verification workflow also downloads Qwen3:0.6B through Ollama and verifies a real inference through Ragam's local model gateway.
+> **Important distinction:** “hosted locally” describes where the Aetheris Omni app and its workspace run. The built-in Klyvaron text processor is local and deterministic. If you switch to an optional cloud-model provider, the prompts you send go to that provider and its usage terms and charges apply. Native Klyvaron Image and Video use procedural HSG engines in Core by default; configured media adapters remain optional and are called only when explicitly selected. No pretrained HSG weights are required.
 
 **Image & Video Studios:** large validated-output canvases, all six native HSG profiles,
 searchable generation-provider catalogues, and one local asset tray for text, PDFs,
@@ -123,9 +123,9 @@ The supported deployment target is an independent personal self-host. The older 
 
 The product has exactly **five primary areas: Chat, Image, Video, Plugins and MCP**. Provider Settings is a dialog; history, memory, safety and other internals stay inside the relevant areas.
 
-- **Chat, Image and Video:** Chat defaults to the deterministic, model-independent Klyvaron processor for text inspection, extractive summaries, pattern extraction, lexical comparison, local evidence retrieval and bounded arithmetic. It does not claim open-ended reasoning. An optional provider engine has 22 individually adapted Chat API contracts; the local workspace and hosted Chat also offer Manufacturing Operations guidance for selected model requests, not for the deterministic processor. Image and Video default to native HSG procedural engines (Lite/Pro/Max resource profiles). The catalogue also retains 9 explicit Image adapters and 5 Video adapters; each is a separate, explicitly selected connection and remote APIs may bill. The committed 3D scene graph is included in Image requests; the editable scene timeline/storyboard is validated and passed to Video rendering. HSG is procedural rather than trained neural image/video generation. Image edit, image understanding and video understanding remain unavailable until an adapter and end-to-end qualification exist. Klyvaron Chat does not interpret binary image/audio/video input. Remote APIs may charge; provider tests use fixtures and make no live vendor calls.
+- **Chat, Image and Video:** Chat defaults to the deterministic, model-independent Klyvaron processor for text inspection, extractive summaries, pattern extraction, lexical comparison, local evidence retrieval and bounded arithmetic. It does not claim open-ended reasoning. An optional provider engine has 22 individually adapted Chat API contracts; the local workspace and hosted Chat also offer Manufacturing Operations guidance for selected model requests, not for the deterministic processor. Image and Video default to native HSG procedural engines (Lite/Pro/Max resource profiles). The catalogue also retains 10 Image adapters (including local ComfyUI) and 5 Video adapters; each is a separate, explicitly selected connection and remote APIs may bill. The committed 3D scene graph is included in Image requests; the editable scene timeline/storyboard is validated and passed to Video rendering. HSG is procedural rather than trained neural image/video generation. Image edit, image understanding and video understanding remain unavailable until an adapter and end-to-end qualification exist. Klyvaron Chat does not interpret binary image/audio/video input. Remote APIs may charge; provider tests use fixtures and make no live vendor calls.
 - **Plugins and MCP:** reviewed built-ins plus owner-managed HTTP/Streamable HTTP connections. Remote calls need explicit approval; downloaded remote code is not executed.
-- **Provider catalogue:** currently 44 entries (22 ready, 22 gateway_only, 0 pending: 8 Chat/local plus 14 Image/Video adapters are ready); see the [provider landscape and cost boundary](docs/31-provider-landscape.md). A listed consumer product is not automatically an API integration; only documented public APIs are represented. The catalogue is not an exhaustive inventory of every provider worldwide.
+- **Provider catalogue:** currently 46 entries (23 ready, 22 gateway_only, 1 pending: 8 Chat plus 15 Image/Video adapters are ready); see the [provider landscape and cost boundary](docs/31-provider-landscape.md). A listed consumer product is not automatically an API integration; only documented public APIs are represented. The catalogue is not an exhaustive inventory of every provider worldwide.
 - **Verification:** the catalogue distinguishes adapter status from live vendor verification. Tests use synthetic fixtures and make no vendor calls. No provider has been live-qualified as part of this repository work.
 
 For full evidence and technical details, see the [provider framework](docs/27-provider-framework.md), [product status](docs/03-status.md), [self-hosted deployment guide](docs/22-self-hosted-deployment.md), and [release notes](docs/26-release.md).
@@ -228,7 +228,7 @@ applies — and, for Fabric voice compatibility, **Python ≥ 3.11 + NumPy + JAX
 downloaded.
 
 ```bash
-npm test          # 2729 tests: core 1544, web 348, fabric 837
+npm test          # 2730 tests: core 1545, web 348, fabric 837; release qualification must still pass on the current commit
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -310,13 +310,13 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 52,725 | 34,883 | **zero npm packages** | 1544 |
+| `services/core` | Node 22 ESM | 52,946 | 34,931 | **zero npm packages** | 1545 |
 | `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
-| `apps/web` | React 18 + Vite | 12,391 | 4,889 | pdfjs-dist, react, react-dom | 348 |
+| `apps/web` | React 18 + Vite | 12,399 | 4,887 | pdfjs-dist, react, react-dom | 348 |
 
 
 
-**Current suite inventory:** 2729 tests: core 1544, web 348, fabric 837.
+**Current suite inventory:** 2730 tests: core 1545, web 348, fabric 837.
 
 #### Historical CI context (pre-HSG migration)
 
@@ -575,7 +575,7 @@ licence approval, credentials and inference readiness.
 
 ## Universal API and personal self-host
 
-Direct Core and desktop now start the connector-enabled private workspace on loopback. The personal launcher serves the built UI and API together; run `npm ci --prefix apps/web` once, then `npm run self-host`. The old `AETHERIS_MODE=local` strict-offline startup is removed and fails with migration guidance. Existing data and downloaded model files are not deleted. Docker uses the same personal runtime with Core bound to loopback in a shared container network namespace. See the [implementation/evidence boundary](docs/api/implementation-status.md), [generated OpenAPI 3.1](docs/api/openapi.json), [route-to-scope audit](docs/api/route-scope-audit.md), [44-provider qualification inventory](docs/api/provider-qualification.json), and [SDK](sdk/README.md). Run `npm run api:check` and `npm run api:test`. Fixture results are not live-provider or signed production release evidence.
+Direct Core and desktop now start the connector-enabled private workspace on loopback. The personal launcher serves the built UI and API together; run `npm ci --prefix apps/web` once, then `npm run self-host`. The old `AETHERIS_MODE=local` strict-offline startup is removed and fails with migration guidance. Existing data and downloaded model files are not deleted. Docker uses the same personal runtime with Core bound to loopback in a shared container network namespace. See the [implementation/evidence boundary](docs/api/implementation-status.md), [generated OpenAPI 3.1](docs/api/openapi.json), [route-to-scope audit](docs/api/route-scope-audit.md), [45-provider qualification inventory](docs/api/provider-qualification.json), and [SDK](sdk/README.md). Run `npm run api:check` and `npm run api:test`. Fixture results are not live-provider or signed production release evidence.
 
 ### Cloud billing setup
 
@@ -588,4 +588,4 @@ Studios; it does not collect Studio inputs or admit training. See
 [scope, integrity checks and remaining blockers](docs/klyvaron-visual-asset-intelligence.md).
 
 Universal API provider rollout: [step-by-step progress and operator sequence](docs/universal-provider-rollout.md).
-All 44 providers (30 Chat, 9 Image, 5 Video) now have universal HTTP fixture coverage, not live vendor qualification; Bedrock remains buffered, not token-streamed.
+All 45 providers (30 Chat, 10 Image, 5 Video) now have universal HTTP fixture coverage, not live vendor qualification; Bedrock remains buffered, not token-streamed.

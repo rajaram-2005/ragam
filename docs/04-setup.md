@@ -291,15 +291,15 @@ PATH="$PWD/.venv/bin:$PATH" node --test services/core/test/*.test.mjs services/c
 The provisioner downloads only Pro/Max Chat and Voice compatibility files from a pinned historical commit, verifies their SHA-256 digests, and never downloads Image or Video checkpoints. CI uses the same script. The old full source archive is retained as historical evidence but is no longer fetched by CI or installation instructions. The Core service still declares zero npm dependencies.
 
 
-# 1544
+# 1545
 
 # 837 —
 
 ```bash
-all three suites (2729 tests)
+all three suites (2730 tests)
 
-PATH="$PWD/.venv/bin:$PATH" npm test  # Core 1544, Web 348, Fabric 837
-npm run test:core                  # 1544
+PATH="$PWD/.venv/bin:$PATH" npm test  # Core 1545, Web 348, Fabric 837
+npm run test:core                  # 1545
 npm run test:web                   # 348
 npm run test:fabric                # 837 — needs numpy + pytest on the interpreter
 ```
@@ -359,7 +359,7 @@ when something else changes would not notice.
 
 | Job | What it proves |
 |---|---|
-| **Core service** | Current suite: 1544 tests; verifies `services/core` still declares **zero** dependencies and confirms no `services/core/node_modules` exists. Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) is a historical CI result and does not establish a Klyvaron model release; Baidu Qianfan is covered by local contract fixtures. |
+| **Core service** | Current suite: 1545 tests; verifies `services/core` still declares **zero** dependencies and confirms no `services/core/node_modules` exists. Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) is a historical CI result and does not establish a Klyvaron model release; Baidu Qianfan is covered by local contract fixtures. |
 | **Fabric** | 837 tests pass; `torch` is **not** importable; the release gate is exercised end to end in both directions; and `scripts/audit_python_deps.py` checks numpy and the test tooling against the GitHub Advisory Database, failing on a covered version **and** on being unable to reach the database |
 | **Web app** | `npm ci`, 348 tests, **two `npm audit` gates** (production clean at every severity; full tree failing on high/critical), production build, then a scan of the built artifact for an absolute loopback backend URL and for credential-shaped strings |
 | **Docker Compose** | Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed: builds both images, starts Core/web/Caddy on loopback, checks local-workspace health and the provider catalogue with account creation disabled, then cold-backs up and restores the named volume and verifies workspace identity plus a SQLite history marker. Synthetic CI only: no live provider inference or persistent-deployment guarantee. |
@@ -422,9 +422,9 @@ Deterministic apart from `latencyMs`. Seeds: data `1`, model `7`. See the
 
 ---
 
-## 7. Unified online application, model connections and Klyvaron
+## 7. Built-in Klyvaron processing and native HSG media
 
-The active product entry point (`npm run core`, `services/core/src/server.mjs`) is one online-capable self-host application. It exposes provider connections, Chat, Klyvaron Studio, native HSG Image/Video, documents, memory and the other workspace APIs through the same authenticated Core. Cloud model APIs execute remotely. A downloaded Ollama/llama.cpp model is a local inference backend reached through an explicit connection: the model runs on the Core host, and only prompts/responses traverse the configured local endpoint. There is no separate offline product mode, no automatic model download and no silent cloud fallback. Chat, Image and Video provider connections remain modality-specific.
+The active product entry point (`npm run core`, `services/core/src/server.mjs`) provides the deterministic, model-independent Klyvaron Chat processor and native HSG Image/Video engines by default. Separately configured Chat, Image and Video provider connections remain modality-specific; a media provider is used only after explicit selection.
 
 ### Built-in Chat
 
@@ -438,10 +438,10 @@ Klyvaron Image and Klyvaron Video use the first-party Hybrid Scene Generation (H
 - Video uses persistent scene state and deterministic temporal motion, then encodes a validated MP4.
 - The six native engine identities are Lite/Pro/Max Image and Lite/Pro/Max Video.
 - The selected tier controls a documented resource profile. These are algorithmic profiles over shared HSG code, not six trained neural networks.
-- No API key or external service is required for native HSG generation. Optional Image/Video adapters require the provider's documented API credential as separately selected hosted Image/Video provider adapters. The retired ComfyUI and Diffusers integrations are not used; HSG does not download checkpoints or require PyAV/Pillow.
+- No API key or external service is required for native HSG generation. Optional Image/Video adapters require the provider's documented API credential or a separately installed and trusted ComfyUI endpoint. Diffusers remains pending; HSG does not download checkpoints or require PyAV/Pillow.
 - The current prompt compiler has a bounded vocabulary. This is not unrestricted photorealistic image synthesis or general-purpose cinematic text-to-video. Image editing, image understanding and video understanding are not currently implemented.
 
-Hosted Image/Video provider adapters remain optional, explicitly configured routes in the active catalogue and wire registry. The ComfyUI diffusion/checkpoint adapter and Diffusers entry are retired; legacy ComfyUI credentials are inert migration data only. Historical trained-model cards and run records remain marked `retired_legacy`; they are not HSG model manifests or release evidence.
+ComfyUI and hosted Image/Video provider adapters remain optional, explicitly configured routes in the active catalogue and wire registry. Diffusers is pending and not selectable. Historical trained-model cards and run records remain marked `retired_legacy`; they are not HSG model manifests or release evidence.
 
 ### Connect an optional Chat provider in the browser
 
@@ -452,11 +452,11 @@ Hosted Image/Video provider adapters remain optional, explicitly configured rout
 
 Credentials belong only in Provider Settings, never in chat or source files. They are stored encrypted by Core. A consumer subscription does not imply API access. No live vendor is contacted merely by viewing the catalogue.
 
-The current provider catalogue contains 44 entries: 22 `ready` (8 Chat/local, 9 Image and 5 Video), 22 `gateway_only` Chat contracts and no pending entries. These statuses describe adapter and fixture coverage, not live vendor qualification. FreeLLMAPI remains excluded. See [docs/27](./27-provider-framework.md).
+The current provider catalogue contains 46 entries: 23 `ready` (8 Chat/local, 10 Image and 5 Video), 22 `gateway_only` Chat contracts and 1 `pending` Diffusers entry. These statuses describe adapter and fixture coverage, not live vendor qualification. FreeLLMAPI remains excluded. See [docs/27](./27-provider-framework.md).
 
 Until a Chat connection is saved, `/api/ready` may report `status: "setup_required"` for the optional model-backed Chat route. Built-in Klyvaron deterministic Chat and native HSG Image/Video remain separate local capabilities.
 
-### Downloaded models through Ollama or llama.cpp
+### Local models with Ollama or llama.cpp
 
 Ragam connects directly to a local Ollama or llama.cpp server; LiteLLM is not required or
 supported. Start the local service and install a model yourself:
@@ -468,13 +468,13 @@ npm run core
 npm run web
 ```
 
-In Provider Settings, choose **Ollama (downloaded models on the Core host)** and use
-`http://127.0.0.1:11434/v1`; the key is optional. Ragam discovers exact installed model IDs from Ollama. Select the returned Qwen model ID (or another installed model) and inference runs inside Ollama on the Core host; Ragam does not upload the weights or silently route the request to a cloud model. For llama.cpp, start `llama-server`
+In Provider Settings, choose **Ollama (on the Core host)** and use
+`http://127.0.0.1:11431/v1`; the key is optional. For llama.cpp, start `llama-server`
 and use its `/v1` base URL; a key is only needed if you started it with `--api-key`.
 The **exact origin** must be trusted by Core, for example:
 
 ```bash
-AETHERIS_MODE=self_hosted AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11434 npm run core
+AETHERIS_MODE=self_hosted AETHERIS_TRUSTED_ORIGINS=http://127.0.0.1:11431 npm run core
 ```
 
 If Core runs in Docker, `127.0.0.1` means the Core container, not the host. Use a local
@@ -495,34 +495,27 @@ trust that exact origin. Do not expose an unauthenticated model server publicly.
 | `409 provider_changed` | The connection was re-saved while a check or a request was in flight |
 | `409 model_unavailable` | The model asked for is not in the listed set |
 
-### Legacy compatibility modules
+### The retained legacy service has its own local adapters
 
-`services/core/src/providers/local.mjs`, `services/core/src/config.mjs` and the old
-`AetherisOmniApp` remain as a compatibility/test library for historical routing and egress
-regressions. They are not the active product entry point and their `OLLAMA_*`, `LLAMACPP_*`
-and `AETHERIS_RUNTIME_POLICY` environment variables are not read by `npm run core`.
-The active online application uses the shared OpenAI-compatible provider wires and
-`OnlineGateway`; configure local runtimes only through Provider Settings.
+`services/core/src/providers/local.mjs` holds working Ollama (`/api/tags`, streaming
+`/api/chat`) and OpenAI-compatible llama.cpp (`/v1/models`, `/v1/chat/completions`)
+adapters, and `services/core/src/config.mjs` reads `OLLAMA_*` and `LLAMACPP_*`. Both
+belong to the **legacy** entry point, `src/legacy-server.mjs` — not what `npm run core`
+runs, and a service with no accounts and no `/api/auth`, so the web app in `apps/web`
+cannot sign into it. Setting `LLAMACPP_ENABLED=true` in front of `npm run core` does
+nothing at all: the online entry never reads that variable. The online entry reaches the
+same runtimes through their OpenAI-compatible `/v1` routes instead, with the transport
+controls described in §7 — set the runtime in Provider Settings, not in `.env`.
+
 ---
-
-
-To verify an actual model already downloaded in Ollama (not a fixture), run this from the repository root with Ollama reachable from the machine running Core:
-
-```bash
-OLLAMA_BASE_URL=http://127.0.0.1:11434/v1 \
-OLLAMA_MODEL=qwen3:8b \
-node services/core/scripts/verify-ollama-inference.mjs
-```
-
-Use the exact installed model ID from `ollama list`; this command only discovers and runs that model. It does not download weights, upload them, or fall back to a cloud provider. A successful result records `inference: verified` for that exact model ID. This live check is operator-run because CI has no access to a developer's local Ollama host.
 
 ## 8. Chat providers and metadata catalogs
 
-The active provider catalogue and wire registry contain modality-specific Chat, Image and Video adapters. The 44 entries are 22 `ready`, 22 `gateway_only` and 0 `pending`; provider status is contract/fixture evidence, not a live vendor call. FreeLLMAPI remains excluded. See [docs/27](27-provider-framework.md).
+The active provider catalogue and wire registry contain modality-specific Chat, Image and Video adapters. The 46 entries are 23 `ready`, 22 `gateway_only` and 1 `pending`; provider status is contract/fixture evidence, not a live vendor call. FreeLLMAPI remains excluded. See [docs/27](27-provider-framework.md).
 
-Image and Video default to the native HSG ImageStudio and VideoStudio in Core. The user can explicitly choose one of the configured Image or Video adapters; remote generation requires explicit provider selection and revision-bound consent. There is no OSS model execution route in native Klyvaron. Hosted provider adapters remain optional, separately selected Ragam capabilities and cannot be invoked by a native HSG request. Native HSG does not install providers, download model checkpoints or silently fall back to a remote service.
+Image and Video default to the native HSG ImageStudio and VideoStudio in Core. The user can explicitly choose one of the configured Image or Video adapters; local-only mode blocks remote providers. ComfyUI is an optional local endpoint. Diffusers remains pending and is not selectable. Native HSG does not install providers, download model checkpoints or silently fall back to a remote service.
 
-Optional metadata-only sources can still be configured using `AETHERIS_MODEL_CATALOG_FILE`; see [17 — Model catalog](./17-model-catalog.md). Metadata refresh is separate from inference authorization. Catalog metadata never proves that a model is installed or that inference has been verified.
+Optional metadata-only sources can still be configured using `AETHERIS_MODEL_CATALOG_FILE`; see [17 — Model catalog](./17-model-catalog.md). Metadata refresh is separate from inference authorization. Strict Offline blocks external catalog sources, including loopback gateways that consult upstream services.
 
 ### Identity providers, SSO and machine credentials
 

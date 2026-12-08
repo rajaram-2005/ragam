@@ -163,7 +163,7 @@ const operations = [
 ]
 
 const object = { type: 'object', additionalProperties: true }
-const promptSchema = { ...object, properties: { prompt: { type: 'string', maxLength: 4000 }, model: { type: 'string', minLength: 1, maxLength: 256 }, messages: { type: 'array', maxItems: 200, items: object } } }
+const promptSchema = { ...object, properties: { prompt: { type: 'string', maxLength: 4000 }, model: { type: 'string', minLength: 1, maxLength: 256 }, localOnly: { type: 'boolean' }, messages: { type: 'array', maxItems: 200, items: object } } }
 // External media consent is bound to the current reviewed connection revision.
 // Native HSG remains the default and does not need remote-provider authorization.
 const mediaPromptSchema = { ...promptSchema, properties: { ...promptSchema.properties,
@@ -229,5 +229,25 @@ export function listCapabilities({ modality, availability, includeOwnerOnly = tr
   return CAPABILITY_MANIFEST.filter((item) => (!modality || item.modality === modality) && (!availability || item.availability === availability) && (includeOwnerOnly || !item.ownerOnly))
 }
 export function capabilityReport() {
-  return { manifestVersion: CAPABILITY_MANIFEST_VERSION, count: CAPABILITY_MANIFEST.length, implemented: CAPABILITY_MANIFEST.length, ownerOnly: CAPABILITY_MANIFEST.filter((x) => x.ownerOnly).length, streaming: CAPABILITY_MANIFEST.filter((x) => x.streaming).length, jobBased: CAPABILITY_MANIFEST.filter((x) => x.job).length, providerLiveVerification: 'reported_separately_per_provider' }
+  const byAvailability = Object.fromEntries(
+    ['implemented', 'implemented_owner_only', 'experimental', 'unsupported'].map((status) => [
+      status,
+      CAPABILITY_MANIFEST.filter((operation) => operation.availability === status).length,
+    ]),
+  )
+  const ownerOnly = CAPABILITY_MANIFEST.filter((operation) => operation.ownerOnly).length
+  const implemented = byAvailability.implemented + byAvailability.implemented_owner_only
+  return {
+    manifestVersion: CAPABILITY_MANIFEST_VERSION,
+    count: CAPABILITY_MANIFEST.length,
+    implemented,
+    publiclyCallable: byAvailability.implemented,
+    ownerOnly,
+    experimental: byAvailability.experimental,
+    unsupported: byAvailability.unsupported,
+    byAvailability,
+    streaming: CAPABILITY_MANIFEST.filter((operation) => operation.streaming).length,
+    jobBased: CAPABILITY_MANIFEST.filter((operation) => operation.job).length,
+    providerLiveVerification: 'reported_separately_per_provider',
+  }
 }
