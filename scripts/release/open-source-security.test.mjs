@@ -350,6 +350,7 @@ test('production and isolated Core/Web containers preserve non-root and read-onl
       ['Dockerfile.web', 'FROM node:22.23.5-alpine3.24 AS build', 'FROM node:latest AS build', 'Web build stage must retain the pinned Node 22.23.5 Alpine 3.24 build runtime'],
       ['Dockerfile.web', 'FROM nginx:1.31.10-alpine', 'FROM nginx:latest', 'Web runtime must retain the pinned official Nginx 1.31.10 Alpine image'],
       ['Dockerfile.web', 'RUN apk upgrade --no-cache', 'RUN rm -f /etc/nginx/conf.d/default.conf', 'Web runtime must upgrade the locked Alpine package set during image construction'],
+      ['security/dast/compose.yaml', 'working_dir: /tmp/zap-home', 'working_dir: /zap', 'ZAP packaged scan scripts require a writable private working directory for zap.out'],
       ['Dockerfile.web', 'USER 101:101', 'USER root', 'Web image must run as non-root UID/GID 101:101'],
       ['compose.yaml', '    volumes:\n      - ragam-data:/var/lib/ragam\n    expose:\n      - "8790"\n    read_only: true\n', '    volumes:\n      - ragam-data:/var/lib/ragam\n    expose:\n      - "8790"\n    read_only: false\n', 'compose.yaml Core root filesystem must be read-only'],
       ['security/dast/compose.yaml', "      AETHERIS_TELEMETRY_ENABLED: 'false'\n    read_only: true\n    tmpfs:\n", "      AETHERIS_TELEMETRY_ENABLED: 'false'\n    read_only: false\n    tmpfs:\n", 'security/dast/compose.yaml Core root filesystem must be read-only'],

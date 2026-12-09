@@ -107,6 +107,9 @@ services:
       HOME: /tmp/zap-home
       JAVA_TOOL_OPTIONS: -Duser.home=/tmp/zap-home -Djava.io.tmpdir=/tmp
     entrypoint: []
+    # Packaged scan scripts open ./zap.out before starting Java. /zap is
+    # deliberately read-only; keep this scratch output in the private home.
+    working_dir: /tmp/zap-home
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777

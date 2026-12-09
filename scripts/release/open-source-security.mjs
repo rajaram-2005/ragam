@@ -1704,6 +1704,7 @@ export function assertDastConfig(sourceRoot) {
   if (!/^\s+internal:\s+true\s*$/m.test(compose)) errors.push('isolated Docker network must be internal')
   if (/^\s+ports\s*:/m.test(compose)) errors.push('DAST services must not publish host ports')
   if (!compose.includes(LOCK.zap.image)) errors.push('ZAP image must match the pinned version and digest in scanner-versions.json')
+  if (!/^[ \t]*working_dir:[ \t]*\/tmp\/zap-home[ \t]*$/m.test(zap)) errors.push('ZAP packaged scan scripts require a writable private working directory for zap.out')
   if (!/^[ \t]*platform:[ \t]*\$\{RAGAM_DAST_PLATFORM:\?set by the security runner\}[ \t]*$/m.test(zap)) errors.push('ZAP platform must be set only from the scanner lock by the security runner')
   if (!/tmpfs:[\s\S]*?\/var\/lib\/ragam/m.test(compose)) errors.push('test data must use fresh ephemeral tmpfs storage')
   if (!proxy.includes('proxy_pass http://127.0.0.1:8790;') || !proxy.includes('proxy_set_header Host localhost:8080;') || !proxy.includes('location ^~ /api/')) errors.push('Nginx must proxy only the isolated API path to Core and preserve the expected local Host')
@@ -1928,8 +1929,11 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zap
       const rawHtml = join(rawReportsDir, `${spec.stem}.html`)
       const jsonPath = join(reportsDir, `${spec.stem}.json`)
       const htmlPath = join(reportsDir, `${spec.stem}.html`)
-      const result = run(docker, [...common, ...spec.args], { env, timeout: spec.timeout ?? timeout, maxBuffer: 32 * 1024 * 1024 })
       const zapLogPath = join(zapHomeDir, '.ZAP', 'zap.log')
+      // Do not mistake a prior version probe/scan's telemetry error for the
+      // current process failure. Raw logs are never included in evidence.
+      try { if (existsSync(zapLogPath)) writeFileSync(zapLogPath, '', { mode: 0o600 }) } catch {}
+      const result = run(docker, [...common, ...spec.args], { env, timeout: spec.timeout ?? timeout, maxBuffer: 32 * 1024 * 1024 })
       let zapLog = ''
       try { if (existsSync(zapLogPath)) zapLog = readFileSync(zapLogPath, 'utf8').slice(-512 * 1024) } catch {}
       const nativeReportsExist = existsSync(rawJson) && existsSync(rawHtml)
