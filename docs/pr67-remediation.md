@@ -88,13 +88,63 @@ payload is added to Git. The clean desktop dependency installation used
 `ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --prefix apps/desktop --ignore-scripts`,
 so it is not an Electron launch or native installer build.
 
+## Follow-up repairs and fresh-CI evidence
+
+The companion is [PR #69](https://github.com/rajaram-2005/ragam/pull/69),
+with base `feature/unified-model-runtime`; neither #67 nor #69 is merged.
+
+- Fixed the oversized-upload regression to send only headers plus a bounded body
+  prefix before reading the rejection. The server explicitly advertises
+  `Connection: close` on early rejected uploads. Both header-only and partial-body
+  oversized uploads are covered, without a full-body-send/early-close socket race.
+- Fresh Fabric verification completed all **841 cases**; the focused HTTP server
+  suite passed **35 cases**, and a separate **100-request** raw-socket stress check
+  passed. The later combined command's nonzero status was a separate post-suite
+  import missing `PYTHONPATH`, not a pytest failure.
+- Added bounded, sanitized failure annotations that preserve scanner stages,
+  failed gates, package versions/fixed versions and DNS hostnames. Annotation
+  batching respects GitHub's message/count limits. Raw scanner logs, source
+  snippets, credentials and request/response bodies remain withheld.
+- The annotations identified all **46 Trivy findings** in the previous pinned
+  Caddy edge image, not in Core/Web. Added `Dockerfile.edge`: keep released Caddy
+  **2.11.9**, rebuild with **Go 1.27.5**, update Smallstep to remove retired
+  `go-jose/v3` rather than ignore its unfixed advisories, and update networking,
+  cryptography, OpenTelemetry and Alpine packages. The scanner and production
+  Compose definitions now use the same Dockerfile/image; its SHA-256 and runtime
+  base-image digest are checked against the lock. The LAN password-hashing helper
+  builds/uses that same remediated image rather than executing the old image.
+- Added an independent Caddy build/configuration/runtime-smoke CI job. Both the
+  normal and rendered LAN configuration shapes are checked during construction;
+  the LAN adaptation does not generate or bake a private CA into the image.
+- ZAP target-health probes passed even while active scans failed. Disabled ZAP
+  telemetry and automatic add-on updates without granting network egress. Inspection
+  of the packaged scripts also identified their `./zap.out` scratch file: ZAP now
+  uses its private writable home as its working directory, while `/zap` and the
+  container root remain read-only. Per-scan diagnostics no longer reuse stale logs
+  from the version preflight. These changes still require a complete active-scan
+  result; reachable health probes alone cannot pass DAST.
+- Latest local reruns: **30 security-runner fixtures**, **35 Fabric server cases**,
+  **65 documentation/release cases**, and generated API/inventory checks passed.
+
+Historical remote evidence at `7647156`: CI run `48090970736` succeeded, including
+actual downloaded Ollama/Qwen3 inference and independent native media decoding;
+Desktop runs `48090970746` and `48090952283` succeeded across their platform jobs.
+At `95fef22`, fresh Core, Web, Fabric, API, documentation and Compose smoke jobs
+also passed. Those results do not qualify the subsequently changed Caddy build or
+ZAP execution. Superseded active runs were canceled when necessary to free runner
+capacity; cancellation is not recorded as a passing check.
+
+**Current Caddy build and full OSS qualification are pending fresh CI.** Previous
+full OSS runs failed DAST and dependency scanning. No finding, severity, scanner,
+image or release gate has been excluded to turn those failures green.
+
 ## Still requires external/owner qualification
 
 - Fresh CI must run against the companion head and, after integration, against #67's
   new head; the original failed statuses do not become green merely because a fix PR exists.
-- Real downloaded Ollama/Qwen3 inference is retained as a mandatory CI gate. This
-  sandbox has no installed Ollama/model and cannot reach the download hosts; local
-  fixtures and decoder checks do not establish real language-model inference.
+- Real downloaded Ollama/Qwen3 inference is retained as a mandatory CI gate. The
+  earlier successful remote execution above is historical evidence, not a substitute
+  for current-head verification. This sandbox cannot perform that download locally.
 - No real cloud-provider call was made; owner configuration and consent are required.
 - No actual clean Windows installation, restart/reboot/upgrade/uninstall/reinstall,
   target-machine backup/restore, Authenticode signing or cross-network VPN test was

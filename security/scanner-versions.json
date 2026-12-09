@@ -42,7 +42,7 @@
     "version": "2.11.9-r1",
     "image": "ragam/edge:2.11.9-r1",
     "dockerfile": "Dockerfile.edge",
-    "dockerfileSha256": "69d35eeb0906d5e8bac3a74b1bf2f276e9552007a17276581008e8b1598cb390",
+    "dockerfileSha256": "bb0c577d8f169bdacc839c0d4fa689a12dc3d95ec2a729ecd0e698b0ac74191d",
     "baseImage": "caddy:2.11.9-alpine@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b",
     "sourceVersion": "v2.11.9",
     "dependencyRemediation": "Rebuild the released server with Go 1.27.5, Smallstep certificates pinned to 6d5a251fbe010383c93ead1ab451a329986b80ca (also selected upstream by Caddy), crypto 0.92.1, fixed x/net/x/crypto/OTel; remove retired go-jose/v3 entirely; upgrade Alpine packages. CI scans the locally built production Dockerfile without suppressions. Image qualification requires fresh native Trivy evidence."
