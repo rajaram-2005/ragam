@@ -119,7 +119,7 @@ const EXPECTED_PROBE_IDS = Object.freeze(Object.keys(EXPECTED_PROBES))
 const SCAN_ROOTS = [
   'apps', 'services', 'scripts', 'deploy', '.github', 'security/dast',
   '.env.example', 'package.json', 'security/scanner-versions.json',
-  'Dockerfile.core', 'Dockerfile.web', 'compose.yaml', 'compose.lan.yaml',
+  'Dockerfile.core', 'Dockerfile.web', 'Dockerfile.edge', 'compose.yaml', 'compose.lan.yaml',
 ]
 const semgrepRuleRoot = 'security/semgrep/rules'
 const TOOL_NO_DOWNLOAD = process.env.RAGAM_SECURITY_NO_DOWNLOAD === '1'
@@ -2350,24 +2350,31 @@ async function runDependencies({ context, reportsDir, runDir, project, imageTag,
         runs.push({ name: 'container-compose-config', executed: true, exitCode: config.exitCode, reason: blockedReason })
       } else {
         const buildStartedAt = now()
-        const built = run(docker.binary, [...composeArgs, 'build', 'core', 'web'], { env, timeout: 1_500_000, maxBuffer: 24 * 1024 * 1024 })
+        const built = run(docker.binary, [...composeArgs, 'build', 'core', 'web', 'edge'], { env, timeout: 1_500_000, maxBuffer: 24 * 1024 * 1024 })
         runs.push({ name: 'container-image-build', executed: true, startedAt: buildStartedAt, completedAt: now(), exitCode: built.exitCode, signal: built.signal })
         if (built.exitCode !== 0) {
           complete = false
-          blockedReason = safeProcessFailure('Isolated Core/Web container-image build', built)
+          blockedReason = safeProcessFailure('Isolated Core/Web/edge container-image build', built)
         } else {
           const imageSpecs = [
             { name: 'core', image: `ragam/security-core:${imageTag}`, stem: 'trivy-container-core' },
             { name: 'web', image: `ragam/security-web:${imageTag}`, stem: 'trivy-container-web' },
-            { name: 'edge', image: LOCK.edgeProxy.image, stem: 'trivy-container-edge', pull: true },
+            { name: 'edge', image: LOCK.edgeProxy.image, stem: 'trivy-container-edge' },
           ]
           const rootCompose = readFileSync(join(sourceRoot, 'compose.yaml'), 'utf8')
           const edgeSection = composeServiceSection(rootCompose, 'caddy') ?? ''
           const edgeImage = edgeSection.match(/^[ \t]*image:[ \t]*(\S+)[ \t]*$/m)?.[1] ?? null
-          if (!LOCK.edgeProxy.image || edgeImage !== LOCK.edgeProxy.image
-              || !/@sha256:[a-f0-9]{64}$/i.test(LOCK.edgeProxy.image)) {
+          const edgeDockerfile = readFileSync(join(sourceRoot, 'Dockerfile.edge'), 'utf8')
+          const dastCompose = readFileSync(composeFile, 'utf8')
+          if (edgeImage !== LOCK.edgeProxy.image
+              || !/dockerfile: Dockerfile\.edge/.test(edgeSection)
+              || !composeServiceSection(dastCompose, 'edge')?.includes(`image: ${edgeImage}`)
+              || !composeServiceSection(dastCompose, 'edge')?.includes('dockerfile: Dockerfile.edge')
+              || sha256(edgeDockerfile) !== LOCK.edgeProxy.dockerfileSha256
+              || !edgeDockerfile.includes(`FROM ${LOCK.edgeProxy.baseImage}\n`)
+              || !/@sha256:[a-f0-9]{64}$/i.test(LOCK.edgeProxy.baseImage)) {
             complete = false
-            runs.push({ name: 'container-image-edge-integrity', executed: false, reason: 'The production edge image must match the digest-pinned scanner lock exactly.' })
+            runs.push({ name: 'container-image-edge-integrity', executed: false, reason: 'Production and scan edge builds must share the locked Dockerfile, image name and digest-pinned runtime base.' })
           }
           for (const item of imageSpecs) {
             if (item.pull) {
@@ -2410,7 +2417,7 @@ async function runDependencies({ context, reportsDir, runDir, project, imageTag,
       skippedGeneratedDirectories: skipDirs,
       containerPrerequisite: docker.ok ? 'AVAILABLE' : 'UNAVAILABLE',
       containerPrerequisiteReason: docker.ok ? null : docker.reason,
-      docker: runs.find((item) => item.name === 'container-image-build')?.exitCode === 0 ? 'Core, Web, and the digest-pinned Caddy edge image built/pulled and scanned from local Docker daemon' : 'image coverage unavailable or incomplete; see exact run reason',
+      docker: runs.find((item) => item.name === 'container-image-build')?.exitCode === 0 ? 'Core, Web, and the source-locked production Caddy edge image built and scanned from local Docker daemon' : 'image coverage unavailable or incomplete; see exact run reason',
     },
   })
 }

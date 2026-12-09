@@ -66,6 +66,17 @@ services:
       start_period: 15s
     restart: 'no'
 
+  edge:
+    # Built/scanned only; DAST still targets the isolated validation stack.
+    profiles: [edge-build]
+    build:
+      context: ../..
+      dockerfile: Dockerfile.edge
+    image: ragam/edge:2.11.9-r1
+    networks:
+      - isolated
+    restart: 'no'
+
   probe:
     image: ragam/security-core:${RAGAM_DAST_IMAGE_TAG:?set by the security runner}
     depends_on:

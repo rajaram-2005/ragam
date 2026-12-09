@@ -26,16 +26,33 @@ import {
 
 const fixtureSecret = ['fixture', 'secret', 'value', 'MUST', 'NEVER', 'BE', 'PERSISTED', '9f41'].join('_')
 
-test('Trivy container coverage includes the exact digest-pinned production Caddy edge image', () => {
-  const compose = readFileSync(fileURLToPath(new URL('../../compose.yaml', import.meta.url)), 'utf8')
-  const lock = JSON.parse(readFileSync(fileURLToPath(new URL('../../security/scanner-versions.json', import.meta.url)), 'utf8'))
-  const scanner = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
+test('Trivy builds the same source-locked Caddy edge as production without vulnerability suppressions', () => {
+  const root = fileURLToPath(new URL('../..', import.meta.url))
+  const compose = readFileSync(join(root, 'compose.yaml'), 'utf8')
+  const lock = JSON.parse(readFileSync(join(root, 'security/scanner-versions.json'), 'utf8'))
+  const scanner = readFileSync(join(root, 'scripts/release/open-source-security.mjs'), 'utf8')
+  const dockerfile = readFileSync(join(root, 'Dockerfile.edge'), 'utf8')
+  const dast = readFileSync(join(root, 'security/dast/compose.yaml'), 'utf8')
+  const lan = readFileSync(join(root, 'scripts/Start-Lan-Ragam.ps1'), 'utf8')
   const edge = compose.match(/^  caddy:\n(?:(?!^  [a-z0-9_-]+:)[\s\S])*?^[ \t]*image:[ \t]*(\S+)[ \t]*$/m)?.[1] ?? null
   assert.equal(edge, lock.edgeProxy.image)
-  assert.match(edge, /^caddy:2\.11\.9-alpine@sha256:[a-f0-9]{64}$/)
-  assert.match(scanner, /name: 'edge',[\s\S]*?stem: 'trivy-container-edge',[\s\S]*?pull: true/)
-  assert.match(scanner, /name: \`container-image-\$\{item\.name\}-pull\`/)
-  assert.match(scanner, /label: \`container-image-\$\{item\.name\}-vulnerabilities-and-secrets\`/)
+  assert.equal(sha256(dockerfile), lock.edgeProxy.dockerfileSha256)
+  assert.ok(dockerfile.includes(`FROM ${lock.edgeProxy.baseImage}\n`))
+  assert.match(lock.edgeProxy.baseImage, /@sha256:[a-f0-9]{64}$/)
+  for (const config of [compose, dast]) assert.match(config, /dockerfile: Dockerfile\.edge/)
+  assert.ok(dast.includes(`image: ${edge}`))
+  assert.ok(lan.includes(`--env RAGAM_BASIC_PASSWORD ${edge} sh`))
+  assert.match(lan, /docker compose build caddy/)
+  assert.match(dockerfile, /FROM golang:1\.27\.5-alpine3\.24/)
+  assert.match(dockerfile, /certificates@v0\.30\.3-0\.20261105213751-6d5a251fbe01/)
+  assert.match(dockerfile, /! go list -m all \| grep -q '\^github.com\/go-jose\/go-jose\/v3 '/)
+  assert.match(dockerfile, /RUN apk upgrade --no-cache/)
+  assert.match(dockerfile, /caddy validate --config/)
+  assert.match(dockerfile, /caddy adapt --config/)
+  assert.match(scanner, /'build', 'core', 'web', 'edge'/)
+  assert.match(scanner, /name: 'edge', image: LOCK.edgeProxy.image, stem: 'trivy-container-edge' \}/)
+  assert.match(scanner, /sha256\(edgeDockerfile\) !== LOCK.edgeProxy.dockerfileSha256/)
+  assert.match(scanner, /label: `container-image-\$\{item\.name\}-vulnerabilities-and-secrets`/)
 })
 
 test('Trivy lockfile pattern targets the exact Fabric requirements.lock name', () => {
