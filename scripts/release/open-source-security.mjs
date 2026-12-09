@@ -1640,6 +1640,18 @@ function webContainerHardeningErrors(sourceRoot) {
     || /autoindex\s+on/.test(config)) {
     errors.push('Static Nginx config must use the non-privileged port, /tmp pid, SPA fallback, fixed health response and no directory listing')
   }
+  for (const path of ['deploy/Web.nginx.conf', 'security/dast/nginx.conf']) {
+    const headers = readFileSync(join(sourceRoot, path), 'utf8')
+    for (const required of [
+      'add_header X-Frame-Options "DENY" always;',
+      'add_header X-Content-Type-Options "nosniff" always;',
+      "default-src 'none'; script-src 'self';",
+      "connect-src 'self';", "frame-ancestors 'none';", "object-src 'none'",
+    ]) {
+      if (!headers.includes(required)) errors.push(`${path} must retain the production browser security headers`)
+    }
+    if (/script-src[^;]*(?:unsafe-inline|unsafe-eval|https?:|\*)/.test(headers)) errors.push(`${path} must not allow arbitrary or inline script execution`)
+  }
   const mounts = ['/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777']
   for (const composePath of ['compose.yaml', 'security/dast/compose.yaml']) {
     const compose = readFileSync(join(sourceRoot, composePath), 'utf8')

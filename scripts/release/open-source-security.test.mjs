@@ -186,6 +186,11 @@ test('ZAP scans use the resolved edge IP and fetch OpenAPI through the isolated 
   assert.match(source, /const silentZap = '-silent -config callhome\.tel\.enabled=false -config autoupdate\.checkOnStart=false'/)
   assert.match(source, /'-m', '5', '-T', '20', '-z', silentZap/)
   assert.match(source, /'-z', `\$\{silentZap\} -config replacer/)
+  const wrapper = readFileSync(new URL('../../security/dast/zap-api-runner.py', import.meta.url), 'utf8')
+  assert.match(wrapper, /source = Path\("\/home\/zap\/\.ZAP\/policies\/API-Minimal\.policy"\)/)
+  assert.match(wrapper, /shutil\.copyfile\(source, target\)/)
+  assert.ok(wrapper.indexOf('shutil.copyfile(source, target)') < wrapper.indexOf('runpy.run_path(SCRIPT'))
+  assert.match(compose, /zap-api-runner\.py:\/zap\/wrk\/zap-api-runner\.py:ro/)
 })
 
 test('ZAP scan target IP must be one valid IPv4 address reported after HTTP 200', () => {
@@ -355,6 +360,8 @@ test('production and isolated Core/Web containers preserve non-root and read-onl
       ['Dockerfile.web', 'FROM nginx:1.31.10-alpine', 'FROM nginx:latest', 'Web runtime must retain the pinned official Nginx 1.31.10 Alpine image'],
       ['Dockerfile.web', 'RUN apk upgrade --no-cache', 'RUN rm -f /etc/nginx/conf.d/default.conf', 'Web runtime must upgrade the locked Alpine package set during image construction'],
       ['security/dast/compose.yaml', 'working_dir: /tmp/zap-home', 'working_dir: /zap', 'ZAP packaged scan scripts require a writable private working directory for zap.out'],
+      ['deploy/Web.nginx.conf', "script-src 'self';", "script-src 'self' 'unsafe-inline';", 'must not allow arbitrary or inline script execution'],
+      ['security/dast/nginx.conf', 'add_header X-Frame-Options "DENY" always;', '', 'must retain the production browser security headers'],
       ['Dockerfile.web', 'USER 101:101', 'USER root', 'Web image must run as non-root UID/GID 101:101'],
       ['compose.yaml', '    volumes:\n      - ragam-data:/var/lib/ragam\n    expose:\n      - "8790"\n    read_only: true\n', '    volumes:\n      - ragam-data:/var/lib/ragam\n    expose:\n      - "8790"\n    read_only: false\n', 'compose.yaml Core root filesystem must be read-only'],
       ['security/dast/compose.yaml', "      AETHERIS_TELEMETRY_ENABLED: 'false'\n    read_only: true\n    tmpfs:\n", "      AETHERIS_TELEMETRY_ENABLED: 'false'\n    read_only: false\n    tmpfs:\n", 'security/dast/compose.yaml Core root filesystem must be read-only'],

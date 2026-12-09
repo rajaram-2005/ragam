@@ -134,9 +134,20 @@ also passed. Those results do not qualify the subsequently changed Caddy build o
 ZAP execution. Superseded active runs were canceled when necessary to free runner
 capacity; cancellation is not recorded as a passing check.
 
-**Current Caddy build and full OSS qualification are pending fresh CI.** Previous
-full OSS runs failed DAST and dependency scanning. No finding, severity, scanner,
-image or release gate has been excluded to turn those failures green.
+Remote follow-up at `cbd8559`, run `48350110920`: the rebuilt non-root Caddy
+configuration/build/runtime smoke **passed**; Trivy's dependency gate **passed**
+with the former 46 package findings and the new Dockerfile findings removed.
+SAST, finding review, secret scanning, authorization, checksums and source integrity
+also **passed**. Web active scanning completed, with missing CSP and informational
+observations retained. API active scanning still failed with
+`ScanNotStartedException:main:507`. The packaged API script requests `API-Minimal`,
+but the pinned container ships it under `/home/zap/.ZAP/policies`, not the new
+private home. The wrapper now seeds that **unchanged bundled policy** before Java
+starts. Production and scan Nginx configurations also add CSP/frame/nosniff/referrer
+headers; all **365 Web tests** and a fresh production bundle passed locally.
+
+**Fresh complete DAST and current-head qualification remain pending.** No finding,
+severity, scanner, image or release gate has been excluded to turn failures green.
 
 ## Still requires external/owner qualification
 
