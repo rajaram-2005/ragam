@@ -2633,6 +2633,24 @@ function summaryFindingLocation(finding) {
   return line === null || line === undefined ? location : `${location}:${line}`
 }
 
+// Reuse the secret-safe summary projection, never native scanner output, so a
+// failed qualification remains diagnosable through GitHub's checks API even when
+// the log/artifact download host is unavailable. Escape workflow-command data.
+export function renderSecurityFailureAnnotations(evidence) {
+  const gates = Array.isArray(evidence?.releaseGates) ? evidence.releaseGates : []
+  const allowedIds = new Set(Object.values(GATE_IDS))
+  const failed = gates.filter(gate => allowedIds.has(gate.id) && ['FAIL', 'BLOCKED', 'NOT TESTED', 'OWNER ACTION REQUIRED'].includes(gate.status))
+  if (!failed.length) return []
+  const escape = value => String(value).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')
+  return [
+    ...failed.map(gate => `::error title=OSS security gate::${gate.id}: ${gate.status}. Qualification remains blocked; inspect the sanitized evidence.`),
+    ...renderSecurityStepSummary(evidence).split('\n')
+      .filter(line => line.startsWith('| ') && !line.startsWith('| ---'))
+      .slice(0, 100)
+      .map(line => `::notice title=OSS sanitized evidence::${escape(line)}`),
+  ]
+}
+
 export function renderSecurityStepSummary(evidence) {
   const run = evidence?.run ?? {}
   const scanners = evidence?.scanners ?? {}
@@ -2890,6 +2908,9 @@ async function runOpenSourceSecurity(mode) {
   })
   writeEvidence(evidencePath, evidence)
   writeSecurityStepSummary(evidence)
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    for (const annotation of renderSecurityFailureAnnotations(evidence)) console.log(annotation)
+  }
   for (const key of requested) {
     const scan = scanners[key]
     const gate = gates[key]

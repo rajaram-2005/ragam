@@ -252,11 +252,32 @@ def test_a_json_array_body_is_refused(client):
 
 
 def test_an_oversized_body_is_refused(client):
-    _, call = client
-    huge = b'{"config": {"pad": "' + b"x" * (MAX_BODY_BYTES + 10) + b'"}}'
-    status, _, body = call("POST", "/pipeline/run", raw=huge)
-    assert status == 413
-    assert body["error"] == "body_too_large"
+    # The server deliberately rejects the declaration without draining the body.
+    # urllib uploads the entire body before reading: an early close can correctly
+    # interrupt that write with BrokenPipe instead of exposing the HTTP response.
+    # Send headers plus a body prefix in one small write, then read the rejection.
+    import socket
+    from http.client import HTTPResponse
+    from urllib.parse import urlsplit
+
+    service, call = client
+    target = urlsplit(call.base)
+    headers = (
+        "POST /pipeline/run HTTP/1.1\r\n"
+        f"Host: {target.netloc}\r\n"
+        "Content-Type: application/json\r\n"
+        "x-aetheris-request: 1\r\n"
+        f"Content-Length: {MAX_BODY_BYTES + 32}\r\n\r\n"
+    ).encode("ascii")
+    with socket.create_connection((target.hostname, target.port), timeout=3) as connection:
+        connection.sendall(headers + b'{"config":{"pad":"' + b"x" * 256)
+        response = HTTPResponse(connection)
+        response.begin()
+        assert response.status == 413
+        assert response.will_close
+        assert json.loads(response.read())["error"] == "body_too_large"
+        response.close()
+    assert not service.runs
 
 
 def test_options_is_answered(client):

@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, zapVersionProbeOutcome, classifyZapFailure, zapTargetHealthPassed, zapDnsHosts, zapTargetIp } from './open-source-security.mjs'
+import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, renderSecurityFailureAnnotations, zapVersionProbeOutcome, classifyZapFailure, zapTargetHealthPassed, zapDnsHosts, zapTargetIp } from './open-source-security.mjs'
 import {
   gateFromScanner,
   TRIVY_PIP_REQUIREMENTS_LOCK_PATTERN,
@@ -279,6 +279,17 @@ test('GitHub step summary exposes only sanitized findings, locked identity and r
   assert.match(summary, /sha256sum -c/)
   assert.equal(summary.includes(fixtureSecret), false)
   assert.equal(summary.includes('source:'), false)
+  const annotations = renderSecurityFailureAnnotations(evidence).join('\n')
+  assert.match(annotations, /::error title=OSS security gate::SAST: FAIL/)
+  assert.match(annotations, /::notice title=OSS sanitized evidence::/)
+  assert.match(annotations, /services\/core\/app\.mjs:17/)
+  assert.equal(annotations.includes(fixtureSecret), false)
+  assert.deepEqual(renderSecurityFailureAnnotations({ releaseGates: [{ id: 'SAST', status: 'PASS' }] }), [])
+  assert.deepEqual(renderSecurityFailureAnnotations({ releaseGates: [{ id: 'injected\n::error::message', status: 'FAIL' }] }), [])
+  const injected = structuredClone(evidence)
+  injected.scanners.sast.findings[0].path = 'fixture%0A\n::error::not-a-command'
+  assert.match(renderSecurityFailureAnnotations(injected).join('\n'), /fixture%250A/)
+  assert.equal(renderSecurityFailureAnnotations(injected).some(line => line.includes('\n::error')), false)
 })
 
 test('production and isolated Core/Web containers preserve non-root and read-only runtime controls', () => {

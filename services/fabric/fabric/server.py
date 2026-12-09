@@ -161,6 +161,8 @@ def _json_response(handler: "Handler", status: int, payload: Any) -> None:
     handler.send_header("content-type", "application/json; charset=utf-8")
     handler.send_header("content-length", str(len(body)))
     handler.send_header("cache-control", "no-store")
+    if handler.close_connection:
+        handler.send_header("connection", "close")
     handler.end_headers()
     handler.wfile.write(body)
 

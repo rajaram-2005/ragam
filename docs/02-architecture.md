@@ -306,7 +306,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `team/connector.mjs` | 107 | Private personal-owner-only company connector with encrypted local session storage and same-origin proxy routes |
 | **Source module total** | **53,474 total** | Counted from all 227 active source modules; retired history rows excluded |
 
-### `services/fabric` — 15,801 source lines, 10,946 test lines
+### `services/fabric` — 15,803 source lines, 10,967 test lines
 
 Data validation → base selection → domain training → SFT → preference
 optimization → distillation → evaluation → release, as a single reproducible
