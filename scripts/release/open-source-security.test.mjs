@@ -162,6 +162,9 @@ test('ZAP scans use the resolved edge IP and fetch OpenAPI through the isolated 
   assert.ok(source.includes("'zap-full-scan.py', '-I', '-t', `http://${targetIp}:8080`"))
   assert.ok(source.includes("'-t', `http://${targetIp}:8080/openapi.yaml`, '-f', 'openapi', '-O', `${targetIp}:8080`"))
   assert.match(compose, /\.\/openapi\.yaml:\/usr\/share\/nginx\/html\/openapi\.yaml:ro/)
+  assert.match(source, /const silentZap = '-silent -config callhome\.tel\.enabled=false -config autoupdate\.checkOnStart=false'/)
+  assert.match(source, /'-m', '5', '-T', '20', '-z', silentZap/)
+  assert.match(source, /'-z', `\$\{silentZap\} -config replacer/)
 })
 
 test('ZAP scan target IP must be one valid IPv4 address reported after HTTP 200', () => {
