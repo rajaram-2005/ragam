@@ -281,7 +281,7 @@ test('GitHub step summary exposes only sanitized findings, locked identity and r
   assert.equal(summary.includes('source:'), false)
   const annotations = renderSecurityFailureAnnotations(evidence).join('\n')
   assert.match(annotations, /::error title=OSS security gate::SAST: FAIL/)
-  assert.match(annotations, /::notice title=OSS sanitized evidence::/)
+  assert.match(annotations, /::notice title=OSS sanitized evidence 1::/)
   assert.match(annotations, /services\/core\/app\.mjs:17/)
   assert.equal(annotations.includes(fixtureSecret), false)
   assert.deepEqual(renderSecurityFailureAnnotations({ releaseGates: [{ id: 'SAST', status: 'PASS' }] }), [])
@@ -293,7 +293,11 @@ test('GitHub step summary exposes only sanitized findings, locked identity and r
   const manyFindings = structuredClone(evidence)
   manyFindings.scanners.sast.findings = Array.from({ length: 80 }, (_, index) => ({ ruleId: `rule.${index}`, path: `services/example-${index}.mjs`, start: { line: index + 1 } }))
   const batched = renderSecurityFailureAnnotations(manyFindings)
-  assert.equal(batched.filter(line => line.startsWith('::notice')).length, 1)
+  assert.ok(batched.filter(line => line.startsWith('::notice')).length <= 9)
+  for (const command of batched.filter(line => line.startsWith('::notice'))) {
+    const message = command.slice(command.indexOf('::', 2) + 2).replaceAll('%0A', '\n').replaceAll('%0D', '\r').replaceAll('%25', '%')
+    assert.ok(Buffer.byteLength(message, 'utf8') <= 2800)
+  }
   assert.match(batched.join('\n'), /rule\.79/)
   assert.match(batched.join('\n'), /%0A/)
 })

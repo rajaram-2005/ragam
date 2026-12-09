@@ -2642,11 +2642,28 @@ export function renderSecurityFailureAnnotations(evidence) {
   const failed = gates.filter(gate => allowedIds.has(gate.id) && ['FAIL', 'BLOCKED', 'NOT TESTED', 'OWNER ACTION REQUIRED'].includes(gate.status))
   if (!failed.length) return []
   const escape = value => String(value).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')
+  const scannerGates = { sast: 'SAST', dast: 'DAST', secrets: 'SECRET_SCANNING', dependencies: 'DEPENDENCY_SCANNING' }
+  const failedIds = new Set(failed.map(gate => gate.id))
+  const diagnosticEvidence = {
+    ...evidence,
+    // Passed scanner findings and hashes remain in the full artifact/step summary.
+    // Prioritize failure diagnosis within GitHub's small annotation limits.
+    scanners: Object.fromEntries(Object.entries(evidence?.scanners ?? {}).filter(([key]) => failedIds.has(scannerGates[key]))),
+    reports: [],
+  }
+  const chunks = []
+  let chunk = ''
+  for (const line of renderSecurityStepSummary(diagnosticEvidence).split('\n')) {
+    if (Buffer.byteLength(chunk + line + '\n', 'utf8') > 2800 && chunk) { chunks.push(chunk); chunk = '' }
+    chunk += line + '\n'
+  }
+  if (chunk) chunks.push(chunk)
   return [
     ...failed.map(gate => `::error title=OSS security gate::${gate.id}: ${gate.status}. Qualification remains blocked; inspect the sanitized evidence.`),
-    // GitHub keeps only ten notice annotations per step. Use one bounded,
-    // multiline annotation so later findings are not silently discarded.
-    `::notice title=OSS sanitized evidence::${escape(renderSecurityStepSummary(evidence).slice(0, 48000))}`,
+    // GitHub retains only ten notices per step and truncates each message near
+    // 4 KiB. Bounded byte-sized chunks preserve the important finding metadata.
+    ...chunks.slice(0, 8).map((value, index) => `::notice title=OSS sanitized evidence ${index + 1}::${escape(value)}`),
+    ...(chunks.length > 8 ? ['::notice title=OSS evidence limit::Further sanitized details are in the full step summary and uploaded reports; findings were not suppressed.'] : []),
   ]
 }
 
@@ -2703,7 +2720,8 @@ export function renderSecurityStepSummary(evidence) {
     for (const execution of scanners[key]?.execution?.runs ?? []) {
       const exit = Number.isSafeInteger(execution.exitCode) ? execution.exitCode : 'unavailable'
       const category = failureClasses.has(execution.failureClass) ? execution.failureClass : (execution.timeout === true ? 'timeout' : 'none')
-      lines.push(`| ${key} | ${summaryCell(execution.name, 120)} | ${execution.executed === true} | ${exit} | ${category} |`)
+      const hosts = Array.isArray(execution.dnsHosts) ? execution.dnsHosts.filter(host => typeof host === 'string' && host.length <= 253 && /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host) && !host.includes('..')).slice(0, 5) : []
+      lines.push(`| ${key} | ${summaryCell(execution.name, 120)} | ${execution.executed === true} | ${exit} | ${category}${hosts.length ? ': ' + hosts.join(', ') : ''} |`)
     }
   }
 
