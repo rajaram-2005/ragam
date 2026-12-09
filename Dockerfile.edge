@@ -32,3 +32,11 @@ RUN caddy validate --config /tmp/ragam-Caddyfile --adapter caddyfile \
         -e "s|__RAGAM_BASIC_AUTH_HASH__|${hash}|g" /tmp/ragam-Caddyfile.lan \
     && caddy adapt --config /tmp/ragam-Caddyfile.lan --adapter caddyfile > /tmp/ragam-lan.json \
     && rm -f /tmp/ragam-Caddyfile /tmp/ragam-Caddyfile.lan /tmp/ragam-lan.json
+
+# Do not ship the upstream root default in the rebuilt production image.
+RUN addgroup -g 10001 caddy \
+    && adduser -D -H -u 10001 -G caddy caddy \
+    && chown -R caddy:caddy /data /config /srv
+USER 10001:10001
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["nc", "-z", "-w", "2", "127.0.0.1", "2019"]

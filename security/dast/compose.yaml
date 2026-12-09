@@ -115,6 +115,7 @@ services:
       - /tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777
     volumes:
       - ./openapi.yaml:/zap/wrk/openapi.yaml:ro
+      - ./zap-api-runner.py:/zap/wrk/zap-api-runner.py:ro
       - ${RAGAM_DAST_REPORT_DIR:?set by the security runner}:/zap/wrk/out:rw
       - ${RAGAM_DAST_ZAP_HOME_DIR:?set by the security runner}:/tmp/zap-home:rw
     networks:

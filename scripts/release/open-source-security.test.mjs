@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, renderSecurityFailureAnnotations, zapVersionProbeOutcome, classifyZapFailure, zapTargetHealthPassed, zapDnsHosts, zapTargetIp } from './open-source-security.mjs'
+import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, renderSecurityFailureAnnotations, zapVersionProbeOutcome, classifyZapFailure, zapTargetHealthPassed, zapDnsHosts, zapTargetIp, zapExceptionFacts } from './open-source-security.mjs'
 import {
   gateFromScanner,
   TRIVY_PIP_REQUIREMENTS_LOCK_PATTERN,
@@ -49,6 +49,8 @@ test('Trivy builds the same source-locked Caddy edge as production without vulne
   assert.match(dockerfile, /RUN apk upgrade --no-cache/)
   assert.match(dockerfile, /caddy validate --config/)
   assert.match(dockerfile, /caddy adapt --config/)
+  assert.match(dockerfile, /USER 10001:10001/)
+  assert.match(dockerfile, /^HEALTHCHECK /m)
   assert.match(scanner, /'build', 'core', 'web', 'edge'/)
   assert.match(scanner, /name: 'edge', image: LOCK.edgeProxy.image, stem: 'trivy-container-edge' \}/)
   assert.match(scanner, /sha256\(edgeDockerfile\) !== LOCK.edgeProxy.dockerfileSha256/)
@@ -171,6 +173,8 @@ test('ZAP DNS diagnostics expose only validated hostnames, never log lines or cr
   assert.deepEqual(result, ['edge', 'api.vendor.example'])
   assert.deepEqual(zapDnsHosts({ exitCode: 3, stderr: 'UnknownHostException: ../../secret' }), [])
   assert.deepEqual(zapDnsHosts({ exitCode: 3, stderr: 'UnknownHostException: edge..internal' }), [])
+  assert.deepEqual(zapExceptionFacts({stdout: 'RAGAM_ZAP_EXCEPTION=IndexError:get_script_engine:123\nRAGAM_ZAP_EXCEPTION=Exception:main:456'}), ['IndexError:get_script_engine:123', 'Exception:main:456'])
+  assert.deepEqual(zapExceptionFacts({stdout: 'RAGAM_ZAP_EXCEPTION=secret:main:123\nRAGAM_ZAP_EXCEPTION=Exception:secret:123\nRAGAM_ZAP_EXCEPTION=Exception:main:1 token=secret'}), [])
 })
 
 test('ZAP scans use the resolved edge IP and fetch OpenAPI through the isolated Nginx edge', () => {

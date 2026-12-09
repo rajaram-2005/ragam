@@ -1825,6 +1825,15 @@ export function zapDnsHosts(result, zapLog = '') {
   return [...found]
 }
 
+export function zapExceptionFacts(result) {
+  const detail = `${result?.stdout ?? ''}\n${result?.stderr ?? ''}`
+  const classes = new Set(['AttributeError', 'Exception', 'ImportError', 'IndexError', 'KeyError', 'ModuleNotFoundError', 'OSError', 'PermissionError', 'RuntimeError', 'TypeError', 'ValueError', 'NoUrlsException', 'ScanNotStartedException'])
+  const stages = new Set(['get_script_engine', 'main', '<lambda>', '<listcomp>'])
+  return [...new Set([...detail.matchAll(/^RAGAM_ZAP_EXCEPTION=([A-Za-z]+):([a-z_<>]+):([0-9]{1,5})$/gm)]
+    .filter(match => classes.has(match[1]) && stages.has(match[2]))
+    .map(match => `${match[1]}:${match[2]}:${match[3]}`))].slice(-5)
+}
+
 export function classifyZapFailure(result, zapLog = '') {
   const detail = [result?.stderr ?? '', result?.stdout ?? '', zapLog].join('\n').toLowerCase()
   if (/permission denied|read-only file system|operation not permitted|access denied/.test(detail)) return 'filesystem_permission'
@@ -1915,7 +1924,7 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zap
       {
         name: 'api-active',
         stem: 'zap-api',
-        args: ['zap-api-scan.py', '-I', '-t', `http://${targetIp}:8080/openapi.yaml`, '-f', 'openapi', '-O', `${targetIp}:8080`, '-T', '20', '-z', `${silentZap} -config replacer.full_list(0).description=Ragam-local-mutation-marker -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=x-aetheris-request -config replacer.full_list(0).replacement=1`, '-r', '/zap/wrk/out/zap-api.html', '-J', '/zap/wrk/out/zap-api.json'],
+        args: ['python3', '/zap/wrk/zap-api-runner.py', '-I', '-t', `http://${targetIp}:8080/openapi.yaml`, '-f', 'openapi', '-O', `${targetIp}:8080`, '-T', '20', '-z', `${silentZap} -config replacer.full_list(0).description=Ragam-local-mutation-marker -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=x-aetheris-request -config replacer.full_list(0).replacement=1`, '-r', '/zap/wrk/out/zap-api.html', '-J', '/zap/wrk/out/zap-api.json'],
         timeout: 1_500_000,
       },
     ]
@@ -1940,7 +1949,7 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zap
       const nativeHtmlValid = nativeReportsExist && validateNativeZAPHtml(rawHtml)
       if (!nativeReportsExist || !nativeHtmlValid) {
         complete = false
-        runs.push({ name: spec.name, executed: true, startedAt, exitCode: result.exitCode, signal: result.signal, timeout: result.errorCode === 'ETIMEDOUT', failureClass: classifyZapFailure(result, zapLog), dnsHosts: zapDnsHosts(result, zapLog), zapLogAvailable: Boolean(zapLog), nativeJsonProduced: existsSync(rawJson), nativeHtmlProduced: existsSync(rawHtml), nativeHtmlValidated: nativeHtmlValid, reason: 'ZAP did not produce both a valid native JSON and HTML report; raw scanner output was withheld.' })
+        runs.push({ name: spec.name, executed: true, startedAt, exitCode: result.exitCode, signal: result.signal, timeout: result.errorCode === 'ETIMEDOUT', failureClass: classifyZapFailure(result, zapLog), dnsHosts: zapDnsHosts(result, zapLog), exceptionFacts: zapExceptionFacts(result), zapLogAvailable: Boolean(zapLog), nativeJsonProduced: existsSync(rawJson), nativeHtmlProduced: existsSync(rawHtml), nativeHtmlValidated: nativeHtmlValid, reason: 'ZAP did not produce both a valid native JSON and HTML report; raw scanner output was withheld.' })
         continue
       }
       let normalized
@@ -2735,7 +2744,8 @@ export function renderSecurityStepSummary(evidence) {
       const exit = Number.isSafeInteger(execution.exitCode) ? execution.exitCode : 'unavailable'
       const category = failureClasses.has(execution.failureClass) ? execution.failureClass : (execution.timeout === true ? 'timeout' : 'none')
       const hosts = Array.isArray(execution.dnsHosts) ? execution.dnsHosts.filter(host => typeof host === 'string' && host.length <= 253 && /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host) && !host.includes('..')).slice(0, 5) : []
-      lines.push(`| ${key} | ${summaryCell(execution.name, 120)} | ${execution.executed === true} | ${exit} | ${category}${hosts.length ? ': ' + hosts.join(', ') : ''} |`)
+      const facts = zapExceptionFacts({ stdout: (execution.exceptionFacts ?? []).map(fact => `RAGAM_ZAP_EXCEPTION=${fact}`).join('\n') })
+      lines.push(`| ${key} | ${summaryCell(execution.name, 120)} | ${execution.executed === true} | ${exit} | ${category}${hosts.length ? ': ' + hosts.join(', ') : ''}${facts.length ? ': ' + facts.join(', ') : ''} |`)
     }
   }
 
