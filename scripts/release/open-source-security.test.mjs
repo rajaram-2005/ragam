@@ -290,6 +290,12 @@ test('GitHub step summary exposes only sanitized findings, locked identity and r
   injected.scanners.sast.findings[0].path = 'fixture%0A\n::error::not-a-command'
   assert.match(renderSecurityFailureAnnotations(injected).join('\n'), /fixture%250A/)
   assert.equal(renderSecurityFailureAnnotations(injected).some(line => line.includes('\n::error')), false)
+  const manyFindings = structuredClone(evidence)
+  manyFindings.scanners.sast.findings = Array.from({ length: 80 }, (_, index) => ({ ruleId: `rule.${index}`, path: `services/example-${index}.mjs`, start: { line: index + 1 } }))
+  const batched = renderSecurityFailureAnnotations(manyFindings)
+  assert.equal(batched.filter(line => line.startsWith('::notice')).length, 1)
+  assert.match(batched.join('\n'), /rule\.79/)
+  assert.match(batched.join('\n'), /%0A/)
 })
 
 test('production and isolated Core/Web containers preserve non-root and read-only runtime controls', () => {

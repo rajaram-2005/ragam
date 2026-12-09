@@ -2644,10 +2644,9 @@ export function renderSecurityFailureAnnotations(evidence) {
   const escape = value => String(value).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')
   return [
     ...failed.map(gate => `::error title=OSS security gate::${gate.id}: ${gate.status}. Qualification remains blocked; inspect the sanitized evidence.`),
-    ...renderSecurityStepSummary(evidence).split('\n')
-      .filter(line => line.startsWith('| ') && !line.startsWith('| ---'))
-      .slice(0, 100)
-      .map(line => `::notice title=OSS sanitized evidence::${escape(line)}`),
+    // GitHub keeps only ten notice annotations per step. Use one bounded,
+    // multiline annotation so later findings are not silently discarded.
+    `::notice title=OSS sanitized evidence::${escape(renderSecurityStepSummary(evidence).slice(0, 48000))}`,
   ]
 }
 
@@ -2698,6 +2697,16 @@ export function renderSecurityStepSummary(evidence) {
     for (const gate of gates) lines.push(`| ${summaryCell(gate.id ?? gate.name)} | ${status(gate.status)} |`)
   }
 
+  lines.push('', '## Scanner execution stages', '', '| Scanner | Stage | Executed | Exit | Failure class |', '| --- | --- | --- | --- | --- |')
+  const failureClasses = new Set(['filesystem_permission', 'runtime_bind_failure', 'command_line_rejected', 'zap_daemon_connectivity', 'dns_resolution', 'connection_refused', 'network_connectivity', 'resource_exhaustion', 'python_runtime', 'java_runtime', 'unknown'])
+  for (const key of SCANNER_KEYS) {
+    for (const execution of scanners[key]?.execution?.runs ?? []) {
+      const exit = Number.isSafeInteger(execution.exitCode) ? execution.exitCode : 'unavailable'
+      const category = failureClasses.has(execution.failureClass) ? execution.failureClass : (execution.timeout === true ? 'timeout' : 'none')
+      lines.push(`| ${key} | ${summaryCell(execution.name, 120)} | ${execution.executed === true} | ${exit} | ${category} |`)
+    }
+  }
+
   const verification = evidence?.reportHashVerification
   if (verification) {
     const checksumStatus = gateById.get('REPORT_CHECKSUMS')?.status ?? (verification.verified === true ? 'PASS' : 'NOT TESTED')
@@ -2731,7 +2740,7 @@ export function renderSecurityStepSummary(evidence) {
     for (const { key, finding } of findings) {
       const rule = finding.package
         ? `${finding.ruleId ?? 'unknown'} (${finding.package} ${finding.installedVersion ?? ''}${finding.fixedVersion ? ` → ${finding.fixedVersion}` : ''})`
-        : (finding.ruleId ?? 'unknown')
+        : (finding.ruleId ?? finding.check_id ?? 'unknown')
       lines.push(`| ${summaryCell(key, 24)} | ${summaryCell(finding.id, 64)} | ${summaryCell(rule, 160)} | ${summaryCell(finding.severity, 24)} | ${summaryCell(summaryFindingLocation(finding), 240)} | ${status(finding.reviewState)} |`)
     }
   }
