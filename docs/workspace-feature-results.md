@@ -1,5 +1,7 @@
 # Active feature verification results
 
+This records the whole-workspace run delivered with `282c30d`. Subsequent private-device/Telegram-contact changes and their verification are documented in [private device contact](private-device-contact.md) and the current [status inventory](03-status.md). These earlier counts are historical evidence, not a claim about a later commit.
+
 ## Outcome
 
 The local whole-workspace run completed with **12/12 automated stages passing**. This is **not full operational qualification of all 68 features**.

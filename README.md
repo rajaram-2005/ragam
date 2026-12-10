@@ -37,7 +37,7 @@ is not live vendor qualification; native HSG is procedural, not learned photorea
 **Five product areas:** Chat · Image · Video · Plugins · MCP<br>
 **Product version:** 0.2.0 · [Release notes](docs/26-release.md) · [MIT license](LICENSE) · [Founder Edition 1.0 release scope](docs/38-founder-edition-1.0.md)
 
-> **Optional company-owned chat:** connect separate personal Ragam installs to a company-operated text workspace inside Chat, with owner-managed membership and explicitly reviewed AI requests. Includes bounded DMs, threads, mentions/search, owner governance and reviewed shared AI. See [company workspace setup and limitations](docs/company-workspace.md) and the [Windows owner-PC + WireGuard guide](docs/company-windows-deployment.md) or [Linux/VPS deployment runbook](docs/company-linux-deployment.md); tooling is prepared, not a live deployment. Personal self-host remains independent; no company server is required for personal use.
+> **Private device workspace + owner contact:** every user keeps an independent workspace on their own device; no company server, enrollment or VPN is required. Chat includes an optional public Telegram **Contact owner** link: no messages, files or credentials are automatically attached. Configure a public username in **Chat → Workspace preferences**; no bot token is needed. The older shared-company connector is hidden by default and retained only as an advanced opt-in. See [private workspace/contact setup and privacy](docs/private-device-contact.md). Separate shared-team deployments, if explicitly wanted, still use the [company guide](docs/company-workspace.md).
 
 > **Provider connections:** the self-hosted workspace includes a searchable [Provider Connection Center](docs/provider-connection-center.md). See the [implementation/evidence report](docs/provider-connection-report.md) for fixture-tested support, the qualified OpenRouter PKCE key flow and pending cloud/identity work. No live vendor connection is implied by catalogue coverage.
 
@@ -234,7 +234,7 @@ applies — and, for Fabric voice compatibility, **Python ≥ 3.11 + NumPy + JAX
 downloaded.
 
 ```bash
-npm test          # 2788 tests: core 1582, web 365, fabric 841
+npm test          # 2792 tests: core 1582, web 369, fabric 841
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -318,11 +318,11 @@ Status of every acceptance criterion, with evidence:
 |---|---|---|---|---|---|
 | `services/core` | Node 22 ESM | 53,474 | 35,690 | **zero npm packages** | 1582 |
 | `services/fabric` | Python 3.11 | 15,803 | 10,967 | NumPy only | 841 |
-| `apps/web` | React 18 + Vite | 12,965 | 5,212 | pdfjs-dist, react, react-dom | 365 |
+| `apps/web` | React 18 + Vite | 13,041 | 5,247 | pdfjs-dist, react, react-dom | 369 |
 
 
 
-**Current suite inventory:** 2788 tests: core 1582, web 365, fabric 841.
+**Current suite inventory:** 2792 tests: core 1582, web 369, fabric 841.
 
 #### Historical CI context (pre-HSG migration)
 

@@ -8,6 +8,8 @@ import ProviderSettings from './components/ProviderSettings.jsx'
 import ProfileSettings from './components/ProfileSettings.jsx'
 import { readProfile, writeProfile } from './profile.js'
 import ChatArea from './areas/ChatArea.jsx'
+import WorkspaceOptions from './components/WorkspaceOptions.jsx'
+import { readWorkspaceOptions, writeWorkspaceOptions } from './workspace-options.js'
 const TeamChat = lazy(() => import('./components/TeamChat.jsx'))
 const ImageArea = lazy(() => import('./areas/ImageArea.jsx'))
 const VideoArea = lazy(() => import('./areas/VideoArea.jsx'))
@@ -61,6 +63,12 @@ function PersonalWorkspace() {
   useEffect(() => { if (!account) return; refresh(); const id = setInterval(refresh, 20000); return () => clearInterval(id) }, [account, refresh])
 
   const [chatMode, setChatMode] = useState('personal')
+  const [workspaceOptions, setWorkspaceOptions] = useState(readWorkspaceOptions)
+  const saveWorkspaceOptions = (next) => {
+    const saved = writeWorkspaceOptions(next)
+    setWorkspaceOptions(saved)
+    if (!saved.companyEnabled) setChatMode('personal')
+  }
 
   if (checking) return <main className="workspace-loading" aria-busy="true" aria-live="polite">
     <span className="workspace-loading-mark" aria-hidden="true">R</span>
@@ -102,12 +110,13 @@ function PersonalWorkspace() {
   >
     {error ? <Banner tone="bad" title={error.message} /> : null}
     {area.id === 'chat' ? <>
-      <div className="chat-workspace-switch" role="group" aria-label="Chat workspace">
+      <WorkspaceOptions value={workspaceOptions} onSave={saveWorkspaceOptions} />
+      {workspaceOptions.companyEnabled ? <div className="chat-workspace-switch" role="group" aria-label="Chat workspace">
         <button type="button" aria-pressed={chatMode === 'personal'} onClick={() => setChatMode('personal')}>Personal chat</button>
-        <button type="button" aria-pressed={chatMode === 'company'} onClick={() => setChatMode('company')}>Company workspace</button>
-        <span>Separate conversations. Separate ownership.</span>
-      </div>
-      {chatMode === 'personal' ? <ChatArea {...shared} /> : <Suspense fallback={<p role="status">Opening company workspace…</p>}><TeamChat /></Suspense>}
+        <button type="button" aria-pressed={chatMode === 'company'} onClick={() => setChatMode('company')}>Shared-company connector</button>
+        <span>Optional separate server. Not required for private use.</span>
+      </div> : null}
+      {!workspaceOptions.companyEnabled || chatMode === 'personal' ? <ChatArea {...shared} /> : <Suspense fallback={<p role="status">Opening company workspace…</p>}><TeamChat /></Suspense>}
     </> : null}
     {area.id === 'image' ? <Suspense fallback={<p role="status">Loading Image Studio…</p>}><ImageArea {...shared} /></Suspense> : null}
     {area.id === 'video' ? <Suspense fallback={<p role="status">Loading Video Studio…</p>}><VideoArea {...shared} /></Suspense> : null}

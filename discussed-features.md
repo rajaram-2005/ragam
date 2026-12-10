@@ -12,6 +12,8 @@ PR #67 subsequently makes **Founder Edition (one owner on Windows)** the immedia
 
 The executable [feature qualification map](docs/workspace-feature-qualification.md) tracks source/test coverage and keeps automated regression results separate from operational requirements and implementation gaps.
 
+**Latest ownership clarification:** each user’s device is their independent private workspace. A shared-company host/enrollment/VPN is not required. Optional owner contact uses a public Telegram link; two-way in-app messaging is deferred. Earlier shared-company features below are retained advanced opt-in infrastructure, hidden by default—not current installation requirements. See [private workspace and contact](docs/private-device-contact.md).
+
 The five product areas remain **Chat, Image, Video, Plugins and MCP**. Provider Settings is a dialog; Company workspace is inside Chat.
 
 ## A. Product and ownership
@@ -20,7 +22,7 @@ The five product areas remain **Chat, Image, Video, Plugins and MCP**. Provider 
 |---|---|---|
 | 1 | Independent personal/local Ragam installation for each user | **Implemented.** Personal data and provider configuration stay with that user's installation. Local hosting does not make cloud inference offline. |
 | 2 | Exactly five main product areas | **Implemented:** Chat, Image, Video, Plugins, MCP; no extra top-level company/settings product. |
-| 3 | Optional company-owned workspace | **Implemented.** Separate company API, memberships, SQLite messages and administration; not a central Ragam SaaS account. |
+| 3 | Optional company-owned workspace | **Advanced opt-in; hidden by default.** Separate company API, memberships, SQLite messages and administration remain available only if explicitly wanted; not required for private-device use or contacting the app owner. |
 | 4 | Owner's own Windows computer as the company host | **Prepared.** This supersedes the earlier Linux/VPS preference; Windows generator and operating guide exist. Nothing has been installed on the owner's machine by this agent. |
 | 5 | Employees keep their own localhost installation and connect from other locations | **Prepared.** Connector and VPN design exist; real two-device, different-network connectivity remains pending. |
 | 6 | No required paid hosting/subscription for the company-chat design | **Prepared with limits.** Direct WireGuard needs reachable inbound UDP; CGNAT/ISP filtering can block it. Electricity/internet still have costs, and optional vendor inference is not made free. |

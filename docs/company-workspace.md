@@ -1,6 +1,8 @@
 # Optional company-owned team workspace — collaboration, reviewed AI and company controls
 
-Ragam stays an independent personal self-host. **Chat → Company workspace** optionally connects that person's private Core to a separate company-operated team API. No central Ragam account, database, hosted service or identity provider is required. Personal chat history, knowledge, memories, files, extensions and provider credentials are not copied to the company workspace.
+**Current default:** every user runs a private device workspace. This older shared-team system is hidden by default and is not needed for owner contact; see [private device workspace and Telegram contact](private-device-contact.md).
+
+Ragam stays an independent personal self-host. **Chat → Workspace preferences → Show optional shared-company connector (advanced) → Save → Shared-company connector** optionally connects that person's private Core to a separate company-operated team API. No central Ragam account, database, hosted service or identity provider is required. Personal chat history, knowledge, memories, files, extensions and provider credentials are not copied to the company workspace.
 
 This is a bounded first version of Discord-like text collaboration, **not Discord feature parity or production security certification**.
 
