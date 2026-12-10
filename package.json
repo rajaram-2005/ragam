@@ -56,7 +56,10 @@
     "company:windows:prepare": "node scripts/company-windows.mjs",
     "company:deploy:prepare": "node scripts/company-deploy.mjs",
     "company:storage": "node scripts/company-storage.mjs",
-    "test:team": "node --test services/core/test/company-team.test.mjs"
+    "test:team": "node --test services/core/test/company-team.test.mjs",
+    "features:catalog": "node scripts/features/catalog-cli.mjs",
+    "features:check": "node scripts/features/catalog-cli.mjs --check && node --test scripts/features/catalog.test.mjs",
+    "features:verify": "node scripts/features/verify.mjs"
   },
   "//": [
     "This is a script runner, not an npm workspace, on purpose.",

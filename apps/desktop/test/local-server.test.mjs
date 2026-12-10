@@ -27,6 +27,7 @@ async function webRoot() {
   await mkdir(join(root, 'assets'))
   await writeFile(join(root, 'index.html'), '<!doctype html><title>Ragam desktop</title>')
   await writeFile(join(root, 'assets', 'app-12345678.js'), 'globalThis.ragam = true')
+  await writeFile(join(root, 'assets', 'processor.wasm'), Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]))
   return root
 }
 
@@ -38,6 +39,9 @@ test('desktop web server is loopback-only and serves the SPA with safe asset hea
   const page = await fetch(`http://127.0.0.1:${port}/`)
   assert.equal(page.status, 200)
   assert.match(page.headers.get('content-type'), /text\/html/)
+  assert.match(page.headers.get('content-security-policy'), /script-src 'self';/)
+  assert.equal(page.headers.get('x-frame-options'), 'DENY')
+  assert.equal(page.headers.get('referrer-policy'), 'same-origin')
   assert.match(await page.text(), /Ragam desktop/)
 
   const route = await fetch(`http://127.0.0.1:${port}/#/chat`)
@@ -48,6 +52,17 @@ test('desktop web server is loopback-only and serves the SPA with safe asset hea
   assert.equal(asset.headers.get('cache-control'), 'public, max-age=31536000, immutable')
   assert.equal(asset.headers.get('x-content-type-options'), 'nosniff')
   assert.equal(await asset.text(), 'globalThis.ragam = true')
+  const wasm = await fetch(`http://127.0.0.1:${port}/assets/processor.wasm`)
+  assert.equal(wasm.headers.get('content-type'), 'application/wasm')
+  for (const path of ['/assets/removed-bundle.js', '/assets/missing-chunk', '/missing.css']) {
+    const missing = await fetch(`http://127.0.0.1:${port}${path}`)
+    assert.equal(missing.status, 404, `${path} must not become a successful HTML response`)
+    assert.equal(missing.headers.get('cache-control'), 'no-store')
+  }
+  const clientRoute = await fetch(`http://127.0.0.1:${port}/workspace/history`)
+  assert.equal(clientRoute.status, 200)
+  assert.match(await clientRoute.text(), /Ragam desktop/)
+
 
   const denied = await fetch(`http://127.0.0.1:${port}/assets/app-12345678.js`, { method: 'POST' })
   assert.equal(denied.status, 405)

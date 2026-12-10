@@ -10,6 +10,8 @@ Recovered from the available conversation and the repository's phased delivery r
 
 PR #67 subsequently makes **Founder Edition (one owner on Windows)** the immediate release target; company features below remain optional retained infrastructure, not Founder Edition blockers. The later verification record is `docs/pr67-remediation.md`.
 
+The executable [feature qualification map](docs/workspace-feature-qualification.md) tracks source/test coverage and keeps automated regression results separate from operational requirements and implementation gaps.
+
 The five product areas remain **Chat, Image, Video, Plugins and MCP**. Provider Settings is a dialog; Company workspace is inside Chat.
 
 ## A. Product and ownership
@@ -43,7 +45,7 @@ The five product areas remain **Chat, Image, Video, Plugins and MCP**. Provider 
 | 20 | Provider-native internet search | **Conditional.** Supported adapter shapes and separate opt-in; queries/context can leave the machine and incur vendor costs. Not the same as local knowledge search. |
 | 21 | Model tool-call proposals and manual MCP execution | **Implemented.** Proposals are untrusted; they never execute automatically. Running a tool and adding its result to a draft are distinct actions. |
 | 22 | Local browser/OS read-aloud | **Conditional.** Explicit localService voice selection, Read and Stop; no autoplay or remote fallback. Actual OS playback was not qualified here. |
-| 23 | Recording, local transcription and generated speech through trained voice artifacts | **Conditional / not qualified.** Requires separately verified first-party artifacts; not an out-of-box voice service. Distinct from OS read-aloud. |
+| 23 | Recording, local transcription and generated speech through trained voice artifacts | **Partial / implementation gap.** The active model-independent product retires trained-artifact worker routes. Retained recording/voice fixtures do not supply an operational transcription/generated-speech service; verified artifacts and an explicitly supported runtime path are missing. Distinct from OS read-aloud. |
 | 24 | Model-independent Klyvaron text processing | **Implemented.** Inspect, extractive summarize, extract, outline, lexical compare, bounded arithmetic and source-based retrieval. Lite/Pro/Max are resource profiles, not general-reasoning models. |
 
 ## C. Image and Video

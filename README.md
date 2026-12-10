@@ -41,6 +41,10 @@ is not live vendor qualification; native HSG is procedural, not learned photorea
 
 > **Provider connections:** the self-hosted workspace includes a searchable [Provider Connection Center](docs/provider-connection-center.md). See the [implementation/evidence report](docs/provider-connection-report.md) for fixture-tested support, the qualified OpenRouter PKCE key flow and pending cloud/identity work. No live vendor connection is implied by catalogue coverage.
 
+## Check the documented features
+
+The [68-feature qualification map](docs/workspace-feature-qualification.md) links the active inventory to source, specifications and regression tests. Run `npm run features:check` for traceability, or follow the guide to run `npm run features:verify` for whole-workspace tests and real-browser workflows. Evidence distinguishes automated contracts from missing implementation and owner/device/provider qualification. `--require-operational` fails while those requirements remain; a green fixture suite is not “every feature works.”
+
 ## How Aetheris Omni is different
 
 Aetheris Omni takes a deliberately user-controlled, provider-connected approach. These are architectural choices—not claims that every hosted AI product works the same way.
@@ -314,7 +318,7 @@ Status of every acceptance criterion, with evidence:
 |---|---|---|---|---|---|
 | `services/core` | Node 22 ESM | 53,474 | 35,690 | **zero npm packages** | 1582 |
 | `services/fabric` | Python 3.11 | 15,803 | 10,967 | NumPy only | 841 |
-| `apps/web` | React 18 + Vite | 12,941 | 5,197 | pdfjs-dist, react, react-dom | 365 |
+| `apps/web` | React 18 + Vite | 12,965 | 5,212 | pdfjs-dist, react, react-dom | 365 |
 
 
 

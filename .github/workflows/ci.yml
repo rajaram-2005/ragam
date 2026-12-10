@@ -585,6 +585,8 @@ jobs:
         run: npm run api:test
       - name: Cross-feature HTTP smoke (isolated provider, no live calls)
         run: node scripts/release/e2e-qualification.mjs --out "$RUNNER_TEMP/e2e-qualification.json"
+      - name: Internal account isolation fixture (not a hosted account edition)
+        run: node scripts/release/e2e-qualification.mjs --profile account-isolation --out "$RUNNER_TEMP/e2e-account-isolation.json"
       - name: Offline provider contract fixtures (no live calls)
         run: node scripts/api/qualify-providers.mjs --output "$RUNNER_TEMP/provider-qualification.json"
       - name: Preserve current cross-feature smoke evidence
@@ -592,7 +594,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cross-feature-http-smoke
-          path: ${{ runner.temp }}/e2e-qualification.json
+          path: |
+            ${{ runner.temp }}/e2e-qualification.json
+            ${{ runner.temp }}/e2e-account-isolation.json
           if-no-files-found: warn
           retention-days: 14
 
@@ -616,6 +620,9 @@ jobs:
 
       - name: Generated API contract is current
         run: npm run api:check
+
+      - name: All active features have current traceability and truthful qualification
+        run: npm run features:check
 
       - name: Docs accuracy suite
         working-directory: services/core

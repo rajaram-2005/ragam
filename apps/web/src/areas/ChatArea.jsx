@@ -37,6 +37,13 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
   const [loadedSavedSession, setLoadedSavedSession] = useState(false), [loadedSavedSessionHasMedia, setLoadedSavedSessionHasMedia] = useState(false)
   const [showSetupGuide, setShowSetupGuide] = useState(() => !setupGuideDismissed())
   const [attachments, setAttachments] = useState([]), [attachmentError, setAttachmentError] = useState(''), [mediaConsent, setMediaConsent] = useState(false)
+  const [readingAttachments, setReadingAttachments] = useState(false)
+  const attachmentRead = useRef({ epoch: 0, pending: false })
+  useEffect(() => () => { attachmentRead.current.epoch++; attachmentRead.current.pending = false }, [])
+  const cancelAttachmentRead = () => {
+    attachmentRead.current.epoch++; attachmentRead.current.pending = false
+    setReadingAttachments(false)
+  }
   const [offeredTools, setOfferedTools] = useState([]), [toolsConsent, setToolsConsent] = useState(false), [nativeSearchConsent, setNativeSearchConsent] = useState(false)
   const [useKnowledge, setUseKnowledge] = useState(false), [useMemory, setUseMemory] = useState(false), [allowSensitive, setAllowSensitive] = useState(false)
   const [processingMode, setProcessingMode] = useState('klyvaron')
@@ -132,7 +139,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
   }
 
   const send = async (event) => {
-    event.preventDefault(); if (abort.current || busy || saving || (!prompt.trim() && !attachments.length) || (!modelIndependent && !model)) return
+    event.preventDefault(); if (abort.current || attachmentRead.current.pending || busy || saving || (!prompt.trim() && !attachments.length) || (!modelIndependent && !model)) return
     if (modelIndependent && processorTaskLimitExceeded) { setError(Error(`The ${processorTier.toUpperCase()} profile permits at most ${PROCESSOR_PROFILE_TASK_LIMITS[processorTier]} task(s). Remove a processing step or choose a larger profile.`)); return }
     if (modelIndependent && processorTasks.includes('compare') && !comparisonInput.trim()) { setError(Error('Add comparison text for the lexical comparison task.')); return }
     if (!modelIndependent && industryUnsupported) { setError(Error('Manufacturing Operations mode needs a model documented as instruction-tuned. Switch the mode off or choose a compatible Chat model.')); return }
@@ -245,6 +252,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
     if (abort.current || busy || saving) return
     const failedUser = messages[index]
     if (!failedUser?.failed || failedUser.role !== 'user') return
+    cancelAttachmentRead()
     setAttachments([]); setApprovedReview(null); setToolsConsent(false); setNativeSearchConsent(false); setAllowSensitive(false)
     setTranscriptNotice('Draft text restored without sending. Reattach any files and review the current recipient and charges. Earlier partial output is retained.')
     setAttachmentError('')
@@ -263,44 +271,57 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
     composerInput.current?.focus()
   }
   const attachChatFiles = async (event) => {
+    if (abort.current || busy || attachmentRead.current.pending) return
     const selected = Array.from(event.target.files ?? [])
     event.target.value = ''
-    const additions = []
-    const problems = []
-    let chars = attachments.reduce((sum, file) => sum + (file.text?.length ?? 0), 0)
-    let mediaBytes = attachments.filter((file) => ['image', 'audio', 'video'].includes(file.kind)).reduce((sum, file) => sum + file.size, 0)
-    for (const file of selected) {
-      if (attachments.length + additions.length >= CHAT_FILE_LIMITS.files) {
-        problems.push(`Attach no more than ${CHAT_FILE_LIMITS.files} files per message.`)
-        break
-      }
-      try {
-        const attachment = await readChatAttachment(file)
-        if (['image', 'audio', 'video'].includes(attachment.kind)) {
-          if (!(provider?.chatInputKinds ?? []).includes(attachment.kind)) {
-            problems.push(`${attachment.kind} attachments cannot be sent through the currently selected Chat wire. Choose a compatible provider; there is no fallback.`)
-            continue
-          }
-          if (mediaBytes + attachment.size > CHAT_FILE_LIMITS.mediaBytesTotal) {
-            problems.push(`Binary attachments are limited to ${(CHAT_FILE_LIMITS.mediaBytesTotal / 1024 / 1024).toFixed(0)} MiB total.`)
-            continue
-          }
-          mediaBytes += attachment.size
-        } else {
-          if (chars + (attachment.text?.length ?? 0) > CHAT_FILE_LIMITS.charsTotal) {
-            problems.push(`Attached and extracted text is limited to ${CHAT_FILE_LIMITS.charsTotal.toLocaleString()} characters total.`)
-            continue
-          }
-          chars += attachment.text?.length ?? 0
+    if (!selected.length) return
+    const epoch = ++attachmentRead.current.epoch
+    attachmentRead.current.pending = true
+    setReadingAttachments(true); setApprovedReview(null); setMediaConsent(false); setAttachmentError('')
+    try {
+      const additions = []
+      const problems = []
+      let chars = attachments.reduce((sum, file) => sum + (file.text?.length ?? 0), 0)
+      let mediaBytes = attachments.filter((file) => ['image', 'audio', 'video'].includes(file.kind)).reduce((sum, file) => sum + file.size, 0)
+      for (const file of selected) {
+        if (attachments.length + additions.length >= CHAT_FILE_LIMITS.files) {
+          problems.push(`Attach no more than ${CHAT_FILE_LIMITS.files} files per message.`)
+          break
         }
-        additions.push({ ...attachment, id: `${Date.now()}-${additions.length}-${attachment.name}` })
-      } catch (caught) { problems.push(caught.message) }
+        try {
+          const attachment = await readChatAttachment(file)
+          if (epoch !== attachmentRead.current.epoch) return
+          if (['image', 'audio', 'video'].includes(attachment.kind)) {
+            if (!(provider?.chatInputKinds ?? []).includes(attachment.kind)) {
+              problems.push(`${attachment.kind} attachments cannot be sent through the currently selected Chat wire. Choose a compatible provider; there is no fallback.`)
+              continue
+            }
+            if (mediaBytes + attachment.size > CHAT_FILE_LIMITS.mediaBytesTotal) {
+              problems.push(`Binary attachments are limited to ${(CHAT_FILE_LIMITS.mediaBytesTotal / 1024 / 1024).toFixed(0)} MiB total.`)
+              continue
+            }
+            mediaBytes += attachment.size
+          } else {
+            if (chars + (attachment.text?.length ?? 0) > CHAT_FILE_LIMITS.charsTotal) {
+              problems.push(`Attached and extracted text is limited to ${CHAT_FILE_LIMITS.charsTotal.toLocaleString()} characters total.`)
+              continue
+            }
+            chars += attachment.text?.length ?? 0
+          }
+          additions.push({ ...attachment, id: `${Date.now()}-${additions.length}-${attachment.name}` })
+        } catch (caught) { problems.push(caught.message) }
+      }
+      if (epoch !== attachmentRead.current.epoch) return
+      if (additions.length) {
+        setAttachments((current) => [...current, ...additions].slice(0, CHAT_FILE_LIMITS.files))
+        setMediaConsent(false)
+      }
+      setAttachmentError(problems.join(' '))
+    } finally {
+      if (epoch === attachmentRead.current.epoch) {
+        attachmentRead.current.pending = false; setReadingAttachments(false)
+      }
     }
-    if (additions.length) {
-      setAttachments((current) => [...current, ...additions].slice(0, CHAT_FILE_LIMITS.files))
-      setMediaConsent(false)
-    }
-    setAttachmentError(problems.join(' '))
   }
   const clearTranscriptState = () => {
     setSearchQuery('')
@@ -364,6 +385,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
 
   const openSavedSession = (session) => {
     if (abort.current || busy || saving) return
+    cancelAttachmentRead()
     if (!session?.id || !Array.isArray(session.turns)) {
       setError(Error('This saved conversation could not be opened because its transcript was unavailable.'))
       return
@@ -395,6 +417,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
 
   const resetConversation = () => {
     if (abort.current || busy || saving) return
+    cancelAttachmentRead()
     setRequestStatus(''); setApprovedReview(null)
     setMessages([]); setSessionId(null); setLoadedSavedSession(false); setLoadedSavedSessionHasMedia(false)
     setMediaConsent(false); setToolsConsent(false); setNativeSearchConsent(false); setError(null)
@@ -644,10 +667,11 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
                 type="file"
                 accept=".txt,.md,.csv,.json,.log,.pdf,.jpg,.jpeg,.png,.webp,.gif,.wav,.mp3,.m4a,.ogg,.flac,.mp4,.webm,text/plain,text/markdown,text/csv,application/json,application/pdf,image/jpeg,image/png,image/webp,image/gif,audio/*,video/mp4,video/webm"
                 multiple
-                disabled={busy || attachments.length >= CHAT_FILE_LIMITS.files}
+                disabled={busy || readingAttachments || attachments.length >= CHAT_FILE_LIMITS.files}
                 onChange={attachChatFiles}
               />
             </Field>
+            {readingAttachments ? <p className="small" role="status">Reading selected files locally… Send is disabled until inspection finishes.</p> : null}
             {attachmentError ? <p className="small chat-attachment-error" role="status">{attachmentError}</p> : null}
             {attachments.length ? <ul className="chat-attachment-list" aria-label="Attached files">{attachments.map((file) => <li key={file.id}>
               <div><strong>{file.name}</strong> <span className="small">{file.kind} · {file.size.toLocaleString()} bytes · inspected in this browser</span>
@@ -656,7 +680,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
                 {file.kind === 'audio' ? <details><summary>Preview audio locally</summary><audio controls src={`data:${file.mimeType};base64,${file.data}`} /></details> : null}
                 {file.kind === 'video' ? <details><summary>Preview video locally</summary><video controls preload="metadata" src={`data:${file.mimeType};base64,${file.data}`} /></details> : null}
               </div>
-              <Button type="button" className="ghost small" aria-label={`Remove ${file.name}`} disabled={busy} onClick={() => { setAttachments((current) => current.filter((item) => item.id !== file.id)); setMediaConsent(false) }}>Remove</Button>
+              <Button type="button" className="ghost small" aria-label={`Remove ${file.name}`} disabled={busy || readingAttachments} onClick={() => { setAttachments((current) => current.filter((item) => item.id !== file.id)); setMediaConsent(false) }}>Remove</Button>
             </li>)}</ul> : null}
             {!modelIndependent && attachments.some((file) => ['image', 'audio', 'video'].includes(file.kind)) ? <label className="checkbox chat-media-consent"><input type="checkbox" checked={mediaConsent} disabled={busy} onChange={(event) => setMediaConsent(event.target.checked)} />I approve sending these selected binary attachments to {provider?.name ?? 'the selected provider'} with this one Chat request. The selected model's support may be unknown and the provider may retain data or charge for use.</label> : null}
           </div>
@@ -684,7 +708,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
                 </Field>
               </div>
             </details>
-            {busy ? <Button type="button" variant="danger" onClick={() => abort.current?.abort()}>{modelIndependent ? 'Stop processing' : 'Stop generation'}</Button> : <Button type="submit" variant="primary" disabled={saving || (modelIndependent && processorTaskLimitExceeded) || (!modelIndependent && (!selectedModelReady || !requestApproved)) || industryUnsupported || (!prompt.trim() && !attachments.length)}>Send</Button>}
+            {busy ? <Button type="button" variant="danger" onClick={() => abort.current?.abort()}>{modelIndependent ? 'Stop processing' : 'Stop generation'}</Button> : <Button type="submit" variant="primary" disabled={saving || readingAttachments || (modelIndependent && processorTaskLimitExceeded) || (!modelIndependent && (!selectedModelReady || !requestApproved)) || industryUnsupported || (!prompt.trim() && !attachments.length)}>Send</Button>}
           </div>
         </div>
         <div className="chat-composer-foot"><span>Enter to send <b>·</b> Shift + Enter for a new line <b>·</b> Ctrl/⌘+K search <b>·</b> Esc clear <b>·</b> Ctrl/⌘+Shift+S stop</span><span>{modelIndependent ? `Klyvaron ${processorTier.toUpperCase()} · deterministic local processing · no model, weights or network` : 'Sent to the selected provider · charges and retention policies may apply'}</span></div>
