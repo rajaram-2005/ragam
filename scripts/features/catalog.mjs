@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 export const INVENTORY = 'discussed-features.md'
-export const REVIEWED_FEATURE_COUNT = 69
+export const REVIEWED_FEATURE_COUNT = 70
 export const GUIDE = 'docs/workspace-feature-qualification.md'
 const group = (ids, sources, tests, suites, specification) => ({ ids, sources, tests, suites, specification })
 export const GROUPS = [
@@ -27,6 +27,7 @@ export const GROUPS = [
   group([66], ['services/core/src/online/billing.mjs', 'services/core/src/online/payment-contact.mjs'], ['services/core/test/online.test.mjs', 'apps/web/test/phased-workflows.test.mjs'], ['core', 'web', 'personal-http'], 'docs/feature-phases.md'),
   group([67, 68], ['services/fabric/fabric/server.py', '.github/workflows/open-source-security.yml'], ['services/fabric/tests/test_server.py', 'scripts/release/open-source-security.test.mjs'], ['core', 'fabric', 'security'], 'SECURITY.md'),
   group([69], ['apps/web/src/enquiry-faq.js', 'apps/web/src/components/EnquiryAssistant.jsx', 'apps/web/src/components/Shell.jsx'], ['apps/web/test/enquiry-faq.test.mjs'], ['web', 'browser'], 'docs/enquiry-assistant.md'),
+  group([70], ['scripts/telegram/bot.mjs', 'scripts/telegram/client.mjs', 'scripts/telegram/replies.mjs', 'scripts/telegram/state.mjs'], ['scripts/telegram/bot.test.mjs'], ['telegram', 'web'], 'docs/telegram-enquiry-bot.md'),
 ]
 
 const prerequisites = new Map()
@@ -39,6 +40,7 @@ needs([23], 'Implementation gap: the active model-independent product retires tr
 needs([57], 'Implementation gap beyond attempt/token controls: a guaranteed monetary spending cap is not implemented or guaranteed by providers.')
 needs([66], 'Drafts and the explicitly configured WhatsApp contact link work within their bounded contract; payment collection and enforceable billing are not implemented.')
 needs([68], 'Fresh independent OSS/security and platform CI on the exact commit; local contract checks are not a penetration-test or production certificate.')
+needs([70], 'An owner-operated bot registered separately with Telegram, a rotated token configured privately, verified public bot username and an authorized real message/reply test. No live service is established by fixtures.')
 
 export function parseInventory(markdown) {
   const entries = [...markdown.matchAll(/^\|\s*(\d+)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*$/gm)]
@@ -87,7 +89,7 @@ export function renderGuide(catalog) {
     `## Run the checks\n\n` +
     `1. Install Node 22, Web/Desktop dependencies and the locked Python test prerequisites using the setup guide.\n` +
     `2. \`npm ci --prefix scripts/features/browser\`. Install Chrome separately (or set \`RAGAM_CHROMIUM_EXECUTABLE\` to an installed compatible Chromium executable). The npm package does not download a browser.\n` +
-    `3. \`npm run features:verify\` builds the real Web UI and executes Core, Web, Fabric, Desktop, security fixtures, both HTTP profiles, and a real browser against the production personal launcher. Set \`AETHERIS_PYTHON\` to your isolated Python interpreter if needed. Private JSON/log evidence is written to a new OS temporary directory, not Git.\n` +
+    `3. \`npm run features:verify\` builds the real Web UI and executes Core, Web, Fabric, Desktop, security fixtures, isolated owner-side Telegram contracts, both HTTP profiles, and a real browser against the production personal launcher. Set \`AETHERIS_PYTHON\` to your isolated Python interpreter if needed. Private JSON/log evidence is written to a new OS temporary directory, not Git.\n` +
     `4. \`npm run features:verify -- --require-operational\` additionally refuses overall success while any feature has missing owner evidence or an implementation gap. Successful automated checks never erase those requirements.\n\n` +
     `Targeted diagnostic runs: \`node scripts/features/verify.mjs --suite personal-http\` or \`--suite browser\`. Unexecuted suites remain NOT TESTED; partial runs cannot qualify the whole inventory. Use \`--out /absolute/private/directory\` to retain evidence elsewhere. Do not point it at existing personal workspace data.\n\n` +
     `The default HTTP profile is the real account-free product. \`--profile account-isolation\` on the release E2E script is a separate internal security fixture, not an account-hosted edition. Browser checks use the actual built files, launcher and API—no fulfilled/mocked API responses and no disabled web security or CSP. They deny browser egress and exercise all five areas, deterministic Chat, local text attachments, optional owner-contact configuration/persistence/removal without company API traffic, advanced-company opt-in without enrollment, reviewed enquiry answers/fallback/clearing without API mutations or storage writes plus mobile help access, native Image/Video, Plugins/MCP discovery screens and mobile navigation. Local Plugins/MCP invocation is covered by the separate HTTP suite. This does not establish neural quality or every UI permutation.\n\n` +

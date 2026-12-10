@@ -624,6 +624,9 @@ jobs:
       - name: All active features have current traceability and truthful qualification
         run: npm run features:check
 
+      - name: Owner-side Telegram service contracts (isolated fixtures, no live calls)
+        run: npm run test:telegram
+
       - name: Docs accuracy suite
         working-directory: services/core
         run: node --test test/docs.test.mjs

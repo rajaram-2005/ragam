@@ -912,3 +912,8 @@ The current product is one independent private workspace per user device; no com
 ## Enquiry assistant — website first
 
 The in-Ragam **Help & enquiries** dialog now answers nine reviewed English FAQ topics automatically with source paths and unknown/policy-enquiry fallback. It does not use a model, read private workspace data or transmit/store questions. Contact handoff defaults to the owner-supplied **@ramkpraja05** without attaching the enquiry text. The selected later Telegram auto-reply service is planned, not implemented/deployed. See [scope, safety and next phase](enquiry-assistant.md). Local Web verification: **377/377 passed**; real-launcher browser verification: **13/13 passed**, including mobile help in all five areas, clearing, no browser-storage writes and no mutating/API inference/tool calls while asking questions.
+
+
+## Telegram product-enquiry service and expanded reviewed guidance
+
+An explicit-start owner-side Telegram long-poll service now covers **18 reviewed product FAQ topics**, shared with the independent website helper. It uses a rotated private environment token and verified bot username, no user workspace access or model/provider calls, private-human-message gates, bounded rates/backoff, no enquiry-text persistence, and checkpointed at-most-once send attempts. Existing webhooks and competing consumers fail closed. The standalone service suite passes **19/19** with an isolated HTTP lifecycle fixture; those are additional script tests, not part of the three-component 2,800-case inventory. No live Telegram credentials were used, message sent, bot started or deployment made. Operator setup and real-delivery qualification remain required. See [Telegram setup/limits](telegram-enquiry-bot.md).

@@ -71,6 +71,7 @@ try {
     const help = page.getByRole('dialog', { name: 'Ragam help & enquiries', exact: true })
     const log = help.getByRole('log', { name: 'Enquiry conversation', exact: true })
     await help.waitFor()
+    await help.getByText('Browse reviewed product topics (18)', { exact: true }).click()
     await help.getByRole('button', { name: 'Do I need a company server or VPN?', exact: true }).click()
     assert.match(await log.innerText(), /No\. Your device is your independent private workspace/)
     await log.getByText('Reviewed documentation sources', { exact: true }).click()

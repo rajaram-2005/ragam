@@ -23,9 +23,10 @@ export default function EnquiryAssistant({ contactUsername = '', onClose }) {
       <Button type="button" onClick={close}>Close help</Button>
     </header>
     <p className="small">This window does not read your chats, files, account, provider settings or credentials. Questions stay in memory while open. Answering uses no model, network call, analytics or storage. Never paste secrets. Closing or clearing this window discards the enquiry conversation.</p>
+    <details><summary>Browse reviewed product topics ({ENQUIRY_FAQ.length})</summary>
     <div className="enquiry-topics" aria-label="Reviewed FAQ topics">
       {ENQUIRY_FAQ.map(item => <Button key={item.id} type="button" disabled={full} onClick={() => add(item.question, answerFaq(item.id))}>{item.question}</Button>)}
-    </div>
+    </div></details>
     <div className="enquiry-log" role="log" aria-label="Enquiry conversation" aria-live="polite" aria-relevant="additions" ref={log}>
       {!turns.length ? <p>Ask about setup, privacy, pricing boundaries, Chat, Image/Video, voice or tools. I only answer the reviewed FAQs and will say when I do not know.</p> : null}
       {turns.map(({ question, result }, index) => <article className="enquiry-turn" key={index}>
@@ -49,7 +50,7 @@ export default function EnquiryAssistant({ contactUsername = '', onClose }) {
     </form>
     <footer className="enquiry-contact">
       {href ? <><a className="btn" href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Contact owner on Telegram ↗</a><p className="small">Destination: @{contactUsername}. Opens externally only when clicked. No enquiry text or workspace data is attached; send only what you choose. No guaranteed response time.</p></> : <p>No owner contact is configured. You can set a public username under Chat → Workspace preferences.</p>}
-      <p className="small">Automatic Telegram replies are a separate future phase; this assistant does not send Telegram messages or read replies.</p>
+      <p className="small">Telegram automatic replies require a separately configured owner-side bot service. This website assistant does not send Telegram messages or read replies.</p>
     </footer>
   </dialog>
 }

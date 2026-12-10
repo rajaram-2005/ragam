@@ -13,6 +13,7 @@ export const SUITES = [
   { id: 'web', command: npm, args: ['run', 'test:web'] },
   { id: 'fabric', command: npm, args: ['run', 'test:fabric'] },
   { id: 'desktop', command: npm, args: ['run', 'desktop:test'] },
+  { id: 'telegram', command: npm, args: ['run', 'test:telegram'] },
   { id: 'security', command: npm, args: ['run', 'release:security:test'] },
   { id: 'catalog', command: process.execPath, args: ['--test', 'scripts/features/catalog.test.mjs'] },
   { id: 'docs', command: process.execPath, args: ['--test', 'services/core/test/docs.test.mjs'] },

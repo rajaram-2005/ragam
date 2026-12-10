@@ -41,11 +41,11 @@ is not live vendor qualification; native HSG is procedural, not learned photorea
 
 > **Provider connections:** the self-hosted workspace includes a searchable [Provider Connection Center](docs/provider-connection-center.md). See the [implementation/evidence report](docs/provider-connection-report.md) for fixture-tested support, the qualified OpenRouter PKCE key flow and pending cloud/identity work. No live vendor connection is implied by catalogue coverage.
 
-**Automatic enquiries:** open **Help & enquiries** from the sidebar (or the mobile navigation menu) for reviewed product FAQs. It answers without a model or private-workspace access, shows its documentation sources, and offers the optional owner contact for unknown enquiries. This is a bounded English FAQ helper, not a general AI or an active Telegram auto-reply bot. See [enquiry assistant and Telegram next phase](docs/enquiry-assistant.md).
+**Automatic enquiries:** open **Help & enquiries** from the sidebar (or the mobile navigation menu) for reviewed product FAQs. It answers without a model or private-workspace access, shows its documentation sources, and offers the optional owner contact for unknown enquiries. This is a bounded English FAQ helper, not a general AI. A separate [owner-side Telegram auto-reply service](docs/telegram-enquiry-bot.md) now reuses the reviewed product FAQs; it must be explicitly configured and run with a rotated private token, and is not a live deployment. See [enquiry assistant and Telegram next phase](docs/enquiry-assistant.md).
 
 ## Check the documented features
 
-The [69-feature qualification map](docs/workspace-feature-qualification.md) links the active inventory to source, specifications and regression tests. Run `npm run features:check` for traceability, or follow the guide to run `npm run features:verify` for whole-workspace tests and real-browser workflows. Evidence distinguishes automated contracts from missing implementation and owner/device/provider qualification. `--require-operational` fails while those requirements remain; a green fixture suite is not “every feature works.”
+The [70-feature qualification map](docs/workspace-feature-qualification.md) links the active inventory to source, specifications and regression tests. Run `npm run features:check` for traceability, or follow the guide to run `npm run features:verify` for whole-workspace tests and real-browser workflows. Evidence distinguishes automated contracts from missing implementation and owner/device/provider qualification. `--require-operational` fails while those requirements remain; a green fixture suite is not “every feature works.”
 
 ## How Aetheris Omni is different
 
@@ -320,7 +320,7 @@ Status of every acceptance criterion, with evidence:
 |---|---|---|---|---|---|
 | `services/core` | Node 22 ESM | 53,474 | 35,690 | **zero npm packages** | 1582 |
 | `services/fabric` | Python 3.11 | 15,803 | 10,967 | NumPy only | 841 |
-| `apps/web` | React 18 + Vite | 13,181 | 5,353 | pdfjs-dist, react, react-dom | 377 |
+| `apps/web` | React 18 + Vite | 13,218 | 5,353 | pdfjs-dist, react, react-dom | 377 |
 
 
 

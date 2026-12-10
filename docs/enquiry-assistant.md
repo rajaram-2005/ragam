@@ -4,7 +4,7 @@
 
 Open **Help & enquiries** in the sidebar from any of the five product areas. On a small screen, open the navigation menu first. Help is a dialog, not an additional workspace area. It works without configuring a provider, a company server or an AI API key.
 
-The assistant automatically answers from nine reviewed English product FAQs:
+The assistant automatically answers from 18 reviewed English product FAQs:
 
 - Private-device ownership and data-transfer boundaries.
 - Installation/source launcher and setup.
@@ -15,6 +15,8 @@ The assistant automatically answers from nine reviewed English product FAQs:
 - OS read-aloud versus the missing trained speech runtime.
 - Plugins/MCP setup and explicit tool permission boundaries.
 - Owner contact on Telegram.
+- Product overview; history/projects/pins/export; attachments/PDF/briefs; knowledge/memory.
+- Stop/failure/retry; backup/restore; updates; troubleshooting; security/release evidence.
 
 Questions are matched to these reviewed topics using deterministic rules. Ambiguous multi-topic enquiries offer topic choices rather than silently choosing one. Unknown questions and unsupported policy/account/roadmap/payment promises are declined with an owner-contact handoff. **This is not a general AI chatbot, live document retrieval, account-support system or a promise to answer every possible enquiry.** Other languages do not have reviewed automatic answers yet.
 
@@ -35,16 +37,10 @@ Replies label themselves **Automated FAQ**, not the owner, and show the bundled 
 
 The Web tests exercise matching, ambiguity/unknown fallbacks, unapproved promises, secret-pattern handling, provenance paths, mounted answer/clear/close behavior, safe contact links and the turn limit. The real production-launcher browser test checks answers and source display, refund fallback, secret-input omission, clearing/reopening, owner link, mobile help access in all five areas, no browser-storage writes and no mutating/API inference/tool requests while asking questions. Browser egress is denied; no live Telegram message is sent by these tests.
 
-## Phase 2 — Telegram automatic replies (planned, not implemented/deployed)
+## Phase 2 — Telegram automatic replies (implemented service; operator setup required)
 
-The selected direction is **both, website first**. The personal username `@ramkpraja05` is currently the contact destination; it is not evidence that a Telegram bot exists or replies automatically.
+The selected direction is **both, website first**. A standalone owner-side Telegram long-poll service now reuses the same 18 reviewed topics. It handles private human text enquiries, help/topic/privacy/owner commands and unknown-policy fallback; no model, workspace access or automatic forwarding to the owner is involved.
 
-A later separately operated Telegram bot needs:
+See [Telegram service setup, security, retention and delivery limits](telegram-enquiry-bot.md). It requires a **rotated private bot token**, the actual bot's public username and a separately started owner-side process. `@ramkpraja05` remains the public human-contact destination, not assumed to be a bot. Never put a bot token in a browser/Vite variable or end-user distribution.
 
-1. A dedicated bot registered and owned by the app owner, with its public bot username verified. Do not assume a personal account is a bot.
-2. A bot token stored only in the operator's private environment/secret store—never in a chat, Vite public variable, browser bundle or distributed end-user installation.
-3. An explicitly started owner-side service using either bounded outbound long polling or a secured webhook, with rate limits, update deduplication, safe request timeouts/shutdown and restricted administrative functions. Each user's private Ragam workspace must remain independent and must not run copies of the same bot token.
-4. The same reviewed FAQ/fallback contract, clear automation disclosure, opt-in human escalation, and no arbitrary model/tool execution or promises on the owner's behalf. No automatic access to workspace data.
-5. An operator-approved data-retention/deletion policy and a real authorized message/reply test. Telegram receives messages sent to its bot; its platform/privacy terms apply. Owner-side availability and operating costs are separate from private Ragam installs.
-
-No bot token was requested or used, no Bot API call was made, and no polling service/webhook/remote deployment was created in Phase 1. Telegram automatic replies remain pending, not implicitly enabled by the contact link or website FAQ helper.
+The service is implemented and tested with isolated fixtures, **not running or live-Telegram qualified**. It does not change an existing webhook or install a background service. No credential was used for a live request, Bot API call made, Telegram message sent or remote deployment created during implementation. The runtime makes real calls only when the operator explicitly enables it with private configuration.

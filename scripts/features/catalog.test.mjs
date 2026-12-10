@@ -7,8 +7,8 @@ import { SUITES, evidencePasses, parseArgs, summarize } from './verify.mjs'
 
 const catalog = loadCatalog()
 const passing = SUITES.map(({ id }) => ({ id, status: 'PASS' }))
-test('all 69 active features have existing source/spec/test links and known suites', () => {
-  assert.equal(catalog.length, 69)
+test('all 70 active features have existing source/spec/test links and known suites', () => {
+  assert.equal(catalog.length, 70)
   for (const feature of catalog) {
     assert.ok(feature.sources.length && feature.tests.length && feature.suites.length)
     for (const suite of feature.suites) assert.ok(SUITES.some(s => s.id === suite), suite)
@@ -18,8 +18,8 @@ test('all 69 active features have existing source/spec/test links and known suit
 test('inventory drift, missing entries and duplicate IDs require explicit review', () => {
   const inventory = readFileSync(resolve(ROOT, INVENTORY), 'utf8')
   assert.throws(() => parseInventory(''))
-  assert.throws(() => parseInventory(inventory.replace(/^\|\s*69\s*\|.*$/m, '')))
-  assert.throws(() => parseInventory(inventory.replace(/^\|\s*69\s*\|/m, '| 68 |')))
+  assert.throws(() => parseInventory(inventory.replace(/^\|\s*70\s*\|.*$/m, '')))
+  assert.throws(() => parseInventory(inventory.replace(/^\|\s*70\s*\|/m, '| 69 |')))
 })
 test('no execution and partial runs never imply full coverage', () => {
   assert.ok(qualifyFeatures(catalog, []).every(f => f.regressionStatus === 'NOT TESTED'))

@@ -59,7 +59,9 @@
     "test:team": "node --test services/core/test/company-team.test.mjs",
     "features:catalog": "node scripts/features/catalog-cli.mjs",
     "features:check": "node scripts/features/catalog-cli.mjs --check && node --test scripts/features/catalog.test.mjs",
-    "features:verify": "node scripts/features/verify.mjs"
+    "features:verify": "node scripts/features/verify.mjs",
+    "telegram:bot": "node scripts/telegram/bot.mjs",
+    "test:telegram": "node --test scripts/telegram/bot.test.mjs"
   },
   "//": [
     "This is a script runner, not an npm workspace, on purpose.",

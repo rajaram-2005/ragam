@@ -36,4 +36,4 @@ Run `npm run test:web` and the browser setup/commands in [workspace feature qual
 
 ## Automatic enquiries
 
-The **Help & enquiries** sidebar dialog now answers reviewed product FAQs locally and can offer this same public owner contact for unknown enquiries. It does not attach the enquiry transcript or access private workspace content. A Telegram auto-reply bot remains a separate planned phase. See [enquiry assistant](enquiry-assistant.md).
+The **Help & enquiries** sidebar dialog now answers reviewed product FAQs locally and can offer this same public owner contact for unknown enquiries. It does not attach the enquiry transcript or access private workspace content. A separately configured [owner-side Telegram auto-reply service](telegram-enquiry-bot.md) is now implemented, but not started or live-qualified. See [enquiry assistant](enquiry-assistant.md).
