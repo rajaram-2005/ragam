@@ -1,5 +1,6 @@
 // Public contact address and UI preferences only. Never store a bot token here.
 const KEY = 'ragam.private-workspace-options.v1'
+export const DEFAULT_OWNER_TELEGRAM_USERNAME = 'ramkpraja05'
 export function telegramUsername(value) {
   if (typeof value !== 'string') throw Error('Enter a public Telegram username, not a URL or bot token.')
   const username = value.trim().replace(/^@/, '')
@@ -13,7 +14,7 @@ export function telegramContactHref(value) {
 export function normalizeWorkspaceOptions(value = {}) {
   return { telegram: telegramUsername(value?.telegram ?? ''), companyEnabled: value?.companyEnabled === true }
 }
-export function readWorkspaceOptions(storage, publicUsername = import.meta.env?.VITE_RAGAM_OWNER_TELEGRAM_USERNAME ?? '') {
+export function readWorkspaceOptions(storage, publicUsername = import.meta.env?.VITE_RAGAM_OWNER_TELEGRAM_USERNAME ?? DEFAULT_OWNER_TELEGRAM_USERNAME) {
   const fallback = { telegram: '', companyEnabled: false }
   try { fallback.telegram = telegramUsername(publicUsername) } catch { /* Invalid build setting fails closed. */ }
   try {

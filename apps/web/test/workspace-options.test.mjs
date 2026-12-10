@@ -6,7 +6,9 @@ function storage() {
   const values = new Map()
   return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) }
 }
-test('private device default needs no company connection or contact', () => {
+test('private device default has the public owner contact without requiring a company connection', () => {
+  assert.deepEqual(readWorkspaceOptions(storage()), { telegram: 'ramkpraja05', companyEnabled: false })
+  assert.equal(telegramContactHref(readWorkspaceOptions(storage()).telegram), 'https://t.me/ramkpraja05')
   assert.deepEqual(readWorkspaceOptions(storage(), ''), { telegram: '', companyEnabled: false })
   assert.deepEqual(readWorkspaceOptions(storage(), '@ExampleOwnerBot'), { telegram: 'ExampleOwnerBot', companyEnabled: false })
 })
