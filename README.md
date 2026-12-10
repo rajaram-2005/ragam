@@ -41,9 +41,11 @@ is not live vendor qualification; native HSG is procedural, not learned photorea
 
 > **Provider connections:** the self-hosted workspace includes a searchable [Provider Connection Center](docs/provider-connection-center.md). See the [implementation/evidence report](docs/provider-connection-report.md) for fixture-tested support, the qualified OpenRouter PKCE key flow and pending cloud/identity work. No live vendor connection is implied by catalogue coverage.
 
+**Automatic enquiries:** open **Help & enquiries** from the sidebar (or the mobile navigation menu) for reviewed product FAQs. It answers without a model or private-workspace access, shows its documentation sources, and offers the optional owner contact for unknown enquiries. This is a bounded English FAQ helper, not a general AI or an active Telegram auto-reply bot. See [enquiry assistant and Telegram next phase](docs/enquiry-assistant.md).
+
 ## Check the documented features
 
-The [68-feature qualification map](docs/workspace-feature-qualification.md) links the active inventory to source, specifications and regression tests. Run `npm run features:check` for traceability, or follow the guide to run `npm run features:verify` for whole-workspace tests and real-browser workflows. Evidence distinguishes automated contracts from missing implementation and owner/device/provider qualification. `--require-operational` fails while those requirements remain; a green fixture suite is not “every feature works.”
+The [69-feature qualification map](docs/workspace-feature-qualification.md) links the active inventory to source, specifications and regression tests. Run `npm run features:check` for traceability, or follow the guide to run `npm run features:verify` for whole-workspace tests and real-browser workflows. Evidence distinguishes automated contracts from missing implementation and owner/device/provider qualification. `--require-operational` fails while those requirements remain; a green fixture suite is not “every feature works.”
 
 ## How Aetheris Omni is different
 
@@ -234,7 +236,7 @@ applies — and, for Fabric voice compatibility, **Python ≥ 3.11 + NumPy + JAX
 downloaded.
 
 ```bash
-npm test          # 2792 tests: core 1582, web 369, fabric 841
+npm test          # 2800 tests: core 1582, web 377, fabric 841
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -318,11 +320,11 @@ Status of every acceptance criterion, with evidence:
 |---|---|---|---|---|---|
 | `services/core` | Node 22 ESM | 53,474 | 35,690 | **zero npm packages** | 1582 |
 | `services/fabric` | Python 3.11 | 15,803 | 10,967 | NumPy only | 841 |
-| `apps/web` | React 18 + Vite | 13,042 | 5,249 | pdfjs-dist, react, react-dom | 369 |
+| `apps/web` | React 18 + Vite | 13,181 | 5,353 | pdfjs-dist, react, react-dom | 377 |
 
 
 
-**Current suite inventory:** 2792 tests: core 1582, web 369, fabric 841.
+**Current suite inventory:** 2800 tests: core 1582, web 377, fabric 841.
 
 #### Historical CI context (pre-HSG migration)
 

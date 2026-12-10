@@ -2752,3 +2752,18 @@ body {
   .team-settings { padding:14px; } .team-settings>summary span { display:block; margin:6px 0 0 16px; } .chat-workspace-switch span { display:none; }
 }
 @media(prefers-reduced-motion:reduce) { .team-workspace button { transition:none; } }
+
+
+/* Product help is a dialog, not a sixth workspace area. */
+.enquiry-dialog { width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
+.enquiry-dialog p, .enquiry-dialog code { overflow-wrap: anywhere; }
+.enquiry-topics { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.enquiry-topics .btn { white-space: normal; text-align: left; }
+.enquiry-log { max-height: 34dvh; overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: 10px; margin: 12px 0; }
+.enquiry-turn + .enquiry-turn { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 8px; }
+.enquiry-form textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.enquiry-contact { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+@media (max-width: 600px) {
+  .enquiry-dialog .row { flex-wrap: wrap; gap: 8px; }
+  .enquiry-dialog .enquiry-topics .btn { width: 100%; }
+}

@@ -94,7 +94,7 @@ function BrandMonster() {
   </svg>
 }
 
-export function Shell({ active, onSelect, readiness, readinessError, children, title, subtitle, account, onSettings, onProfile, industryMode, onIndustryModeChange, onStartIndustryTask }) {
+export function Shell({ active, onSelect, readiness, readinessError, children, title, subtitle, account, onSettings, onProfile, onHelp, industryMode, onIndustryModeChange, onStartIndustryTask }) {
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const navRef = useRef(null)
@@ -165,6 +165,7 @@ export function Shell({ active, onSelect, readiness, readinessError, children, t
       <div className="sidebar-spacer" />
       <StatusCard readiness={readiness} error={readinessError} />
       <div className="sidebar-footer">
+        {onHelp ? <button className="btn block" type="button" onClick={() => { setDrawerOpen(false); onHelp() }}>Help &amp; enquiries</button> : null}
         <button className="btn block" type="button" onClick={onSettings}>Provider Settings</button>
         <button className="btn block" type="button" onClick={onProfile}>Name &amp; profession</button>
       </div>

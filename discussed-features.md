@@ -140,3 +140,10 @@ The five product areas remain **Chat, Image, Video, Plugins and MCP**. Provider 
 - `docs/03-status.md` and `repository-review.md`: latest local regression results and remediation limits.
 
 Latest preceding remediation run: Core **1,577 passed + 4 existing skips / 1,581 total**, Web **365 passed**, Fabric **841 completed successfully**, Desktop **15 passed**. This inventory was assembled by reading the current records; it did not rerun those tests, configure connected services, commit/push, merge or deploy anything.
+
+
+## F. Owner support and automatic enquiries
+
+| # | Feature | Status and boundary |
+|---|---|---|
+| 69 | In-Ragam automatic enquiry assistant with owner-contact handoff | **Implemented, bounded.** Reviewed English product FAQs answer automatically in a help dialog across all five areas, without a model or private-workspace access. Unknown/policy-specific questions escalate to optional public Telegram contact; no automatic forwarding, general AI reasoning or live Telegram replies. A separately operated Telegram bot is the later planned phase, not deployed. |

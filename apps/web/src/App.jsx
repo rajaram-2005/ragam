@@ -9,6 +9,7 @@ import ProfileSettings from './components/ProfileSettings.jsx'
 import { readProfile, writeProfile } from './profile.js'
 import ChatArea from './areas/ChatArea.jsx'
 import WorkspaceOptions from './components/WorkspaceOptions.jsx'
+const EnquiryAssistant = lazy(() => import('./components/EnquiryAssistant.jsx'))
 import { readWorkspaceOptions, writeWorkspaceOptions } from './workspace-options.js'
 const TeamChat = lazy(() => import('./components/TeamChat.jsx'))
 const ImageArea = lazy(() => import('./areas/ImageArea.jsx'))
@@ -34,6 +35,7 @@ export default function App() {
 function PersonalWorkspace() {
   const [account, setAccount] = useState(null), [checking, setChecking] = useState(true)
   const [active, setActive] = useState(currentArea), [settings, setSettings] = useState(() => typeof window !== 'undefined' && window.location.hash === '#provider-authorization-saved'), [profileOpen, setProfileOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   const [profile, setProfile] = useState(readProfile)
   const [industryMode, setIndustryMode] = useState(readIndustryMode)
   const [industryPrompt, setIndustryPrompt] = useState('')
@@ -105,6 +107,7 @@ function PersonalWorkspace() {
     onSettings={() => setSettings(true)}
     onProfile={() => setProfileOpen(true)}
     industryMode={industryMode}
+    onHelp={() => setHelpOpen(true)}
     onIndustryModeChange={changeIndustryMode}
     onStartIndustryTask={startIndustryTask}
   >
@@ -123,6 +126,7 @@ function PersonalWorkspace() {
     {area.id === 'plugins' ? <PluginsArea {...shared} /> : null}
     {area.id === 'mcp' ? <McpArea {...shared} /> : null}
     {settings === 'advanced' ? <ProviderSettings account={account} onClose={() => setSettings(true)} onChanged={refresh} /> : settings ? <ProviderConnectionCenter initialProviderId={settings?.providerId ?? null} account={account} onClose={() => setSettings(false)} onChanged={refresh} onAdvanced={() => setSettings('advanced')} /> : null}
+    {helpOpen ? <Suspense fallback={<p role="status">Opening help…</p>}><EnquiryAssistant contactUsername={workspaceOptions.telegram} onClose={() => setHelpOpen(false)} /></Suspense> : null}
     {profileOpen ? <ProfileSettings profile={profile} onSave={updateProfile} onClose={() => setProfileOpen(false)} /> : null}
   </Shell>
 }

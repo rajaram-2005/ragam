@@ -47,7 +47,7 @@ export function summarize(features, executions, requireOperational = false) {
 }
 export function evidencePasses(id, evidence) {
   if (id === 'browser') return evidence.schema === 'ragam-workspace-browser/1'
-    && evidence.status === 'PASS' && evidence.checks?.length >= 12
+    && evidence.status === 'PASS' && evidence.checks?.length >= 13
     && evidence.checks.every(check => check.status === 'PASS')
     && evidence.errors?.length === 0 && evidence.externalAttempts?.length === 0
     && evidence.mockedResponses === 0 && evidence.webSecurityDisabled === false
