@@ -1,5 +1,6 @@
 import { answerEnquiry, answerFaq, ENQUIRY_FAQ } from '../../apps/web/src/enquiry-faq.js'
-const DISCLOSURE = 'Ragam automated product FAQ — reviewed guidance, not the owner or a general AI model.'
+import { TELEGRAM_SUPPORT } from '../../apps/web/src/support-identity.js'
+const DISCLOSURE = TELEGRAM_SUPPORT.name + ' automated product FAQ — reviewed guidance, not the owner or a general AI model.'
 export const BOT_PRIVACY = 'Messages you send this bot go through Telegram and are processed on the operator’s bot service. No access to your private Ragam workspace is provided. The service does not retain enquiry text or chat IDs on disk; short-lived chat IDs/counters in RAM enforce rate limits. Only the bot identity and update checkpoint are stored. Telegram has its own retention/privacy rules; /clear does not delete Telegram messages. Do not send secrets, private files or payment details. This bot has no model/tool/account access and does not verify payments or promise response times.'
 const topics = () => ENQUIRY_FAQ.map(item => `/topic ${item.id} — ${item.question}`).join('\n')
 export function createReply(text, ownerUsername, botUsername) {

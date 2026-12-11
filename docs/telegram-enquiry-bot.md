@@ -2,6 +2,8 @@
 
 **Implemented service, not a live deployment.** The owner must revoke the token previously exposed in chat, configure a replacement privately and start this service on their own machine or service host. No token was embedded in source, used for a live request or supplied to the tests. Do not paste the replacement in chat.
 
+**Operator-supplied public identity:** display name **Ragam**, username **@klyvaron_bot**, public address `https://t.me/klyvaron_bot`. This is the default expected identity in the service and a separate optional link in the website. The human owner remains **@ramkpraja05**. No live ownership/availability verification or profile rename has been performed here. If the profile name needs changing, use your own verified BotFather session to set it to Ragam.
+
 ## What it answers
 
 The website helper and Telegram service share **18 reviewed product FAQ topics**, covering the product overview/five areas, installation, privacy, optional company connector, costs/billing limits, deterministic Chat and optional providers, Image/Video, voice limits, Plugins/MCP, history/projects/pins/export, attachments/PDF/briefs, knowledge/memory, stop/failure/retry, backup/restore, updates, troubleshooting, security/release evidence and owner contact.
@@ -13,7 +15,7 @@ The Telegram service is **separate from private end-user Ragam installs**. Users
 ## Before starting
 
 1. In Telegram's verified **@BotFather**, revoke any exposed token and obtain a new token for your own registered bot. The public contact **@ramkpraja05** remains human contact; it is not assumed to be the bot's username.
-2. Know the bot's actual public username. Startup checks `getMe` against the exact configured username and verifies this is a bot. A mismatch fails closed.
+2. The default expected bot username is `klyvaron_bot`, as supplied by the owner. Startup checks `getMe` against that exact username (or an explicit operator override) and verifies this is a bot. A mismatch fails closed. The bot display name in replies is Ragam; this does not remotely rename a Telegram profile.
 3. Use Node >=22.5 and this repository's current source. Choose one owner-controlled machine that can reach Telegram. The bot replies only while the process is running; power/internet/host availability and costs are yours. No always-on hosting or production availability is promised.
 4. Run only **one long-poller per bot**, in a dedicated owner-side process. Never distribute a bot token to users, embed it in browser code or use a `VITE_` variable for it. No Ragam Core, Docker deployment, company host, VPN, webhook or paid AI account is required for this standalone service.
 
@@ -30,11 +32,13 @@ try {
   [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
   $secret.Dispose()
 }
-$env:RAGAM_TELEGRAM_BOT_USERNAME = Read-Host 'Actual public BOT username, without @'
+$env:RAGAM_TELEGRAM_BOT_USERNAME = 'klyvaron_bot' # Public identity; not a credential.
 $env:RAGAM_TELEGRAM_ENABLED = 'true'
 # Optional public handoff address; default is ramkpraja05.
 $env:RAGAM_TELEGRAM_OWNER_USERNAME = 'ramkpraja05'
 try {
+  npm run telegram:check # Verifies identity/webhook only; sends no message.
+  if ($LASTEXITCODE -ne 0) { throw 'Telegram identity preflight failed; bot not started.' }
   npm run telegram:bot
 } finally {
   Remove-Item Env:TELEGRAM_BOT_TOKEN -ErrorAction SilentlyContinue
@@ -49,10 +53,9 @@ On Bash, use a private terminal and silent `read`, not a token literal:
 ```bash
 read -r -s -p 'NEW rotated bot token: ' TELEGRAM_BOT_TOKEN; printf '\n'
 export TELEGRAM_BOT_TOKEN
-read -r -p 'Actual public bot username, without @: ' RAGAM_TELEGRAM_BOT_USERNAME
-export RAGAM_TELEGRAM_BOT_USERNAME
+export RAGAM_TELEGRAM_BOT_USERNAME=klyvaron_bot
 export RAGAM_TELEGRAM_ENABLED=true
-npm run telegram:bot
+npm run telegram:check && npm run telegram:bot
 unset TELEGRAM_BOT_TOKEN RAGAM_TELEGRAM_ENABLED
 ```
 
@@ -64,7 +67,7 @@ Ctrl+C / SIGTERM stops polling, cancels requests/backoff and closes the state/lo
 |---|---|
 | `RAGAM_TELEGRAM_ENABLED` | Must be exactly `true`; otherwise no service starts. |
 | `TELEGRAM_BOT_TOKEN` | Required private replacement token. Read at runtime only, never CLI arguments. |
-| `RAGAM_TELEGRAM_BOT_USERNAME` | Required actual public bot username, without `@`; checked against `getMe`. |
+| `RAGAM_TELEGRAM_BOT_USERNAME` | Optional public override without `@`; default `klyvaron_bot`, checked against `getMe`. |
 | `RAGAM_TELEGRAM_OWNER_USERNAME` | Public handoff username without `@`; default `ramkpraja05`. |
 | `RAGAM_TELEGRAM_DATA_DIR` | Optional absolute dedicated private directory **outside the repository** and separate from users' Ragam data. Default: `.ragam-telegram-bot` under the owner home directory. |
 | `RAGAM_TELEGRAM_PROCESS_BACKLOG` | First-start only: exactly `true` opts into pending updates. Default skips preexisting pending updates; send the bot a new message after startup. Restarts always resume the saved checkpoint. |
@@ -111,3 +114,13 @@ The Web/browser suites recheck the expanded shared FAQ and the independent priva
 The final whole-workspace run completed **13/13 stages PASS**: production build, Core (1,578 passed; 4 legacy-artifact skips), Web (377 passed), Fabric, Desktop (16 passed), Telegram contracts (19 passed), security regressions (30 passed), feature catalogue (7 passed), docs (50 passed), API/inventory, both HTTP profiles (24 passed each) and real-browser workflows (13 passed). The active traceability inventory now has 70 reviewed feature entries; implementation/owner qualification remains distinct from passing regression suites. An initial full run caught a stale release-parser assertion still expecting the old Web test inventory; it was updated to the measured 377-Web/2,800-three-component inventory, and the entire run was repeated successfully. No tests were disabled.
 
 Private temporary evidence was written to `/tmp/ragam-telegram-final-verification`; regenerate it using the qualification guide rather than treating a local log as live Telegram or Windows certification. The bot service has not been started against Telegram.
+
+
+### Follow-up identity and scanner qualification
+
+The owner subsequently supplied **Ragam / @klyvaron_bot**. Runtime defaults and website bot links now use that public identity, separate from human contact. A previous full GitHub run passed CI/Desktop but failed the secret gate on one static CLI-help sentence (working-tree plus history), not an embedded bot credential. The current help text was rewritten; the exact historical help-text finding is reviewed as a documentation example in the existing fingerprint catalogue, without adding ignores or weakening scanner gates. The local pinned Gitleaks binary download was blocked by sandbox network/TLS restrictions, so live scanner execution for this follow-up must be established by GitHub CI, not inferred from contract tests.
+
+
+### Read-only live check (operator-run)
+
+After configuring the rotated credential privately, `npm run telegram:check` calls only `getMe` and `getWebhookInfo`, verifies the expected username `klyvaron_bot`, and refuses an existing webhook. It does not create/open bot state, poll/acknowledge pending updates, send messages, rename the bot or start the service. A successful preflight is not a message-delivery, uptime or Windows-permission test; run the separately documented real-message checks afterward. This command has been fixture-tested, not executed against Telegram in the sandbox.

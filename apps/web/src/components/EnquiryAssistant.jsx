@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { TELEGRAM_SUPPORT } from '../support-identity.js'
 import { Button } from './ui.jsx'
 import { answerEnquiry, answerFaq, ENQUIRY_FAQ, ENQUIRY_LIMITS } from '../enquiry-faq.js'
 import { telegramContactHref } from '../workspace-options.js'
@@ -49,6 +50,8 @@ export default function EnquiryAssistant({ contactUsername = '', onClose }) {
       </div>
     </form>
     <footer className="enquiry-contact">
+      <a className="btn" href={TELEGRAM_SUPPORT.href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Ask Ragam bot on Telegram ↗</a>
+      <p className="small">Ragam · @{TELEGRAM_SUPPORT.username}. Optional external bot; replies require its owner-operated service to be running. No enquiry text or workspace data is attached to this link. Availability has not been live-verified here.</p>
       {href ? <><a className="btn" href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Contact owner on Telegram ↗</a><p className="small">Destination: @{contactUsername}. Opens externally only when clicked. No enquiry text or workspace data is attached; send only what you choose. No guaranteed response time.</p></> : <p>No owner contact is configured. You can set a public username under Chat → Workspace preferences.</p>}
       <p className="small">Telegram automatic replies require a separately configured owner-side bot service. This website assistant does not send Telegram messages or read replies.</p>
     </footer>

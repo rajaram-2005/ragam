@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BotError, createTelegramClient } from './client.mjs'
 import { openBotState } from './state.mjs'
-import { botConfig, createRateLimiter, processUpdates, runBot, validatedUpdates } from './bot.mjs'
+import { botConfig, checkBot, createRateLimiter, processUpdates, runBot, validatedUpdates } from './bot.mjs'
 import { BOT_PRIVACY, createReply } from './replies.mjs'
 import { ENQUIRY_FAQ } from '../../apps/web/src/enquiry-faq.js'
 
@@ -30,6 +30,7 @@ test('startup is explicit, needs a private token and expected public bot identit
   assert.throws(() => botConfig({ ...env, RAGAM_TELEGRAM_OWNER_USERNAME: 'https://evil.invalid' }))
   assert.throws(() => botConfig({ ...env, RAGAM_TELEGRAM_DATA_DIR: 'relative' }))
   assert.equal(config().ownerUsername, 'ramkpraja05')
+  assert.equal(botConfig({ ...env, RAGAM_TELEGRAM_BOT_USERNAME: undefined }).expectedUsername, 'klyvaron_bot')
   assert.equal(config().processBacklog, false)
 })
 test('client only permits pinned Telegram methods, POST, no redirects, and a bounded timeout', async () => {
@@ -153,6 +154,10 @@ test('startup verifies identity/webhook and skips old backlog by default without
   assert.ok(!methods.includes('deleteWebhook')); assert.ok(!methods.includes('sendMessage'))
 })
 test('wrong identity, existing webhook, or another bot checkpoint fail closed and release state', async () => {
+  const calls = []
+  const checked = await checkBot(config(), { api: async method => { calls.push(method); return method === 'getMe' ? bot : { url: '' } } })
+  assert.deepEqual(checked, { id: bot.id, username: bot.username })
+  assert.deepEqual(calls, ['getMe', 'getWebhookInfo'], 'preflight must not poll, send, change state or alter profile/webhook')
   for (const scenario of ['identity', 'webhook', 'checkpoint']) {
     const state = memoryState(scenario === 'checkpoint' ? { botId: 99, nextUpdate: 5 } : null)
     await assert.rejects(runBot(config(), { stateFactory: () => state, log() {}, api: async method => {
@@ -174,6 +179,7 @@ test('rate-limited polling backs off, retains offset and shuts down cleanly', as
 })
 
 test('full polling/reply lifecycle runs against an isolated HTTP service, never Telegram', async t => {
+  const bot = { id: 123456, is_bot: true, username: 'klyvaron_bot', first_name: 'Ragam' }
   const stop = new AbortController(), received = []
   const server = createServer(async (req, res) => {
     let input = ''
@@ -192,7 +198,7 @@ test('full polling/reply lifecycle runs against an isolated HTTP service, never 
     return fetch(`${origin}/${new URL(url).pathname.split('/').at(-1)}`, init)
   } })
   const dir = temporary(t)
-  await runBot({ ...config(), dataDir: dir, processBacklog: true }, { signal: stop.signal, log() {}, api: async (method, body, options) => {
+  await runBot({ ...config(), expectedUsername: 'klyvaron_bot', dataDir: dir, processBacklog: true }, { signal: stop.signal, log() {}, api: async (method, body, options) => {
     const result = await client(method, body, options)
     if (method === 'sendMessage') stop.abort()
     return result

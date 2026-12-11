@@ -39,8 +39,8 @@ The Web tests exercise matching, ambiguity/unknown fallbacks, unapproved promise
 
 ## Phase 2 — Telegram automatic replies (implemented service; operator setup required)
 
-The selected direction is **both, website first**. A standalone owner-side Telegram long-poll service now reuses the same 18 reviewed topics. It handles private human text enquiries, help/topic/privacy/owner commands and unknown-policy fallback; no model, workspace access or automatic forwarding to the owner is involved.
+The selected direction is **both, website first**. A standalone owner-side Telegram long-poll service, **Ragam · @klyvaron_bot**, now reuses the same 18 reviewed topics. A separate optional bot link is available beside human owner contact; no enquiry text is forwarded. It handles private human text enquiries, help/topic/privacy/owner commands and unknown-policy fallback; no model, workspace access or automatic forwarding to the owner is involved.
 
-See [Telegram service setup, security, retention and delivery limits](telegram-enquiry-bot.md). It requires a **rotated private bot token**, the actual bot's public username and a separately started owner-side process. `@ramkpraja05` remains the public human-contact destination, not assumed to be a bot. Never put a bot token in a browser/Vite variable or end-user distribution.
+See [Telegram service setup, security, retention and delivery limits](telegram-enquiry-bot.md). It requires a **rotated private bot token**, the matching public bot identity (default `klyvaron_bot`) and a separately started owner-side process. `@ramkpraja05` remains the public human-contact destination, not assumed to be a bot. Never put a bot token in a browser/Vite variable or end-user distribution.
 
 The service is implemented and tested with isolated fixtures, **not running or live-Telegram qualified**. It does not change an existing webhook or install a background service. No credential was used for a live request, Bot API call made, Telegram message sent or remote deployment created during implementation. The runtime makes real calls only when the operator explicitly enables it with private configuration.

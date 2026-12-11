@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { TELEGRAM_SUPPORT } from '../support-identity.js'
 import { Banner, Button, Field } from './ui.jsx'
 import { normalizeWorkspaceOptions, telegramContactHref } from '../workspace-options.js'
 
@@ -10,6 +11,8 @@ export default function WorkspaceOptions({ value, onSave }) {
   return <section className="panel" aria-label="Private workspace and owner contact">
     <div className="panel-body">
       <p><strong>Private workspace on your device.</strong> No company server, enrollment or VPN is required. Contacting the app owner does not give them access to your workspace.</p>
+      <a className="btn" href={TELEGRAM_SUPPORT.href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Ask Ragam bot on Telegram ↗</a>
+      <p className="small">Ragam · @{TELEGRAM_SUPPORT.username}. Optional external bot; replies require its owner-operated service to be running. No enquiry text or workspace data is attached to this link. Availability has not been live-verified here.</p>
       {href ? <>
         <a className="btn" href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Contact owner on Telegram ↗</a>
         <p className="small">Destination: @{value.telegram}. Opens Telegram only when clicked. No chats, files, credentials, usage data or message text are attached. Telegram and the recipient receive what you choose to send there; Ragam does not read their replies.</p>

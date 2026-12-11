@@ -61,7 +61,8 @@
     "features:check": "node scripts/features/catalog-cli.mjs --check && node --test scripts/features/catalog.test.mjs",
     "features:verify": "node scripts/features/verify.mjs",
     "telegram:bot": "node scripts/telegram/bot.mjs",
-    "test:telegram": "node --test scripts/telegram/bot.test.mjs"
+    "test:telegram": "node --test scripts/telegram/bot.test.mjs",
+    "telegram:check": "node scripts/telegram/bot.mjs --check"
   },
   "//": [
     "This is a script runner, not an npm workspace, on purpose.",

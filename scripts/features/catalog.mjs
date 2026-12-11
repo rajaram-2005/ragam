@@ -27,7 +27,7 @@ export const GROUPS = [
   group([66], ['services/core/src/online/billing.mjs', 'services/core/src/online/payment-contact.mjs'], ['services/core/test/online.test.mjs', 'apps/web/test/phased-workflows.test.mjs'], ['core', 'web', 'personal-http'], 'docs/feature-phases.md'),
   group([67, 68], ['services/fabric/fabric/server.py', '.github/workflows/open-source-security.yml'], ['services/fabric/tests/test_server.py', 'scripts/release/open-source-security.test.mjs'], ['core', 'fabric', 'security'], 'SECURITY.md'),
   group([69], ['apps/web/src/enquiry-faq.js', 'apps/web/src/components/EnquiryAssistant.jsx', 'apps/web/src/components/Shell.jsx'], ['apps/web/test/enquiry-faq.test.mjs'], ['web', 'browser'], 'docs/enquiry-assistant.md'),
-  group([70], ['scripts/telegram/bot.mjs', 'scripts/telegram/client.mjs', 'scripts/telegram/replies.mjs', 'scripts/telegram/state.mjs'], ['scripts/telegram/bot.test.mjs'], ['telegram', 'web'], 'docs/telegram-enquiry-bot.md'),
+  group([70], ['apps/web/src/support-identity.js', 'scripts/telegram/bot.mjs', 'scripts/telegram/client.mjs', 'scripts/telegram/replies.mjs', 'scripts/telegram/state.mjs'], ['scripts/telegram/bot.test.mjs'], ['telegram', 'web'], 'docs/telegram-enquiry-bot.md'),
 ]
 
 const prerequisites = new Map()

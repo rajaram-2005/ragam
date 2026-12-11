@@ -37,3 +37,8 @@ Run `npm run test:web` and the browser setup/commands in [workspace feature qual
 ## Automatic enquiries
 
 The **Help & enquiries** sidebar dialog now answers reviewed product FAQs locally and can offer this same public owner contact for unknown enquiries. It does not attach the enquiry transcript or access private workspace content. A separately configured [owner-side Telegram auto-reply service](telegram-enquiry-bot.md) is now implemented, but not started or live-qualified. See [enquiry assistant](enquiry-assistant.md).
+
+
+## Public Telegram bot identity
+
+The separately operated FAQ bot is **Ragam · @klyvaron_bot** (`https://t.me/klyvaron_bot`). Its optional button appears in Chat preferences/contact and Help & enquiries, separately from the human-owner button for @ramkpraja05. Neither link includes enquiry text, chat history, files, credentials, a start payload or other workspace data. Clicking is a deliberate external action. Hiding/removing the saved human contact does not remove the separately labelled public bot link. Actual replies require the owner bot process to be running; a configured link is not proof of availability or delivery.

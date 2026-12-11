@@ -8,6 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { BotError, createTelegramClient } from './client.mjs'
 import { openBotState } from './state.mjs'
 import { createReply } from './replies.mjs'
+import { TELEGRAM_SUPPORT } from '../../apps/web/src/support-identity.js'
 
 const username = value => typeof value === 'string' && /^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(value)
 export function botConfig(env = process.env) {
@@ -15,7 +16,7 @@ export function botConfig(env = process.env) {
   const token = env.TELEGRAM_BOT_TOKEN
   if (typeof token !== 'string' || !/^[1-9][0-9]{4,19}:[A-Za-z0-9_-]{30,80}$/.test(token)) throw new BotError('configure_a_rotated_TELEGRAM_BOT_TOKEN_privately')
   const ownerUsername = env.RAGAM_TELEGRAM_OWNER_USERNAME ?? 'ramkpraja05'
-  const expectedUsername = env.RAGAM_TELEGRAM_BOT_USERNAME
+  const expectedUsername = env.RAGAM_TELEGRAM_BOT_USERNAME ?? TELEGRAM_SUPPORT.username
   if (!username(ownerUsername) || !username(expectedUsername)) throw new BotError('configure_public_owner_and_expected_bot_usernames_without_at')
   const dataDir = env.RAGAM_TELEGRAM_DATA_DIR ?? join(homedir(), '.ragam-telegram-bot')
   if (!isAbsolute(dataDir)) throw new BotError('bot_data_directory_must_be_absolute')
@@ -74,16 +75,23 @@ export async function processUpdates(updates, { state, api, allow, bot, config, 
   return result
 }
 
+// Read-only remote preflight: does not poll, acknowledge updates, send messages,
+// change profile/webhooks, open state or start a service.
+export async function checkBot(config, { api = createTelegramClient(config.token), signal } = {}) {
+  const bot = await api('getMe', {}, { signal })
+  if (!bot || bot.is_bot !== true || !Number.isSafeInteger(bot.id) || bot.id <= 0 || !username(bot.username) || bot.username.toLowerCase() !== config.expectedUsername.toLowerCase()) throw new BotError('telegram_bot_identity_mismatch')
+  const webhook = await api('getWebhookInfo', {}, { signal })
+  if (!webhook || typeof webhook.url !== 'string') throw new BotError('telegram_invalid_webhook_status')
+  if (webhook.url) throw new BotError('existing_webhook_detected_not_modified')
+  return { id: bot.id, username: bot.username }
+}
+
 export async function runBot(config, { api = createTelegramClient(config.token), stateFactory = openBotState, signal, wait = (ms, stop) => sleep(ms, undefined, { signal: stop }), log = console.log } = {}) {
   const state = stateFactory(config.dataDir)
   let allow
   try {
-    const bot = await api('getMe', {}, { signal })
-    if (!bot || bot.is_bot !== true || !Number.isSafeInteger(bot.id) || bot.id <= 0 || !username(bot.username) || bot.username.toLowerCase() !== config.expectedUsername.toLowerCase()) throw new BotError('telegram_bot_identity_mismatch')
+    const bot = await checkBot(config, { api, signal })
     if (state.current() && state.current().botId !== bot.id) throw new BotError('checkpoint_belongs_to_another_bot_use_separate_directory')
-    const webhook = await api('getWebhookInfo', {}, { signal })
-    if (!webhook || typeof webhook.url !== 'string') throw new BotError('telegram_invalid_webhook_status')
-    if (webhook.url) throw new BotError('existing_webhook_detected_not_modified')
     if (!state.current()) {
       // Default first start discards pending updates to avoid a surprise reply
       // burst. Opting into backlog is explicit; restarts always use checkpoint.
@@ -119,15 +127,31 @@ export async function runBot(config, { api = createTelegramClient(config.token),
 
 async function main() {
   if (process.argv.slice(2).join(' ') === '--help') {
-    console.log('Owner-only Telegram FAQ service. Configure a ROTATED TELEGRAM_BOT_TOKEN privately, RAGAM_TELEGRAM_ENABLED=true and RAGAM_TELEGRAM_BOT_USERNAME (public username without @). Optional: RAGAM_TELEGRAM_OWNER_USERNAME, RAGAM_TELEGRAM_DATA_DIR, RAGAM_TELEGRAM_PROCESS_BACKLOG=true. Run npm run telegram:bot. See docs/telegram-enquiry-bot.md. Never pass a token as a command-line argument.')
+    console.log([
+      `Owner-only ${TELEGRAM_SUPPORT.name} FAQ service; default bot @${TELEGRAM_SUPPORT.username}.`,
+      'Configure the rotated bot credential privately through the environment.',
+      'Credential variable: TELEGRAM_BOT_TOKEN (never pass its value as a CLI argument).',
+      'Explicit startup switch: RAGAM_TELEGRAM_ENABLED (required value: true).',
+      'Optional public bot override: RAGAM_TELEGRAM_BOT_USERNAME (without @).',
+      'Optional: RAGAM_TELEGRAM_OWNER_USERNAME, RAGAM_TELEGRAM_DATA_DIR.',
+      'Pending-message opt-in: RAGAM_TELEGRAM_PROCESS_BACKLOG (value: true).',
+      'Read-only identity check: npm run telegram:check (no polling or messages).',
+      'Run npm run telegram:bot. See docs/telegram-enquiry-bot.md.',
+    ].join('\n'))
     return
   }
-  if (process.argv.length !== 2) throw new BotError('unsupported_bot_arguments_use_environment_not_cli_secrets')
+  const checkOnly = process.argv.length === 3 && process.argv[2] === '--check'
+  if (process.argv.length !== 2 && !checkOnly) throw new BotError('unsupported_bot_arguments_use_environment_not_cli_secrets')
   const config = botConfig()
   const stop = new AbortController()
   const shutdown = () => stop.abort()
   process.once('SIGINT', shutdown); process.once('SIGTERM', shutdown)
-  try { await runBot(config, { signal: stop.signal }) }
+  try {
+    if (checkOnly) {
+      const identity = await checkBot(config, { signal: stop.signal })
+      console.log(`Verified Telegram bot @${identity.username}. No messages sent, pending updates touched, or service started.`)
+    } else await runBot(config, { signal: stop.signal })
+  }
   finally { process.removeListener('SIGINT', shutdown); process.removeListener('SIGTERM', shutdown) }
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(error => {

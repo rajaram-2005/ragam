@@ -596,6 +596,11 @@ test('Gitleaks reviews require exact history fingerprint, location, rule, and co
   assert.equal(applyGitleaksReviews([{ ...finding, fingerprint: 'stale-fingerprint' }], catalog)[0].reviewState, 'UNREVIEWED')
   assert.equal(applyGitleaksReviews([{ ...finding, scan: 'working-tree' }], catalog)[0].reviewState, 'UNREVIEWED')
   assert.equal(applyGitleaksReviews([finding], { ok: false, entries: [entry] })[0].reviewState, 'UNREVIEWED')
+  const reviews = JSON.parse(readFileSync(new URL('../../security/reviews/gitleaks-findings.json', import.meta.url), 'utf8'))
+  const historicalHelp = reviews.findings.find(item => item.id === 'c496503d35c73a531d9d2178')
+  assert.equal(historicalHelp?.disposition, 'DOCUMENTATION_EXAMPLE')
+  assert.equal(applyGitleaksReviews([historicalHelp], { ok: true, entries: reviews.findings })[0].reviewState, 'REVIEWED')
+  assert.equal(applyGitleaksReviews([{ ...historicalHelp, scan: 'working-tree' }], { ok: true, entries: reviews.findings })[0].reviewState, 'UNREVIEWED')
 })
 
 test('Gitleaks machine reports retain affected location and rotation guidance, never secret matches', () => {

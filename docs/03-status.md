@@ -917,3 +917,8 @@ The in-Ragam **Help & enquiries** dialog now answers nine reviewed English FAQ t
 ## Telegram product-enquiry service and expanded reviewed guidance
 
 An explicit-start owner-side Telegram long-poll service now covers **18 reviewed product FAQ topics**, shared with the independent website helper. It uses a rotated private environment token and verified bot username, no user workspace access or model/provider calls, private-human-message gates, bounded rates/backoff, no enquiry-text persistence, and checkpointed at-most-once send attempts. Existing webhooks and competing consumers fail closed. The standalone service suite passes **19/19** with an isolated HTTP lifecycle fixture; those are additional script tests, not part of the three-component 2,800-case inventory. No live Telegram credentials were used, message sent, bot started or deployment made. Operator setup and real-delivery qualification remain required. See [Telegram setup/limits](telegram-enquiry-bot.md).
+
+
+## Operator-supplied Telegram identity
+
+The Telegram bot is identified by the owner as **Ragam · @klyvaron_bot**. Runtime defaults, independent website bot links and the read-only `telegram:check` preflight use that public identity, while human handoff remains @ramkpraja05. Startup/preflight checks the token’s bot username with `getMe`; no profile rename, live identity check or message send has occurred here. The previous 301de53 head passed GitHub CI and Desktop packaging, but its OSS workflow was blocked by a false-positive static help sentence under Gitleaks. The sentence was rewritten and its exact historical fingerprint documented using the existing review mechanism; gates remain blocking. Fresh scanner qualification of the follow-up is separate from local tests.
