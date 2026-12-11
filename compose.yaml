@@ -72,7 +72,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.edge
-    image: ragam/edge:2.11.9-r1
+    image: ragam/edge:2.11.9-r2
     restart: unless-stopped
     init: true
     depends_on:

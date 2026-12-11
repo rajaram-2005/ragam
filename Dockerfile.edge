@@ -9,12 +9,14 @@ RUN go mod download github.com/caddyserver/caddy/v2@v2.11.9 \
     && chmod -R u+w . \
     && go get github.com/smallstep/certificates@v0.30.3-0.20261105213751-6d5a251fbe01 \
         go.step.sm/crypto@v0.92.1 \
+        github.com/klauspost/compress@v1.20.2 \
         golang.org/x/net@v0.64.0 golang.org/x/crypto@v0.60.0 \
         go.opentelemetry.io/otel@v1.47.0 \
         go.opentelemetry.io/otel/sdk@v1.47.0 \
         go.opentelemetry.io/otel/sdk/metric@v1.47.0 \
         go.opentelemetry.io/otel/sdk/log@v1.47.0 \
     && go mod tidy \
+    && test "$(go list -m -f '{{.Version}}' github.com/klauspost/compress)" = v1.20.2 \
     && ! go list -m all | grep -q '^github.com/go-jose/go-jose/v3 ' \
     && go build -trimpath -ldflags='-s -w' -o /caddy ./cmd/caddy
 

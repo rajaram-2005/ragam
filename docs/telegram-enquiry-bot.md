@@ -124,3 +124,8 @@ The owner subsequently supplied **Ragam / @klyvaron_bot**. Runtime defaults and 
 ### Read-only live check (operator-run)
 
 After configuring the rotated credential privately, `npm run telegram:check` calls only `getMe` and `getWebhookInfo`, verifies the expected username `klyvaron_bot`, and refuses an existing webhook. It does not create/open bot state, poll/acknowledge pending updates, send messages, rename the bot or start the service. A successful preflight is not a message-delivery, uptime or Windows-permission test; run the separately documented real-message checks afterward. This command has been fixture-tested, not executed against Telegram in the sandbox.
+
+
+### Fresh dependency gate follow-up
+
+At `147af26`, GitHub full OSS scanning confirmed secret scanning, SAST, DAST and authorization gates PASS, but found CVE-2026-116591 in the optional edge binary (`github.com/klauspost/compress` 1.20.1; fixed 1.20.2). The released Caddy rebuild now explicitly pins/asserts 1.20.2, updates its source digest, and uses `ragam/edge:2.11.9-r2` consistently in production, LAN helper, DAST and smoke CI. No vulnerability or scanner ignore was added. Local Docker is unavailable; the rebuilt image, configuration/runtime smoke and new Trivy scan require the fresh GitHub run.

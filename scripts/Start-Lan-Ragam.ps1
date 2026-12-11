@@ -50,7 +50,7 @@ if ($LASTEXITCODE -ne 0) { throw 'The Caddy image build failed; no deployment wa
 # a short-lived environment variable, never written to a file or placed in argv.
 $env:RAGAM_BASIC_PASSWORD = $password
 try {
-  $hashOutput = & docker run --rm --env RAGAM_BASIC_PASSWORD ragam/edge:2.11.9-r1 sh -ec 'caddy hash-password --plaintext "$RAGAM_BASIC_PASSWORD"'
+  $hashOutput = & docker run --rm --env RAGAM_BASIC_PASSWORD ragam/edge:2.11.9-r2 sh -ec 'caddy hash-password --plaintext "$RAGAM_BASIC_PASSWORD"'
   if ($LASTEXITCODE -ne 0) { throw 'Caddy could not create a password hash. Check that Docker is running and the Caddy image was built successfully.' }
 } finally {
   Remove-Item Env:RAGAM_BASIC_PASSWORD -ErrorAction SilentlyContinue

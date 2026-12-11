@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if docker build --progress=plain -f Dockerfile.edge -t ragam/edge:2.11.9-r1 . >"$RUNNER_TEMP/edge-build.log" 2>&1; then
+          if docker build --progress=plain -f Dockerfile.edge -t ragam/edge:2.11.9-r2 . >"$RUNNER_TEMP/edge-build.log" 2>&1; then
             cat "$RUNNER_TEMP/edge-build.log"
           else
             cat "$RUNNER_TEMP/edge-build.log"
@@ -65,7 +65,7 @@ jobs:
           set -euo pipefail
           trap 'docker rm -f ragam-edge-smoke >/dev/null 2>&1 || true' EXIT
           docker run -d --name ragam-edge-smoke -p 127.0.0.1:18080:80 \
-            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" ragam/edge:2.11.9-r1
+            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" ragam/edge:2.11.9-r2
           curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused --retry-all-errors --retry-max-time 45 --max-time 5 \
             -H 'Host: localhost' http://127.0.0.1:18080/healthz
 

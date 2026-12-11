@@ -39,12 +39,12 @@
   "evidenceRetention": "CI artifact; report JSON/SARIF/HTML is sanitized to omit source snippets and secret values",
   "edgeProxy": {
     "name": "Caddy edge proxy",
-    "version": "2.11.9-r1",
-    "image": "ragam/edge:2.11.9-r1",
+    "version": "2.11.9-r2",
+    "image": "ragam/edge:2.11.9-r2",
     "dockerfile": "Dockerfile.edge",
-    "dockerfileSha256": "4b704c8813d830a4bcf8b209703e977296f720a258a876ae0c3b113106f00313",
+    "dockerfileSha256": "87cf6c8de1ac30170e5446d8a42acb92fb0fb420a433a467576ae440299c3791",
     "baseImage": "caddy:2.11.9-alpine@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b",
     "sourceVersion": "v2.11.9",
-    "dependencyRemediation": "Rebuild the released server with Go 1.27.5, Smallstep certificates pinned to 6d5a251fbe010383c93ead1ab451a329986b80ca (also selected upstream by Caddy), crypto 0.92.1, fixed x/net/x/crypto/OTel; remove retired go-jose/v3 entirely; upgrade Alpine packages. CI scans the locally built production Dockerfile without suppressions. Image qualification requires fresh native Trivy evidence."
+    "dependencyRemediation": "Rebuild the released server with Go 1.27.5, Smallstep certificates pinned to 6d5a251fbe010383c93ead1ab451a329986b80ca (also selected upstream by Caddy), crypto 0.92.1, fixed x/net/x/crypto/OTel; pin klauspost/compress 1.20.2 for CVE-2026-116591 with an explicit build-time version assertion; remove retired go-jose/v3 entirely; upgrade Alpine packages. CI scans the locally built production Dockerfile without suppressions. Image qualification requires fresh native Trivy evidence."
   }
 }

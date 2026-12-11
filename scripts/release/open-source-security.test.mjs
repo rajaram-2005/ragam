@@ -46,6 +46,8 @@ test('Trivy builds the same source-locked Caddy edge as production without vulne
   assert.match(dockerfile, /FROM golang:1\.27\.5-alpine3\.24/)
   assert.match(dockerfile, /certificates@v0\.30\.3-0\.20261105213751-6d5a251fbe01/)
   assert.match(dockerfile, /! go list -m all \| grep -q '\^github.com\/go-jose\/go-jose\/v3 '/)
+  assert.ok(dockerfile.includes('github.com/klauspost/compress@v1.20.2'))
+  assert.ok(dockerfile.includes("test \"$(go list -m -f '{{.Version}}' github.com/klauspost/compress)\" = v1.20.2"))
   assert.match(dockerfile, /RUN apk upgrade --no-cache/)
   assert.match(dockerfile, /caddy validate --config/)
   assert.match(dockerfile, /caddy adapt --config/)
