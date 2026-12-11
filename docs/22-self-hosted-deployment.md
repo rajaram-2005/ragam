@@ -198,3 +198,25 @@ separate default-No trust warning; matching a checksum is integrity evidence, no
 proof of the archive author's identity. Protect both files and keep an independent
 copy. `scripts/Test-RagamRecovery.ps1` exercises the pure path/type policy in CI.
 These checks do not replace a tested recovery drill on your own Windows installation.
+
+
+### Upgrading an existing Caddy volume to the non-root edge image
+
+`Dockerfile.edge` rebuilds released Caddy with dependency fixes and runs it as
+UID/GID **10001:10001**, not root. Fresh Docker named volumes initialize with the
+image's directory ownership. If an older installation already has Caddy data,
+back up the `ragam-caddy-data` and `ragam-caddy-config` volumes first, retain the
+private CA/certificates, then stop only Caddy and migrate those two volume owners:
+
+```powershell
+docker compose stop caddy
+docker compose build caddy
+docker compose run --rm --no-deps --user 0:0 --entrypoint sh caddy -ec 'chown -R 10001:10001 /data /config'
+```
+
+Check each command succeeds before proceeding. Core must remain running for its
+shared network namespace. Restart using the same normal/LAN launcher and settings
+you used before. This one-time administrative command changes only Caddy volume
+ownership; it does not remove/recreate volumes, rotate the local CA, or change the
+Core data volume. Do not delete the CA to work around a permissions error or bypass
+client certificate warnings. Keep the pre-upgrade backups for rollback.

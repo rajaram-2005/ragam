@@ -42,12 +42,16 @@ $confirm = [System.Net.NetworkCredential]::new('', $secureConfirm).Password
 if ($password.Length -lt 16) { throw 'Use a password of at least 16 characters.' }
 if (-not [string]::Equals($password, $confirm, [StringComparison]::Ordinal)) { throw 'The passwords did not match.' }
 
-# Caddy computes bcrypt inside its official container. The password is passed through
+# Build the same dependency-remediated Caddy image used by deployment and CI.
+& docker compose build caddy
+if ($LASTEXITCODE -ne 0) { throw 'The Caddy image build failed; no deployment was started.' }
+
+# Caddy computes bcrypt inside its locally built container. The password is passed through
 # a short-lived environment variable, never written to a file or placed in argv.
 $env:RAGAM_BASIC_PASSWORD = $password
 try {
-  $hashOutput = & docker run --rm --env RAGAM_BASIC_PASSWORD caddy:2.11.9-alpine@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b sh -ec 'caddy hash-password --plaintext "$RAGAM_BASIC_PASSWORD"'
-  if ($LASTEXITCODE -ne 0) { throw 'Caddy could not create a password hash. Check that Docker is running and the Caddy image can be pulled.' }
+  $hashOutput = & docker run --rm --env RAGAM_BASIC_PASSWORD ragam/edge:2.11.9-r2 sh -ec 'caddy hash-password --plaintext "$RAGAM_BASIC_PASSWORD"'
+  if ($LASTEXITCODE -ne 0) { throw 'Caddy could not create a password hash. Check that Docker is running and the Caddy image was built successfully.' }
 } finally {
   Remove-Item Env:RAGAM_BASIC_PASSWORD -ErrorAction SilentlyContinue
   $password = $null

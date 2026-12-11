@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, zapVersionProbeOutcome, classifyZapFailure, zapTargetHealthPassed, zapDnsHosts, zapTargetIp } from './open-source-security.mjs'
+import { applyGitleaksReviews, applySemgrepReviews, assertDastConfig, excludedWorktreeClass, parseBuildxImageInspection, renderSecurityStepSummary, renderSecurityFailureAnnotations, zapVersionProbeOutcome, classifyZapFailure, zapTargetHealthPassed, zapDnsHosts, zapTargetIp, zapExceptionFacts } from './open-source-security.mjs'
 import {
   gateFromScanner,
   TRIVY_PIP_REQUIREMENTS_LOCK_PATTERN,
@@ -26,16 +26,37 @@ import {
 
 const fixtureSecret = ['fixture', 'secret', 'value', 'MUST', 'NEVER', 'BE', 'PERSISTED', '9f41'].join('_')
 
-test('Trivy container coverage includes the exact digest-pinned production Caddy edge image', () => {
-  const compose = readFileSync(fileURLToPath(new URL('../../compose.yaml', import.meta.url)), 'utf8')
-  const lock = JSON.parse(readFileSync(fileURLToPath(new URL('../../security/scanner-versions.json', import.meta.url)), 'utf8'))
-  const scanner = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
+test('Trivy builds the same source-locked Caddy edge as production without vulnerability suppressions', () => {
+  const root = fileURLToPath(new URL('../..', import.meta.url))
+  const compose = readFileSync(join(root, 'compose.yaml'), 'utf8')
+  const lock = JSON.parse(readFileSync(join(root, 'security/scanner-versions.json'), 'utf8'))
+  const scanner = readFileSync(join(root, 'scripts/release/open-source-security.mjs'), 'utf8')
+  const dockerfile = readFileSync(join(root, 'Dockerfile.edge'), 'utf8')
+  const dast = readFileSync(join(root, 'security/dast/compose.yaml'), 'utf8')
+  const lan = readFileSync(join(root, 'scripts/Start-Lan-Ragam.ps1'), 'utf8')
   const edge = compose.match(/^  caddy:\n(?:(?!^  [a-z0-9_-]+:)[\s\S])*?^[ \t]*image:[ \t]*(\S+)[ \t]*$/m)?.[1] ?? null
   assert.equal(edge, lock.edgeProxy.image)
-  assert.match(edge, /^caddy:2\.11\.9-alpine@sha256:[a-f0-9]{64}$/)
-  assert.match(scanner, /name: 'edge',[\s\S]*?stem: 'trivy-container-edge',[\s\S]*?pull: true/)
-  assert.match(scanner, /name: \`container-image-\$\{item\.name\}-pull\`/)
-  assert.match(scanner, /label: \`container-image-\$\{item\.name\}-vulnerabilities-and-secrets\`/)
+  assert.equal(sha256(dockerfile), lock.edgeProxy.dockerfileSha256)
+  assert.ok(dockerfile.includes(`FROM ${lock.edgeProxy.baseImage}\n`))
+  assert.match(lock.edgeProxy.baseImage, /@sha256:[a-f0-9]{64}$/)
+  for (const config of [compose, dast]) assert.match(config, /dockerfile: Dockerfile\.edge/)
+  assert.ok(dast.includes(`image: ${edge}`))
+  assert.ok(lan.includes(`--env RAGAM_BASIC_PASSWORD ${edge} sh`))
+  assert.match(lan, /docker compose build caddy/)
+  assert.match(dockerfile, /FROM golang:1\.27\.5-alpine3\.24/)
+  assert.match(dockerfile, /certificates@v0\.30\.3-0\.20261105213751-6d5a251fbe01/)
+  assert.match(dockerfile, /! go list -m all \| grep -q '\^github.com\/go-jose\/go-jose\/v3 '/)
+  assert.ok(dockerfile.includes('github.com/klauspost/compress@v1.20.2'))
+  assert.ok(dockerfile.includes("test \"$(go list -m -f '{{.Version}}' github.com/klauspost/compress)\" = v1.20.2"))
+  assert.match(dockerfile, /RUN apk upgrade --no-cache/)
+  assert.match(dockerfile, /caddy validate --config/)
+  assert.match(dockerfile, /caddy adapt --config/)
+  assert.match(dockerfile, /USER 10001:10001/)
+  assert.match(dockerfile, /^HEALTHCHECK /m)
+  assert.match(scanner, /'build', 'core', 'web', 'edge'/)
+  assert.match(scanner, /name: 'edge', image: LOCK.edgeProxy.image, stem: 'trivy-container-edge' \}/)
+  assert.match(scanner, /sha256\(edgeDockerfile\) !== LOCK.edgeProxy.dockerfileSha256/)
+  assert.match(scanner, /label: `container-image-\$\{item\.name\}-vulnerabilities-and-secrets`/)
 })
 
 test('Trivy lockfile pattern targets the exact Fabric requirements.lock name', () => {
@@ -95,7 +116,7 @@ function passingEvidence(overrides = {}) {
   })
 }
 
-test('the OSS workflow keeps scanner failures visible but non-blocking only on PR/Arena refs', () => {
+test('the OSS workflow blocks scanner failures on PRs and every configured ref', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/open-source-security.yml', import.meta.url), 'utf8')
   assert.match(workflow, /^on:/m)
   assert.match(workflow, /pull_request:/)
@@ -112,11 +133,11 @@ test('the OSS workflow keeps scanner failures visible but non-blocking only on P
   assert.notEqual(scannerStart, -1)
   assert.notEqual(scannerEnd, -1)
   const scannerStep = qualificationJob.slice(scannerStart, scannerEnd)
-  assert.ok(scannerStep.includes("continue-on-error: ${{ github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/arena/') }}"))
+  assert.doesNotMatch(scannerStep, /continue-on-error:/)
   assert.ok(scannerStep.includes('run: npm run release:security:full'))
   assert.ok(qualificationJob.includes('Clarify OSS qualification status'))
-  assert.ok(qualificationJob.includes('workflow success does not mean qualification passed'))
-  assert.ok(qualificationJob.includes('does not convert any finding or gate to PASS'))
+  assert.ok(qualificationJob.includes('blocking on every configured ref'))
+  assert.doesNotMatch(qualificationJob, /continue-on-error:/)
   const uploadStart = qualificationJob.indexOf('      - name: Upload sanitized OSS scanner reports and unified evidence')
   assert.notEqual(uploadStart, -1)
   const uploadStep = qualificationJob.slice(uploadStart)
@@ -125,11 +146,16 @@ test('the OSS workflow keeps scanner failures visible but non-blocking only on P
   assert.ok(uploadStep.includes('retention-days: 30'))
   const runnerTestsJob = workflow.slice(workflow.indexOf('  security-runner-tests:'), qualificationStart)
   assert.doesNotMatch(runnerTestsJob, /continue-on-error:/, 'security runner regression tests remain blocking')
+  const desktop = readFileSync(new URL('../../.github/workflows/desktop.yml', import.meta.url), 'utf8')
+  assert.match(desktop, /npm audit --prefix apps\/desktop --audit-level=low/)
+  const auditStep = desktop.slice(desktop.indexOf('      - name: Audit desktop'), desktop.indexOf('      - name: Verify the cross-platform'))
+  assert.doesNotMatch(auditStep, /continue-on-error|\|\| true/)
+  assert(desktop.indexOf('Audit desktop') < desktop.indexOf('Build the React app'))
 })
 
 test('ZAP version preflight uses inline mode and accepts only bounded exit codes with an exact version match', () => {
   const source = readFileSync(fileURLToPath(new URL('./open-source-security.mjs', import.meta.url)), 'utf8')
-  assert.match(source, /'zap\.sh', '-cmd', '-version'/)
+  assert.match(source, /'zap\.sh', '-cmd', '-silent', '-version'/)
   const expected = '2.17.0'
   assert.deepEqual(zapVersionProbeOutcome({ exitCode: 0, errorCode: null, signal: null }, expected, expected), {
     complete: true, acceptedNonzeroExit: false,
@@ -149,6 +175,8 @@ test('ZAP DNS diagnostics expose only validated hostnames, never log lines or cr
   assert.deepEqual(result, ['edge', 'api.vendor.example'])
   assert.deepEqual(zapDnsHosts({ exitCode: 3, stderr: 'UnknownHostException: ../../secret' }), [])
   assert.deepEqual(zapDnsHosts({ exitCode: 3, stderr: 'UnknownHostException: edge..internal' }), [])
+  assert.deepEqual(zapExceptionFacts({stdout: 'RAGAM_ZAP_EXCEPTION=IndexError:get_script_engine:123\nRAGAM_ZAP_EXCEPTION=Exception:main:456'}), ['IndexError:get_script_engine:123', 'Exception:main:456'])
+  assert.deepEqual(zapExceptionFacts({stdout: 'RAGAM_ZAP_EXCEPTION=secret:main:123\nRAGAM_ZAP_EXCEPTION=Exception:secret:123\nRAGAM_ZAP_EXCEPTION=Exception:main:1 token=secret'}), [])
 })
 
 test('ZAP scans use the resolved edge IP and fetch OpenAPI through the isolated Nginx edge', () => {
@@ -157,6 +185,14 @@ test('ZAP scans use the resolved edge IP and fetch OpenAPI through the isolated 
   assert.ok(source.includes("'zap-full-scan.py', '-I', '-t', `http://${targetIp}:8080`"))
   assert.ok(source.includes("'-t', `http://${targetIp}:8080/openapi.yaml`, '-f', 'openapi', '-O', `${targetIp}:8080`"))
   assert.match(compose, /\.\/openapi\.yaml:\/usr\/share\/nginx\/html\/openapi\.yaml:ro/)
+  assert.match(source, /const silentZap = '-silent -config callhome\.tel\.enabled=false -config autoupdate\.checkOnStart=false'/)
+  assert.match(source, /'-m', '5', '-T', '20', '-z', silentZap/)
+  assert.match(source, /'-z', `\$\{silentZap\} -config replacer/)
+  const wrapper = readFileSync(new URL('../../security/dast/zap-api-runner.py', import.meta.url), 'utf8')
+  assert.match(wrapper, /source = Path\("\/home\/zap\/\.ZAP\/policies\/API-Minimal\.policy"\)/)
+  assert.match(wrapper, /shutil\.copyfile\(source, target\)/)
+  assert.ok(wrapper.indexOf('shutil.copyfile(source, target)') < wrapper.indexOf('runpy.run_path(SCRIPT'))
+  assert.match(compose, /zap-api-runner\.py:\/zap\/wrk\/zap-api-runner\.py:ro/)
 })
 
 test('ZAP scan target IP must be one valid IPv4 address reported after HTTP 200', () => {
@@ -274,6 +310,27 @@ test('GitHub step summary exposes only sanitized findings, locked identity and r
   assert.match(summary, /sha256sum -c/)
   assert.equal(summary.includes(fixtureSecret), false)
   assert.equal(summary.includes('source:'), false)
+  const annotations = renderSecurityFailureAnnotations(evidence).join('\n')
+  assert.match(annotations, /::error title=OSS security gate::SAST: FAIL/)
+  assert.match(annotations, /::notice title=OSS sanitized evidence 1::/)
+  assert.match(annotations, /services\/core\/app\.mjs:17/)
+  assert.equal(annotations.includes(fixtureSecret), false)
+  assert.deepEqual(renderSecurityFailureAnnotations({ releaseGates: [{ id: 'SAST', status: 'PASS' }] }), [])
+  assert.deepEqual(renderSecurityFailureAnnotations({ releaseGates: [{ id: 'injected\n::error::message', status: 'FAIL' }] }), [])
+  const injected = structuredClone(evidence)
+  injected.scanners.sast.findings[0].path = 'fixture%0A\n::error::not-a-command'
+  assert.match(renderSecurityFailureAnnotations(injected).join('\n'), /fixture%250A/)
+  assert.equal(renderSecurityFailureAnnotations(injected).some(line => line.includes('\n::error')), false)
+  const manyFindings = structuredClone(evidence)
+  manyFindings.scanners.sast.findings = Array.from({ length: 80 }, (_, index) => ({ ruleId: `rule.${index}`, path: `services/example-${index}.mjs`, start: { line: index + 1 } }))
+  const batched = renderSecurityFailureAnnotations(manyFindings)
+  assert.ok(batched.filter(line => line.startsWith('::notice')).length <= 9)
+  for (const command of batched.filter(line => line.startsWith('::notice'))) {
+    const message = command.slice(command.indexOf('::', 2) + 2).replaceAll('%0A', '\n').replaceAll('%0D', '\r').replaceAll('%25', '%')
+    assert.ok(Buffer.byteLength(message, 'utf8') <= 2800)
+  }
+  assert.match(batched.join('\n'), /rule\.79/)
+  assert.match(batched.join('\n'), /%0A/)
 })
 
 test('production and isolated Core/Web containers preserve non-root and read-only runtime controls', () => {
@@ -304,6 +361,9 @@ test('production and isolated Core/Web containers preserve non-root and read-onl
       ['Dockerfile.web', 'FROM node:22.23.5-alpine3.24 AS build', 'FROM node:latest AS build', 'Web build stage must retain the pinned Node 22.23.5 Alpine 3.24 build runtime'],
       ['Dockerfile.web', 'FROM nginx:1.31.10-alpine', 'FROM nginx:latest', 'Web runtime must retain the pinned official Nginx 1.31.10 Alpine image'],
       ['Dockerfile.web', 'RUN apk upgrade --no-cache', 'RUN rm -f /etc/nginx/conf.d/default.conf', 'Web runtime must upgrade the locked Alpine package set during image construction'],
+      ['security/dast/compose.yaml', 'working_dir: /tmp/zap-home', 'working_dir: /zap', 'ZAP packaged scan scripts require a writable private working directory for zap.out'],
+      ['deploy/Web.nginx.conf', "script-src 'self';", "script-src 'self' 'unsafe-inline';", 'must not allow arbitrary or inline script execution'],
+      ['security/dast/nginx.conf', 'add_header X-Frame-Options "DENY" always;', '', 'must retain the production browser security headers'],
       ['Dockerfile.web', 'USER 101:101', 'USER root', 'Web image must run as non-root UID/GID 101:101'],
       ['compose.yaml', '    volumes:\n      - ragam-data:/var/lib/ragam\n    expose:\n      - "8790"\n    read_only: true\n', '    volumes:\n      - ragam-data:/var/lib/ragam\n    expose:\n      - "8790"\n    read_only: false\n', 'compose.yaml Core root filesystem must be read-only'],
       ['security/dast/compose.yaml', "      AETHERIS_TELEMETRY_ENABLED: 'false'\n    read_only: true\n    tmpfs:\n", "      AETHERIS_TELEMETRY_ENABLED: 'false'\n    read_only: false\n    tmpfs:\n", 'security/dast/compose.yaml Core root filesystem must be read-only'],
@@ -538,6 +598,11 @@ test('Gitleaks reviews require exact history fingerprint, location, rule, and co
   assert.equal(applyGitleaksReviews([{ ...finding, fingerprint: 'stale-fingerprint' }], catalog)[0].reviewState, 'UNREVIEWED')
   assert.equal(applyGitleaksReviews([{ ...finding, scan: 'working-tree' }], catalog)[0].reviewState, 'UNREVIEWED')
   assert.equal(applyGitleaksReviews([finding], { ok: false, entries: [entry] })[0].reviewState, 'UNREVIEWED')
+  const reviews = JSON.parse(readFileSync(new URL('../../security/reviews/gitleaks-findings.json', import.meta.url), 'utf8'))
+  const historicalHelp = reviews.findings.find(item => item.id === 'c496503d35c73a531d9d2178')
+  assert.equal(historicalHelp?.disposition, 'DOCUMENTATION_EXAMPLE')
+  assert.equal(applyGitleaksReviews([historicalHelp], { ok: true, entries: reviews.findings })[0].reviewState, 'REVIEWED')
+  assert.equal(applyGitleaksReviews([{ ...historicalHelp, scan: 'working-tree' }], { ok: true, entries: reviews.findings })[0].reviewState, 'UNREVIEWED')
 })
 
 test('Gitleaks machine reports retain affected location and rotation guidance, never secret matches', () => {

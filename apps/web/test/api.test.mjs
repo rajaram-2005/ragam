@@ -546,6 +546,12 @@ function servedByOnlineRouter(path, router) {
   // ids are the catalogue plus named custom endpoints. The router declares the prefix it serves,
   // and the id shape is asserted by the core's own tests.
   if (parts[1] === 'providers' && router.includes("'/api/providers/'")) return true
+  // Local-owner team connector: UUID-bearing operations are delegated to its
+  // narrow dynamic matcher; company HTTP integration tests exercise actual IDs.
+  if (parts[1] === 'team' && router.includes('export async function companyRoutes') && router.includes('const dynamic =')) {
+    if (parts[2] === 'members' && parts.length === 3) return true
+    if (parts[2] === 'channels' && (['messages', 'members', 'history'].includes(parts[3]) && parts.length === 4 || parts[3] === 'ai' && ['review', 'execute'].includes(parts[4]) && parts.length === 5)) return true
+  }
   // OAuth, Entra SSO and GitHub App identities are owner-bound route families whose
   // provider/grant IDs are captured by regular expressions rather than literal paths.
   if (parts[1] === 'provider-auth' && (router.includes('const oauthStart =') || router.includes('const githubAppProbe ='))) return true
@@ -560,7 +566,7 @@ function servedByOnlineRouter(path, router) {
 }
 
 test('every endpoint the online UI calls is served by the active online router', () => {
-  const router = `${readFileSync(ONLINE_APP_MJS, 'utf8')}\n${readFileSync(ONLINE_CONTEXT_MJS, 'utf8')}`
+  const router = `${readFileSync(ONLINE_APP_MJS, 'utf8')}\n${readFileSync(ONLINE_CONTEXT_MJS, 'utf8')}\n${readFileSync(new URL('../../../services/core/src/team/connector.mjs', import.meta.url), 'utf8')}`
   const paths = clientPaths()
 
   // Which methods the UI calls is read from the UI. A hand-written list drifts the moment

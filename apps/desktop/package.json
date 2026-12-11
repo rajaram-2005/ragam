@@ -21,7 +21,13 @@
     "electron-builder": "26.18.0"
   },
   "overrides": {
-    "minimatch": "11.0.4"
+    "minimatch": "11.0.11",
+    "cross-spawn": "7.1.1",
+    "tar": "8.1.5",
+    "@electron/asar": {
+      ".": "4.3.4",
+      "glob": "14.0.6"
+    }
   },
   "build": {
     "appId": "ai.ragam.desktop",

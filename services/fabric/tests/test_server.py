@@ -37,6 +37,8 @@ def client():
         request = Request(base + path, data=data, method=method)
         if data is not None:
             request.add_header("content-type", "application/json")
+        if method == "POST":
+            request.add_header("x-aetheris-request", "1")
         try:
             with urlopen(request, timeout=120) as response:
                 payload = response.read().decode("utf-8")
@@ -250,11 +252,32 @@ def test_a_json_array_body_is_refused(client):
 
 
 def test_an_oversized_body_is_refused(client):
-    _, call = client
-    huge = b'{"config": {"pad": "' + b"x" * (MAX_BODY_BYTES + 10) + b'"}}'
-    status, _, body = call("POST", "/pipeline/run", raw=huge)
-    assert status == 413
-    assert body["error"] == "body_too_large"
+    # The server deliberately rejects the declaration without draining the body.
+    # urllib uploads the entire body before reading: an early close can correctly
+    # interrupt that write with BrokenPipe instead of exposing the HTTP response.
+    # Send headers plus a body prefix in one small write, then read the rejection.
+    import socket
+    from http.client import HTTPResponse
+    from urllib.parse import urlsplit
+
+    service, call = client
+    target = urlsplit(call.base)
+    headers = (
+        "POST /pipeline/run HTTP/1.1\r\n"
+        f"Host: {target.netloc}\r\n"
+        "Content-Type: application/json\r\n"
+        "x-aetheris-request: 1\r\n"
+        f"Content-Length: {MAX_BODY_BYTES + 32}\r\n\r\n"
+    ).encode("ascii")
+    with socket.create_connection((target.hostname, target.port), timeout=3) as connection:
+        connection.sendall(headers + b'{"config":{"pad":"' + b"x" * 256)
+        response = HTTPResponse(connection)
+        response.begin()
+        assert response.status == 413
+        assert response.will_close
+        assert json.loads(response.read())["error"] == "body_too_large"
+        response.close()
+    assert not service.runs
 
 
 def test_options_is_answered(client):
@@ -346,3 +369,67 @@ def test_status_reports_the_strict_unauthenticated_bind_boundary():
     status = service.status()
     assert status["security"]["acceptsCredentials"] is False
     assert status["security"]["bindRecommendation"] == "loopback only; this service performs no authentication"
+
+
+def test_browser_and_rebinding_requests_never_run_pipeline(client):
+    service, call = client
+    from http.client import HTTPConnection
+    for extra in [
+        {"Origin": "https://untrusted.invalid"},
+        {"Origin": "http://127.0.0.1"},
+        {"Sec-Fetch-Site": "cross-site"},
+        {"Host": "untrusted.invalid"},
+        {"Host": "localhost.untrusted.invalid"},
+        {"Host": "127.0.0.1@untrusted.invalid"},
+        {"Host": "127.0.0.1/path"},
+        {"Host": "127.0.0.1:99999"},
+    ]:
+        connection = HTTPConnection(call.base.split("//")[1], timeout=3)
+        connection.request("POST", "/pipeline/run", body="{}", headers={"Content-Type": "application/json", "x-aetheris-request": "1", **extra})
+        response = connection.getresponse()
+        assert response.status == 403, extra
+        response.read()
+        connection.close()
+    assert not service.runs
+
+
+def test_mutations_require_explicit_header_and_json(client):
+    service, call = client
+    from http.client import HTTPConnection
+    for headers, expected in [
+        ({"Content-Type": "application/json"}, 403),
+        ({"Content-Type": "text/plain", "x-aetheris-request": "1"}, 415),
+        ({"Content-Type": "application/jsonx", "x-aetheris-request": "1"}, 415),
+        ({"x-aetheris-request": "1"}, 415),
+    ]:
+        connection = HTTPConnection(call.base.split("//")[1], timeout=3)
+        connection.request("POST", "/pipeline/run", body="{}", headers=headers)
+        response = connection.getresponse()
+        assert response.status == expected
+        response.read()
+        connection.close()
+    assert not service.runs
+
+
+def test_oversized_declared_body_is_rejected_without_waiting_for_bytes(client):
+    _, call = client
+    from http.client import HTTPConnection
+    connection = HTTPConnection(call.base.split("//")[1], timeout=3)
+    connection.request("POST", "/pipeline/run", headers={"Content-Type": "application/json", "x-aetheris-request": "1", "Content-Length": str(MAX_BODY_BYTES + 1)})
+    response = connection.getresponse()
+    assert response.status == 413
+    response.read()
+    connection.close()
+
+
+def test_non_loopback_host_is_rejected_for_reads_and_preflight(client):
+    _, call = client
+    from http.client import HTTPConnection
+    for method in ["GET", "OPTIONS"]:
+        connection = HTTPConnection(call.base.split("//")[1], timeout=3)
+        connection.request(method, "/status", headers={"Host": "untrusted.invalid"})
+        response = connection.getresponse()
+        assert response.status == 403
+        assert not response.getheader("access-control-allow-origin")
+        response.read()
+        connection.close()

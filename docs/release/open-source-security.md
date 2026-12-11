@@ -25,13 +25,15 @@ A scanner that is missing, times out, cannot update its advisory data, returns p
 errors, or cannot produce valid reports blocks its gate; it is never treated as zero
 findings. Set `RAGAM_SECURITY_NO_DOWNLOAD=1` to refuse automated scanner installation.
 
-For the current remediation, the GitHub scanner step is **non-blocking for pull requests
-and `arena/**` refs only**. It still runs `release:security:full`, preserves the actual
-fail-closed qualification status, and uploads the sanitized evidence. This affects the
-CI/PR check conclusion only: a successful workflow status does not mean the scanner
-passed or the release is ready. On `main` and `release/**`, the scanner step remains
-blocking; the separate security-runner regression-test job remains blocking on every
-ref. Restore blocking on PR/Arena refs after the open findings are resolved and verified.
+The GitHub scanner step is **blocking on every configured ref**, including pull
+requests and `arena/**`. Failures and incomplete evidence must be resolved before
+merge/release; there is no `continue-on-error` exception for scanner execution.
+Sanitized reports are still uploaded with `if: always()` for diagnosis. Desktop
+packaging also runs an explicit npm audit gate: low/moderate/high/critical findings
+block builds. Its dependency graph excludes the unused auto-installed Squirrel peer,
+not advisory reports; see [desktop build dependencies](../../apps/desktop/README.md).
+Repository branch-protection settings are managed separately; this change does not
+claim to configure GitHub's required-check policy.
 
 All output is written outside the checkout. By default, run directories are created
 under `${TMPDIR:-/tmp}/ragam-security-qualification/`; set

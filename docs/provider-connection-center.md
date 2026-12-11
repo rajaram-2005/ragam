@@ -1,38 +1,70 @@
 # Provider Connection Center
 
-Implementation status: Chat-only provider catalogue. Native Klyvaron Image and Video generation do not use this Center.
+Implementation status: **44 entries** — 30 Chat/local Chat providers, 9 Image
+connectors and 5 Video connectors. Catalogue/adapter evidence is not live account
+access, current pricing, or successful inference.
 
 ## Scope
 
-Provider Settings manages the 30 retained Chat/local provider entries. It no longer offers Image/Video provider selection, ComfyUI hardware inspection, Diffusers, hosted image/video generation APIs, or per-modality media preferences.
+Provider Settings manages encrypted connections across Chat, Image and Video.
+The active Chat destination is independent of the Image and Video generation routes.
+Native HSG remains the default for Image and Video; optional hosted adapters are
+used only when explicitly selected in their respective Studios. There is no
+silent provider/model fallback.
 
-Klyvaron Image and Video are routed directly to the first-party HSG engines in Core. Their generation does not require API credentials, third-party model runtimes, hosted generation endpoints, model downloads or provider fallback.
+The retired ComfyUI local diffusion/checkpoint adapter and the unimplemented
+Diffusers entry are not selectable. Old ComfyUI credentials are inert migration
+data and appear only in the removal-only retired-connections section.
 
-## Connect a Chat provider
+## Connect a provider
 
-1. Open Provider Settings and select a provider from the Chat/local catalogue.
-2. Review the official API documentation or developer console. A documentation link is not a live connection test.
-3. Enter the Core-reachable base URL and provider credential, if required. Never paste website passwords, cookies or consumer-session tokens.
-4. Save the connection. Credentials are encrypted by the self-hosted Core vault.
-5. Run the provider-specific non-inference connection test where available. Model-list discovery is not proof of authenticated inference or account entitlement.
-6. Explicitly select the Chat provider and model. No silent provider/model substitution occurs.
-7. For a billable verification request, provide explicit authorization. Provider pricing, retention and rate limits remain the vendor's responsibility.
-8. Disconnect removes the local encrypted credential. Revoke the vendor-side key separately in its official portal.
+1. Open Provider Settings, or use a provider card in the relevant Studio to open
+   that connection's settings.
+2. Review the official API documentation or developer console. A documentation
+   link is not a live connection test.
+3. Enter the Core-reachable API base URL and appropriate provider credential.
+   Ollama/llama.cpp services and exact models must be installed separately; private
+   endpoints require the operator's exact trusted origin. Do not paste website
+   passwords, cookies or consumer-session tokens.
+4. Save the connection. Credentials are encrypted by the self-hosted Core vault;
+   saving alone does not test, discover or run inference.
+5. Explicitly test/discover where supported. Model-list success is not proof of
+   model capability, inference, account entitlement or free quota.
+6. Choose the exact returned model and intended route: Chat in its model controls,
+   Image/Video in their respective Studios. Saving a media connection does not
+   switch Chat to that provider.
+7. Review and authorize any potentially billable verification or generation request.
+   Request changes invalidate the relevant approval. Vendor pricing and retention
+   remain the provider's responsibility.
+8. Removing a saved connection deletes the local credential. Revoke the vendor-side
+   credential separately in the vendor's official portal.
 
 ## Authentication boundary
 
-The catalogue and authentication manifest are derived from `services/core/src/providers/catalog.mjs`, `providers/auth-manifest.mjs`, and the retained Chat wires. OpenRouter supports its documented PKCE key-authorization flow. Google Vertex service-account and AWS structured credentials remain provider-specific. These are not generic browser OIDC sign-ins.
+Catalogue and authentication manifests derive from
+`services/core/src/providers/catalog.mjs`, `providers/auth-manifest.mjs` and the
+implemented wires. Credential/API-key, OpenRouter PKCE key authorization and
+provider-specific cloud identities are separate flows, not a universal promise of
+browser OIDC sign-in for every vendor. Secrets remain server-side.
 
 ## Native Image and Video
 
-The Image and Video areas do not call `/api/providers` for generation. They submit jobs to the local HSG ImageStudio and VideoStudio, which return validated PNG and MP4 artifacts. External provider credentials and provider selection are not supported for these native generation routes.
+Native selection runs first-party ImageStudio/VideoStudio in Core and creates
+validated PNG/MP4 artifacts without an external provider, checkpoint download or
+API credential. Explicit external selection instead uses that saved generation
+adapter; analysis in the Studio uses a separately approved compatible Chat model.
+Analysis and generation are separate user actions.
 
-The current HSG prompt compiler is bounded and the renderers are procedural. The product must not claim unrestricted photorealistic synthesis, model-weight training or frontier text-to-video quality.
+HSG is bounded procedural rendering, not unrestricted photorealistic synthesis,
+model-weight training or frontier cinematic text-to-video.
 
-## Security
+## Security and evidence
 
-- Provider credentials remain server-side and encrypted.
-- Provider endpoint trust and SSRF protections remain active for Chat.
-- No vendor call occurs from a catalogue read.
-- Tests use synthetic credentials and local fixtures only.
+- Exact provider/model selection, trusted-origin/SSRF checks and approval rules
+  apply to external transfers; no implicit fallback is used.
+- Catalogue browsing never initiates a vendor request.
+- Tests use synthetic credentials and local protocol fixtures unless a result is
+  explicitly recorded as owner-authorized live qualification.
 - Native HSG generation has no external egress dependency.
+- See [current implementation report](provider-connection-report.md) and
+  [retirement audit](oss-media-runtime-retirement-audit.md) for evidence boundaries.

@@ -512,7 +512,7 @@ Stated plainly, because an unstated gap is worse than a stated one.
    even when the installed copy happens to be safe. All 575 Fabric tests were
    verified green under pytest 9.1.1 before the floor moved. The suite after the
    checkpoint change contained 823 tests and passed under pytest 9.1.1. The current
-   suite has 837 Fabric tests, including five PyPI yanked-release audit cases; all 837 passed using the committed Python lock
+   suite has 841 Fabric tests, including five PyPI yanked-release audit cases; all 837 passed using the committed Python lock
    (including pytest 9.2.0) in an isolated venv.
 
    **Scanning is now enforced in CI, not just run once by hand.** The `web` job

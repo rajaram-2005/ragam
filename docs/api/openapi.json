@@ -16,6 +16,1403 @@
     }
   ],
   "paths": {
+    "/team/direct": {
+      "post": {
+        "operationId": "team.direct",
+        "description": "Personal interactive connector; company service rechecks channel ACL, role and explicit approval.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/search": {
+      "post": {
+        "operationId": "team.search",
+        "description": "Personal interactive connector; company service rechecks channel ACL, role and explicit approval.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/channels/{channelId}/history": {
+      "post": {
+        "operationId": "team.history",
+        "description": "Personal interactive connector; company service rechecks channel ACL, role and explicit approval.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/admin/policy": {
+      "get": {
+        "operationId": "team.policy.read",
+        "description": "Personal interactive connector; company service rechecks channel ACL, role and explicit approval.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [],
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "team.policy.save",
+        "description": "Personal interactive connector; company service rechecks channel ACL, role and explicit approval.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/admin/audit": {
+      "post": {
+        "operationId": "team.audit",
+        "description": "Personal interactive connector; company service rechecks channel ACL, role and explicit approval.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/admin/retention/preview": {
+      "post": {
+        "operationId": "team.retention.preview",
+        "description": "Personal interactive connector; company service rechecks channel ACL, role and explicit approval.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/admin/retention/execute": {
+      "post": {
+        "operationId": "team.retention.execute",
+        "description": "Personal interactive connector; company service rechecks channel ACL, role and explicit approval.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/channels/{channelId}/members": {
+      "get": {
+        "operationId": "team.channels.access",
+        "description": "Company owner reads one private-channel membership list; never bulk-loads hidden channel lists for members.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "team.channels.members",
+        "description": "Company owner replaces private-channel members using an expected ACL revision.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/sync": {
+      "post": {
+        "operationId": "team.sync",
+        "description": "Cancellable, per-member long-poll invalidation; no content or private-channel event payloads sent to outsiders.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/connection": {
+      "get": {
+        "operationId": "team.connection.read",
+        "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [],
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "team.connection.connect",
+        "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "team.connection.disconnect",
+        "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/workspace": {
+      "get": {
+        "operationId": "team.workspace",
+        "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [],
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/invitations": {
+      "post": {
+        "operationId": "team.invite",
+        "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/channels": {
+      "post": {
+        "operationId": "team.channels.create",
+        "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/members/{memberId}": {
+      "patch": {
+        "operationId": "team.members.update",
+        "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/channels/{channelId}/messages": {
+      "get": {
+        "operationId": "team.messages.list",
+        "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "team.messages.post",
+        "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/channels/{channelId}/ai/review": {
+      "post": {
+        "operationId": "team.ai.review",
+        "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/channels/{channelId}/ai/execute": {
+      "post": {
+        "operationId": "team.ai.execute",
+        "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+        "deprecated": false,
+        "tags": [
+          "collaboration"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          }
+        ],
+        "x-required-scopes": [],
+        "x-owner-only": true,
+        "x-streaming": false,
+        "x-job": false,
+        "x-evidence": "route_contract",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "x-aetheris-request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Successful operation; readiness and provider policy still apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fail-closed application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/status": {
       "get": {
         "operationId": "status",

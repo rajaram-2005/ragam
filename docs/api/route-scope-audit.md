@@ -4,6 +4,28 @@ Unknown methods/paths deny all bearer keys. Universal never bypasses interactive
 
 | Operation | Method | Canonical path | Scope | Owner only | Deployment |
 |---|---|---|---|---|---|
+| team.direct | POST | /api/v1/team/direct | authenticated | true | self_hosted |
+| team.search | POST | /api/v1/team/search | authenticated | true | self_hosted |
+| team.history | POST | /api/v1/team/channels/{channelId}/history | authenticated | true | self_hosted |
+| team.policy.read | GET | /api/v1/team/admin/policy | authenticated | true | self_hosted |
+| team.policy.save | PUT | /api/v1/team/admin/policy | authenticated | true | self_hosted |
+| team.audit | POST | /api/v1/team/admin/audit | authenticated | true | self_hosted |
+| team.retention.preview | POST | /api/v1/team/admin/retention/preview | authenticated | true | self_hosted |
+| team.retention.execute | POST | /api/v1/team/admin/retention/execute | authenticated | true | self_hosted |
+| team.channels.access | GET | /api/v1/team/channels/{channelId}/members | authenticated | true | self_hosted |
+| team.sync | POST | /api/v1/team/sync | authenticated | true | self_hosted |
+| team.channels.members | PATCH | /api/v1/team/channels/{channelId}/members | authenticated | true | self_hosted |
+| team.connection.read | GET | /api/v1/team/connection | authenticated | true | self_hosted |
+| team.connection.connect | POST | /api/v1/team/connection | authenticated | true | self_hosted |
+| team.connection.disconnect | DELETE | /api/v1/team/connection | authenticated | true | self_hosted |
+| team.workspace | GET | /api/v1/team/workspace | authenticated | true | self_hosted |
+| team.invite | POST | /api/v1/team/invitations | authenticated | true | self_hosted |
+| team.channels.create | POST | /api/v1/team/channels | authenticated | true | self_hosted |
+| team.members.update | PATCH | /api/v1/team/members/{memberId} | authenticated | true | self_hosted |
+| team.messages.list | GET | /api/v1/team/channels/{channelId}/messages | authenticated | true | self_hosted |
+| team.messages.post | POST | /api/v1/team/channels/{channelId}/messages | authenticated | true | self_hosted |
+| team.ai.review | POST | /api/v1/team/channels/{channelId}/ai/review | authenticated | true | self_hosted |
+| team.ai.execute | POST | /api/v1/team/channels/{channelId}/ai/execute | authenticated | true | self_hosted |
 | status | GET | /api/v1/status | authenticated | false | all |
 | usage.summary | GET | /api/v1/usage | usage.read | false | all |
 | providers.list | GET | /api/v1/providers | model.read | false | all |

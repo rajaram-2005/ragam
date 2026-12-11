@@ -119,7 +119,7 @@ const EXPECTED_PROBE_IDS = Object.freeze(Object.keys(EXPECTED_PROBES))
 const SCAN_ROOTS = [
   'apps', 'services', 'scripts', 'deploy', '.github', 'security/dast',
   '.env.example', 'package.json', 'security/scanner-versions.json',
-  'Dockerfile.core', 'Dockerfile.web', 'compose.yaml', 'compose.lan.yaml',
+  'Dockerfile.core', 'Dockerfile.web', 'Dockerfile.edge', 'compose.yaml', 'compose.lan.yaml',
 ]
 const semgrepRuleRoot = 'security/semgrep/rules'
 const TOOL_NO_DOWNLOAD = process.env.RAGAM_SECURITY_NO_DOWNLOAD === '1'
@@ -1640,6 +1640,18 @@ function webContainerHardeningErrors(sourceRoot) {
     || /autoindex\s+on/.test(config)) {
     errors.push('Static Nginx config must use the non-privileged port, /tmp pid, SPA fallback, fixed health response and no directory listing')
   }
+  for (const path of ['deploy/Web.nginx.conf', 'security/dast/nginx.conf']) {
+    const headers = readFileSync(join(sourceRoot, path), 'utf8')
+    for (const required of [
+      'add_header X-Frame-Options "DENY" always;',
+      'add_header X-Content-Type-Options "nosniff" always;',
+      "default-src 'none'; script-src 'self';",
+      "connect-src 'self';", "frame-ancestors 'none';", "object-src 'none'",
+    ]) {
+      if (!headers.includes(required)) errors.push(`${path} must retain the production browser security headers`)
+    }
+    if (/script-src[^;]*(?:unsafe-inline|unsafe-eval|https?:|\*)/.test(headers)) errors.push(`${path} must not allow arbitrary or inline script execution`)
+  }
   const mounts = ['/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777']
   for (const composePath of ['compose.yaml', 'security/dast/compose.yaml']) {
     const compose = readFileSync(join(sourceRoot, composePath), 'utf8')
@@ -1704,6 +1716,7 @@ export function assertDastConfig(sourceRoot) {
   if (!/^\s+internal:\s+true\s*$/m.test(compose)) errors.push('isolated Docker network must be internal')
   if (/^\s+ports\s*:/m.test(compose)) errors.push('DAST services must not publish host ports')
   if (!compose.includes(LOCK.zap.image)) errors.push('ZAP image must match the pinned version and digest in scanner-versions.json')
+  if (!/^[ \t]*working_dir:[ \t]*\/tmp\/zap-home[ \t]*$/m.test(zap)) errors.push('ZAP packaged scan scripts require a writable private working directory for zap.out')
   if (!/^[ \t]*platform:[ \t]*\$\{RAGAM_DAST_PLATFORM:\?set by the security runner\}[ \t]*$/m.test(zap)) errors.push('ZAP platform must be set only from the scanner lock by the security runner')
   if (!/tmpfs:[\s\S]*?\/var\/lib\/ragam/m.test(compose)) errors.push('test data must use fresh ephemeral tmpfs storage')
   if (!proxy.includes('proxy_pass http://127.0.0.1:8790;') || !proxy.includes('proxy_set_header Host localhost:8080;') || !proxy.includes('location ^~ /api/')) errors.push('Nginx must proxy only the isolated API path to Core and preserve the expected local Host')
@@ -1824,6 +1837,15 @@ export function zapDnsHosts(result, zapLog = '') {
   return [...found]
 }
 
+export function zapExceptionFacts(result) {
+  const detail = `${result?.stdout ?? ''}\n${result?.stderr ?? ''}`
+  const classes = new Set(['AttributeError', 'Exception', 'ImportError', 'IndexError', 'KeyError', 'ModuleNotFoundError', 'OSError', 'PermissionError', 'RuntimeError', 'TypeError', 'ValueError', 'NoUrlsException', 'ScanNotStartedException'])
+  const stages = new Set(['get_script_engine', 'main', '<lambda>', '<listcomp>'])
+  return [...new Set([...detail.matchAll(/^RAGAM_ZAP_EXCEPTION=([A-Za-z]+):([a-z_<>]+):([0-9]{1,5})$/gm)]
+    .filter(match => classes.has(match[1]) && stages.has(match[2]))
+    .map(match => `${match[1]}:${match[2]}:${match[3]}`))].slice(-5)
+}
+
 export function classifyZapFailure(result, zapLog = '') {
   const detail = [result?.stderr ?? '', result?.stdout ?? '', zapLog].join('\n').toLowerCase()
   if (/permission denied|read-only file system|operation not permitted|access denied/.test(detail)) return 'filesystem_permission'
@@ -1857,7 +1879,7 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zap
   mkdirSync(rawReportsDir, { recursive: true, mode: 0o700 })
   mkdirSync(zapHomeDir, { recursive: true, mode: 0o700 })
   try {
-    const versionResult = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'zap.sh', '-cmd', '-version'], { env, timeout: 120_000, maxBuffer: 2 * 1024 * 1024 })
+    const versionResult = run(docker, [...composeArgs, 'run', '--rm', '--no-deps', 'zap', 'zap.sh', '-cmd', '-silent', '-version'], { env, timeout: 120_000, maxBuffer: 2 * 1024 * 1024 })
     const versionOutput = `${versionResult.stdout}\n${versionResult.stderr}`
     const match = versionOutput.match(/\b(2\.\d+\.\d+)\b/)
     const version = match?.[1] ?? null
@@ -1901,17 +1923,20 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zap
     }
 
     const common = [...composeArgs, 'run', '--rm', '--no-deps', 'zap']
+    // The scanner has no internet egress by design. Disable unsolicited ZAP
+    // telemetry/update traffic rather than opening the isolated network for it.
+    const silentZap = '-silent -config callhome.tel.enabled=false -config autoupdate.checkOnStart=false'
     const specs = [
       {
         name: 'web-full-active',
         stem: 'zap-web',
-        args: ['zap-full-scan.py', '-I', '-t', `http://${targetIp}:8080`, '-m', '5', '-T', '20', '-r', '/zap/wrk/out/zap-web.html', '-J', '/zap/wrk/out/zap-web.json'],
+        args: ['zap-full-scan.py', '-I', '-t', `http://${targetIp}:8080`, '-m', '5', '-T', '20', '-z', silentZap, '-r', '/zap/wrk/out/zap-web.html', '-J', '/zap/wrk/out/zap-web.json'],
         timeout: 1_500_000,
       },
       {
         name: 'api-active',
         stem: 'zap-api',
-        args: ['zap-api-scan.py', '-I', '-t', `http://${targetIp}:8080/openapi.yaml`, '-f', 'openapi', '-O', `${targetIp}:8080`, '-T', '20', '-z', '-config replacer.full_list(0).description=Ragam-local-mutation-marker -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=x-aetheris-request -config replacer.full_list(0).replacement=1', '-r', '/zap/wrk/out/zap-api.html', '-J', '/zap/wrk/out/zap-api.json'],
+        args: ['python3', '/zap/wrk/zap-api-runner.py', '-I', '-t', `http://${targetIp}:8080/openapi.yaml`, '-f', 'openapi', '-O', `${targetIp}:8080`, '-T', '20', '-z', `${silentZap} -config replacer.full_list(0).description=Ragam-local-mutation-marker -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=x-aetheris-request -config replacer.full_list(0).replacement=1`, '-r', '/zap/wrk/out/zap-api.html', '-J', '/zap/wrk/out/zap-api.json'],
         timeout: 1_500_000,
       },
     ]
@@ -1925,15 +1950,18 @@ async function runZAP({ docker, composeArgs, env, reportsDir, rawReportsDir, zap
       const rawHtml = join(rawReportsDir, `${spec.stem}.html`)
       const jsonPath = join(reportsDir, `${spec.stem}.json`)
       const htmlPath = join(reportsDir, `${spec.stem}.html`)
-      const result = run(docker, [...common, ...spec.args], { env, timeout: spec.timeout ?? timeout, maxBuffer: 32 * 1024 * 1024 })
       const zapLogPath = join(zapHomeDir, '.ZAP', 'zap.log')
+      // Do not mistake a prior version probe/scan's telemetry error for the
+      // current process failure. Raw logs are never included in evidence.
+      try { if (existsSync(zapLogPath)) writeFileSync(zapLogPath, '', { mode: 0o600 }) } catch {}
+      const result = run(docker, [...common, ...spec.args], { env, timeout: spec.timeout ?? timeout, maxBuffer: 32 * 1024 * 1024 })
       let zapLog = ''
       try { if (existsSync(zapLogPath)) zapLog = readFileSync(zapLogPath, 'utf8').slice(-512 * 1024) } catch {}
       const nativeReportsExist = existsSync(rawJson) && existsSync(rawHtml)
       const nativeHtmlValid = nativeReportsExist && validateNativeZAPHtml(rawHtml)
       if (!nativeReportsExist || !nativeHtmlValid) {
         complete = false
-        runs.push({ name: spec.name, executed: true, startedAt, exitCode: result.exitCode, signal: result.signal, timeout: result.errorCode === 'ETIMEDOUT', failureClass: classifyZapFailure(result, zapLog), dnsHosts: zapDnsHosts(result, zapLog), zapLogAvailable: Boolean(zapLog), nativeJsonProduced: existsSync(rawJson), nativeHtmlProduced: existsSync(rawHtml), nativeHtmlValidated: nativeHtmlValid, reason: 'ZAP did not produce both a valid native JSON and HTML report; raw scanner output was withheld.' })
+        runs.push({ name: spec.name, executed: true, startedAt, exitCode: result.exitCode, signal: result.signal, timeout: result.errorCode === 'ETIMEDOUT', failureClass: classifyZapFailure(result, zapLog), dnsHosts: zapDnsHosts(result, zapLog), exceptionFacts: zapExceptionFacts(result), zapLogAvailable: Boolean(zapLog), nativeJsonProduced: existsSync(rawJson), nativeHtmlProduced: existsSync(rawHtml), nativeHtmlValidated: nativeHtmlValid, reason: 'ZAP did not produce both a valid native JSON and HTML report; raw scanner output was withheld.' })
         continue
       }
       let normalized
@@ -2347,24 +2375,31 @@ async function runDependencies({ context, reportsDir, runDir, project, imageTag,
         runs.push({ name: 'container-compose-config', executed: true, exitCode: config.exitCode, reason: blockedReason })
       } else {
         const buildStartedAt = now()
-        const built = run(docker.binary, [...composeArgs, 'build', 'core', 'web'], { env, timeout: 1_500_000, maxBuffer: 24 * 1024 * 1024 })
+        const built = run(docker.binary, [...composeArgs, 'build', 'core', 'web', 'edge'], { env, timeout: 1_500_000, maxBuffer: 24 * 1024 * 1024 })
         runs.push({ name: 'container-image-build', executed: true, startedAt: buildStartedAt, completedAt: now(), exitCode: built.exitCode, signal: built.signal })
         if (built.exitCode !== 0) {
           complete = false
-          blockedReason = safeProcessFailure('Isolated Core/Web container-image build', built)
+          blockedReason = safeProcessFailure('Isolated Core/Web/edge container-image build', built)
         } else {
           const imageSpecs = [
             { name: 'core', image: `ragam/security-core:${imageTag}`, stem: 'trivy-container-core' },
             { name: 'web', image: `ragam/security-web:${imageTag}`, stem: 'trivy-container-web' },
-            { name: 'edge', image: LOCK.edgeProxy.image, stem: 'trivy-container-edge', pull: true },
+            { name: 'edge', image: LOCK.edgeProxy.image, stem: 'trivy-container-edge' },
           ]
           const rootCompose = readFileSync(join(sourceRoot, 'compose.yaml'), 'utf8')
           const edgeSection = composeServiceSection(rootCompose, 'caddy') ?? ''
           const edgeImage = edgeSection.match(/^[ \t]*image:[ \t]*(\S+)[ \t]*$/m)?.[1] ?? null
-          if (!LOCK.edgeProxy.image || edgeImage !== LOCK.edgeProxy.image
-              || !/@sha256:[a-f0-9]{64}$/i.test(LOCK.edgeProxy.image)) {
+          const edgeDockerfile = readFileSync(join(sourceRoot, 'Dockerfile.edge'), 'utf8')
+          const dastCompose = readFileSync(composeFile, 'utf8')
+          if (edgeImage !== LOCK.edgeProxy.image
+              || !/dockerfile: Dockerfile\.edge/.test(edgeSection)
+              || !composeServiceSection(dastCompose, 'edge')?.includes(`image: ${edgeImage}`)
+              || !composeServiceSection(dastCompose, 'edge')?.includes('dockerfile: Dockerfile.edge')
+              || sha256(edgeDockerfile) !== LOCK.edgeProxy.dockerfileSha256
+              || !edgeDockerfile.includes(`FROM ${LOCK.edgeProxy.baseImage}\n`)
+              || !/@sha256:[a-f0-9]{64}$/i.test(LOCK.edgeProxy.baseImage)) {
             complete = false
-            runs.push({ name: 'container-image-edge-integrity', executed: false, reason: 'The production edge image must match the digest-pinned scanner lock exactly.' })
+            runs.push({ name: 'container-image-edge-integrity', executed: false, reason: 'Production and scan edge builds must share the locked Dockerfile, image name and digest-pinned runtime base.' })
           }
           for (const item of imageSpecs) {
             if (item.pull) {
@@ -2407,7 +2442,7 @@ async function runDependencies({ context, reportsDir, runDir, project, imageTag,
       skippedGeneratedDirectories: skipDirs,
       containerPrerequisite: docker.ok ? 'AVAILABLE' : 'UNAVAILABLE',
       containerPrerequisiteReason: docker.ok ? null : docker.reason,
-      docker: runs.find((item) => item.name === 'container-image-build')?.exitCode === 0 ? 'Core, Web, and the digest-pinned Caddy edge image built/pulled and scanned from local Docker daemon' : 'image coverage unavailable or incomplete; see exact run reason',
+      docker: runs.find((item) => item.name === 'container-image-build')?.exitCode === 0 ? 'Core, Web, and the source-locked production Caddy edge image built and scanned from local Docker daemon' : 'image coverage unavailable or incomplete; see exact run reason',
     },
   })
 }
@@ -2633,6 +2668,40 @@ function summaryFindingLocation(finding) {
   return line === null || line === undefined ? location : `${location}:${line}`
 }
 
+// Reuse the secret-safe summary projection, never native scanner output, so a
+// failed qualification remains diagnosable through GitHub's checks API even when
+// the log/artifact download host is unavailable. Escape workflow-command data.
+export function renderSecurityFailureAnnotations(evidence) {
+  const gates = Array.isArray(evidence?.releaseGates) ? evidence.releaseGates : []
+  const allowedIds = new Set(Object.values(GATE_IDS))
+  const failed = gates.filter(gate => allowedIds.has(gate.id) && ['FAIL', 'BLOCKED', 'NOT TESTED', 'OWNER ACTION REQUIRED'].includes(gate.status))
+  if (!failed.length) return []
+  const escape = value => String(value).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')
+  const scannerGates = { sast: 'SAST', dast: 'DAST', secrets: 'SECRET_SCANNING', dependencies: 'DEPENDENCY_SCANNING' }
+  const failedIds = new Set(failed.map(gate => gate.id))
+  const diagnosticEvidence = {
+    ...evidence,
+    // Passed scanner findings and hashes remain in the full artifact/step summary.
+    // Prioritize failure diagnosis within GitHub's small annotation limits.
+    scanners: Object.fromEntries(Object.entries(evidence?.scanners ?? {}).filter(([key]) => failedIds.has(scannerGates[key]))),
+    reports: [],
+  }
+  const chunks = []
+  let chunk = ''
+  for (const line of renderSecurityStepSummary(diagnosticEvidence).split('\n')) {
+    if (Buffer.byteLength(chunk + line + '\n', 'utf8') > 2800 && chunk) { chunks.push(chunk); chunk = '' }
+    chunk += line + '\n'
+  }
+  if (chunk) chunks.push(chunk)
+  return [
+    ...failed.map(gate => `::error title=OSS security gate::${gate.id}: ${gate.status}. Qualification remains blocked; inspect the sanitized evidence.`),
+    // GitHub retains only ten notices per step and truncates each message near
+    // 4 KiB. Bounded byte-sized chunks preserve the important finding metadata.
+    ...chunks.slice(0, 8).map((value, index) => `::notice title=OSS sanitized evidence ${index + 1}::${escape(value)}`),
+    ...(chunks.length > 8 ? ['::notice title=OSS evidence limit::Further sanitized details are in the full step summary and uploaded reports; findings were not suppressed.'] : []),
+  ]
+}
+
 export function renderSecurityStepSummary(evidence) {
   const run = evidence?.run ?? {}
   const scanners = evidence?.scanners ?? {}
@@ -2680,6 +2749,18 @@ export function renderSecurityStepSummary(evidence) {
     for (const gate of gates) lines.push(`| ${summaryCell(gate.id ?? gate.name)} | ${status(gate.status)} |`)
   }
 
+  lines.push('', '## Scanner execution stages', '', '| Scanner | Stage | Executed | Exit | Failure class |', '| --- | --- | --- | --- | --- |')
+  const failureClasses = new Set(['filesystem_permission', 'runtime_bind_failure', 'command_line_rejected', 'zap_daemon_connectivity', 'dns_resolution', 'connection_refused', 'network_connectivity', 'resource_exhaustion', 'python_runtime', 'java_runtime', 'unknown'])
+  for (const key of SCANNER_KEYS) {
+    for (const execution of scanners[key]?.execution?.runs ?? []) {
+      const exit = Number.isSafeInteger(execution.exitCode) ? execution.exitCode : 'unavailable'
+      const category = failureClasses.has(execution.failureClass) ? execution.failureClass : (execution.timeout === true ? 'timeout' : 'none')
+      const hosts = Array.isArray(execution.dnsHosts) ? execution.dnsHosts.filter(host => typeof host === 'string' && host.length <= 253 && /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host) && !host.includes('..')).slice(0, 5) : []
+      const facts = zapExceptionFacts({ stdout: (execution.exceptionFacts ?? []).map(fact => `RAGAM_ZAP_EXCEPTION=${fact}`).join('\n') })
+      lines.push(`| ${key} | ${summaryCell(execution.name, 120)} | ${execution.executed === true} | ${exit} | ${category}${hosts.length ? ': ' + hosts.join(', ') : ''}${facts.length ? ': ' + facts.join(', ') : ''} |`)
+    }
+  }
+
   const verification = evidence?.reportHashVerification
   if (verification) {
     const checksumStatus = gateById.get('REPORT_CHECKSUMS')?.status ?? (verification.verified === true ? 'PASS' : 'NOT TESTED')
@@ -2713,7 +2794,7 @@ export function renderSecurityStepSummary(evidence) {
     for (const { key, finding } of findings) {
       const rule = finding.package
         ? `${finding.ruleId ?? 'unknown'} (${finding.package} ${finding.installedVersion ?? ''}${finding.fixedVersion ? ` → ${finding.fixedVersion}` : ''})`
-        : (finding.ruleId ?? 'unknown')
+        : (finding.ruleId ?? finding.check_id ?? 'unknown')
       lines.push(`| ${summaryCell(key, 24)} | ${summaryCell(finding.id, 64)} | ${summaryCell(rule, 160)} | ${summaryCell(finding.severity, 24)} | ${summaryCell(summaryFindingLocation(finding), 240)} | ${status(finding.reviewState)} |`)
     }
   }
@@ -2890,6 +2971,9 @@ async function runOpenSourceSecurity(mode) {
   })
   writeEvidence(evidencePath, evidence)
   writeSecurityStepSummary(evidence)
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    for (const annotation of renderSecurityFailureAnnotations(evidence)) console.log(annotation)
+  }
   for (const key of requested) {
     const scan = scanners[key]
     const gate = gates[key]

@@ -9,6 +9,7 @@ import { readBody, sendJson } from './http.mjs'
 import { normalizeChatMessages, redactChatMessages, textFromChatContent } from './chat-content.mjs'
 import { MANUFACTURING_MODE, addIndustryInstruction, industryInstructionFor, industryMediaPrompt } from '../providers/industry-operations.mjs'
 import { contextRoutes } from './context-routes.mjs'
+import { companyRoutes } from '../team/connector.mjs'
 import { AccountStore, ROLES, DEFAULT_MAX_ACCOUNTS } from './accounts.mjs'
 import { AuditLedger } from '../audit/ledger.mjs'
 import { UsageMeter } from './usage-meter.mjs'
@@ -1530,6 +1531,7 @@ export class OnlineApp {
           this.ledger.record({ category: 'api_operation', action: 'request', outcome: 'success', subject: session.accountId, detail: { operationId: operation.id, keyId: session.mode === 'api_key' ? session.token.slice(4) : null } })
           res.once('finish', () => { try { this.ledger.record({ category: 'api_operation', action: 'response', outcome: res.statusCode < 400 ? 'success' : 'failure', subject: session.accountId, detail: { operationId: operation.id, status: res.statusCode } }) } catch { /* shutdown must not throw from a response event */ } })
         }
+        if (await companyRoutes(req, res, path, session, this, controller.signal)) return
         if (await this.runtimeRoutes?.(req, res, path, session, controller.signal)) return
         if (path.startsWith('/api/v1/')) {
           const providers = createAetherisApi({ connections: this.store.public().connections, readiness: () => this.readiness(), ledger: this.ledger })

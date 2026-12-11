@@ -407,39 +407,44 @@ jobs:
         run: node services/core/scripts/benchmark-klyvaron-hsg.mjs > /tmp/klyvaron-hsg-benchmark.json
 
       - name: Ensure independent FFmpeg decoder is available
+        timeout-minutes: 5
         if: always()
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install --no-install-recommends -y ffmpeg
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install --no-install-recommends -y ffmpeg
           fi
-          ffmpeg -version | head -n 1
-          ffprobe -version | head -n 1
+          ffmpeg -version
+          ffprobe -version
 
       - name: Independently decode native Klyvaron Image and Video outputs
+        timeout-minutes: 10
         if: always()
         run: node services/core/scripts/verify-native-hsg-media.mjs
 
       - name: Install Ollama runtime
+        timeout-minutes: 10
         run: |
-          curl -fsSL https://ollama.com/install.sh -o /tmp/ollama-install.sh
+          curl -fsSL --connect-timeout 15 --max-time 120 https://ollama.com/install.sh -o /tmp/ollama-install.sh
           sh /tmp/ollama-install.sh
           ollama --version
 
       - name: Start Ollama and download Qwen3 0.6B
+        timeout-minutes: 15
         run: |
           if ! curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null; then
             nohup ollama serve >/tmp/ollama.log 2>&1 &
           fi
           for attempt in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            if curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
             sleep 2
           done
-          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null
           ollama pull qwen3:0.6b
           ollama list
 
       - name: Verify actual Ragam inference through downloaded Ollama Qwen3
+        timeout-minutes: 10
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434/v1
           OLLAMA_MODEL: qwen3:0.6b
@@ -580,6 +585,8 @@ jobs:
         run: npm run api:test
       - name: Cross-feature HTTP smoke (isolated provider, no live calls)
         run: node scripts/release/e2e-qualification.mjs --out "$RUNNER_TEMP/e2e-qualification.json"
+      - name: Internal account isolation fixture (not a hosted account edition)
+        run: node scripts/release/e2e-qualification.mjs --profile account-isolation --out "$RUNNER_TEMP/e2e-account-isolation.json"
       - name: Offline provider contract fixtures (no live calls)
         run: node scripts/api/qualify-providers.mjs --output "$RUNNER_TEMP/provider-qualification.json"
       - name: Preserve current cross-feature smoke evidence
@@ -587,7 +594,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cross-feature-http-smoke
-          path: ${{ runner.temp }}/e2e-qualification.json
+          path: |
+            ${{ runner.temp }}/e2e-qualification.json
+            ${{ runner.temp }}/e2e-account-isolation.json
           if-no-files-found: warn
           retention-days: 14
 
@@ -611,6 +620,12 @@ jobs:
 
       - name: Generated API contract is current
         run: npm run api:check
+
+      - name: All active features have current traceability and truthful qualification
+        run: npm run features:check
+
+      - name: Owner-side Telegram service contracts (isolated fixtures, no live calls)
+        run: npm run test:telegram
 
       - name: Docs accuracy suite
         working-directory: services/core

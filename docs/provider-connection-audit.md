@@ -1,5 +1,12 @@
 # Provider Connection Audit
 
+> **Historical branch audit, not the current catalogue.** The Chat-only/media-removal
+> scope below was superseded. The current product retains 44 entries: 30 Chat/local,
+> 9 Image and 5 Video. Only ComfyUI and the pending Diffusers entry were retired;
+> hosted media adapters remain explicit optional routes. See the
+> [current connection guide](provider-connection-center.md) and
+> [current implementation report](provider-connection-report.md).
+
 Date: 2026-12-03  
 Branch: `feature/klyvaron-native-generative-core`
 

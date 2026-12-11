@@ -37,7 +37,15 @@ is not live vendor qualification; native HSG is procedural, not learned photorea
 **Five product areas:** Chat · Image · Video · Plugins · MCP<br>
 **Product version:** 0.2.0 · [Release notes](docs/26-release.md) · [MIT license](LICENSE) · [Founder Edition 1.0 release scope](docs/38-founder-edition-1.0.md)
 
+> **Private device workspace + owner contact:** every user keeps an independent workspace on their own device; no company server, enrollment or VPN is required. Chat includes an optional public Telegram **Contact owner** link: no messages, files or credentials are automatically attached. Configure a public username in **Chat → Workspace preferences**; no bot token is needed. The older shared-company connector is hidden by default and retained only as an advanced opt-in. See [private workspace/contact setup and privacy](docs/private-device-contact.md). Separate shared-team deployments, if explicitly wanted, still use the [company guide](docs/company-workspace.md).
+
 > **Provider connections:** the self-hosted workspace includes a searchable [Provider Connection Center](docs/provider-connection-center.md). See the [implementation/evidence report](docs/provider-connection-report.md) for fixture-tested support, the qualified OpenRouter PKCE key flow and pending cloud/identity work. No live vendor connection is implied by catalogue coverage.
+
+**Automatic enquiries:** open **Help & enquiries** from the sidebar (or the mobile navigation menu) for reviewed product FAQs. It answers without a model or private-workspace access, shows its documentation sources, and offers the optional owner contact for unknown enquiries. This is a bounded English FAQ helper, not a general AI. A separate [owner-side Telegram auto-reply service](docs/telegram-enquiry-bot.md) (**Ragam · @klyvaron_bot**) now reuses the reviewed product FAQs; it must be explicitly configured and run with a rotated private token, and is not a live deployment. See [enquiry assistant and Telegram next phase](docs/enquiry-assistant.md).
+
+## Check the documented features
+
+The [70-feature qualification map](docs/workspace-feature-qualification.md) links the active inventory to source, specifications and regression tests. Run `npm run features:check` for traceability, or follow the guide to run `npm run features:verify` for whole-workspace tests and real-browser workflows. Evidence distinguishes automated contracts from missing implementation and owner/device/provider qualification. `--require-operational` fails while those requirements remain; a green fixture suite is not “every feature works.”
 
 ## How Aetheris Omni is different
 
@@ -228,7 +236,7 @@ applies — and, for Fabric voice compatibility, **Python ≥ 3.11 + NumPy + JAX
 downloaded.
 
 ```bash
-npm test          # 2730 tests: core 1545, web 348, fabric 837; release qualification must still pass on the current commit
+npm test          # 2800 tests: core 1582, web 377, fabric 841
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -310,13 +318,13 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 52,717 | 34,894 | **zero npm packages** | 1545 |
-| `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
-| `apps/web` | React 18 + Vite | 12,399 | 4,887 | pdfjs-dist, react, react-dom | 348 |
+| `services/core` | Node 22 ESM | 53,474 | 35,690 | **zero npm packages** | 1582 |
+| `services/fabric` | Python 3.11 | 15,803 | 10,967 | NumPy only | 841 |
+| `apps/web` | React 18 + Vite | 13,231 | 5,357 | pdfjs-dist, react, react-dom | 377 |
 
 
 
-**Current suite inventory:** 2730 tests: core 1545, web 348, fabric 837.
+**Current suite inventory:** 2800 tests: core 1582, web 377, fabric 841.
 
 #### Historical CI context (pre-HSG migration)
 

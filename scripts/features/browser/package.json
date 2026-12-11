@@ -1,0 +1,9 @@
+{
+  "name": "ragam-workspace-browser-qualification",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Development-only real-browser qualification; no browser or model downloads",
+  "engines": { "node": ">=22.5.0" },
+  "dependencies": { "playwright-core": "1.65.2" }
+}
