@@ -66,6 +66,17 @@ services:
       start_period: 15s
     restart: 'no'
 
+  edge:
+    # Built/scanned only; DAST still targets the isolated validation stack.
+    profiles: [edge-build]
+    build:
+      context: ../..
+      dockerfile: Dockerfile.edge
+    image: ragam/edge:2.11.9-r2
+    networks:
+      - isolated
+    restart: 'no'
+
   probe:
     image: ragam/security-core:${RAGAM_DAST_IMAGE_TAG:?set by the security runner}
     depends_on:
@@ -96,11 +107,15 @@ services:
       HOME: /tmp/zap-home
       JAVA_TOOL_OPTIONS: -Duser.home=/tmp/zap-home -Djava.io.tmpdir=/tmp
     entrypoint: []
+    # Packaged scan scripts open ./zap.out before starting Java. /zap is
+    # deliberately read-only; keep this scratch output in the private home.
+    working_dir: /tmp/zap-home
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777
     volumes:
       - ./openapi.yaml:/zap/wrk/openapi.yaml:ro
+      - ./zap-api-runner.py:/zap/wrk/zap-api-runner.py:ro
       - ${RAGAM_DAST_REPORT_DIR:?set by the security runner}:/zap/wrk/out:rw
       - ${RAGAM_DAST_ZAP_HOME_DIR:?set by the security runner}:/tmp/zap-home:rw
     networks:

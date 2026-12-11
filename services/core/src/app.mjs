@@ -1,3 +1,4 @@
+// LEGACY COMPATIBILITY ONLY: AetherisOmniApp is retained for regression fixtures; active startup is src/server.mjs -> OnlineApp.
 // Application composition: wires policy, routing, providers, knowledge, media,
 // plugins, MCP, God Core and the audit ledger into one service, and exposes the
 // HTTP API the five product areas consume.

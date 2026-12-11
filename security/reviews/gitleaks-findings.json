@@ -727,6 +727,30 @@
         "required": false,
         "status": "NOT_REQUIRED"
       }
+    },
+    {
+      "id": "c496503d35c73a531d9d2178",
+      "ruleId": "generic-api-key",
+      "file": "scripts/telegram/bot.mjs",
+      "startLine": 122,
+      "endLine": 122,
+      "commit": "301de5378d8670fff22b9d99545083969a5fb8f3",
+      "fingerprint": "301de5378d8670fff22b9d99545083969a5fb8f3:scripts/telegram/bot.mjs:generic-api-key:122",
+      "scan": "git-history",
+      "disposition": "DOCUMENTATION_EXAMPLE",
+      "reviewedAt": "2026-12-04",
+      "reviewer": "Automated source review; identity unauthenticated and not human owner approval",
+      "rationale": "The exact historical match is a single console help sentence listing environment variable names and a public boolean startup switch. It contains no credential value, bot token, authorization header or usable authentication material. The live bot credential is read separately from the operator environment. The current help output separates configuration descriptions onto individual lines to remove this source false positive.",
+      "evidence": [
+        "GitHub check 149382814970 reported this exact history finding ID, generic-api-key rule and source line.",
+        "git show 301de5378d8670fff22b9d99545083969a5fb8f3:scripts/telegram/bot.mjs line 122 is static command-line usage text only.",
+        "Historical file SHA-256: b2eb9e24eb91fc9da6e15e90183645877da0dcfc42106163d971518f578655db"
+      ],
+      "residualRisk": "This disposition covers only the exact historical help-text fingerprint, not the exposed chat credential or any working-tree finding. New or changed matches remain blocking, and actual exposed credentials still require revocation outside Git.",
+      "ownerApproval": {
+        "required": false,
+        "status": "NOT_REQUIRED"
+      }
     }
   ]
 }

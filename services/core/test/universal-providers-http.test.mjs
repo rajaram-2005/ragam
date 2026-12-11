@@ -94,7 +94,7 @@ for (const [id, basePath] of COHORT) {
     assert.equal(calls.at(-1).path, modelsPath)
     assert.equal((await request('PUT', '/api/models/selection', { model })).status, 200)
     const revision = (await request('GET', '/api/providers')).data.revision
-    const input = { prompt: 'Say hello.', model, localOnly: false, authorization: { confirmed: true, providerRevision: revision } }
+    const input = { prompt: 'Say hello.', model, authorization: { confirmed: true, providerRevision: revision } }
     for (const prefix of ['/api/v1', '/api/aetheris/v1']) {
       input.authorization.providerRevision = (await request('GET', '/api/providers')).data.revision
       const detail = await request('GET', `${prefix}/providers/${id}`, null, key)

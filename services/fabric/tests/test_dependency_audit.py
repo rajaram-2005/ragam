@@ -8,7 +8,7 @@ assert SPEC.loader is not None
 SPEC.loader.exec_module(MODULE)
 
 
-def test_yanked_pyav_release_is_reported(monkeypatch):
+def test_yanked_numpy_release_is_reported(monkeypatch):
     monkeypatch.setattr(MODULE, "fetch_advisories", lambda _package: [])
     monkeypatch.setattr(
         MODULE,
@@ -17,15 +17,15 @@ def test_yanked_pyav_release_is_reported(monkeypatch):
             "info": {},
             "files": [
                 {
-                    "filename": "av-18.1.0-cp311.whl",
+                    "filename": "numpy-2.0.0-cp311.whl",
                     "yanked": True,
                     "yanked_reason": "Memory corruption; upgrade to 18.1.1",
-                    "url": "https://files.pythonhosted.org/av.whl",
+                    "url": "https://files.pythonhosted.org/numpy.whl",
                 }
             ],
         },
     )
-    findings, clean = MODULE.audit({"av": "18.1.0"})
+    findings, clean = MODULE.audit({"numpy": "2.0.0"})
     assert not clean
     assert len(findings) == 1
     assert findings[0]["kind"] == "yanked_release"
@@ -33,7 +33,7 @@ def test_yanked_pyav_release_is_reported(monkeypatch):
     assert "18.1.1" in findings[0]["summary"]
 
 
-def test_non_yanked_pyav_release_passes_yank_check(monkeypatch):
+def test_non_yanked_numpy_release_passes_yank_check(monkeypatch):
     monkeypatch.setattr(MODULE, "fetch_advisories", lambda _package: [])
     monkeypatch.setattr(
         MODULE,
@@ -41,11 +41,11 @@ def test_non_yanked_pyav_release_passes_yank_check(monkeypatch):
         lambda _package, _version: {
             "info": {},
             "files": [
-                {"filename": "av-18.1.1-cp311.whl", "yanked": False, "yanked_reason": None}
+                {"filename": "numpy-2.0.1-cp311.whl", "yanked": False, "yanked_reason": None}
             ],
         },
     )
-    findings, clean = MODULE.audit({"av": "18.1.1"})
+    findings, clean = MODULE.audit({"numpy": "2.0.1"})
     assert findings == []
     assert len(clean) == 1
     assert "not yanked" in clean[0]
@@ -59,12 +59,12 @@ def test_any_yanked_distribution_file_marks_release_yanked(monkeypatch):
         lambda _package, _version: {
             "info": {},
             "files": [
-                {"filename": "av.whl", "yanked": False},
-                {"filename": "av.tar.gz", "yanked": True, "yanked_reason": "broken sdist"},
+                {"filename": "numpy.whl", "yanked": False},
+                {"filename": "numpy.tar.gz", "yanked": True, "yanked_reason": "broken sdist"},
             ],
         },
     )
-    findings, clean = MODULE.audit({"av": "18.1.2"})
+    findings, clean = MODULE.audit({"numpy": "2.0.2"})
     assert len(findings) == 1
     assert findings[0]["kind"] == "yanked_release"
     assert clean == []

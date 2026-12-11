@@ -16,8 +16,20 @@ const MIME = Object.freeze({
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain; charset=utf-8',
   '.webp': 'image/webp',
+  '.wasm': 'application/wasm',
+  '.webmanifest': 'application/manifest+json',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
+})
+
+// Keep the desktop/personal launcher at the same browser security boundary as
+// deploy/Web.nginx.conf. Only local preview media/style attributes are allowed;
+// scripts, workers and API requests never gain an arbitrary remote origin.
+export const BROWSER_SECURITY_HEADERS = Object.freeze({
+  'x-frame-options': 'DENY',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'same-origin',
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
 })
 
 export function reserveLoopbackPort() {
@@ -59,6 +71,7 @@ export function createLocalWebServer(webRoot, upstreamPort) {
   if (!existsSync(resolve(absoluteWebRoot, 'index.html'))) throw new Error(`Built web app is missing at ${absoluteWebRoot}; build apps/web first.`)
 
   return createHttpServer((req, res) => {
+    for (const [name, value] of Object.entries(BROWSER_SECURITY_HEADERS)) res.setHeader(name, value)
     let rawPath
     try { rawPath = decodeURIComponent(String(req.url ?? '/').split('?', 1)[0]) } catch {
       res.writeHead(400).end('Bad path')
@@ -117,6 +130,13 @@ export function createLocalWebServer(webRoot, upstreamPort) {
     }
     if (sendFile(req, res, candidate)) return
     if (sendFile(req, res, resolve(candidate, 'index.html'))) return
+    // A missing module/stylesheet must fail, not receive index.html with status
+    // 200. Otherwise a stale bundle looks healthy until the browser refuses its
+    // HTML MIME type. Extension-free client-side routes retain the SPA fallback.
+    if (extname(candidate) || decoded.startsWith('/assets/')) {
+      res.writeHead(404, { 'cache-control': 'no-store' }).end('Not found')
+      return
+    }
     if (sendFile(req, res, resolve(absoluteWebRoot, 'index.html'))) return
     res.writeHead(404).end('Not found')
   })

@@ -4,12 +4,14 @@
 
 | Version | Supported |
 | ------- | --------- |
-| 5.1.x   | ✅ Yes |
-| 5.0.x   | ❌ No |
-| 4.0.x   | ✅ Yes |
-| < 4.0   | ❌ No |
+| 0.2.x   | Yes — current maintained release line |
+| < 0.2   | No |
 
-Only versions explicitly marked as supported are eligible for security updates. Users of unsupported versions should upgrade to a supported release whenever possible.
+The current repository version is **0.2.0** (`VERSION` and root `package.json`).
+The current 0.2.x line receives security fixes; older lines should upgrade. This
+policy does not imply production certification, signed desktop artifacts or a
+published installer for every source revision. Release changes must update this
+support table alongside the version metadata.
 
 ## Reporting a Vulnerability
 

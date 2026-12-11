@@ -22,7 +22,7 @@ hosted service. Each runs in the owner's personal self-host installation.
   not Chat, and does not render. Missing external selections remain unavailable until
   explicitly replaced; metadata refresh must never silently choose native instead.
 - Searchable generation-provider browser sourced from Core's catalogue. This build
-  exposes ten Image connectors and five Video connectors; the catalogue is the source
+  exposes nine Image connectors and five Video connectors; the catalogue is the source
   of truth, not a second hard-coded frontend vendor list. A card opens that provider
   in secure settings. Browsing does not save credentials, test, activate or infer.
   Saved connection labels do not establish live inference, current quota or pricing.

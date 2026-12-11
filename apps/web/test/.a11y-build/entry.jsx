@@ -1,6 +1,0 @@
-export { default as ImageArea } from '../../src/areas/ImageArea.jsx'
-export { default as VideoArea } from '../../src/areas/VideoArea.jsx'
-export { Viewport3D } from '../../src/components/Viewport3D.jsx'
-export { Timeline } from '../../src/components/Timeline.jsx'
-export { default as DocumentsPanel } from '../../src/components/DocumentsPanel.jsx'
-export { default as PromptComposer } from '../../src/components/PromptComposer.jsx'

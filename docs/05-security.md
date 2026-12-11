@@ -31,63 +31,30 @@ machine.
 
 ---
 
-## 2. Network egress
+## 2. Online provider transport and local model endpoints
 
-`services/core/src/policy/egress.mjs` decides **before** `fetch` is called. A
-blocked request opens no socket and performs no DNS lookup — the decision precedes
-the connection, which is the difference between enforcement and cosmetic UI.
+The active product is an online-capable self-host. Cloud provider calls and local-model calls
+both use the authenticated Provider Connection Center and the shared `OnlineGateway` transport.
+A downloaded model is not a product-wide offline mode: Ollama/llama.cpp hosts the weights and
+executes inference on the configured Core host, while Ragam sends the request to that exact
+trusted endpoint. No model is downloaded, switched or cloud-fallback-routed automatically.
 
-| Policy | External hosts | Loopback | Classification ceiling |
-|---|---|---|---|
-| `strict_offline` (default) | **all rejected** | allowed | n/a |
-| `hybrid` | exact-host allowlist only | allowed | `AETHERIS_EXTERNAL_DATA_CEILING` (default `internal`) |
-| `online_enabled` | exact-host allowlist only | allowed | none |
+The active transport enforces:
 
-`AETHERIS_ONLINE_ALLOWLIST=*` permits every external host. It is the *only* way to
-be fully online: an exact-host list is a whitelist, so `online_enabled` with no
-listed hosts blocks exactly as much as `strict_offline` does. Two consequences are
-stated rather than left to be discovered. First, `*` is ignored under
-`strict_offline`, because the offline check runs before the allow-all check and
-returns; the ordering is asserted by test and verified by a negative control.
-Second, combining `*` with `online_enabled` disables the classification ceiling at
-the same time as it opens every host, so text classified up to `restricted` can be
-sent anywhere — `hybrid` with the same `*` is equally online and keeps the ceiling.
-The loader emits a distinct warning for the `online_enabled` combination.
+- Exact trusted-origin matching for private HTTP endpoints such as loopback Ollama.
+- Public HTTPS for untrusted remote endpoints; private-address and DNS checks before connecting.
+- Redirect refusal, bounded request/response sizes, request deadlines and cancellation.
+- Server-side credential decryption and forwarding only to the saved connection destination.
+- Explicit connection selection, model discovery and separate inference verification; discovery
+  alone never means a model is ready or that credentials were accepted.
+- Explicit consent for remote media generation and sensitive operations, with audit records.
 
-Properties, each with a test:
-
-- **Fails safe.** A blank or invalid `AETHERIS_RUNTIME_POLICY` falls back to
-  `strict_offline` and records a warning. Unknown policies are rejected at
-  construction. It never fails open.
-- **Exact-host matching.** No wildcards, no suffix matching. A named internal host
-  that is not allowlisted is never *assumed* local; private-range literals count as
-  LAN-local outside Strict Offline, arbitrary hostnames do not. Strict Offline
-  permits only on-device loopback, not allowlisted LAN servers. Redirects are
-  refused before they can forward a payload to an unchecked host.
-- **Protocol restriction.** Non-HTTP(S) protocols are refused in every policy.
-  Unparseable URLs are refused rather than passed through.
-- **Covers code that forgets.** `installGlobalEgressGuard` replaces
-  `globalThis.fetch`, so a module that calls `fetch()` directly without importing
-  the guard is still blocked. This is the realistic failure mode, and it is tested
-  specifically.
-- **Offline ≠ nothing works.** A real `node:http` server on loopback speaking the
-  Ollama wire protocol completes a genuine chat round-trip under `strict_offline`,
-  returning `sentExternally: false`.
-- **Configured but blocked.** An online provider that is fully configured stays
-  disabled under `strict_offline`, and a chat attempt reports
-  `sentExternally: false`.
-- **Every decision is auditable**, allowed or blocked.
-
-The proof that blocking is real, not hidden:
-
-```bash
-cd services/core && node --test test/offline.test.mjs
-```
-
-A recording `fetch` stand-in shows `api.openai.com`, `api.example.com`,
-`huggingface.co` and `api.anthropic.com` rejected while its call log stays empty.
-
----
+`services/core/src/policy/egress.mjs` and `services/core/src/config.mjs` retain the former
+`strict_offline` / `hybrid` / `online_enabled` policy implementation for the retired
+`AetherisOmniApp` compatibility library and its regression tests. Those policy variables are not
+read by `services/core/src/server.mjs`, Docker Compose or the active Provider Connection Center.
+They are not product modes and are intentionally absent from `.env.example`. Data-classification,
+redaction and authorization modules remain shared security controls and are not removed.
 
 ## 3. Data classification
 
@@ -545,7 +512,7 @@ Stated plainly, because an unstated gap is worse than a stated one.
    even when the installed copy happens to be safe. All 575 Fabric tests were
    verified green under pytest 9.1.1 before the floor moved. The suite after the
    checkpoint change contained 823 tests and passed under pytest 9.1.1. The current
-   suite has 837 Fabric tests, including five PyPI yanked-release audit cases; all 837 passed using the committed Python lock
+   suite has 841 Fabric tests, including five PyPI yanked-release audit cases; all 837 passed using the committed Python lock
    (including pytest 9.2.0) in an isolated venv.
 
    **Scanning is now enforced in CI, not just run once by hand.** The `web` job

@@ -517,7 +517,10 @@ test('personal workspace has no offline toggle or central hosted switch; local m
   }
   assert.match(image, /Remote image provider may bill/)
   assert.match(video, /Remote video provider may bill/)
-  assert.match(read('components/ProviderSettings.jsx'), /Ollama, llama.cpp and ComfyUI/)
+  assert.match(read('components/ProviderSettings.jsx'), /Ollama and llama\.cpp endpoints/)
+  assert.doesNotMatch(read('components/ProviderSettings.jsx'), /ComfyUI|comfyui_images|providerHardware/)
+  assert.match(read('components/ProviderSettings.jsx'), /Retired connections/); assert.match(read('components/ProviderSettings.jsx'), /Remove stored credentials/)
+  assert.match(read('areas/ImageArea.jsx'), /providerId \?\? entry\.id\.split\('--acct-'\)\[0\]\) !== 'comfyui'/)
 })
 
 test('gateway models are selected explicitly and remote refresh requires an action', () => {

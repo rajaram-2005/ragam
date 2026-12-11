@@ -1,4 +1,4 @@
-// Phase 2 provider fabric: local-only evidence, normalisation and explainable routing.
+// Legacy provider-fabric compatibility: local-runtime evidence, normalisation and explainable routing.
 //
 // This module deliberately performs no network I/O, reads no credentials, stores no endpoint
 // URLs and loads no model weights. It turns catalogue, connection and caller-supplied evidence
@@ -43,7 +43,7 @@ export const LIVE_QUALIFICATION_STATES = Object.freeze({
 
 /** Explicit local runtime ids. Locality is never inferred from a provider brand or model name. */
 export const LOCAL_RUNTIME_IDS = Object.freeze([
-  'ollama', 'llamacpp', 'vllm', 'localai', 'comfyui',
+  'ollama', 'llamacpp', 'vllm', 'localai',
 ])
 const LOCAL_RUNTIME_SET = new Set(LOCAL_RUNTIME_IDS)
 

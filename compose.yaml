@@ -69,7 +69,10 @@ services:
 
   caddy:
     network_mode: "service:core"
-    image: caddy:2.11.9-alpine@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    build:
+      context: .
+      dockerfile: Dockerfile.edge
+    image: ragam/edge:2.11.9-r2
     restart: unless-stopped
     init: true
     depends_on:

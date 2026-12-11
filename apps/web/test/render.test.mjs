@@ -420,15 +420,15 @@ test('Chat exposes Phase 3–9 local orchestration without claiming live verific
 test('Chat shows provider fabric evidence without claiming live verification', () => {
   const readiness = {
     providerFabric: {
-      counts: { total: 46, local: 6, cloud: 40, unknown: 0 },
+      counts: { total: 44, local: 4, cloud: 40, unknown: 0 },
       evidenceState: 'contract-tested',
       liveQualification: { state: 'not_requested' },
     },
   }
   const markup = render('ChatArea (provider fabric)', React.createElement(components.ChatArea, { readiness }))
   assert.match(markup, /Provider fabric:/)
-  assert.match(markup, /46 catalogued/)
-  assert.match(markup, /6 local/)
+  assert.match(markup, /44 catalogued/)
+  assert.match(markup, /4 local/)
   assert.match(markup, /40 cloud/)
   assert.match(markup, /contract-tested/)
   assert.match(markup, /not_requested/)
@@ -611,10 +611,10 @@ test('Provider Settings offers supported local runtimes and separates media sett
 
   const mediaSettings = render('ProviderSettings (modality-separated media)', React.createElement(components.ProviderSettings, {
     account: { id: 'a1', email: 'owner@example.test', role: 'owner' }, onClose: noop,
-    provider: { kind: 'comfyui', baseUrl: 'http://comfyui:8188', connections: [{ id: 'comfyui', providerId: 'comfyui', label: 'ComfyUI (local)', wire: 'comfyui_images', credential: 'none', keyRequired: false, configured: true, baseUrl: 'http://comfyui:8188', models: ['checkpoint-fixture.safetensors'] }] },
+    provider: { kind: 'ollama', baseUrl: 'http://127.0.0.1:11434/v1', connections: [{ id: 'ollama', providerId: 'ollama', label: 'Ollama', wire: 'openai_chat', credential: 'api_key', keyRequired: false, configured: true, baseUrl: 'http://127.0.0.1:11434/v1', models: ['qwen3:8b'] }] },
   }))
   assert.match(mediaSettings, /Ollama/)
-  assert.match(mediaSettings, /ComfyUI/)
+  assert.doesNotMatch(mediaSettings, /ComfyUI|checkpoint-fixture/)
   assert.match(mediaSettings, /Image Studio/)
   assert.doesNotMatch(mediaSettings, /checkpoint-fixture/, 'local checkpoint filenames must not be exposed to the settings UI')
 })
@@ -692,7 +692,7 @@ test('Provider Connection Center renders the complete multimodal catalogue with 
   assert.match(markup, /Provider Connection Center/)
   assert.equal((markup.match(/class="cc-row"/g) ?? []).length, PROVIDERS.length)
   for (const label of ['Search providers', 'Status']) assert.ok(markup.includes(label))
-  for (const label of ['ComfyUI (local)', 'Runway', 'Luma AI', 'Google Veo', 'Adobe Firefly']) assert.ok(markup.includes(label), label)
+  for (const label of ['Runway', 'Luma AI', 'Google Veo', 'Adobe Firefly']) assert.ok(markup.includes(label), label)
   assert.match(markup, /Opening a portal never connects a provider/)
   assert.match(markup, /Advanced/)
   assert.doesNotMatch(markup, /value="sk-|inference verified|live-connected/)

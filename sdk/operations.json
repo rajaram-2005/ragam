@@ -1,5 +1,694 @@
 [
   {
+    "id": "team.direct",
+    "method": "POST",
+    "path": "/api/team/direct",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Personal interactive connector; company service rechecks channel ACL, role and explicit approval.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/direct",
+    "versionedPath": "/api/v1/team/direct",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.search",
+    "method": "POST",
+    "path": "/api/team/search",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Personal interactive connector; company service rechecks channel ACL, role and explicit approval.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/search",
+    "versionedPath": "/api/v1/team/search",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.history",
+    "method": "POST",
+    "path": "/api/team/channels/{channelId}/history",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Personal interactive connector; company service rechecks channel ACL, role and explicit approval.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/channels/{channelId}/history",
+    "versionedPath": "/api/v1/team/channels/{channelId}/history",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.policy.read",
+    "method": "GET",
+    "path": "/api/team/admin/policy",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Personal interactive connector; company service rechecks channel ACL, role and explicit approval.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/admin/policy",
+    "versionedPath": "/api/v1/team/admin/policy",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.policy.save",
+    "method": "PUT",
+    "path": "/api/team/admin/policy",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Personal interactive connector; company service rechecks channel ACL, role and explicit approval.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/admin/policy",
+    "versionedPath": "/api/v1/team/admin/policy",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.audit",
+    "method": "POST",
+    "path": "/api/team/admin/audit",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Personal interactive connector; company service rechecks channel ACL, role and explicit approval.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/admin/audit",
+    "versionedPath": "/api/v1/team/admin/audit",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.retention.preview",
+    "method": "POST",
+    "path": "/api/team/admin/retention/preview",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Personal interactive connector; company service rechecks channel ACL, role and explicit approval.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/admin/retention/preview",
+    "versionedPath": "/api/v1/team/admin/retention/preview",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.retention.execute",
+    "method": "POST",
+    "path": "/api/team/admin/retention/execute",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Personal interactive connector; company service rechecks channel ACL, role and explicit approval.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/admin/retention/execute",
+    "versionedPath": "/api/v1/team/admin/retention/execute",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.channels.access",
+    "method": "GET",
+    "path": "/api/team/channels/{channelId}/members",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Company owner reads one private-channel membership list; never bulk-loads hidden channel lists for members.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/channels/{channelId}/members",
+    "versionedPath": "/api/v1/team/channels/{channelId}/members",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.sync",
+    "method": "POST",
+    "path": "/api/team/sync",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Cancellable, per-member long-poll invalidation; no content or private-channel event payloads sent to outsiders.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/sync",
+    "versionedPath": "/api/v1/team/sync",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.channels.members",
+    "method": "PATCH",
+    "path": "/api/team/channels/{channelId}/members",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Company owner replaces private-channel members using an expected ACL revision.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/channels/{channelId}/members",
+    "versionedPath": "/api/v1/team/channels/{channelId}/members",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.connection.read",
+    "method": "GET",
+    "path": "/api/team/connection",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/connection",
+    "versionedPath": "/api/v1/team/connection",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.connection.connect",
+    "method": "POST",
+    "path": "/api/team/connection",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/connection",
+    "versionedPath": "/api/v1/team/connection",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.connection.disconnect",
+    "method": "DELETE",
+    "path": "/api/team/connection",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/connection",
+    "versionedPath": "/api/v1/team/connection",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.workspace",
+    "method": "GET",
+    "path": "/api/team/workspace",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/workspace",
+    "versionedPath": "/api/v1/team/workspace",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.invite",
+    "method": "POST",
+    "path": "/api/team/invitations",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/invitations",
+    "versionedPath": "/api/v1/team/invitations",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.channels.create",
+    "method": "POST",
+    "path": "/api/team/channels",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/channels",
+    "versionedPath": "/api/v1/team/channels",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.members.update",
+    "method": "PATCH",
+    "path": "/api/team/members/{memberId}",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/members/{memberId}",
+    "versionedPath": "/api/v1/team/members/{memberId}",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.messages.list",
+    "method": "GET",
+    "path": "/api/team/channels/{channelId}/messages",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/channels/{channelId}/messages",
+    "versionedPath": "/api/v1/team/channels/{channelId}/messages",
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.messages.post",
+    "method": "POST",
+    "path": "/api/team/channels/{channelId}/messages",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/channels/{channelId}/messages",
+    "versionedPath": "/api/v1/team/channels/{channelId}/messages",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.ai.review",
+    "method": "POST",
+    "path": "/api/team/channels/{channelId}/ai/review",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/channels/{channelId}/ai/review",
+    "versionedPath": "/api/v1/team/channels/{channelId}/ai/review",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
+    "id": "team.ai.execute",
+    "method": "POST",
+    "path": "/api/team/channels/{channelId}/ai/execute",
+    "scope": null,
+    "modality": "collaboration",
+    "versioned": true,
+    "compatibility": true,
+    "evidence": "route_contract",
+    "availability": "implemented",
+    "auth": "interactive_owner",
+    "ownerOnly": true,
+    "streaming": false,
+    "job": false,
+    "description": "Optional company connector; local personal owner only. Company server separately authenticates membership.",
+    "binary": false,
+    "deployment": "self_hosted",
+    "nativePath": "/api/team/channels/{channelId}/ai/execute",
+    "versionedPath": "/api/v1/team/channels/{channelId}/ai/execute",
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "supportedVersions": [
+      "v1"
+    ],
+    "deprecated": false
+  },
+  {
     "id": "status",
     "method": "GET",
     "path": "/api/v1/status",

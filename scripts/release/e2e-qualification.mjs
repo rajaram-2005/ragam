@@ -16,7 +16,8 @@ import { createServer } from 'node:http'
 import { mkdtempSync, rmSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { OnlineApp, fixtureAccount } from '../../services/core/test/helpers/account-session.mjs'
+import { OnlineApp as PersonalApp } from '../../services/core/src/online/app.mjs'
+import { OnlineApp as AccountIsolationApp, fixtureAccount } from '../../services/core/test/helpers/account-session.mjs'
 import { writeJson, atRoot } from './lib.mjs'
 
 const args = process.argv.slice(2)
@@ -24,7 +25,10 @@ const flag = (name, fallback) => {
   const i = args.indexOf(`--${name}`)
   return i === -1 ? fallback : args[i + 1]
 }
-const out = atRoot(flag('out', 'docs/release/evidence/e2e-qualification.json'))
+const out = atRoot(flag('out', join(tmpdir(), `ragam-e2e-${Date.now()}.json`)))
+const profile = flag('profile', 'personal')
+if (!['personal', 'account-isolation'].includes(profile)) throw new Error('Choose --profile personal or account-isolation')
+const OnlineApp = profile === 'personal' ? PersonalApp : AccountIsolationApp
 
 const PNG_1X1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=='
 const listen = (server) => new Promise((done) => server.listen(0, '127.0.0.1', () => done(`http://127.0.0.1:${server.address().port}`)))
@@ -130,7 +134,16 @@ const chatBody = (extra = {}) => ({
 
 try {
   // --- Chat -----------------------------------------------------------------
-  await check('chat.auth', 'Chat', 'isolated_test_service', async () => {
+  await check('chat.auth', 'Chat', 'in_process', async () => {
+    if (profile === 'personal') {
+      const auth = await request('GET', '/api/auth')
+      expect(auth.status === 200 && auth.data.mode === 'local' && auth.data.account?.role === 'owner', 'personal workspace must open without an account')
+      expect(!auth.headers.has('set-cookie'), 'personal mode must not create an account session cookie')
+      accountId = auth.data.account.id
+      const registration = await request('POST', '/api/auth/register', { email: 'owner@example.test', password: 'a-long-owner-password' })
+      expect(registration.status === 404, 'account registration must remain disabled in the personal product')
+      return { mode: 'local', role: 'owner', accountRequired: false, registration: registration.status }
+    }
     const anonymous = await request('GET', '/api/ready', undefined, { useCookie: '' })
     expect(anonymous.status === 401, `unauthenticated readiness should be 401, got ${anonymous.status}`)
     const registered = await fixtureAccount(app, { email: 'owner@example.test', password: 'a-long-owner-password' })
@@ -139,7 +152,25 @@ try {
     accountId = registered.data.account.id
     const config = await request('GET', '/api/config')
     expect(config.data.auth.account.role === 'owner', 'first account must be owner')
-    return { register: registered.status, role: config.data.auth.account.role, unauthenticated: anonymous.status }
+    return { register: registered.status, role: config.data.auth.account.role, unauthenticated: anonymous.status, internalFixture: true }
+  })
+
+  await check('chat.model_independent_processing_without_provider', 'Chat', 'in_process', async () => {
+    const info = await request('GET', '/api/klyvaron/processor')
+    expect(info.status === 200 && info.data.modelUsed === false && info.data.networkUsed === false, 'processor must require no provider or weights')
+    const before = calls.length
+    for (const tier of Object.keys(info.data.profiles)) {
+      for (const task of info.data.tasks) {
+        const result = await request('POST', '/api/klyvaron/process', {
+          tier, tasks: [typeof task === 'string' ? task : task.id],
+          input: task === 'calculate' ? '2 + 3 * 4' : '# Workspace\nRagam keeps workspace data locally.\nContact owner@example.test on 2026-12-04.',
+          comparisonInput: 'Ragam stores workspace data locally.',
+        })
+        expect(result.status === 200 && result.data.modelUsed === false && result.data.networkUsed === false, `${tier}/${JSON.stringify(task)} processing failed: ${result.status}`)
+      }
+    }
+    expect(calls.length === before, 'deterministic processing contacted the isolated provider')
+    return { profiles: Object.keys(info.data.profiles), tasksPerProfile: info.data.tasks.length, externalCalls: 0 }
   })
 
   await check('chat.model_selection_no_substitution', 'Chat', 'isolated_test_service', async () => {
@@ -186,15 +217,21 @@ try {
     expect(loaded.status === 200, `session read returned ${loaded.status}`)
     expect(loaded.text.includes('ordinary question'), 'user turn not persisted')
     // Close the app and open a fresh instance over the same SQLite files.
-    app.close()
     await close(server)
+    app.close()
     app = createApp()
     server = app.server()
     base = await listen(server)
     const after = await request('GET', `/api/sessions/${sessionId}`, undefined, { useCookie: '' })
-    expect(after.status === 401, 'restarted app must still require authentication')
-    const signedIn = await fixtureAccount(app, { email: 'owner@example.test', password: 'a-long-owner-password' })
-    cookie = signedIn.headers.get('set-cookie').split(';')[0]
+    if (profile === 'personal') {
+      expect(after.status === 200, 'personal workspace history must survive restart without sign-in')
+      const auth = await request('GET', '/api/auth')
+      expect(auth.data.account.id === accountId, 'personal owner identity changed across restart')
+    } else {
+      expect(after.status === 401, 'account-isolation fixture must still require authentication')
+      const signedIn = await fixtureAccount(app, { email: 'owner@example.test', password: 'a-long-owner-password' })
+      cookie = signedIn.headers.get('set-cookie').split(';')[0]
+    }
     const reloaded = await request('GET', `/api/sessions/${sessionId}`)
     expect(reloaded.status === 200 && reloaded.text.includes('ordinary question'), 'conversation did not survive app restart')
     return { sessionId, userTurnPersisted: true, survivedRestart: true, unauthenticatedAfterRestart: after.status }
@@ -418,16 +455,19 @@ try {
     expect(unknown.status === 404, `unknown plugin should be 404, got ${unknown.status}`)
     const install = await request('POST', '/api/plugins/install', {})
     expect(install.status === 403 && install.data.error === 'extension_installation_disabled', 'raw plugin installation must be refused')
-    const memberRegister = await fixtureAccount(app, { email: 'member@example.test', password: 'a-long-member-password' })
-    expect(memberRegister.status === 201, `member fixture account setup returned ${memberRegister.status}`)
-    const memberCookie = memberRegister.headers.get('set-cookie').split(';')[0]
-    const memberDraft = await request('GET', `/api/billing/statement?accountId=${accountId}`, undefined, { useCookie: memberCookie })
-    expect(memberDraft.status === 200 && memberDraft.data.accountId === memberRegister.data.account.id && memberDraft.data.events === 0, 'member can read another account billing usage')
-    const ownerConfig = await request('GET', '/api/billing/config', undefined, { useCookie: memberCookie })
-    expect(ownerConfig.status === 403, 'member can read owner-only billing settings')
-    const ownerOnly = await request('POST', '/api/plugins/connect', { url: isolatedUrl }, { useCookie: memberCookie })
-    expect(ownerOnly.status === 403 && ownerOnly.data.error === 'owner_required', 'member must not be able to configure plugins')
-    return { invoke: invoked.status, unknown: unknown.status, install: install.status, memberOwnerOnly: ownerOnly.status }
+    if (profile === 'account-isolation') {
+      const memberRegister = await fixtureAccount(app, { email: 'member@example.test', password: 'a-long-member-password' })
+      expect(memberRegister.status === 201, `member fixture account setup returned ${memberRegister.status}`)
+      const memberCookie = memberRegister.headers.get('set-cookie').split(';')[0]
+      const memberDraft = await request('GET', `/api/billing/statement?accountId=${accountId}`, undefined, { useCookie: memberCookie })
+      expect(memberDraft.status === 200 && memberDraft.data.accountId === memberRegister.data.account.id && memberDraft.data.events === 0, 'member can read another account billing usage')
+      const ownerConfig = await request('GET', '/api/billing/config', undefined, { useCookie: memberCookie })
+      expect(ownerConfig.status === 403, 'member can read owner-only billing settings')
+      const ownerOnly = await request('POST', '/api/plugins/connect', { url: isolatedUrl }, { useCookie: memberCookie })
+      expect(ownerOnly.status === 403 && ownerOnly.data.error === 'owner_required', 'member must not be able to configure plugins')
+      return { invoke: invoked.status, unknown: unknown.status, install: install.status, memberOwnerOnly: ownerOnly.status }
+    }
+    return { invoke: invoked.status, unknown: unknown.status, install: install.status, personalOwner: true }
   })
 
   // --- MCP ------------------------------------------------------------------
@@ -466,8 +506,11 @@ const report = {
   executedAt: new Date().toISOString(),
   backend: 'services/core/src/online/app.mjs (production module)',
   serviceMode: 'isolated_test_service',
+  workspaceMode: profile,
+  accountServiceDeployed: false,
   liveThirdPartyCalls: 0,
   notes: [
+    profile === 'personal' ? 'The default account-free personal product was exercised, without account fixtures.' : 'Internal account isolation fixture only; this is not a supported account-hosted deployment.',
     'All HTTP requests went to the real Core server over loopback sockets; the provider is an isolated OpenAI-compatible test service with a synthetic key.',
     'No live third-party provider or real model inference was exercised. Native PNG/MP4 checks use the procedural HSG renderer, not learned generative weights. Live-provider gates remain BLOCKED.',
     'MCP and Plugins checks used the real in-process registries, not substitutes.',

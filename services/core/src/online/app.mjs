@@ -1,15 +1,15 @@
 import { createServer } from 'node:http'
-import { isIP } from 'node:net'
 import { chmodSync, mkdirSync, existsSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { OnlineStore } from './store.mjs'
-import { OnlineGateway, gatewayUrl, failure, runtimeFor, privateAddress } from './gateway.mjs'
+import { OnlineGateway, gatewayUrl, failure, runtimeFor } from './gateway.mjs'
 import { readBody, sendJson } from './http.mjs'
 import { normalizeChatMessages, redactChatMessages, textFromChatContent } from './chat-content.mjs'
 import { MANUFACTURING_MODE, addIndustryInstruction, industryInstructionFor, industryMediaPrompt } from '../providers/industry-operations.mjs'
 import { contextRoutes } from './context-routes.mjs'
+import { companyRoutes } from '../team/connector.mjs'
 import { AccountStore, ROLES, DEFAULT_MAX_ACCOUNTS } from './accounts.mjs'
 import { AuditLedger } from '../audit/ledger.mjs'
 import { UsageMeter } from './usage-meter.mjs'
@@ -194,36 +194,8 @@ const MAX_DOC_CHARS = 20_000
 const MAX_MEDIA_PROMPT_INPUT = 4_000
 const MAX_MEDIA_PROMPT_WITH_GUIDANCE = 5_000
 const LOCAL_CHAT_CONNECTIONS = new Set(['ollama', 'llamacpp', 'vllm', 'localai'])
-const LOCAL_IMAGE_CONNECTIONS = new Set(['comfyui'])
-const LOCAL_ENDPOINT_HOSTS = new Set(['localhost', 'host.docker.internal', 'host.containers.internal', 'ollama', 'llamacpp', 'vllm', 'localai', 'comfyui'])
-
-function requestedLocalOnly(body) {
-  if (body?.localOnly !== undefined && typeof body.localOnly !== 'boolean') {
-    throw failure('invalid_local_only_mode', 'Local-only mode must be a boolean.', 400)
-  }
-  // Legacy API callers may still explicitly constrain a request; there is no product offline mode.
-  return body?.localOnly === true
-}
-
-function localOnlyAllows(config, modality) {
-  const allowedIds = modality === 'chat' ? LOCAL_CHAT_CONNECTIONS : modality === 'image' ? LOCAL_IMAGE_CONNECTIONS : new Set()
-  if (!allowedIds.has(config?.id)) return false
-  try {
-    const host = new URL(config.baseUrl).hostname.toLowerCase().replace(/^\[|\]$/g, '')
-    const localHost = LOCAL_ENDPOINT_HOSTS.has(host) || host.endsWith('.localhost') || (isIP(host) !== 0 && privateAddress(host))
-    return localHost
-  } catch { return false }
-}
-
-function assertLocalOnlyProvider(body, config, modality) {
-  if (requestedLocalOnly(body) && !localOnlyAllows(config, modality)) {
-    throw failure('local_only_blocked', `Local-only mode blocks remote ${modality} providers. Select verified native Klyvaron or an allowed self-hosted local endpoint, or explicitly turn Local-only off; remote providers may bill.`, 409)
-  }
-}
-
-function gatewayTransport(gateway, localOnly) {
-  const request = gateway.request.bind(gateway)
-  return localOnly ? (config, path, options = {}) => request(config, path, { ...options, localOnly: true }) : request
+function rejectLegacyLocalOnly(body) {
+  if (body?.localOnly === true) throw failure('unsupported_option', 'The local-only mode flag is retired. Select a downloaded local model connection explicitly.', 400)
 }
 
 function requestedIndustryMode(body) {
@@ -703,6 +675,8 @@ export class OnlineApp {
         kind: state.kind,
         name: state.name,
         baseUrl: state.baseUrl,
+        location: LOCAL_CHAT_CONNECTIONS.has(state.kind) ? 'local' : state.kind ? 'cloud' : null,
+        execution: LOCAL_CHAT_CONNECTIONS.has(state.kind) ? 'on_device_model_runtime' : state.kind ? 'remote_provider_api' : null,
         selectedModel: this.defaultSelectedModel(),
         checkedAt: state.checkedAt,
       },
@@ -735,11 +709,13 @@ export class OnlineApp {
 
   models() {
     const kind = this.store.kind()
+    const localRuntime = LOCAL_CHAT_CONNECTIONS.has(kind)
     return this.store.state.models.map((id) => ({
       id,
       displayName: id,
       provider: kind,
-      location: 'online',
+      location: localRuntime ? 'local' : 'cloud',
+      execution: localRuntime ? 'on_device_model_runtime' : 'remote_provider_api',
       availability: this.store.state.verified[id] ? 'inference_observed' : 'listed_unverified',
       selectable: true,
     }))
@@ -810,14 +786,12 @@ export class OnlineApp {
   }
 
   async startExternalImage(body, session, requestSignal = null) {
-    const localOnly = requestedLocalOnly(body)
-    if (localOnly && !['comfyui'].includes(body.provider)) throw failure('local_only_blocked', 'Local-only mode blocks remote media providers.', 409)
+    rejectLegacyLocalOnly(body)
     if (body.authorization?.remoteMediaConfirmed !== true) throw failure('consent_required', 'Confirm sending this prompt and selected context to the external provider; charges may apply.', 403)
     if (body.authorization.providerRevision !== this.store.revision) throw failure('provider_changed', 'Image connection settings changed or approval omitted its revision. Review and approve the current connection before generating.', 409)
     const industryMode = requestedIndustryMode(body)
     if (!body.provider || body.provider === 'klyvaron-native') throw failure('provider_not_configured', 'Select a configured external image provider.', 409)
     const config = this.providerConfig(body.provider)
-    if (localOnly) assertLocalOnlyProvider(body, config, 'image')
     const record = this.store.connections.find((connection) => connection.id === config.id)
     const models = record?.models ?? []
     const model = typeof body.model === 'string' && body.model ? body.model : (record?.selectedModel || models[0])
@@ -842,7 +816,7 @@ export class OnlineApp {
       subject: session.accountId,
       filenameHint: `${config.id}-image`,
       signal: requestSignal,
-      run: ({ signal }) => wire.generate(gatewayTransport(this.gateway, localOnly), config, {
+      run: ({ signal }) => wire.generate(this.gateway.request.bind(this.gateway), config, {
         model, prompt, size, signal,
         poll: this.mediaPoll ?? undefined,
         trustedOrigins: this.gateway.trustedOrigins,
@@ -978,14 +952,12 @@ export class OnlineApp {
   }
 
   async startExternalVideo(body, session, requestSignal = null) {
-    const localOnly = requestedLocalOnly(body)
-    if (localOnly && !['comfyui'].includes(body.provider)) throw failure('local_only_blocked', 'Local-only mode blocks remote media providers.', 409)
+    rejectLegacyLocalOnly(body)
     if (body.authorization?.remoteMediaConfirmed !== true) throw failure('consent_required', 'Confirm sending this prompt and selected context to the external provider; charges may apply.', 403)
     if (body.authorization.providerRevision !== this.store.revision) throw failure('provider_changed', 'Video connection settings changed or approval omitted its revision. Review and approve the current connection before generating.', 409)
     const industryMode = requestedIndustryMode(body)
     if (!body.provider || body.provider === 'klyvaron-native') throw failure('provider_not_configured', 'Select a configured external video provider.', 409)
     const config = this.providerConfig(body.provider)
-    if (localOnly) assertLocalOnlyProvider(body, config, 'video')
     const record = this.store.connections.find((connection) => connection.id === config.id)
     const models = record?.models ?? []
     const model = typeof body.model === 'string' && body.model ? body.model : (record?.selectedModel || models[0])
@@ -1017,7 +989,7 @@ export class OnlineApp {
       subject: session.accountId,
       filenameHint: `${config.id}-video`,
       signal: requestSignal,
-      run: ({ signal, progress }) => wire.generate(gatewayTransport(this.gateway, localOnly), config, {
+      run: ({ signal, progress }) => wire.generate(this.gateway.request.bind(this.gateway), config, {
         model,
         prompt,
         aspectRatio,
@@ -1200,7 +1172,15 @@ export class OnlineApp {
       const previous = normaliseConnectionCheck(record.connectionCheck)
       const attempted = new Date().toISOString()
       try {
-        const result = await wire.chat(this.gateway.request.bind(this.gateway), config, { model: body.model, messages: [{ role: 'user', content: 'Reply OK.' }], maxTokens: 16, temperature: 0, signal })
+        const qwen3Ollama = config.id === 'ollama' && /^qwen3(?::|$)/i.test(body.model)
+        const result = await wire.chat(this.gateway.request.bind(this.gateway), config, {
+          model: body.model,
+          messages: [{ role: 'user', content: qwen3Ollama ? 'Reply with exactly OK. /no_think' : 'Reply OK.' }],
+          maxTokens: qwen3Ollama ? 64 : 16,
+          temperature: 0,
+          allowReasoningFallback: qwen3Ollama,
+          signal,
+        })
         this.billing.recordUsage({ eventId: randomUUID(), accountId: session.accountId, provider: config.id, model: body.model, usage: result?.usage, kind: 'verification', providerKind: config.kind })
         if (typeof result?.text !== 'string' || !result.text.trim()) throw failure('invalid_completion', 'The provider returned no verification text.', 502)
         if (revision !== this.store.revision) throw failure('provider_changed', 'Connection changed during inference verification. Result discarded.', 409)
@@ -1234,7 +1214,7 @@ export class OnlineApp {
   async performChat(body, { signal, emit, session } = {}) {
     if (!session?.accountId) throw failure('unauthenticated', 'Sign in to this Aetheris installation.', 401)
     if (body.executionMode && body.executionMode !== 'online') throw failure('online_only', 'Choose a configured cloud or local-model connector; there is no separate inference execution mode.', 400)
-    const localOnly = requestedLocalOnly(body)
+    rejectLegacyLocalOnly(body)
     if (body.industryMode !== undefined && body.industryMode !== null && body.industryMode !== false
       && body.industryMode !== '' && body.industryMode !== MANUFACTURING_MODE) {
       throw failure('invalid_industry_mode', 'Choose a supported industry mode.', 400)
@@ -1255,7 +1235,6 @@ export class OnlineApp {
     const model = body.model || state.selectedModel
     const modelSource = state.models
     if (!modelSource.includes(model)) throw failure('model_unavailable', 'Choose a listed model. This request will not switch to another model.', 409)
-    if (localOnly) assertLocalOnlyProvider(body, config, 'chat')
     if (body.authorization?.providerRevision !== revision || body.authorization?.confirmed !== true) throw failure('consent_required', 'Confirm sending this request to the current gateway.', 403)
     const incoming = body.messages ?? [{ role: 'user', content: body.prompt }]
     const normalized = normalizeChatMessages(incoming)
@@ -1317,7 +1296,7 @@ export class OnlineApp {
     if (nativeSearch && body.authorization?.nativeSearchConfirmed !== true) throw failure('search_consent_required', 'Explicitly approve provider-native search for this request.', 403)
     if (nativeSearch && wire.chatNativeSearch !== true) throw failure('capability_unavailable', `${config.label ?? config.id} does not expose provider-native search through this Chat wire. No fallback is performed.`, 409)
     const billingRate = this.billing.rateFor(config.id, model)
-    const result = await wire.chat(gatewayTransport(this.gateway, localOnly), config, {
+    const result = await wire.chat(this.gateway.request.bind(this.gateway), config, {
       model,
       messages: redacted.value,
       maxTokens,
@@ -1552,6 +1531,7 @@ export class OnlineApp {
           this.ledger.record({ category: 'api_operation', action: 'request', outcome: 'success', subject: session.accountId, detail: { operationId: operation.id, keyId: session.mode === 'api_key' ? session.token.slice(4) : null } })
           res.once('finish', () => { try { this.ledger.record({ category: 'api_operation', action: 'response', outcome: res.statusCode < 400 ? 'success' : 'failure', subject: session.accountId, detail: { operationId: operation.id, status: res.statusCode } }) } catch { /* shutdown must not throw from a response event */ } })
         }
+        if (await companyRoutes(req, res, path, session, this, controller.signal)) return
         if (await this.runtimeRoutes?.(req, res, path, session, controller.signal)) return
         if (path.startsWith('/api/v1/')) {
           const providers = createAetherisApi({ connections: this.store.public().connections, readiness: () => this.readiness(), ledger: this.ledger })
@@ -1746,17 +1726,6 @@ export class OnlineApp {
           requireOwner()
           if (!this.genericProviderOAuth) throw failure('oauth_not_configured', 'Generic OAuth is not configured for this installation.', 404)
           return sendJson(res, 200, await this.genericProviderOAuth.revoke(oauthRevoke[1], oauthRevoke[2], session.accountId))
-        }
-        const hardwareMatch = new RegExp('^/api/providers/([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)/hardware$').exec(path)
-        if (req.method === 'GET' && hardwareMatch) {
-          const connectionId = hardwareMatch[1]
-          this.requireSavedConnection(connectionId)
-          const config = this.providerConfig(connectionId)
-          const wire = wireFor(config.wire)
-          if (config.kind !== 'comfyui' || wire.modality !== 'image' || typeof wire.systemInfo !== 'function') {
-            throw failure('capability_unavailable', 'This connection does not expose a local ComfyUI hardware report.', 409)
-          }
-          return sendJson(res, 200, await wire.systemInfo(gatewayTransport(this.gateway, true), config))
         }
         const healthMatch = /^\/api\/providers\/([a-z0-9]+(?:-[a-z0-9]+)*(?:--acct-[a-f0-9]{12})?)\/health$/.exec(path)
         if (req.method === 'GET' && healthMatch) {

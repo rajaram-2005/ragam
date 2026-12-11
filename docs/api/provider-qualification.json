@@ -697,27 +697,6 @@
     "hardware": "NOT_TESTED"
   },
   {
-    "id": "comfyui",
-    "category": "media",
-    "modalities": [
-      {
-        "id": "image_generation",
-        "source": "test",
-        "ref": "test/online-image.test.mjs"
-      }
-    ],
-    "adapter": "IMPLEMENTED",
-    "fixture": "CONTRACT_COVERED",
-    "fixtureEvidence": [
-      "services/core/test/universal-media-http.test.mjs"
-    ],
-    "credentialReadiness": "ACCOUNT_DEPENDENT",
-    "liveAuthentication": "NOT_TESTED",
-    "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
-    "hardware": "NOT_TESTED"
-  },
-  {
     "id": "veo",
     "category": "media",
     "modalities": [

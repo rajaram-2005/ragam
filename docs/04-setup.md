@@ -291,17 +291,17 @@ PATH="$PWD/.venv/bin:$PATH" node --test services/core/test/*.test.mjs services/c
 The provisioner downloads only Pro/Max Chat and Voice compatibility files from a pinned historical commit, verifies their SHA-256 digests, and never downloads Image or Video checkpoints. CI uses the same script. The old full source archive is retained as historical evidence but is no longer fetched by CI or installation instructions. The Core service still declares zero npm dependencies.
 
 
-# 1545
+# 1582
 
-# 837 —
+# 841 —
 
 ```bash
-all three suites (2730 tests)
+all three suites (2800 tests)
 
-PATH="$PWD/.venv/bin:$PATH" npm test  # Core 1545, Web 348, Fabric 837
-npm run test:core                  # 1545
-npm run test:web                   # 348
-npm run test:fabric                # 837 — needs numpy + pytest on the interpreter
+PATH="$PWD/.venv/bin:$PATH" npm test  # Core 1582, Web 377, Fabric 841
+npm run test:core                  # 1582
+npm run test:web                   # 377
+npm run test:fabric                # 841 — needs numpy + pytest on the interpreter
 ```
 
 Beyond the suites, one check is run by hand rather than by CI, because it costs nine suite
@@ -359,9 +359,9 @@ when something else changes would not notice.
 
 | Job | What it proves |
 |---|---|
-| **Core service** | Current suite: 1545 tests; verifies `services/core` still declares **zero** dependencies and confirms no `services/core/node_modules` exists. Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) is a historical CI result and does not establish a Klyvaron model release; Baidu Qianfan is covered by local contract fixtures. |
-| **Fabric** | 837 tests pass; `torch` is **not** importable; the release gate is exercised end to end in both directions; and `scripts/audit_python_deps.py` checks numpy and the test tooling against the GitHub Advisory Database, failing on a covered version **and** on being unable to reach the database |
-| **Web app** | `npm ci`, 348 tests, **two `npm audit` gates** (production clean at every severity; full tree failing on high/critical), production build, then a scan of the built artifact for an absolute loopback backend URL and for credential-shaped strings |
+| **Core service** | Current suite: 1582 tests; verifies `services/core` still declares **zero** dependencies and confirms no `services/core/node_modules` exists. Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) is a historical CI result and does not establish a Klyvaron model release; Baidu Qianfan is covered by local contract fixtures. |
+| **Fabric** | 841 tests pass; `torch` is **not** importable; the release gate is exercised end to end in both directions; and `scripts/audit_python_deps.py` checks numpy and the test tooling against the GitHub Advisory Database, failing on a covered version **and** on being unable to reach the database |
+| **Web app** | `npm ci`, 377 tests, **two `npm audit` gates** (production clean at every severity; full tree failing on high/critical), production build, then a scan of the built artifact for an absolute loopback backend URL and for credential-shaped strings |
 | **Docker Compose** | Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed: builds both images, starts Core/web/Caddy on loopback, checks local-workspace health and the provider catalogue with account creation disabled, then cold-backs up and restores the named volume and verifies workspace identity plus a SQLite history marker. Synthetic CI only: no live provider inference or persistent-deployment guarantee. |
 | **Docs** | The 50-test documentation-accuracy suite, checked out with full history because it asserts the model card records a real git SHA and was re-verified at a *different* revision; plus a check that the four licence copies are present and untruncated |
 | **Release** | Runs all three suites with TAP output, counts what they reported, and passes those counts to `services/core/scripts/release-check.mjs`; then runs the benchmark harness and fails if any benchmark failed. This is the job that makes "the documents state the measured totals" a checked claim rather than a convention |
@@ -616,3 +616,8 @@ npm run worker -- --workspace ./.aetheris-data/worker-workspace --pairing-secret
 
 
 Provider authentication and the optional exact-origin browser callback are documented in [Provider Connection Center](provider-connection-center.md). No provider secret belongs in a frontend environment variable.
+
+
+### Windows PC as company host (remote employees)
+
+For a company owner hosting on their Windows PC while employees run their own local Ragam, see the [Windows + free WireGuard software runbook](company-windows-deployment.md). `npm run company:windows:prepare -- --out <new-absolute-directory> --peers 10.77.0.2,10.77.0.3` generates configuration only. A reachable inbound UDP endpoint is required; CGNAT may prevent direct hosting. No Windows installation, keys, router change or live deployment is performed by the generator.

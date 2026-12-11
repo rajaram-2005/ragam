@@ -2,7 +2,7 @@
 
 ## Goal and evidence boundary
 
-All 45 catalogued providers should work through the same guarded universal API,
+All 44 catalogued providers should work through the same guarded universal API,
 with provider-specific wire contracts, explicit account/model selection, separate
 credentials for each connection, and no cross-provider fallback. Implemented
 adapters and passing fixtures are necessary but **not sufficient for live
@@ -165,7 +165,7 @@ have protected the separately named universal API qualification job.
 ## Image/Video completion and migration notes
 
 All **ten Image and five Video catalogue providers** now have dedicated universal
-HTTP coverage through **both** namespaces, completing the 45-provider fixture
+HTTP coverage through **both** namespaces, completing the 44-provider fixture
 matrix. This is not live vendor qualification or a claim that every hosted model
 is supported. Tests select one documented model per adapter; catalogue equality
 checks prevent an adapter from silently escaping the cohort. Other models and

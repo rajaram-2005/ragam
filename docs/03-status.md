@@ -28,13 +28,13 @@ separate from the previous head's passing CI.
 
 **2026-12-04 Phase 1 update:** Chat/connector setup now separates saving from explicit tests and binds exact model selection to the reviewed connection/revision. Local full Core: **1,454 passed, 4 missing-artifact skips, 0 failed**; Web: **310 passed**; build, API consistency and 10 repository security checks passed. See [feature phases](feature-phases.md) for bounded evidence and limitations. This is not live-provider qualification.
 
-**Test inventory: 2730 cases across the three suites** (Core 1,545, Web 348, Fabric 837). The earlier full CI run [41324293475](https://github.com/rajaram-2005/ragam/actions/runs/41324293475) passed the then-present 1,907 tests (Core 976, Web 109, Fabric 822). An earlier full CI run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed all 1,916 tests and six jobs, including release verification and the loopback-only Docker Compose health/persistence/restore smoke. Since that run, follow-on onboarding, history, project organization, Chat parity, hosted BYOK and Manufacturing Operations media guidance have expanded the suites. In this sandbox, the full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed; the test itself remains unchanged apart from a larger timeout. CI runs Core test files serially and no longer cancels an in-flight acceptance run when a newer commit arrives. The legacy artifacts are downloaded only for that compatibility test, never for application startup or desktop packaging. Web passed 143/143 and the production bundle built. On the historical Arena branch, Fabric passed 837/837 with NumPy, JAX, PyAV and Pillow installed. That run predates native HSG; the current Fabric lock excludes PyAV and Pillow and retains Chat/Voice compatibility dependencies; no optional training test was skipped or failed. Documentation/release consistency tests passed 67/67, and the security regression passed 16/16. Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The isolated Compose persistence smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished. The tracked [36 — Final engineering report](36-final-engineering-report.md) records the passing `main` CI run [42352898134](https://github.com/rajaram-2005/ragam/actions/runs/42352898134) and Desktop run [42352898123](https://github.com/rajaram-2005/ragam/actions/runs/42352898123) on `36fef57`. The documented-provider API contracts use deterministic fixtures, not live vendor access. The Compose smoke verifies a synthetic local single-user workspace, disabled account creation, provider catalogue, restored workspace ID and a SQLite conversation-history marker; it is not a permanent deployment or live-provider inference. A read-only inventory of the external `ragam-core` Supabase project on 2026-11-01 found 28 Ragam public tables with zero rows, zero `auth.users`, zero `storage.objects`, and one private `ragam-media` bucket. For hosted BYOK, migration `20261103110151` now adds an empty, RLS-protected `byok_provider_connections` table. The existing Supabase project Site URL/redirect allow-list now use the production Ragam origin, and sign-up is deliberately disabled until SMTP is configured. Production-only Core environment variables are present in the existing Vercel `ragam-core` project; no production deployment has been made. Vercel currently reports deployment SSO protection for non-custom domains, so public access also needs to be enabled or a custom domain selected. No provider key was created/read/used and no live provider call was made.
+**Test inventory: 2800 cases across the three suites** (Core 1,582, Web 377, Fabric 841). The earlier full CI run [41324293475](https://github.com/rajaram-2005/ragam/actions/runs/41324293475) passed the then-present 1,907 tests (Core 976, Web 109, Fabric 822). An earlier full CI run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed all 1,916 tests and six jobs, including release verification and the loopback-only Docker Compose health/persistence/restore smoke. Since that run, follow-on onboarding, history, project organization, Chat parity, hosted BYOK and Manufacturing Operations media guidance have expanded the suites. In this sandbox, the full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed; the test itself remains unchanged apart from a larger timeout. CI runs Core test files serially and no longer cancels an in-flight acceptance run when a newer commit arrives. The legacy artifacts are downloaded only for that compatibility test, never for application startup or desktop packaging. Web passed 143/143 and the production bundle built. On the historical Arena branch, Fabric passed 837/837 with NumPy, JAX, PyAV and Pillow installed. That run predates native HSG; the current Fabric lock excludes PyAV and Pillow and retains Chat/Voice compatibility dependencies; no optional training test was skipped or failed. Documentation/release consistency tests passed 67/67, and the security regression passed 16/16. Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The isolated Compose persistence smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished. The tracked [36 — Final engineering report](36-final-engineering-report.md) records the passing `main` CI run [42352898134](https://github.com/rajaram-2005/ragam/actions/runs/42352898134) and Desktop run [42352898123](https://github.com/rajaram-2005/ragam/actions/runs/42352898123) on `36fef57`. The documented-provider API contracts use deterministic fixtures, not live vendor access. The Compose smoke verifies a synthetic local single-user workspace, disabled account creation, provider catalogue, restored workspace ID and a SQLite conversation-history marker; it is not a permanent deployment or live-provider inference. A read-only inventory of the external `ragam-core` Supabase project on 2026-11-01 found 28 Ragam public tables with zero rows, zero `auth.users`, zero `storage.objects`, and one private `ragam-media` bucket. For hosted BYOK, migration `20261103110151` now adds an empty, RLS-protected `byok_provider_connections` table. The existing Supabase project Site URL/redirect allow-list now use the production Ragam origin, and sign-up is deliberately disabled until SMTP is configured. Production-only Core environment variables are present in the existing Vercel `ragam-core` project; no production deployment has been made. Vercel currently reports deployment SSO protection for non-custom domains, so public access also needs to be enabled or a custom domain selected. No provider key was created/read/used and no live provider call was made.
 
 | Suite | Command | Result |
 |---|---|---|
-| `services/core` | `node --test test/*.test.mjs test/klyvaron-release/*.test.mjs` | **1545 tests** (116 files; previous full suite passed in CI at [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) with Python prerequisites; that CI result does not establish a Klyvaron model release; Baidu Qianfan has deterministic fixture coverage) |
-| `services/fabric` | `npm run test:fabric` | **837 tests** (43 files; 837/837 passed on the current Arena branch in an isolated venv with the locked Python dependencies) |
-| `apps/web` | `npm run test:web` | **348 tests** (24 files; see the Provider Connection Center report for the current execution) |
+| `services/core` | `node --test test/*.test.mjs test/klyvaron-release/*.test.mjs` | **1582 tests** (117 files; previous full suite passed in CI at [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) with Python prerequisites; that CI result does not establish a Klyvaron model release; Baidu Qianfan has deterministic fixture coverage) |
+| `services/fabric` | `npm run test:fabric` | **841 tests** (43 files; current execution is recorded in the remediation section below) |
+| `apps/web` | `npm run test:web` | **377 tests** (27 files; see the Provider Connection Center report for the current execution) |
 | `apps/web` build | `npm run build --prefix apps/web` | production bundle built successfully locally |
 
 ### Model-independent Klyvaron processor — implemented, bounded
@@ -286,7 +286,7 @@ Phases 9 and 10 of that programme are summarised in §4 below.
 
 ## 4. Component status
 
-### `services/core` — Current test inventory (1545 tests) — full Core suite passed 1,082/1,086 locally; four genuine legacy-artifact acceptance cases skipped because fixtures are not installed. CI checks are recorded in [36 — Final engineering report](36-final-engineering-report.md).
+### `services/core` — Current test inventory (1582 tests) — full Core suite passed 1,082/1,086 locally; four genuine legacy-artifact acceptance cases skipped because fixtures are not installed. CI checks are recorded in [36 — Final engineering report](36-final-engineering-report.md).
 
 | Subsystem | Status | Notes |
 |---|---|---|
@@ -325,7 +325,7 @@ Phases 9 and 10 of that programme are summarised in §4 below.
 | Measured procedure comparison | **Implemented and tested** | The owner can measure two versions on up to five cases through the active chat connection, with explicit consent and a listed model. Each case is scored deterministically against phrases it must and must not contain; a regression is checked before the aggregate, equal scores are reported as no measured difference, and the record stores measurements and prompt digests, never prompt text. It does not promote a version. `test/online-skill-measure.test.mjs` (6 tests) |
 | Video workflow | **Implemented and tested; no provider installed** | Same module: a video request needs a real clip — a still image returned instead is refused as `still_image_substitution`, a stub under 8 KiB as `output_too_small`, and a clip shorter than requested as `duration_short`. Duration is read from the MP4 `mvhd` box; a WebM returns `verified: partial` naming the unparsed EBML duration rather than assuming it. The legacy route still refuses with `needs_hardware` (501); **never substitutes a still image**, and this workflow is the check that would catch it if it tried. See [docs/25](25-adaptive-intelligence.md) §4 |
 
-### `services/fabric` — Implemented and tested (837 tests)
+### `services/fabric` — Implemented and tested (841 tests)
 
 | Stage | Status |
 |---|---|
@@ -423,7 +423,7 @@ resolved anywhere. Both tests fail against the previous reader.
 And the model emits mush at this size — 359,616 parameters is enough to beat every
 baseline it was measured against and not enough to hold a conversation.
 
-### `apps/web` — Implemented and tested (348 tests)
+### `apps/web` — Implemented and tested (377 tests)
 
 | Area | Status |
 |---|---|
@@ -843,3 +843,82 @@ increment. The four skips remain missing retained legacy-artifact fixtures. The
 [rollout](universal-provider-rollout.md) explicitly keeps real account/model,
 billing, entitlement, regional and hardware qualification unexecuted here. No paid
 provider calls, deployment, training, PR merge or closure is part of this work.
+
+
+## Optional company-owned team chat (initial implementation)
+
+Chat now contains an optional company workspace, independent of personal chats and credentials. The separate authenticated company service owns persistent messages, member invitations/permissions and human/shared-AI channels. AI requires an exact reviewed prompt/context, one-use approval and an operator allowlisted provider/model on a separate company Core; ordinary message send/polling never invokes AI. Personal self-host defaults and the five product areas are unchanged. See [setup, ownership/security boundaries, API and initial limitations](company-workspace.md). That initial checkpoint was polling text collaboration without private channels. The phase-one power-up below supersedes those two limitations; Discord parity, E2EE, uploads/voice, SSO, monetary spending guarantees and a deployed/externally audited service remain unestablished.
+
+Local verification for the team implementation: **Core 1,551 passed, 4 existing missing-artifact skips, 0 failed / 1,555 total** with the configured NumPy interpreter; **Web 352 passed**; universal API **85 passed**; repository security **10 passed**; production Web build and generated API/filesystem inventory checks passed. The new coverage comprises 11 company-service/integration tests and 4 UI workflow tests. All provider traffic in these tests is isolated fixture HTTP; no company deployment, live vendor call or merge is established by this evidence.
+
+
+## Company workspace power-up — phase 1
+
+Implemented live, cancellable per-member HTTP long-poll invalidations and private human/shared-AI channels with owner-managed member lists, expected ACL revisions, additive migration and server-side authorization for every read/post/AI entry point. ACL changes invalidate reviewed AI requests and block old in-flight output, even after access is regranted. Private traffic does not advance outsiders’ cursors. Company owners retain data-administrator access; this is not E2EE or traffic-analysis protection. DMs/threads/search, expanded shared AI and richer company administration remain later roadmap phases, not implemented claims. See [the phased guide](company-workspace.md).
+
+Phase-one local verification: **Core 1,557 passed, 4 existing missing-artifact skips, 0 failed / 1,561 total**; **Web 355 passed**; universal API **85 passed**; repository security **10 passed**; production Web build and generated API/filesystem inventory checks passed. Focused collaboration coverage now contains 17 service/integration tests and 7 UI tests. No live vendor traffic, public deployment, load qualification, external security audit or merge is claimed.
+
+
+## Company workspace phases 2–4 and Linux deployment preparation
+
+Bounded DMs, same-conversation root threads, explicit member-ID mentions/inbox, ACL-filtered paginated history/text search, per-request allowlisted model choice on the active company provider, reviewed local text-document context, channel-admin/viewer roles, owner policy/audit/retention UI, company-wide AI attempt caps, and offline backup/restore are implemented. A systemd/Caddy bundle generator and [Linux deployment runbook](company-linux-deployment.md) are supplied. The systemd unit was syntax-verified locally with the sandbox Node path; Caddy/TLS, target-server smoke, real DNS, load, off-machine backup recovery and production deployment remain unestablished. No company hostname or deployment access was supplied; nothing was exposed publicly. See [current feature boundaries](company-workspace.md). Attempt caps are not currency budgets; DMs remain visible to the company owner, not E2EE.
+
+Local phase 2–4 verification (2026-12-04): **Core 1,571 passed, 4 existing missing-artifact skips, 0 failed / 1,575 total**; **Web 359 passed**; universal API **85 passed**; repository security **10 passed**. Production Web build, generated API/filesystem inventory verification, 65 documentation/release checks and `git diff --check` passed. Focused coverage is 31 team service/integration/deployment cases and 11 team UI cases. All provider traffic remains local unpaid fixtures. Fabric's 837-case inventory is unchanged; that suite was not rerun for this upgrade.
+
+
+## Windows owner-PC hosting with remote local-Ragam users
+
+The selected deployment topology is now the owner's Windows computer hosting the company API while employees run independent local Ragam installations from other locations. An offline Windows/WireGuard bundle generator adds private-IP/interface checks, protected data-directory ACL setup, a narrow exact-peer/program/port firewall rule, and an optional limited-privilege current-user logon task. VPN templates contain placeholders only; keys must be generated on each device. AI is off and inherited company-AI environment variables are cleared. See [the Windows runbook](company-windows-deployment.md).
+
+No Windows machine/router is accessible from this sandbox. No installation, VPN keys, port-forwarding, public-IP/CGNAT verification, Windows runtime, two-network connectivity or actual deployment is claimed. The setup uses free WireGuard software, not a paid hosting service, but direct reachability depends on the ISP. The Linux bundle remains an alternative, not the selected host OS.
+
+Windows preparation verification (2026-12-04, Linux sandbox): **Core 1,575 passed, 4 existing missing-artifact skips, 0 failed / 1,579 total**; focused team suite **35 passed**, including four Windows bundle validation/template cases; documentation/release **65 passed**; security scanner **10 passed**; generated API/inventory and whitespace checks passed. Custom private subnet/Windows checkout path generation and invalid peer CLI refusal were exercised. No Web source changed in this Windows follow-up; the preceding 359-pass Web / 85-pass API / production build evidence remains the latest execution of those suites. PowerShell and actual Windows/WireGuard/network behavior remain unexecuted, not certified by template assertions.
+
+
+## Company messenger interface refinement
+
+Company chat now has grouped channel/DM navigation, active-conversation styling, accessible mobile conversation browsing, a focused timeline with local-date separators/initials, short timestamps with full-date titles, contextual mentions, a membership-only people panel (not presence), protected-network/session details, clear empty/loading/search states, and a separate explicitly opened AI panel. Owner/channel administration is grouped under collapsed workspace settings. The composer supports Enter to send, Shift+Enter for newline, IME-safe behavior and a character count; human send never invokes AI. Live message scrolling follows the latest only when already near the end, otherwise offering a jump button; loading older messages preserves the scroll offset. No additional browser storage, external avatars, ambient AI, fabricated unread counts or online status were introduced.
+
+Messenger verification (2026-12-04): **Web 364 passed**, including **16 company UI workflows**; documentation/release **65 passed**; security scanner **10 passed**; production build, generated API/filesystem inventory and whitespace checks passed. A real headless Chromium smoke at 1440px and 390px exercised Enter/Shift+Enter human send, optional AI/people panels, empty search and horizontal-overflow/runtime-error checks against an explicitly labelled isolated sample API. The live interface preview uses only synthetic in-memory data and never mounts a personal implicit-owner Core, invokes a provider or connects to a real company host. No company deployment or Windows runtime qualification is implied. Core's latest full execution remains the prior Windows-preparation result above; only its documentation/release checks were rerun for this UI-only follow-up.
+
+
+### Repository review remediation — 2026-12-04
+
+Seven review findings now have targeted fixes: Fabric local HTTP guards/body bounds,
+connector transition races, explicit company-versus-provider document-transfer copy,
+merged loaded history with access/retention resets, blocking PR scanner steps,
+untracked per-run accessibility bundles, and the supported-version policy. Desktop
+critical/high advisories are cleared; **eight moderate packaging-chain entries remain**
+and R1 is only partially resolved. Compatible pinned archive/spawn dependencies and
+a blocking high/critical desktop CI audit mitigate that finding without hiding it.
+
+Current local execution: **Core 1,577 passed, 4 existing missing-artifact skips,
+0 failed / 1,581 total; Web 365 passed; Fabric 841 completed successfully; Desktop
+15 passed** (also after clean dependency installation with Electron download/scripts
+skipped). Universal API **85 passed** (overlapping Core), documentation/release **65
+passed**, OSS security-runner regression **30 passed**, lightweight repository scan
+**10 passed**. Production Web build, generated API/filesystem inventory and whitespace
+checks passed. See [repository-review.md](../repository-review.md) for the original
+findings, individual dispositions and remaining moderate advisory chain. These are
+local regression results, not installer, Windows/VPN, external scanner or live-provider
+qualification. No merge or deployment was performed.
+
+
+## Private-device ownership clarification
+
+The current product is one independent private workspace per user device; no company host, enrollment or VPN is required. Optional public Telegram owner contact opens an external link without attaching workspace data. Shared-company collaboration is retained behind a default-off advanced opt-in. See [setup/privacy](private-device-contact.md). Local verification for this change: Web **369/369**, real-launcher browser **12/12**; live Telegram delivery is not tested and no real owner username has been supplied.
+
+
+## Enquiry assistant — website first
+
+The in-Ragam **Help & enquiries** dialog now answers nine reviewed English FAQ topics automatically with source paths and unknown/policy-enquiry fallback. It does not use a model, read private workspace data or transmit/store questions. Contact handoff defaults to the owner-supplied **@ramkpraja05** without attaching the enquiry text. The selected later Telegram auto-reply service is planned, not implemented/deployed. See [scope, safety and next phase](enquiry-assistant.md). Local Web verification: **377/377 passed**; real-launcher browser verification: **13/13 passed**, including mobile help in all five areas, clearing, no browser-storage writes and no mutating/API inference/tool calls while asking questions.
+
+
+## Telegram product-enquiry service and expanded reviewed guidance
+
+An explicit-start owner-side Telegram long-poll service now covers **18 reviewed product FAQ topics**, shared with the independent website helper. It uses a rotated private environment token and verified bot username, no user workspace access or model/provider calls, private-human-message gates, bounded rates/backoff, no enquiry-text persistence, and checkpointed at-most-once send attempts. Existing webhooks and competing consumers fail closed. The standalone service suite passes **19/19** with an isolated HTTP lifecycle fixture; those are additional script tests, not part of the three-component 2,800-case inventory. No live Telegram credentials were used, message sent, bot started or deployment made. Operator setup and real-delivery qualification remain required. See [Telegram setup/limits](telegram-enquiry-bot.md).
+
+
+## Operator-supplied Telegram identity
+
+The Telegram bot is identified by the owner as **Ragam · @klyvaron_bot**. Runtime defaults, independent website bot links and the read-only `telegram:check` preflight use that public identity, while human handoff remains @ramkpraja05. Startup/preflight checks the token’s bot username with `getMe`; no profile rename, live identity check or message send has occurred here. The previous 301de53 head passed GitHub CI and Desktop packaging, but its OSS workflow was blocked by a false-positive static help sentence under Gitleaks. The sentence was rewritten and its exact historical fingerprint documented using the existing review mechanism; gates remain blocking. Fresh scanner qualification of the follow-up is separate from local tests.

@@ -26,7 +26,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlparse, urlsplit
 
 from . import __version__
 from .failure_memory import FailureMemory
@@ -161,6 +161,8 @@ def _json_response(handler: "Handler", status: int, payload: Any) -> None:
     handler.send_header("content-type", "application/json; charset=utf-8")
     handler.send_header("content-length", str(len(body)))
     handler.send_header("cache-control", "no-store")
+    if handler.close_connection:
+        handler.send_header("connection", "close")
     handler.end_headers()
     handler.wfile.write(body)
 
@@ -181,20 +183,54 @@ class Handler(BaseHTTPRequestHandler):
 
     # --- plumbing ---------------------------------------------------------
 
-    def _drain(self, length: int) -> None:
-        """Consume a body we are not going to parse.
+    def setup(self) -> None:
+        super().setup()
+        self.connection.settimeout(15)  # Bound stalled headers/body reads, not pipeline compute.
 
-        Without this the client is still writing when we answer, and gets a broken
-        pipe instead of the 413 that explains what happened.
-        """
-        remaining = length
-        while remaining > 0:
-            chunk = self.rfile.read(min(remaining, 65536))
-            if not chunk:
-                return
-            remaining -= len(chunk)
+    def _guard_request(self, *, mutation: bool = False) -> bool:
+        """CLI/local server-to-server API, never a browser mutation surface."""
+        hosts = self.headers.get_all("host", [])
+        valid_host = False
+        if len(hosts) == 1:
+            try:
+                raw = hosts[0]
+                parsed = urlsplit("http://" + raw)
+                host = parsed.hostname
+                valid_host = (
+                    not any(char.isspace() for char in raw)
+                    and not parsed.username and not parsed.password
+                    and not parsed.path and not parsed.query and not parsed.fragment
+                    and bool(host)
+                    and (host.lower() == "localhost" or ipaddress.ip_address(host).is_loopback)
+                    and (parsed.port is None or 1 <= parsed.port <= 65535)
+                )
+            except ValueError:
+                pass
+        reason = None
+        if not valid_host:
+            reason = "A loopback Host is required."
+        elif self.headers.get_all("origin") or self.headers.get("sec-fetch-site", "none") != "none":
+            reason = "Connect through a trusted local client, not a browser origin."
+        elif mutation and self.headers.get_all("x-aetheris-request", []) != ["1"]:
+            reason = "Local mutations require x-aetheris-request: 1."
+        if reason:
+            self.close_connection = True  # Do not parse an untrusted or unread body as another request.
+            _error(self, 403, "request_rejected", reason)
+            return False
+        if mutation and (len(self.headers.get_all("content-type", [])) != 1 or self.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json"):
+            self.close_connection = True
+            _error(self, 415, "invalid_content_type", "JSON content type required.")
+            return False
+        if mutation and self.headers.get("transfer-encoding"):
+            self.close_connection = True
+            _error(self, 400, "invalid_request", "Transfer-Encoding is not supported.")
+            return False
+        return True
 
     def _read_body(self) -> dict:
+        if len(self.headers.get_all("content-length", [])) > 1:
+            self.close_connection = True
+            raise ValueError("duplicate content-length")
         declared = self.headers.get("content-length")
         if declared is None:
             return {}
@@ -203,13 +239,17 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             raise ValueError("content-length must be an integer")
         if length > MAX_BODY_BYTES:
-            self._drain(length)
+            self.close_connection = True
             raise OverflowError(f"request body exceeds the {MAX_BODY_BYTES >> 20} MB limit")
-        if length <= 0:
+        if length < 0:
+            self.close_connection = True
+            raise ValueError("content-length must be nonnegative")
+        if length == 0:
             return {}
         raw = self.rfile.read(length)
-        if not raw:
-            return {}
+        if len(raw) != length:
+            self.close_connection = True
+            raise ValueError("incomplete request body")
         try:
             parsed = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as error:
@@ -219,6 +259,8 @@ class Handler(BaseHTTPRequestHandler):
         return parsed
 
     def do_OPTIONS(self) -> None:  # noqa: N802 - stdlib naming
+        if not self._guard_request():
+            return
         self.send_response(204)
         self.send_header("allow", "GET, POST, OPTIONS")
         self.send_header("content-length", "0")
@@ -227,6 +269,8 @@ class Handler(BaseHTTPRequestHandler):
     # --- GET --------------------------------------------------------------
 
     def do_GET(self) -> None:  # noqa: N802
+        if not self._guard_request():
+            return
         url = urlparse(self.path)
         path = url.path.rstrip("/") or "/"
         query = parse_qs(url.query)
@@ -259,6 +303,8 @@ class Handler(BaseHTTPRequestHandler):
     # --- POST -------------------------------------------------------------
 
     def do_POST(self) -> None:  # noqa: N802
+        if not self._guard_request(mutation=True):
+            return
         url = urlparse(self.path)
         path = url.path.rstrip("/") or "/"
         service = self.service

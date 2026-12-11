@@ -62,7 +62,7 @@ export function createApiVersion({ usage, readiness, providers = null, apiKeys =
     },
     'openapi.json': () => generateOpenApi(),
     'providers-qualification': () => providerQualificationMatrix(),
-    capabilities: () => ({ ...capabilityReport(), capabilities: listCapabilities().map((item) => ({ ...item, effectiveAvailability: item.deployment === 'local' && (typeof readiness === 'function' ? readiness() : readiness)?.policy !== 'strict_offline' ? 'unsupported_in_this_deployment' : item.availability })) }),
+    capabilities: () => ({ ...capabilityReport(), capabilities: listCapabilities().map((item) => ({ ...item, effectiveAvailability: item.availability })) }),
   }
 
   function dispatch({ method, path, session, app }) {

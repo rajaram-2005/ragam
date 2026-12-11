@@ -1,5 +1,7 @@
 # Provider Connection Center — Final Release Report
 
+> **Historical report (2026-11-28).** This report describes the former 46-entry catalogue before the ComfyUI/Diffusers retirement. The current active catalogue has 44 entries; see [current provider report](./provider-connection-report.md) and [retirement audit](./oss-media-runtime-retirement-audit.md). The historical counts below are preserved as evidence, not current product state.
+
 **Date:** 2026-11-28 (UTC)
 **Branch:** `arena/bf13f5b0-ragam`
 **Verified commit:** `2f9a1d8da03bb404562ba844d39b1a68e2661101` (clean working tree)

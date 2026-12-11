@@ -29,6 +29,46 @@ jobs:
       - name: Test fail-closed gates and secret-safe report projections
         run: npm run release:security:test
 
+  edge-proxy-build:
+    name: Rebuilt Caddy configuration and runtime smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+      - name: Build released Caddy with remediated dependencies and check both configs
+        shell: bash
+        run: |
+          set -euo pipefail
+          if docker build --progress=plain -f Dockerfile.edge -t ragam/edge:2.11.9-r2 . >"$RUNNER_TEMP/edge-build.log" 2>&1; then
+            cat "$RUNNER_TEMP/edge-build.log"
+          else
+            cat "$RUNNER_TEMP/edge-build.log"
+            # This is a dependency build with no credentials/build secrets, not
+            # scanner output. Keep bounded diagnostics available via check APIs.
+            python3 - <<'PYTHON'
+          import os
+          from pathlib import Path
+          log = Path(os.environ['RUNNER_TEMP'], 'edge-build.log').read_text(errors='replace')
+          lines = [line for line in log.splitlines() if 'Dockerfile:' not in line and not line.startswith('--------------------')]
+          message = '\n'.join(lines[-25:])[-2800:]
+          message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print(f'::error title=Caddy dependency build::{message}')
+          PYTHON
+            exit 1
+          fi
+      - name: Exercise the production health endpoint with the rebuilt binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'docker rm -f ragam-edge-smoke >/dev/null 2>&1 || true' EXIT
+          docker run -d --name ragam-edge-smoke -p 127.0.0.1:18080:80 \
+            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" ragam/edge:2.11.9-r2
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused --retry-all-errors --retry-max-time 45 --max-time 5 \
+            -H 'Host: localhost' http://127.0.0.1:18080/healthz
+
   open-source-qualification:
     name: Semgrep, OWASP ZAP, Gitleaks and Trivy (OSS)
     runs-on: ubuntu-latest
@@ -46,11 +86,9 @@ jobs:
         with:
           python-version: '3.11'
       - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
-      # On PRs and Arena work branches, keep the qualification result visible without
-      # making this remediation check a merge gate. Main/release refs remain fail-closed.
+      # Scanner failures are blocking on PRs as well as main/release/Arena refs.
       - name: Run the four independent OSS release gates
         id: oss-qualification
-        continue-on-error: ${{ github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/arena/') }}
         env:
           RAGAM_SECURITY_OUTPUT_DIR: ${{ runner.temp }}/ragam-security-qualification
         run: npm run release:security:full
@@ -60,12 +98,8 @@ jobs:
         run: |
           {
             echo "## OSS qualification status policy"
-            if [[ "$GITHUB_EVENT_NAME" == "pull_request" || "$GITHUB_REF" == refs/heads/arena/* ]]; then
-              echo "This scanner result is advisory for PR/Arena CI status. Inspect the scanner step outcome and sanitized artifact; workflow success does not mean qualification passed."
-            else
-              echo "The OSS qualification remains blocking on main/release refs and must pass all required gates."
-            fi
-            echo 'The qualification report remains fail-closed; continue-on-error does not convert any finding or gate to PASS or establish release readiness.'
+            echo "All four qualification gates are blocking on every configured ref, including pull requests."
+            echo "Failure, unavailable evidence or incomplete scans must be resolved before merge/release."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload sanitized OSS scanner reports and unified evidence
         if: always()
