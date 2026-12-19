@@ -300,7 +300,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `klyvaron/visual-assets.mjs` | 210 | Isolated metadata-only visual dataset proposals, exact record/split integrity and fail-closed training admission; no byte inspection, collector, worker or Studio route |
 | **Source module total** | **50,686 total** | Counted from all 221 source-module rows above |
 
-### `apps/web` — 12,361 source lines, 4,923 test lines
+### `apps/web` — 12,454 source lines, 4,967 test lines
 
 Five workspace area components, the personal self-host shell, shared primitives and a same-origin API client. Hosted/account pages and stub-only media controls are removed. Provider OAuth is separate from workspace identity. Design tokens and the shell's visual structure come from upstream Aetheris
 (see [`../third-party/NOTICES.md`](../third-party/NOTICES.md) §1.1).

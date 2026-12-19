@@ -294,9 +294,9 @@ The provisioner downloads only Pro/Max Chat and Voice compatibility files from a
 # 1499
 
 ```bash
-both suites (1847 tests)
+both suites (1850 tests)
 
-PATH="$PWD/.venv/bin:$PATH" npm test  # Core 1499, Web 348
+PATH="$PWD/.venv/bin:$PATH" npm test  # Core 1499, Web 351
 npm run test:core                  # 1499
 npm run test:web                   # 348
 ```
@@ -357,7 +357,7 @@ when something else changes would not notice.
 | Job | What it proves |
 |---|---|
 | **Core service** | Current suite: 1499 tests; verifies `services/core` still declares **zero** dependencies and confirms no `services/core/node_modules` exists. Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) is a historical CI result and does not establish a Klyvaron model release; Baidu Qianfan is covered by local contract fixtures. |
-| **Web app** | `npm ci`, 348 tests, **two `npm audit` gates** (production clean at every severity; full tree failing on high/critical), production build, then a scan of the built artifact for an absolute loopback backend URL and for credential-shaped strings |
+| **Web app** | `npm ci`, 351 tests, **two `npm audit` gates** (production clean at every severity; full tree failing on high/critical), production build, then a scan of the built artifact for an absolute loopback backend URL and for credential-shaped strings |
 | **Docker Compose** | Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed: builds both images, starts Core/web/Caddy on loopback, checks local-workspace health and the provider catalogue with account creation disabled, then cold-backs up and restores the named volume and verifies workspace identity plus a SQLite history marker. Synthetic CI only: no live provider inference or persistent-deployment guarantee. |
 | **Docs** | The 48-test documentation-accuracy suite, checked out with full history because it asserts the model card records a real git SHA and was re-verified at a *different* revision; plus a check that the four licence copies are present and untruncated |
 | **Release** | Runs both suites with TAP output, counts what they reported, and passes those counts to `services/core/scripts/release-check.mjs`; then runs the benchmark harness and fails if any benchmark failed. This is the job that makes "the documents state the measured totals" a checked claim rather than a convention |
