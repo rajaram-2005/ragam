@@ -98,6 +98,16 @@ The brief is attached to the request, **not** used to rewrite it:
   view and persists it), so it is present on both the queued job and the completed result.
 - `chat` returns it as `response.cognition` alongside the model answer.
 
+The media path has a dedicated seam, `media/hsg.mjs`, that turns the brief into an artifact:
+`runHsgImage` / `runHsgVideo` take the resolved native tier plus the brief, call the
+deterministic Klyvaron HSG engine, and return the media bytes **together with the brief as
+`cognition`**. `#finalize` in `media/jobs.mjs` copies that `cognition` onto the job result, so a
+caller that polls the job sees the strategy, predictive estimate, consent state and readiness that
+governed the generation — never just the bytes. The driver renders at the tier the app already
+selected (`#hsgImageTier` / `#hsgVideoTier`); it does not re-gate on `brief.error`, because the
+engine supports every native tier and the core's modality table is known to disagree with it for
+lite video.
+
 Honesty properties that hold at the wiring layer:
 
 - **Annotation, not silent change.** The brief reports `overBudget` and a `recommended` tier, but

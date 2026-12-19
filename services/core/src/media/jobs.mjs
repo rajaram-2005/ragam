@@ -333,6 +333,10 @@ export class MediaJobQueue {
           aspectRatio: text(result.aspectRatio),
           resolution: text(result.resolution),
           platform: text(result.platform),
+          // The cognitive brief the run was generated under (strategy, estimate,
+          // consent state, readiness). Mirrors job.meta.cognition but lives on the
+          // result so a caller that polled the job sees the governing cognition too.
+          cognition: result.cognition && typeof result.cognition === 'object' ? result.cognition : null,
         }
       : null
     const applied = this.#transition(job, JOB_STATES.SUCCEEDED, { stage: 'complete', progress: 100, artifact, validation, result: resultMeta, finishedAt: Date.now() })

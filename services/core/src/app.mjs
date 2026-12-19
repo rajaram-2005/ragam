@@ -22,6 +22,7 @@ import { KnowledgePipeline } from './knowledge/pipeline.mjs'
 import { CANDIDATE_STATES, MemoryStore } from './memory/store.mjs'
 import { MediaJobQueue, JOB_STATES } from './media/jobs.mjs'
 import { validateMedia, MEDIA_KINDS } from './media/validate.mjs'
+import { runHsgImage, runHsgVideo } from './media/hsg.mjs'
 import { PluginRegistry } from './plugins/registry.mjs'
 import { TrustStore } from './plugins/signing.mjs'
 import { SKILL_STATES, SkillRegistry } from './skills/registry.mjs'
@@ -36,8 +37,8 @@ import { KlyvaronStore } from './klyvaron/store.mjs'
 import { MobileFootprint } from './klyvaron/footprint.mjs'
 import { KlyvaronProvider } from './providers/klyvaron.mjs'
 import { LocalCpuExecutor } from './klyvaron/execution.mjs'
-import { generateImagePng, IMAGE_TIER_IDS } from './klyvaron/hsg/image-engine.mjs'
-import { generateVideoFile, VIDEO_TIER_IDS } from './klyvaron/hsg/video-engine.mjs'
+import { IMAGE_TIER_IDS } from './klyvaron/hsg/image-engine.mjs'
+import { VIDEO_TIER_IDS } from './klyvaron/hsg/video-engine.mjs'
 import { ModelCatalog } from './catalog/registry.mjs'
 import { configuredCatalogSources } from './catalog/sources.mjs'
 import { buildBrief, deriveHardwareClass, tierFromModelTags } from './cognition/integration.mjs'
@@ -816,18 +817,7 @@ export class AetherisOmniApp {
         subject: principal?.subject ?? null,
         filenameHint: `klyvaron-${hsgTier}-image`,
         meta: { cognition },
-        run: async ({ signal }) => {
-          const result = generateImagePng({ prompt: String(prompt), tier: hsgTier, seed: 0 })
-          return {
-            bytes: result.png,
-            contentType: 'image/png',
-            model: result.modelId,
-            revisedPrompt: String(prompt),
-            digest: result.digest,
-            width: result.width,
-            height: result.height,
-          }
-        },
+        run: async (ctx) => runHsgImage({ brief: cognition, tier: hsgTier, prompt: String(prompt), progress: ctx.progress }),
       })
     }
 
@@ -889,21 +879,7 @@ export class AetherisOmniApp {
         subject: principal?.subject ?? null,
         filenameHint: `klyvaron-${hsgVideoTier}-video`,
         meta: { cognition },
-        run: async () => {
-          const result = generateVideoFile({ prompt: String(prompt), tier: hsgVideoTier, seed: 0 })
-          return {
-            bytes: result.mp4,
-            contentType: 'video/mp4',
-            model: result.modelId,
-            revisedPrompt: String(prompt),
-            digest: result.digest,
-            width: result.width,
-            height: result.height,
-            durationMs: result.durationMs,
-            frameCount: result.frameCount,
-            fps: result.fps,
-          }
-        },
+        run: async (ctx) => runHsgVideo({ brief: cognition, tier: hsgVideoTier, prompt: String(prompt), progress: ctx.progress }),
       })
     }
 
