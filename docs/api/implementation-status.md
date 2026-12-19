@@ -8,7 +8,7 @@ This report distinguishes executable contracts from provider/hardware/production
 | OpenAPI 3.1 | Generated from that manifest | `docs/api/openapi.json`; independently validated with Swagger Parser 13.1.0. Extensible envelope schemas do not replace domain-specific handler validation. |
 | SDK and client contracts | Zero-dependency fetch/SSE client | `sdk/client.mjs`, generated `sdk/operations.json`; real memory/account-isolation requests, exact method/path/scopes, errors/request IDs, abort, chunked UTF-8 SSE and binary job content support. |
 | Route/scope audit | Exact manifest-derived policy, fail closed | Every advertised operation is checked for native/canonical/compatibility mapping and insufficient-key HTTP denial; owner-only operations deny universal keys. This is not an assertion that every domain operation has a successful real-world integration fixture. |
-| All-provider qualification matrix | All 45 catalogue identities have explicit evidence states | `provider-qualification.json`, offline qualification runner. 45 implemented wires; unimplemented adapters are not catalogued. Fixture suite result is measured separately from account-dependent credentials, live authentication/inference, billing and hardware. No live calls are made. |
+| All-provider qualification matrix | All 45 catalogue identities have explicit evidence states | `provider-qualification.json`, offline qualification runner. 45 implemented wires; unimplemented adapters are not catalogued. Fixture suite result is measured separately from account-dependent credentials, live authentication/inference and hardware. No live calls are made. |
 | Personal self-host | Default direct-Core/desktop launch; cross-platform browser launcher | Full connector-enabled single-user workspace on loopback. Optional local Ollama/llama.cpp/vLLM/LocalAI/ComfyUI services use the same explicit Provider Settings as cloud connections. No separate offline startup or automatic model download. |
 | Isolation/persistence | Executable regression coverage | Private workspace identity and history survive restart. Per-person launcher directories and locks prevent accidental concurrent sharing. CSRF, Host checks, scopes, secret storage and explicit external-transfer consent remain. Legacy offline library tests do not imply an active offline mode. |
 | CI/security/desktop/release | Automated gates, including new API/provider contract job | Exact-head results must be green before merge. Production evidence, real hardware/media-understanding, signing/notarization and live-provider qualification remain NOT TESTED/BLOCKED unless independently supplied. |
@@ -50,13 +50,14 @@ AETHERIS_PYTHON="$PWD/.venv/bin/python3" npm run test:fabric
 
 No source code or report should label live provider tests, production release evidence or signing PASS based only on these fixtures.
 
-## Cloud billing setup (not payment qualification)
+## Free and self-hosted (no billing)
 
-The Core-backed connection center now exposes exact discovered-model pricing, customer draft credit policies, private monthly INR postpaid drafts and separate observed provider cost estimates. Payment processor selection is deferred by the owner: checkout, collection, tax invoices and credit-limit enforcement are disabled/unimplemented. This does not change provider consent, decrypt secrets into the browser, or establish live-provider functionality. See [cloud-billing.md](cloud-billing.md).
-
-## WhatsApp contact replacement
-
-The owner replaced the manual UPI flow with a signed-in **Contact on WhatsApp** button, retaining pricing, usage drafts and provider-cost visibility. The contact number is private runtime configuration. QR, claim and bank-review screens/APIs are removed; old private history is retained and QR sharing is disabled on startup. Contact does not integrate WhatsApp Pay, send messages automatically, verify a phone/account, collect money or settle drafts. See [payment-contact.md](payment-contact.md).
+Ragam is free and open: every feature runs on your own hardware, and the product
+contains no billing, paid plans, account tiers or payment processor. You connect your
+own cloud or local-model provider accounts, and those vendors bill you directly for any
+usage under your own account. The personal launcher, desktop and Docker paths all run
+the same private single-user workspace — no central Ragam server or subscription is
+required. See `scripts/self-host.mjs`.
 
 ## Repeatable cross-feature functional smoke
 
@@ -67,6 +68,6 @@ node scripts/release/e2e-qualification.mjs --out /tmp/ragam-e2e-current.json
 node scripts/api/qualify-providers.mjs --output /tmp/ragam-provider-current.json
 ```
 
-The cross-feature runner checks authentication, exact Chat model routing, SSE, cancellation, history after restart, safe provider errors, native HSG PNG/MP4 artifacts without external calls, explicit external media consent, missing-provider refusal, isolated external image success/failure, video failure/cancellation, INR usage drafts and separate provider costs, WhatsApp link-only configuration/disable, retired payment URLs, member billing isolation, plugin permissions and in-process MCP invocation/recovery.
+The cross-feature runner checks authentication, exact Chat model routing, SSE, cancellation, history after restart, safe provider errors, native HSG PNG/MP4 artifacts without external calls, explicit external media consent, missing-provider refusal, isolated external image success/failure, video failure/cancellation, free self-hosted operation with no billing, paid tiers or payment processor, plugin permissions and in-process MCP invocation/recovery.
 
 The media fixture requests explicitly select their provider and consent. Omitting a provider intentionally selects native HSG; a cloud model name alone is not a cloud-selection instruction. Native output is procedural rendering, not learned photorealistic generation. The smoke runner never uses real provider credentials, sends WhatsApp messages, collects payments or performs deployment. This complements—not replaces—the Core, Web, Fabric, offline/security and desktop suites. Live provider accounts, optional installed local model weights/runtime, remote MCP endpoints, signed installers and confirmed private contact settings remain separate per-installation/qualification steps. The unimplemented Diffusers entry and stub-only media APIs have been removed, not relabelled implemented.

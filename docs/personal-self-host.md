@@ -82,7 +82,7 @@ A local model is an optional connection, not an offline product mode. A self-hos
 
 ## Security and migration
 
-No sign-up or email is required. The OS user is the owner of the local workspace, including provider settings, pricing/drafts and optional WhatsApp contact configuration. Loopback-only access is not a sandbox against another malicious process running under your OS account; protect that account and the device.
+No sign-up or email is required. The OS user is the owner of the local workspace, including provider settings. Loopback-only access is not a sandbox against another malicious process running under your OS account; protect that account and the device.
 
 External request consent, revision-bound provider approval, sensitive-context approval, private-address/redirect checks, key encryption, API-key scopes, workspace-write receipts and cost notices remain enforced. Removing offline mode does **not** authorize automatic messages, payments, tool execution or cloud fallback.
 

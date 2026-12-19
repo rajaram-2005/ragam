@@ -26,7 +26,7 @@ var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require
 	throw Error("Calling `require` for \"" + x + "\" in an environment that doesn't expose the `require` function. See https://rolldown.rs/in-depth/bundling-cjs#require-external-modules for more details.");
 });
 //#endregion
-//#region apps/web/src/api.js
+//#region src/api.js
 var ApiError = class extends Error {
 	constructor(message, { status = 0, code = "network_error", detail = null, limitation = null, route = null } = {}) {
 		super(message);
@@ -81,15 +81,6 @@ async function request(method, path, body, { signal } = {}) {
 	return payload;
 }
 const api = {
-	paymentContact: () => request("GET", "/api/billing/contact"),
-	savePaymentContact: (body) => request("PUT", "/api/billing/contact", body),
-	billingConfig: () => request("GET", "/api/billing/config"),
-	saveBillingConfig: (body) => request("PUT", "/api/billing/config", body),
-	billingStatement: (period, before) => request("GET", `/api/billing/statement?${new URLSearchParams({
-		period,
-		...before ? { before: String(before) } : {}
-	})}`),
-	billingProviderCosts: (period) => request("GET", `/api/billing/provider-costs?${new URLSearchParams({ period })}`),
 	readWorkspace: (path) => request("GET", `/api/workspace/read?${new URLSearchParams({ path })}`),
 	previewWorkspace: (body) => request("POST", "/api/workspace/preview", body),
 	applyWorkspace: (id, body) => request("POST", `/api/workspace/${encodeURIComponent(id)}/apply`, body),
@@ -146,8 +137,6 @@ const api = {
 	probeModels: () => request("POST", "/api/models/probe", {}),
 	events: () => request("GET", "/api/events"),
 	audit: (limit = 50) => request("GET", `/api/audit?limit=${limit}`),
-	usage: () => request("GET", "/api/usage"),
-	usageEvents: () => request("GET", "/api/usage/events"),
 	apiKeys: () => request("GET", "/api/api-keys"),
 	createApiKey: (body) => request("POST", "/api/api-keys", body),
 	revokeApiKey: (id) => request("DELETE", `/api/api-keys/${encodeURIComponent(id)}`, {}),
@@ -259,7 +248,7 @@ const api = {
 	mcpToggle: (server, enabled) => request("POST", `/api/mcp/servers/${encodeURIComponent(server)}/toggle`, { enabled })
 };
 //#endregion
-//#region apps/web/node_modules/pdfjs-dist/legacy/build/pdf.mjs
+//#region node_modules/pdfjs-dist/legacy/build/pdf.mjs
 var pdf_exports = /* @__PURE__ */ __exportAll({
 	AbortException: () => AbortException,
 	AnnotationEditorLayer: () => AnnotationEditorLayer,
@@ -28695,7 +28684,7 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
 	};
 }));
 //#endregion
-//#region apps/web/src/chat-files.js
+//#region src/chat-files.js
 const CHAT_TEXT_FILE_EXTENSIONS = /* @__PURE__ */ new Set([
 	".txt",
 	".md",
@@ -28864,7 +28853,7 @@ function messageWithChatFiles(message, attachments = []) {
 	})].filter(Boolean).join("\n\n");
 }
 //#endregion
-//#region apps/web/src/studio-input.js
+//#region src/studio-input.js
 const STUDIO_ASSET_LIMITS = CHAT_FILE_LIMITS;
 async function readStudioAsset(file) {
 	const asset = await readChatAttachment(file);
@@ -28921,7 +28910,7 @@ function studioBriefCanApply(brief) {
 	return typeof brief === "string" && brief.trim().length > 0 && brief.trim().length <= 4e3;
 }
 //#endregion
-//#region apps/web/src/chat-workflow.js
+//#region src/chat-workflow.js
 function chatFailureAdvice(error, { stopped = false } = {}) {
 	if (stopped || error?.name === "AbortError") return {
 		message: "Request stopped. Your draft and any partial output are retained.",
@@ -28941,7 +28930,7 @@ function chatFailureAdvice(error, { stopped = false } = {}) {
 	};
 }
 //#endregion
-//#region apps/web/src/format.js
+//#region src/format.js
 /**
 * Map a status string reported by the backend onto a display tone.
 *
@@ -28999,7 +28988,7 @@ function toneFor(status) {
 	].includes(value)) return "info";
 }
 //#endregion
-//#region apps/web/node_modules/react/cjs/react-jsx-runtime.development.js
+//#region node_modules/react/cjs/react-jsx-runtime.development.js
 /**
 * @license React
 * react-jsx-runtime.development.js
@@ -29692,12 +29681,12 @@ var require_react_jsx_runtime_development = /* @__PURE__ */ __commonJSMin(((expo
 	})();
 }));
 //#endregion
-//#region apps/web/node_modules/react/jsx-runtime.js
+//#region node_modules/react/jsx-runtime.js
 var require_jsx_runtime = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	module.exports = require_react_jsx_runtime_development();
 }));
 //#endregion
-//#region apps/web/src/components/ui.jsx
+//#region src/components/ui.jsx
 var import_jsx_runtime$3 = require_jsx_runtime();
 function Chip({ children, tone, title, dot = true }) {
 	const resolved = tone ?? toneFor(children);
@@ -29910,7 +29899,7 @@ function CopyButton({ text, label = "Copy", copiedLabel = "Copied", ...rest }) {
 	});
 }
 //#endregion
-//#region apps/web/src/components/StudioInput.jsx
+//#region src/components/StudioInput.jsx
 function StudioInput({ kind, provider, onApply, onSettings, generationBusy = false, onAnalysisComplete }) {
 	const [assets, setAssets] = useState([]), [selected, setSelected] = useState([]);
 	const [goal, setGoal] = useState(""), [model, setModel] = useState(""), [brief, setBrief] = useState("");
@@ -30343,7 +30332,7 @@ async function readNativeVideoResponse(response) {
 	return bytes;
 }
 //#endregion
-//#region apps/web/src/components/NativeVideoPlayer.jsx
+//#region src/components/NativeVideoPlayer.jsx
 function NativeVideoPlayer({ url, durationSeconds, fit = "contain" }) {
 	const [clip, setClip] = useState(null), [error, setError] = useState("");
 	const [index, setIndex] = useState(0), [playing, setPlaying] = useState(false);
@@ -30463,7 +30452,7 @@ function NativeVideoPlayer({ url, durationSeconds, fit = "contain" }) {
 	});
 }
 //#endregion
-//#region apps/web/src/components/StudioWorkspace.jsx
+//#region src/components/StudioWorkspace.jsx
 function StudioHeader({ kind, jobs = [] }) {
 	const pending = jobs.filter((job) => ![
 		"succeeded",
@@ -30739,7 +30728,7 @@ function StudioProviders({ kind, provider, onSettings }) {
 	});
 }
 //#endregion
-//#region apps/web/src/hsg-scene.js
+//#region src/hsg-scene.js
 const UNIT_BOX = [
 	-1,
 	-1,
@@ -30912,7 +30901,7 @@ function sceneToHsgScene(objects, { width = 512, height = 512, seed = 0 } = {}) 
 	};
 }
 //#endregion
-//#region apps/web/src/mentions.js
+//#region src/mentions.js
 /** The suggestion categories, in display order. */
 const MENTION_CATEGORIES = Object.freeze([
 	"workspaces",
@@ -31188,7 +31177,7 @@ function firstMatchIndex(categories, query) {
 	return flat.findIndex((item) => item.label.toLowerCase().startsWith(q));
 }
 //#endregion
-//#region apps/web/src/components/PromptComposer.jsx
+//#region src/components/PromptComposer.jsx
 /** Debounce a fast-changing value (the autocomplete query). */
 function useDebounced(value, delay = 120) {
 	const [debounced, setDebounced] = useState(value);
@@ -31476,7 +31465,7 @@ function filterCategories(text, query, categories) {
 	return filterSuggestions(categories, query);
 }
 //#endregion
-//#region apps/web/src/documents.js
+//#region src/documents.js
 var documents_exports = /* @__PURE__ */ __exportAll({
 	FORMAT_CATALOGUE: () => FORMAT_CATALOGUE,
 	FORMAT_CATEGORIES: () => FORMAT_CATEGORIES,
@@ -32666,7 +32655,7 @@ var init_documents = __esmMin((() => {
 	];
 }));
 //#endregion
-//#region apps/web/src/components/DocumentsPanel.jsx
+//#region src/components/DocumentsPanel.jsx
 let enginePromise = null;
 /** Load (and cache) the document engine as a separate chunk. */
 function getEngine() {
@@ -32928,7 +32917,7 @@ function DocumentsPanel({ docs: initialDocs = EMPTY_DOCS, onDocsChange }) {
 	});
 }
 //#endregion
-//#region apps/web/src/geometry.js
+//#region src/geometry.js
 /**
 * A unit box geometry centred at the origin. Six faces, two triangles each —
 * 36 vertices in a flat WebGL-style buffer ([x0,y0,z0, x1,y1,z1, ...]).
@@ -33048,7 +33037,7 @@ function boxGeometry(half = 1) {
 }
 var init_geometry = __esmMin((() => {}));
 //#endregion
-//#region apps/web/src/history.js
+//#region src/history.js
 init_geometry();
 const DEFAULT_LIMIT = 100;
 /**
@@ -33166,7 +33155,7 @@ function current(history) {
 	return history.present;
 }
 //#endregion
-//#region apps/web/src/mention-context.js
+//#region src/mention-context.js
 const KLYVARON_TIERS = [
 	"lite",
 	"pro",
@@ -33297,7 +33286,7 @@ function buildMentionContext(workspace, state = {}) {
 	};
 }
 //#endregion
-//#region apps/web/src/scene.js
+//#region src/scene.js
 /**
 * Remove an object from a scene by id.
 */
@@ -33378,7 +33367,7 @@ var init_scene = __esmMin((() => {
 	nextObjectId = () => `object-${++uid$1}`;
 }));
 //#endregion
-//#region apps/web/src/components/LayersPanel.jsx
+//#region src/components/LayersPanel.jsx
 var LayersPanel_exports = /* @__PURE__ */ __exportAll({ LayersPanel: () => LayersPanel$1 });
 function LayersPanel$1({ scene, onSceneChange, selectedId, onSelect }) {
 	const stats = sceneStats(scene);
@@ -33476,7 +33465,7 @@ var init_LayersPanel = __esmMin((() => {
 	import_jsx_runtime$2 = require_jsx_runtime();
 }));
 //#endregion
-//#region apps/web/src/viewport.js
+//#region src/viewport.js
 function sub(a, b) {
 	return [
 		a[0] - b[0],
@@ -33797,7 +33786,7 @@ function worldAxes(length = 6) {
 }
 var init_viewport = __esmMin((() => {}));
 //#endregion
-//#region apps/web/src/components/Viewport3D.jsx
+//#region src/components/Viewport3D.jsx
 var Viewport3D_exports = /* @__PURE__ */ __exportAll({ Viewport3D: () => Viewport3D });
 function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange, showGrid = true, showAxes = true }) {
 	const canvasRef = useRef(null);
@@ -34247,7 +34236,7 @@ var init_Viewport3D = __esmMin((() => {
 	];
 }));
 //#endregion
-//#region apps/web/src/document-generation.js
+//#region src/document-generation.js
 var document_generation_exports = /* @__PURE__ */ __exportAll({
 	MAX_REFERENCE_CHARS: () => MAX_REFERENCE_CHARS,
 	buildGenerationRequest: () => buildGenerationRequest,
@@ -34379,7 +34368,7 @@ var init_document_generation = __esmMin((() => {
 	MAX_REFERENCE_CHARS = 4e3;
 }));
 //#endregion
-//#region apps/web/src/areas/ImageArea.jsx
+//#region src/areas/ImageArea.jsx
 init_geometry();
 const LayersPanel = lazy(() => Promise.resolve().then(() => (init_LayersPanel(), LayersPanel_exports)).then((m) => ({ default: m.LayersPanel })));
 const Viewport3D$1 = lazy(() => Promise.resolve().then(() => (init_Viewport3D(), Viewport3D_exports)).then((m) => ({ default: m.Viewport3D })));
@@ -35021,7 +35010,7 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 	});
 }
 //#endregion
-//#region apps/web/src/timeline.js
+//#region src/timeline.js
 /** A track holds a sequence of clips and, optionally, keyframes. */
 function createTrack({ kind, name, locked = false, hidden = false }) {
 	return {
@@ -35167,7 +35156,7 @@ var init_timeline = __esmMin((() => {
 	];
 }));
 //#endregion
-//#region apps/web/src/components/Timeline.jsx
+//#region src/components/Timeline.jsx
 var Timeline_exports = /* @__PURE__ */ __exportAll({ Timeline: () => Timeline });
 function Timeline({ timeline, onTimelineChange, shots, onError }) {
 	const [playhead, setPlayhead] = useState(0);
@@ -35515,7 +35504,7 @@ var init_Timeline = __esmMin((() => {
 	MAX_PX_PER_FRAME = 40;
 }));
 //#endregion
-//#region apps/web/src/areas/VideoArea.jsx
+//#region src/areas/VideoArea.jsx
 init_timeline();
 const Timeline$1 = lazy(() => Promise.resolve().then(() => (init_Timeline(), Timeline_exports)).then((m) => ({ default: m.Timeline })));
 const ASPECT_RATIOS = ["16:9", "9:16"];
@@ -36321,7 +36310,7 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 	});
 }
 //#endregion
-//#region apps/web/test/.a11y-build/entry.jsx
+//#region test/.a11y-build/entry.jsx
 init_Viewport3D();
 init_Timeline();
 //#endregion

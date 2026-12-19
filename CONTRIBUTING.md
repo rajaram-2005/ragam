@@ -19,7 +19,7 @@ read the layout below before changing anything.
 
 | Path | What it is | Dependencies |
 |------|-----------|--------------|
-| `services/core` | The zero-dependency Node Core service (API, accounts, billing drafts, Klyvaron deterministic processor, native HSG media encoders, MCP server). | **None** — Node standard library only (`node:sqlite`, `node:crypto`, …). |
+| `services/core` | The zero-dependency Node Core service (API, accounts, Klyvaron deterministic processor, native HSG media encoders, MCP server). | **None** — Node standard library only (`node:sqlite`, `node:crypto`, …). |
 | `apps/web` | React + Vite single-page UI (the five areas: Chat, Image, Video, Plugins, MCP). | npm dependencies (React, pdfjs-dist, Vite). |
 | `apps/desktop` | Electron wrapper that runs Core on loopback and serves the built UI. | npm dependencies. |
 | `services/fabric` | Python + NumPy training/verification service (CPU-only, no torch). | `numpy`, `pytest` (see `requirements.lock`). |

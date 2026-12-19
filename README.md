@@ -217,7 +217,7 @@ applies. No GPU. No Image/Video model weights are
 downloaded.
 
 ```bash
-npm test          # 1866 tests: core 1518, web 348; release qualification must still pass on the current commit
+npm test          # 1839 tests: core 1499, web 340; release qualification must still pass on the current commit
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -299,12 +299,12 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 51,048 | 33,910 | **zero npm packages** | 1518 |
-| `apps/web` | React 18 + Vite | 12,399 | 4,887 | pdfjs-dist, react, react-dom | 348 |
+| `services/core` | Node 22 ESM | 50,686 | 33,427 | **zero npm packages** | 1499 |
+| `apps/web` | React 18 + Vite | 12,230 | 4,804 | pdfjs-dist, react, react-dom | 340 |
 
 
 
-**Current suite inventory:** 1866 tests: core 1518, web 348.
+**Current suite inventory:** 1839 tests: core 1499, web 340.
 
 #### Historical CI context (pre-HSG migration)
 
@@ -564,11 +564,14 @@ licence approval, credentials and inference readiness.
 
 Direct Core and desktop now start the connector-enabled private workspace on loopback. The personal launcher serves the built UI and API together; run `npm ci --prefix apps/web` once, then `npm run self-host`. The old `AETHERIS_MODE=local` strict-offline startup is removed and fails with migration guidance. Existing data and downloaded model files are not deleted. Docker uses the same personal runtime with Core bound to loopback in a shared container network namespace. See the [implementation/evidence boundary](docs/api/implementation-status.md), [generated OpenAPI 3.1](docs/api/openapi.json), [route-to-scope audit](docs/api/route-scope-audit.md), [45-provider qualification inventory](docs/api/provider-qualification.json), and [SDK](sdk/README.md). Run `npm run api:check` and `npm run api:test`. Fixture results are not live-provider or signed production release evidence.
 
-### Cloud billing setup
+### Free and self-hosted
 
-The Core-backed Provider Connection Center supports owner-managed model rates and customer credit-policy configuration for **INR postpaid setup**. Account statements are private, token-only, non-payable drafts; provider-reported costs stay separate. **No payment processor is selected, automatic payments/collections are disabled, and credit limits are not enforced.** See [cloud configuration and billing boundaries](docs/api/cloud-billing.md).
-
-An optional [Contact on WhatsApp button](docs/api/payment-contact.md) lets signed-in customers arrange payment directly with the owner. The number is privately configured, not hard-coded into source. QR display, payment claims and receipt-review APIs have been removed; old records remain archived with sharing disabled. No message is sent automatically, and no payment is collected or verified. Model pricing, usage drafts and provider costs remain available.
+Ragam is free and open: every feature runs on your own hardware, and the product
+contains no billing, paid plan, account tier or payment processor. You bring your own
+cloud or local-model provider accounts, and those vendors bill you directly for any
+usage under your own account. The personal launcher, desktop and Docker paths all run
+the same private single-user workspace — no central Ragam server or subscription is
+required. See `scripts/self-host.mjs`.
 
 Visual dataset governance is a **metadata-only foundation** incorporated after the
 Studios; it does not collect Studio inputs or admit training. See

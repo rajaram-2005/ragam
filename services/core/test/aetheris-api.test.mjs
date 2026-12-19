@@ -81,7 +81,7 @@ test('universal Ragam API key grants supported Aetheris-compatible scopes', () =
   const store = new ApiKeyStore()
   const issued = store.issue({ scopes: ['universal'] })
   const record = store.verify(issued.secret)
-  for (const scope of ['chat', 'image', 'video', 'audio', 'usage.read', 'provider.read', 'model.read']) {
+  for (const scope of ['chat', 'image', 'video', 'audio', 'provider.read', 'model.read']) {
     assert.equal(store.allows(record, scope), true, `universal scope should grant ${scope}`)
   }
 })

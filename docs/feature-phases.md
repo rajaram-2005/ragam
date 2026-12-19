@@ -168,17 +168,20 @@ checks remain authoritative; nothing executes from a model proposal. Accumulated
 phase tests: 7 passed, including a mounted changed-arguments/double-click test.
 Only deterministic tool fixtures were used; no external tool/service was invoked.
 
-### Phase 8 implementation — INR drafts and provider costs
+### Phase 8 implementation — free self-hosted operation
 
-Selling-rate/credit inputs now accept bounded decimal integer paise only: blank,
-fractional, exponent and oversized values are refused rather than coerced to free
-prices. Exact current model selection is rechecked before saving; duplicate saves
-are blocked, owner-only UI writes retained and the reviewed revision is displayed.
-INR formatting handles large integer totals without float rounding and rejects
-malformed amounts without crashing. Provider costs remain separate; drafts stay
-non-payable, limits unenforced, WhatsApp unconfigured/disabled, with no collection.
-Accumulated phase tests: 9 passed; Core billing/contact suite: 20 passed. No invoice,
-payment, phone configuration or vendor cost/FX lookup was performed.
+Ragam is free and self-hosted: there is no billing, paid plan, account tier or
+payment processor, and you connect your own cloud or local-model provider accounts
+(those vendors bill you directly under your own account). The input validation that
+previously bounded selling-rate/credit paise and enforced non-payable INR drafts,
+separate provider-cost visibility, WhatsApp contact configuration, retired payment
+URLs and member billing isolation has been removed along with the billing and
+contact modules. The cross-feature runner still verifies authentication, Chat model
+routing, SSE, cancellation, history after restart, safe provider errors, native HSG
+artifacts, external media consent, provider refusal and MCP invocation/recovery,
+and never sends messages, collects payments or performs deployment.
+Accumulated phase tests: 9 passed. No invoice, payment, phone configuration or
+vendor cost/FX lookup was performed.
 
 ### Phase 9 implementation — Personal-install recovery
 

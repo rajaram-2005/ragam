@@ -8,23 +8,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { createApiVersion, ApiVersionError, API_VERSIONS, API_SCOPES } from '../src/online/api-version.mjs'
+import { createApiVersion, ApiVersionError, API_VERSIONS } from '../src/online/api-version.mjs'
 import { ApiKeyStore, API_KEY_SCOPES } from '../src/online/api-keys.mjs'
 import { AuditLedger } from '../src/audit/ledger.mjs'
 
-function makeApi({ scopes } = {}) {
+function makeApi({ scopes, providers = { listProviders: () => [], provider: (id) => ({ id }) } } = {}) {
   const ledger = new AuditLedger(':memory:')
   const store = new ApiKeyStore({ ledger })
-  const usage = {
-    summary: ({ accountId }) => ({ accountId, events: 3, totalUnits: 12 }),
-    list: ({ accountId, limit }) => [{ id: 'u1', subject: accountId, usage: { units: 5 } }].slice(0, limit),
-  }
   const readiness = () => ({ capabilities: { image: true, video: false } })
   const key = scopes ? store.issue({ scopes }) : null
   const session = key
     ? { token: `api:${key.id}`, accountId: key.accountId, role: 'developer', scopes: key.scopes }
     : { token: 'cookie', accountId: 'acct-1', role: 'owner' }
-  const api = createApiVersion({ usage, readiness, ledger })
+  const api = createApiVersion({ readiness, providers, ledger })
   const app = { apiKeys: store }
   return { ledger, store, api, app, session, key }
 }
@@ -32,7 +28,6 @@ function makeApi({ scopes } = {}) {
 test('the supported versions are pinned and the current one is exposed', () => {
   assert.deepEqual(API_VERSIONS.SUPPORTED, ['v1'])
   assert.equal(API_VERSIONS.CURRENT, 'v1')
-  assert.equal(API_SCOPES.USAGE, 'usage.read')
 })
 
 test('status is reachable without a special scope', () => {
@@ -43,47 +38,36 @@ test('status is reachable without a special scope', () => {
   assert.deepEqual(result.supported, ['v1'])
 })
 
-test('usage requires the usage.read scope and refuses without it (fail-closed)', () => {
-  const noScope = makeApi({ scopes: [API_KEY_SCOPES.CHAT] })
-  assert.throws(() => noScope.api.dispatch({ method: 'GET', path: 'usage', session: noScope.session, app: noScope.app }),
-    (error) => error instanceof ApiVersionError && error.code === 'scope_denied' && error.status === 403)
-
-  const withScope = makeApi({ scopes: [API_KEY_SCOPES.USAGE_READ] })
-  const result = withScope.api.dispatch({ method: 'GET', path: 'usage', session: withScope.session, app: withScope.app })
-  assert.equal(result.events, 3)
-  assert.equal(result.totalUnits, 12)
-})
-
 test('provider catalogue requires model.read', () => {
   const denied = makeApi({ scopes: [API_KEY_SCOPES.CHAT] })
   const providers = { listProviders: () => [{ id: 'openai' }], provider: (id) => ({ id }) }
-  const api = createApiVersion({ usage: { summary: () => ({}) }, readiness: () => ({}), providers, ledger: denied.ledger })
+  const api = createApiVersion({ readiness: () => ({}), providers, ledger: denied.ledger })
   assert.throws(() => api.dispatch({ method: 'GET', path: 'providers', session: denied.session, app: denied.app }),
     (error) => error instanceof ApiVersionError && error.code === 'scope_denied')
   const allowed = makeApi({ scopes: [API_KEY_SCOPES.MODEL_READ] })
-  const allowedApi = createApiVersion({ usage: { summary: () => ({}) }, readiness: () => ({}), providers, ledger: allowed.ledger })
+  const allowedApi = createApiVersion({ readiness: () => ({}), providers, ledger: allowed.ledger })
   assert.deepEqual(allowedApi.dispatch({ method: 'GET', path: 'providers', session: allowed.session, app: allowed.app }).providers, [{ id: 'openai' }])
   assert.deepEqual(allowedApi.dispatch({ method: 'GET', path: 'providers/openai', session: allowed.session, app: allowed.app }), { id: 'openai' })
 })
 
 test('POST is refused on the versioned API', () => {
-  const { api, app, session } = makeApi({ scopes: [API_KEY_SCOPES.USAGE_READ] })
-  assert.throws(() => api.dispatch({ method: 'POST', path: 'usage', session, app }),
+  const { api, app, session } = makeApi({ scopes: [API_KEY_SCOPES.MODEL_READ] })
+  assert.throws(() => api.dispatch({ method: 'POST', path: 'providers', session, app }),
     (error) => error instanceof ApiVersionError && error.code === 'method_not_allowed' && error.status === 405)
 })
 
 test('unknown endpoints and unknown paths 404', () => {
-  const { api, app, session } = makeApi({ scopes: [API_KEY_SCOPES.USAGE_READ] })
+  const { api, app, session } = makeApi({ scopes: [API_KEY_SCOPES.MODEL_READ] })
   assert.throws(() => api.dispatch({ method: 'GET', path: 'nope', session, app }),
     (error) => error instanceof ApiVersionError && error.code === 'unknown_endpoint' && error.status === 404)
 })
 
 test('every call is audited, including denied ones', () => {
   const denied = makeApi({ scopes: [API_KEY_SCOPES.CHAT] })
-  assert.throws(() => denied.api.dispatch({ method: 'GET', path: 'usage', session: denied.session, app: denied.app }), () => true)
+  assert.throws(() => denied.api.dispatch({ method: 'GET', path: 'providers', session: denied.session, app: denied.app }), () => true)
 
-  const allowed = makeApi({ scopes: [API_KEY_SCOPES.USAGE_READ] })
-  allowed.api.dispatch({ method: 'GET', path: 'usage', session: allowed.session, app: allowed.app })
+  const allowed = makeApi({ scopes: [API_KEY_SCOPES.MODEL_READ] })
+  allowed.api.dispatch({ method: 'GET', path: 'providers', session: allowed.session, app: allowed.app })
 
   const deniedEvents = denied.ledger.query({ category: 'api_version' })
   assert.ok(deniedEvents.some((e) => e.action === 'api_call' && e.outcome === 'denied'))
@@ -113,26 +97,26 @@ test('the versioned API is served over HTTP behind the /api/v1 prefix', async (t
     return { status: response.status, data }
   }
 
-  // A key without usage.read can reach status but not usage.
+  // A key without model.read can reach status but not the provider catalogue.
   const chatKey = app.apiKeys.issue({ scopes: ['chat'], accountId: 'acct-owner' })
   const status = await request('/api/v1/status', { auth: `Bearer ${chatKey.secret}` })
   assert.equal(status.status, 200)
   assert.equal(status.data.version, 'v1')
 
-  const usageDenied = await request('/api/v1/usage', { auth: `Bearer ${chatKey.secret}` })
-  assert.equal(usageDenied.status, 403)
+  const catalogueDenied = await request('/api/v1/providers', { auth: `Bearer ${chatKey.secret}` })
+  assert.equal(catalogueDenied.status, 403)
 
-  // A key with usage.read reaches usage.
-  const usageKey = app.apiKeys.issue({ scopes: ['usage.read'], accountId: 'acct-owner' })
-  const usage = await request('/api/v1/usage', { auth: `Bearer ${usageKey.secret}` })
-  assert.equal(usage.status, 200)
-  assert.equal(usage.data.totalUnits, 0, 'the empty installation reports zero usage')
+  // A key with model.read reaches the catalogue.
+  const catalogueKey = app.apiKeys.issue({ scopes: ['model.read'], accountId: 'acct-owner' })
+  const catalogue = await request('/api/v1/providers', { auth: `Bearer ${catalogueKey.secret}` })
+  assert.equal(catalogue.status, 200)
+  assert.ok(Array.isArray(catalogue.data.providers))
 
   // An unsupported version prefix falls through to a 404, not the versioned surface.
   const unknown = await request('/api/v9/status')
   assert.equal(unknown.status, 401, 'an unknown version with no auth is refused before routing')
 
   // A POST to the versioned surface is refused.
-  const postResponse = await fetch(url + '/api/v1/usage', { method: 'POST', headers: { 'x-aetheris-request': '1', authorization: `Bearer ${usageKey.secret}`, 'content-type': 'application/json' }, body: '{}' })
+  const postResponse = await fetch(url + '/api/v1/providers', { method: 'POST', headers: { 'x-aetheris-request': '1', authorization: `Bearer ${catalogueKey.secret}`, 'content-type': 'application/json' }, body: '{}' })
   assert.equal(postResponse.status, 403)
 })

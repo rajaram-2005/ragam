@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState, lazy, Suspense } from 'react'
-const BillingSettings = lazy(() => import('./BillingSettings.jsx'))
+import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { filterConnections, officialLink, readableState, chatConnectionSetup } from '../provider-connections.js'
 import { Banner, Button, Field } from './ui.jsx'
@@ -117,7 +116,6 @@ function DetailBody({ selected, owner, busy, saved, auth, connection, health, ch
 export default function ProviderConnectionCenter({ account, onClose, onChanged, onAdvanced, catalog: loaded = null, provider: loadedState = null, initialProviderId = null }) {
   const owner = account?.role === 'owner'
   const dialog = useRef(null), credentialForm = useRef(null), detailTitle = useRef(null)
-  const [billingOpen, setBillingOpen] = useState(false)
   const [catalog, setCatalog] = useState(loaded), [saved, setSaved] = useState(loadedState)
   const [filters, setFilters] = useState({ search: '', status: '' })
   const [selectedId, setSelectedId] = useState(initialProviderId), [busy, setBusy] = useState(false)
@@ -208,10 +206,6 @@ export default function ProviderConnectionCenter({ account, onClose, onChanged, 
       </div>
     </div>
 
-    <details onToggle={(event) => setBillingOpen(event.currentTarget.open)}>
-      <summary>Cloud billing setup and your draft statement</summary>
-      {billingOpen ? <Suspense fallback={<p role="status">Loading billing setup…</p>}><BillingSettings account={account} connections={saved?.connections ?? []} /></Suspense> : null}
-    </details>
     <div className="cc-body">
       <nav className="cc-list" aria-label="Providers">
         {visible.map((provider) => <button type="button" className="cc-row" key={provider.id} data-selected={selectedId === provider.id} data-state={provider.health?.state} onClick={() => choose(provider)}>

@@ -39,8 +39,7 @@ export default function PluginsArea({ account }) {
   const [externalConsents, setExternalConsents] = useState({})
   const [marketplace, setMarketplace] = useState({ offers: [], summary: { total: 0, hosted: 0, remote: 0, installed: 0, available: 0 } })
   const [marketplaceQuery, setMarketplaceQuery] = useState('')
-  // Usage dashboard and API keys (developer platform, Phase 9).
-  const [usage, setUsage] = useState(null)
+  // API keys (developer platform, Phase 9).
   const [apiKeys, setApiKeys] = useState([])
   const [newKey, setNewKey] = useState(null)
   const [keyLabel, setKeyLabel] = useState('')
@@ -65,13 +64,10 @@ export default function PluginsArea({ account }) {
   useEffect(() => { load() }, [load])
   useEffect(() => { loadMarketplace() }, [loadMarketplace])
 
-  const loadUsage = useCallback(async () => {
-    try { setUsage((await api.usage())); setError(null) } catch (e) { setError(e) }
-  }, [])
   const loadApiKeys = useCallback(async () => {
     try { setApiKeys((await api.apiKeys()).keys ?? []); setError(null) } catch (e) { setError(e) }
   }, [])
-  useEffect(() => { loadUsage(); loadApiKeys() }, [loadUsage, loadApiKeys])
+  useEffect(() => { loadApiKeys() }, [loadApiKeys])
 
   const createKey = () => act('new-key', async () => {
     const created = await api.createApiKey({ label: keyLabel, scopes: keyScopes })
@@ -147,18 +143,6 @@ export default function PluginsArea({ account }) {
   })
 
   return <div className="stack">
-    <Panel title="Usage dashboard" actions={<Button busy={busy === 'usage'} onClick={() => act('usage', loadUsage)}>Refresh</Button>}>
-      <p>Programmatic and provider usage this installation has recorded, bounded to the newest usage events. This is an estimate for the operator, not a billing record.</p>
-      {usage ? <Stats>
-        <Stat label="Usage events" value={usage.events ?? 0} note="bounded window" />
-        <Stat label="Total units" value={usage.totalUnits ?? 0} note="summed across calls" />
-        <Stat label="Cost estimate" value={`$${Number(usage.totalCostEstimateUsd ?? 0).toFixed(4)}`} note="operator estimate" />
-      </Stats> : <EmptyState title="No usage recorded yet">Usage appears here once a request is metered.</EmptyState>}
-      {usage && usage.byProvider ? <p className="muted small">Providers: {Object.entries(usage.byProvider).map(([k, v]) => `${k} (${v})`).join(', ') || 'none'}</p> : null}
-      {usage && usage.byModality ? <p className="muted small">Modalities: {Object.entries(usage.byModality).map(([k, v]) => `${k} (${v})`).join(', ') || 'none'}</p> : null}
-      {usage?.note ? <p className="muted small">{usage.note}</p> : null}
-    </Panel>
-
     <Panel title="API keys" actions={<Button onClick={() => { setShowKeyForm((v) => !v); setError(null) }}>{showKeyForm ? 'Cancel' : 'New key'}</Button>}>
       <p>API keys authenticate programmatic access to the versioned API. Each key is scoped to what it may do, is shown exactly once at creation, and is stored only as a hash. Issue and revoke keys here.</p>
       {newKey ? <Banner tone="ok" title="API key created — store it now"><p className="small"><Code>{newKey.secret}</Code><br />This secret is shown once and will not be displayed again.</p></Banner> : null}
@@ -166,7 +150,7 @@ export default function PluginsArea({ account }) {
         <Field label="Label"><input className="input" value={keyLabel} maxLength={200} placeholder="e.g. CI pipeline" onChange={(e) => setKeyLabel(e.target.value)} /></Field>
         <Field label="Scopes" hint="The versioned API enforces these scopes; a key can never do more than it declares.">
           <div className="row">
-            {['chat', 'image', 'video', 'usage.read'].map((scope) => <label key={scope} className="small" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            {['chat', 'image', 'video'].map((scope) => <label key={scope} className="small" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <input type="checkbox" checked={keyScopes.includes(scope)} onChange={(e) => setKeyScopes((prev) => e.target.checked ? [...prev, scope] : prev.filter((s) => s !== scope))} />
               {scope}
             </label>)}
