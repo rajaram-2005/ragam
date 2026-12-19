@@ -291,13 +291,13 @@ PATH="$PWD/.venv/bin:$PATH" node --test services/core/test/*.test.mjs services/c
 The provisioner downloads only Pro/Max Chat and Voice compatibility files from a pinned historical commit, verifies their SHA-256 digests, and never downloads Image or Video checkpoints. CI uses the same script. The old full source archive is retained as historical evidence but is no longer fetched by CI or installation instructions. The Core service still declares zero npm dependencies.
 
 
-# 1510
+# 1517
 
 ```bash
-both suites (1879 tests)
+both suites (1886 tests)
 
-PATH="$PWD/.venv/bin:$PATH" npm test  # Core 1510, Web 369
-npm run test:core                  # 1510
+PATH="$PWD/.venv/bin:$PATH" npm test  # Core 1517, Web 369
+npm run test:core                  # 1517
 npm run test:web                   # 348
 ```
 
@@ -356,7 +356,7 @@ when something else changes would not notice.
 
 | Job | What it proves |
 |---|---|
-| **Core service** | Current suite: 1510 tests; verifies `services/core` still declares **zero** dependencies and confirms no `services/core/node_modules` exists. Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) is a historical CI result and does not establish a Klyvaron model release; Baidu Qianfan is covered by local contract fixtures. |
+| **Core service** | Current suite: 1517 tests; verifies `services/core` still declares **zero** dependencies and confirms no `services/core/node_modules` exists. Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) is a historical CI result and does not establish a Klyvaron model release; Baidu Qianfan is covered by local contract fixtures. |
 | **Web app** | `npm ci`, 369 tests, **two `npm audit` gates** (production clean at every severity; full tree failing on high/critical), production build, then a scan of the built artifact for an absolute loopback backend URL and for credential-shaped strings |
 | **Docker Compose** | Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed: builds both images, starts Core/web/Caddy on loopback, checks local-workspace health and the provider catalogue with account creation disabled, then cold-backs up and restores the named volume and verifies workspace identity plus a SQLite history marker. Synthetic CI only: no live provider inference or persistent-deployment guarantee. |
 | **Docs** | The 48-test documentation-accuracy suite, checked out with full history because it asserts the model card records a real git SHA and was re-verified at a *different* revision; plus a check that the four licence copies are present and untruncated |

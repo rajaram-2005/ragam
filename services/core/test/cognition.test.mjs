@@ -12,9 +12,11 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { cognitiveCore, TIERS, TASK_KIND, tierProfile } from '../src/cognition/index.mjs'
-import { estimateCompute, estimateTime, estimateMemory, evaluateBudget } from '../src/cognition/predictive.mjs'
-import { readEmotionalState } from '../src/cognition/emotional.mjs'
+import { estimateCompute, estimateTime, estimateMemory, evaluateBudget, predictQualification } from '../src/cognition/predictive.mjs'
+import { readEmotionalState, DIAGNOSIS_TERMS } from '../src/cognition/emotional.mjs'
+import { selectStrategy } from '../src/cognition/adaptive.mjs'
 import { buildBrief, deriveHardwareClass, tierFromModelTags } from '../src/cognition/integration.mjs'
+import { RUNTIME_READINESS_STATES, HARDWARE_CLASS } from '../src/klyvaron/tiers.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const COGNITION = join(HERE, '..', 'src', 'cognition')
@@ -121,4 +123,101 @@ test('buildBrief returns a safe error shape when the core refuses (never throws 
   assert.ok(brief.error, 'the refusal reason is captured')
   assert.equal(brief.emotionalConsent, false)
   assert.equal(brief.strategy, null)
+})
+
+// ============================================================================
+// Contract / property harness: locks the honesty invariants the live wiring depends
+// on, so the deterministic stubs cannot regress (or be "deepened") into overclaims.
+// ============================================================================
+
+test('CONTRACT: emotional intelligence abstains without explicit user consent — never a guess', () => {
+  // No consent record at all.
+  const none = readEmotionalState({ userId: 'u1', messages: [{ id: 'm1', role: 'user', text: 'i am so frustrated and stuck' }], consent: null })
+  assert.equal(none.consent, false)
+  assert.deepEqual(none.signals, [])
+  // Wrong approver: an agent cannot approve reading the user.
+  const wrongApprover = readEmotionalState({ userId: 'u1', messages: [{ id: 'm1', role: 'user', text: 'i am stuck' }], consent: { approvedBy: 'agent', purpose: 'personal_context', createdAt: Date.now() } })
+  assert.equal(wrongApprover.consent, false)
+  // Wrong purpose: only 'personal_context' is permitted.
+  const wrongPurpose = readEmotionalState({ userId: 'u1', messages: [{ id: 'm1', role: 'user', text: 'i am stuck' }], consent: { approvedBy: 'user', purpose: 'marketing', createdAt: Date.now() } })
+  assert.equal(wrongPurpose.consent, false)
+})
+
+test('CONTRACT: emotional read only cites the user\'s own words and never diagnoses', () => {
+  const consent = { approvedBy: 'user', purpose: 'personal_context', createdAt: Date.now() }
+  const out = readEmotionalState({
+    userId: 'u1',
+    messages: [
+      { id: 'm1', role: 'user', text: 'i am stuck and frustrated' },
+      { id: 'm2', role: 'assistant', text: 'you sound frustrated' }, // assistant words are never evidence
+      { id: 'm3', role: 'user', text: 'i am worried about the exam' },
+    ],
+    consent,
+  })
+  assert.equal(out.consent, true)
+  // The assistant turn produced no signal.
+  assert.ok(out.signals.every((s) => s.messageId !== 'm2'), 'assistant messages are never read as evidence about the user')
+  // Every state is an ordinary word, never a clinical/diagnosis term.
+  for (const s of out.signals) {
+    assert.ok(!DIAGNOSIS_TERMS.includes(s.state), `must not emit a diagnosis term: ${s.state}`)
+    assert.ok(typeof s.phrase === 'string' && s.phrase.length > 0, 'every signal must cite the phrase it came from')
+  }
+})
+
+test('CONTRACT: predictive readiness is honest — never qualified without an artifact or on unsupported hardware', () => {
+  // Mobile may only run Lite; Max on mobile is unsupported hardware.
+  assert.equal(
+    predictQualification({ tier: TIERS.MAX, hardwareClass: HARDWARE_CLASS.MOBILE }),
+    RUNTIME_READINESS_STATES.UNSUPPORTED_HARDWARE,
+  )
+  // No artifact present, even on a supported desktop, is missing_artifact — not qualified.
+  assert.equal(
+    predictQualification({ tier: TIERS.PRO, hardwareClass: HARDWARE_CLASS.DESKTOP, artifactPresent: false }),
+    RUNTIME_READINESS_STATES.MISSING_ARTIFACT,
+  )
+  // The honest, fully-backed case.
+  assert.equal(
+    predictQualification({ tier: TIERS.PRO, hardwareClass: HARDWARE_CLASS.DESKTOP, artifactPresent: true, digestVerified: true, qualification: { qualified: true } }),
+    RUNTIME_READINESS_STATES.READY,
+  )
+})
+
+test('CONTRACT: budget evaluation flags over-budget and never auto-upgrades the tier', () => {
+  const heavy = evaluateBudget({ tier: TIERS.LITE, kind: TASK_KIND.VIDEO, hardwareClass: HARDWARE_CLASS.MOBILE, params: { frames: 1200 } })
+  assert.equal(heavy.overBudget, true)
+  assert.equal(heavy.recommended, TIERS.LITE, 'over-budget requests are reported, never auto-upgraded')
+  const normal = evaluateBudget({ tier: TIERS.PRO, kind: TASK_KIND.IMAGE, hardwareClass: HARDWARE_CLASS.DESKTOP })
+  assert.equal(normal.overBudget, false)
+  assert.equal(normal.recommended, TIERS.PRO)
+})
+
+test('CONTRACT: adaptive strategy selection is deterministic and prefers a promoted skill', () => {
+  assert.equal(selectStrategy({ shape: 'media.image' }), 'hsg_image_default')
+  assert.equal(selectStrategy({ shape: 'media.video' }), 'hsg_video_default')
+  assert.equal(selectStrategy({ shape: 'reasoning.plan' }), 'decompose_steps')
+  assert.equal(selectStrategy({ shape: 'weird.unknown' }), 'default', 'unknown shapes fall back to default')
+  // A promoted skill from the episode store wins over the frozen table.
+  const promoted = selectStrategy({ shape: 'media.image', episodeStore: { lookup: (s) => (s === 'media.image' ? 'learned_strategy' : null) } })
+  assert.equal(promoted, 'learned_strategy')
+})
+
+test('CONTRACT: every Lite/Pro/Max tier is consent-gated and spans reasoning + media', () => {
+  for (const tier of Object.values(TIERS)) {
+    const p = tierProfile(tier)
+    assert.equal(p.emotional.consentRequired, true, `${tier} must require consent for emotional intelligence`)
+    assert.ok(p.media.modalities.length >= 1, `${tier} must serve at least one media modality`)
+    assert.ok(p.reasoning && p.reasoning.maxSteps > 0, `${tier} must carry a reasoning budget`)
+  }
+})
+
+test('CONTRACT: the live brief never infers emotion without consent yet always reports strategy + estimate', () => {
+  const brief = buildBrief({
+    tier: TIERS.PRO, kind: TASK_KIND.IMAGE, text: 'a coast', params: {},
+    messages: [{ id: 'm1', role: 'user', text: 'i am stuck' }], consent: null, hardwareClass: 'desktop',
+  })
+  assert.equal(brief.error, null)
+  assert.equal(brief.emotionalConsent, false, 'no consent -> no emotional inference')
+  assert.ok(brief.strategy, 'a deterministic strategy is always selected')
+  assert.ok(brief.estimate && typeof brief.estimate.seconds === 'number', 'a predictive estimate is always present')
+  assert.ok('overBudget' in brief, 'the budget gate is always evaluated')
 })
