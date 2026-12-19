@@ -2,7 +2,7 @@
 
 RAGAM's catalogue contains **45 entries**: **23 ready adapters**, **22 gateway-only Chat adapters**, and **no pending entries**. The ready set is 8 Chat providers/local runtimes, 10 Image adapters and 5 Video adapters. Contract/fixture status does not mean the vendor was contacted, the user has account access, or an account is free.
 
-The Recommended label in Provider Settings is a curated navigation aid across a curated set of 45 Chat/Image/Video/local entries, not a live verification, quality/reliability ranking, capability guarantee, or price endorsement. All 45 catalogue entries have implemented wires and remain subject to their authoritative status and modality.
+The Recommended label in Provider Settings is a curated navigation aid across a curated set of 45 Chat/Image/Video/local entries, not a live verification, quality/reliability ranking, capability guarantee, or price endorsement. All 47 catalogue entries have implemented wires and remain subject to their authoritative status and modality.
 
 **Self-hosted runtimes for Chat:** Ollama, llama.cpp, vLLM, and LocalAI. ComfyUI is a separate explicitly configured local Image adapter.
 

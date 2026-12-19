@@ -2151,7 +2151,7 @@ test('the provider matrix in docs/27 is the catalogue, not a retyped copy', () =
   assert.equal(RECOMMENDED_PROVIDER_IDS.length, 45)
   assert.match(landscape, /curated set of 45 Chat\/Image\/Video\/local entries/)
   assert.match(landscape, /not a live verification, quality\/reliability ranking, capability guarantee, or price endorsement/)
-  assert.match(landscape, /All 45 catalogue entries have implemented wires/)
+  assert.match(landscape, /All 47 catalogue entries have implemented wires/)
   assert.match(landscape, /Self-hosted runtimes for Chat:\*\* Ollama, llama\.cpp, vLLM, and LocalAI/)
   for (const label of ['OpenAI', 'Anthropic Claude', 'OpenRouter', 'Hugging Face Inference Providers', 'Baidu Qianfan', 'Alibaba Cloud Model Studio', 'Sarvam AI', 'SiliconFlow', 'SambaNova', 'Ollama', 'llama.cpp', 'vLLM', 'LocalAI']) {
     assert.ok(landscape.includes(label), `docs/31 must include recommended ${label}`)

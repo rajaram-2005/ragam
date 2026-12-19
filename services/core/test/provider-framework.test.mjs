@@ -207,10 +207,10 @@ test('the catalogue refuses the excluded aggregator by name', () => {
 test('the report states the three counts and the honest headline', () => {
   const report = catalogueReport()
   assert.equal(report.valid, true)
-  assert.equal(report.counts.ready, 23)
+  assert.equal(report.counts.ready, 25)
   assert.equal(report.counts.gateway_only, 22)
   assert.equal(report.counts.pending, 0)
-  assert.match(report.summary, /^23 ready, 22 individually adapted Chat providers .* 0 pending$/)
+  assert.match(report.summary, /^25 ready, 22 individually adapted Chat providers .* 0 pending$/)
   const matrix = capabilityMatrix()
   assert.equal(matrix.valid, true)
   // Catalogue order, not alphabetical: the matrix is a table a reader compares row by row.

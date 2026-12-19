@@ -91,13 +91,13 @@ test('the provider catalogue is authenticated, read-only and carries no secrets'
   const r = await f.request('GET', '/api/providers/catalog')
   assert.equal(r.status, 200)
   assert.equal(r.data.valid, true)
-  assert.equal(r.data.counts.ready, 23, '8 Chat plus 15 modality-specific media adapters have contract-tested wires')
+  assert.equal(r.data.counts.ready, 25, '8 Chat plus 17 modality-specific media adapters have contract-tested wires')
   assert.equal(r.data.counts.pending, 0, 'only implemented adapters are catalogued')
   assert.equal(r.data.counts.gateway_only, 22, 'the remaining Chat entries are explicitly gateway-only')
-  assert.equal(r.data.providers.length, 45)
-  assert.equal(r.data.providers.filter((entry) => entry.authentication.modality === 'image').length, 10)
-  assert.equal(r.data.providers.filter((entry) => entry.authentication.modality === 'video').length, 5)
-  assert.match(r.data.summary, /^23 ready/)
+  assert.equal(r.data.providers.length, 47)
+  assert.equal(r.data.providers.filter((entry) => entry.authentication.modality === 'image').length, 11)
+  assert.equal(r.data.providers.filter((entry) => entry.authentication.modality === 'video').length, 6)
+  assert.match(r.data.summary, /^25 ready/)
   for (const provider of r.data.providers) {
     assert.ok(provider.docsUrl.startsWith('https://'), `${provider.id} must cite documentation`)
     // A descriptor has no credential field, so there is nothing to redact — but assert it anyway,

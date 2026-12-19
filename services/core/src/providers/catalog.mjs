@@ -66,6 +66,8 @@ export const WIRE_FORMATS = Object.freeze({
   LUMA_VIDEO: 'luma_video',
   FIREFLY_IMAGES: 'firefly_images',
   COMFYUI_IMAGES: 'comfyui_images',
+  KLYVARON_HSG_IMAGE: 'klyvaron_hsg_image',
+  KLYVARON_HSG_VIDEO: 'klyvaron_hsg_video',
 })
 
 /**
@@ -182,6 +184,23 @@ const videoNative = (id, label, doc, wire, auth) => Object.freeze({
   notes: 'Native video adapter: a long-running operation polled to completion, then a validated MP4. Contract-tested against a local fixture; no live call has been made in this build.',
 })
 
+// The first-party native HSG engines. They are not vendor transports: generation is a deterministic
+// procedural renderer with no weights, GPU runtime or external API, and is served directly by Core.
+// The capability is exercised by the HSG engine and native-image/native-video suites, so the entry
+// is `ready` on a tested code path — not a claim of live vendor verification.
+const hsgNative = (id, label, doc, wire, capability, testRef) => Object.freeze({
+  id, label,
+  category: 'media',
+  wire,
+  auth: AUTH_KINDS.NONE,
+  credential: credentialFor(wire),
+  status: PROVIDER_STATUS.READY,
+  docsUrl: doc,
+  capabilities: Object.freeze([cap(capability, 'test', testRef)]),
+  egress: Object.freeze({ https: false, operatorConfigured: false }),
+  notes: 'First-party native HSG engine: deterministic procedural generation with no weights, GPU runtime or external generation API. Contract-tested by the HSG engine and native-image/native-video suites; served directly by Core, not through a vendor transport.',
+})
+
 const native = (id, label, doc, wire, auth, { streaming: streams = true, capabilities = [] } = {}) => Object.freeze({
   id, label,
   category: 'vendor',
@@ -284,6 +303,10 @@ export const PROVIDERS = Object.freeze([
   videoNative('fal-video', 'fal.ai video', 'https://docs.fal.ai/model-apis/model-endpoints/queue', WIRE_FORMATS.FAL_VIDEO, AUTH_KINDS.BEARER),
   videoNative('replicate-video', 'Replicate video', 'https://replicate.com/docs/reference/http', WIRE_FORMATS.REPLICATE_VIDEO, AUTH_KINDS.BEARER),
 
+  // First-party native HSG engines: the default Image/Video route. No weights, GPU runtime or
+  // external generation API; contract-tested by the HSG engine and native-image/native-video suites.
+  hsgNative('klyvaron-hsg-image', 'Klyvaron Native HSG Image', 'https://github.com/rajaram-2005/ragam/blob/main/services/core/src/klyvaron/hsg/image-engine.mjs', WIRE_FORMATS.KLYVARON_HSG_IMAGE, CAPABILITIES.IMAGE_GENERATION, 'test/hsg-image-engine.test.mjs'),
+  hsgNative('klyvaron-hsg-video', 'Klyvaron Native HSG Video', 'https://github.com/rajaram-2005/ragam/blob/main/services/core/src/klyvaron/hsg/video-engine.mjs', WIRE_FORMATS.KLYVARON_HSG_VIDEO, CAPABILITIES.VIDEO_GENERATION, 'test/hsg-video-engine.test.mjs'),
 
 ])
 

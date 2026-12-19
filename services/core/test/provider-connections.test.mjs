@@ -30,11 +30,11 @@ test('authentication manifests cover exactly the authoritative catalogue and pre
     if (entry.classification !== 'adapter_pending') assert.ok(wireFor(entry.wire))
     if (entry.classification === 'local_endpoint') assert.equal(entry.apiBaseUrl, null)
   }
-  assert.equal(PROVIDERS.length, 45)
+  assert.equal(PROVIDERS.length, 47)
   const imageProviders = entries.filter((entry) => entry.modality === 'image')
   const videoProviders = entries.filter((entry) => entry.modality === 'video')
-  assert.equal(imageProviders.length, 10)
-  assert.equal(videoProviders.length, 5)
+  assert.equal(imageProviders.length, 11)
+  assert.equal(videoProviders.length, 6)
   assert.ok(imageProviders.some((entry) => entry.providerId === 'comfyui'))
   assert.ok(videoProviders.some((entry) => entry.providerId === 'runway'))
   assert.equal(PROVIDERS.some((entry) => entry.id === 'diffusers'), false)
@@ -50,7 +50,7 @@ test('verification records are finite, redacted, and never infer authentication 
   assert.equal(safe.errorCategory, null)
   assert.equal(JSON.stringify(safe).includes(SYNTHETIC_KEY), false)
   assert.ok(PROVIDERS.every((provider) => provider.wire && provider.status !== 'pending'))
-  assert.equal(PROVIDERS.length, 45)
+  assert.equal(PROVIDERS.length, 47)
 })
 
 test('vault replacement, permissions, non-activating checks, deletion, restart and backup restoration', (t) => {
@@ -273,7 +273,7 @@ test('local single-user provider catalogue is readable without any saved provide
   assert.equal(status.data.mode, 'local')
   const catalog = await f.request('GET', '/api/providers/catalog')
   assert.equal(catalog.status, 200, JSON.stringify(catalog.data))
-  assert.equal(catalog.data.providers.length, 45)
+  assert.equal(catalog.data.providers.length, 47)
   assert.equal(catalog.data.providers.some((entry) => entry.id === 'diffusers'), false)
   assert.equal(catalog.data.providers.find((entry) => entry.id === 'openai').readiness.state, 'not_configured')
   assert.equal(f.calls.length, 0, 'catalogue reads must never contact a provider')
@@ -283,12 +283,12 @@ test('Core exposes the complete 45-entry multimodal catalogue without probing pr
   const f = await apiFixture(t)
   const catalog = await f.request('GET', '/api/providers/catalog')
   assert.deepEqual(catalog.data.providers.map((entry) => entry.id), PROVIDERS.map((entry) => entry.id))
-  assert.equal(catalog.data.providers.length, 45)
+  assert.equal(catalog.data.providers.length, 47)
   assert.ok(catalog.data.providers.every((entry) => entry.status === 'pending'
     ? entry.health.state === 'adapter_pending'
     : ['not_configured', 'credential_saved'].includes(entry.health.state)))
-  assert.equal(catalog.data.providers.filter((entry) => entry.authentication.modality === 'image').length, 10)
-  assert.equal(catalog.data.providers.filter((entry) => entry.authentication.modality === 'video').length, 5)
+  assert.equal(catalog.data.providers.filter((entry) => entry.authentication.modality === 'image').length, 11)
+  assert.equal(catalog.data.providers.filter((entry) => entry.authentication.modality === 'video').length, 6)
   assert.ok(catalog.data.providers.some((entry) => entry.id === 'comfyui' && entry.authentication.modality === 'image'))
   assert.ok(catalog.data.providers.some((entry) => entry.id === 'runway' && entry.authentication.modality === 'video'))
   assert.equal(f.calls.length, 0)

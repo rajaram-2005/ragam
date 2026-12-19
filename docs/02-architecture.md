@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 50,838 source lines, 33,657 test lines
+### `services/core` — 50,923 source lines, 33,663 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -276,20 +276,22 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/wires/replicate-predictions.mjs` | 106 | Shared Replicate prediction lifecycle: model/version lookup, bounded polling, state mapping and artifact retrieval |
 | `providers/wires/firefly-images.mjs` | 153 | Adobe Firefly image generation using client credentials, token lifecycle, documented controls and validated image bytes |
 | `providers/wires/comfyui-images.mjs` | 167 | Explicitly configured local ComfyUI image adapter: checkpoint discovery, bounded workflow submission, output validation and sanitized device/VRAM report |
+| `providers/wires/klyvaron-hsg-image.mjs` | 29 | First-party native Klyvaron HSG image generation: deterministic procedural PNG rendering with no weights, GPU runtime or external API; the default Image route |
 | `providers/wires/media-common.mjs` | 226 | Shared media-adapter validation, prompt/model bounds, safe artifact downloading, byte ceilings, cancellation and bounded polling helpers |
 | `providers/wires/veo.mjs` | 177 | Google Veo long-running video operations: prompt/ratio/resolution request, cancellable polling and validated MP4 retrieval |
 | `providers/wires/runway-video.mjs` | 128 | Runway video tasks: documented request/version headers, bounded status polling, task cancellation and validated clip retrieval |
 | `providers/wires/luma-video.mjs` | 112 | Luma Dream Machine video generation and bounded polling with safe CDN artifact download |
 | `providers/wires/fal-video.mjs` | 74 | fal.ai video queue adapter with documented model input controls, bounded polling and validated MP4 download |
 | `providers/wires/replicate-video.mjs` | 58 | Replicate video prediction adapter with explicit model selection, bounded completion polling and safe output retrieval |
+| `providers/wires/klyvaron-hsg-video.mjs` | 29 | First-party native Klyvaron HSG video generation: deterministic procedural Motion-JPEG-in-MP4 rendering with no weights, GPU runtime or external API; the default Video route |
 | `klyvaron/hsg/qualification.mjs` | 519 | Native HSG Image/Video qualification, repeated latency samples, PNG/MP4 signatures, deterministic artifact digests and host metadata |
 | `klyvaron/tiers.mjs` | 998 | Chat resource profiles, six native HSG Image/Video engine identities and capability/release boundaries |
 | `online/app.mjs` | 1,939 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
 | `providers/auth-manifest.mjs` | 102 | Catalogue-derived authentication, modality and capability metadata for Chat, Image and Video adapters; no independent provider list |
-| `providers/catalog.mjs` | 418 | Curated 45-entry Chat/Image/Video/local provider catalogue; 23 ready and 22 gateway-only Chat adapters; fixture evidence is not live vendor qualification |
+| `providers/catalog.mjs` | 441 | Curated 47-entry Chat/Image/Video/local provider catalogue; 25 ready and 22 gateway-only Chat adapters; fixture evidence is not live vendor qualification |
 | `providers/endpoint-instructions.mjs` | 31 | Safe endpoint setup instructions for retained Chat/local provider connections |
 | `providers/fabric.mjs` | 485 | Chat/local provider fabric: capability metadata, health/evidence states, cost/latency scaffolding and fail-closed live qualification |
-| `providers/wires/index.mjs` | 159 | Modality-aware registry for Chat, Image and Video wires; adapters share guarded transport while retaining separate request/response contracts |
+| `providers/wires/index.mjs` | 163 | Modality-aware registry for Chat, Image and Video wires; adapters share guarded transport while retaining separate request/response contracts |
 | `server.mjs` | 158 | Active Core server entry point and lifecycle |
 
 | `online/aetheris-api.mjs` | 108 | Secret-free provider discovery over the shared catalogue |
@@ -298,7 +300,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/provider-qualification.mjs` | 22 | All-provider evidence inventory with live and hardware status separated |
 | `online/workspace.mjs` | 76 | Bounded account-bound preview, approval, atomic apply and guarded rollback |
 | `klyvaron/visual-assets.mjs` | 210 | Isolated metadata-only visual dataset proposals, exact record/split integrity and fail-closed training admission; no byte inspection, collector, worker or Studio route |
-| **Source module total** | **50,838 total** | Counted from all 222 source-module rows above |
+| **Source module total** | **50,923 total** | Counted from all 224 source-module rows above |
 
 ### `apps/web` — 12,399 source lines, 4,887 test lines
 
