@@ -9,6 +9,7 @@ import LocalReadAloud from '../components/LocalReadAloud.jsx'
 import { chatFailureAdvice, chatReviewMatches } from '../chat-workflow.js'
 import { recommendationsForProfile } from '../profile.js'
 import { CHAT_FILE_LIMITS, messageWithChatFiles, readChatAttachment } from '../chat-files.js'
+import { CHAT_MESSAGE_CHAR_LIMIT, clearChatDraft, computeChatBudget, readChatDraft, writeChatDraft } from '../chat-draft.js'
 import { CHAT_TRANSCRIPT_SEARCH_LIMIT, cleanPinnedIds, contextLimitLabel, downloadMarkdownFile, highlightSegments, isClearSearchKey, isSearchShortcut, isStopShortcut, messageText, normalizeSearchQuery, outputLimitLabel, replaceLastMessage, replaceLastTurn, selectVisibleMessages, transcriptToMarkdown, validateStructuredOutput, withMessageId } from '../chat-transcript.js'
 import { buildLocalOrchestrationContext, buildLocalOrchestrationEnvelope, ORCHESTRATION_CAPABILITY_OPTIONS } from '../orchestration-client.js'
 import { setSetupGuideDismissed, setupGuideDismissed } from '../onboarding.js'
@@ -60,6 +61,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
   const normalizedSearchQuery = normalizeSearchQuery(searchQuery)
   const visibleMessages = useMemo(() => selectVisibleMessages(messages, { query: normalizedSearchQuery, pinnedOnly, pinnedIds }), [messages, normalizedSearchQuery, pinnedOnly, pinnedIds])
   const pinnedMessages = useMemo(() => messages.map((message, index) => ({ message, index })).filter(({ message }) => pinnedIds.has(message.id)), [messages, pinnedIds])
+  const budget = useMemo(() => computeChatBudget({ prompt, attachments }), [prompt, attachments])
 
   useEffect(() => {
     setModel(readiness?.provider?.selectedModel || provider?.selectedModel || '')
@@ -67,6 +69,27 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
   useEffect(() => () => {
     abort.current?.abort()
   }, [])
+  // Restore a locally saved draft once on mount. Only text and local-only mode/option
+  // selections are restored; attachments are never persisted, so the user re-adds them.
+  // Model selection is left to the readiness-driven default (no silent substitution).
+  useEffect(() => {
+    const draft = readChatDraft()
+    if (!draft) return
+    setPrompt(draft.prompt)
+    if (draft.processingMode) setProcessingMode(draft.processingMode)
+    if (draft.processorTier) setProcessorTier(draft.processorTier)
+    if (draft.processorTask) setProcessorTask(draft.processorTask)
+    if (Array.isArray(draft.processorAdditionalTasks)) setProcessorAdditionalTasks(draft.processorAdditionalTasks)
+    if (draft.temperature) setTemperature(draft.temperature)
+    if (draft.maxTokens) setMaxTokens(draft.maxTokens)
+    setTranscriptNotice('Draft restored from a previous session. Re-attach any files before sending.')
+    composerInput.current?.focus()
+  }, [])
+  // Persist the local-only draft as the user types; an empty draft is removed, not stored.
+  useEffect(() => {
+    if (prompt.trim()) writeChatDraft({ prompt, processingMode, processorTier, processorTask, processorAdditionalTasks, temperature, maxTokens })
+    else clearChatDraft()
+  }, [prompt, processingMode, processorTier, processorTask, processorAdditionalTasks, temperature, maxTokens])
   // The preference is read from the server, never inferred from what is typed here.
   useEffect(() => { api.styles().then((data) => { setStyles(data.styles); setStyle(data.preference?.style ?? '') }).catch(() => {}) }, [])
   useEffect(() => { if (thread.current) thread.current.scrollTop = thread.current.scrollHeight }, [messages])
@@ -399,6 +422,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
     setMessages([]); setSessionId(null); setLoadedSavedSession(false); setLoadedSavedSessionHasMedia(false)
     setMediaConsent(false); setToolsConsent(false); setNativeSearchConsent(false); setError(null)
     setPrompt(''); setAttachments([]); setAttachmentError(''); clearTranscriptState()
+    clearChatDraft()
   }
 
   return <div className="online-chat chat-shell">
@@ -622,7 +646,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
               value={prompt}
               onChange={(e) => { setPrompt(e.target.value); setMediaConsent(false) }}
               placeholder={modelIndependent ? 'Paste text or enter a bounded task…' : 'Message your selected model…'}
-              maxLength={100000}
+              maxLength={CHAT_MESSAGE_CHAR_LIMIT}
               disabled={busy}
               rows={1}
               onKeyDown={(e) => {
@@ -630,6 +654,12 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
               }}
             />
           </div>
+          <div className="chat-budget" role="status" aria-live="polite">
+            <span className={budget.charOver ? 'over' : ''}>{budget.combinedChars.toLocaleString('en-US')} / {budget.charLimit.toLocaleString('en-US')} chars</span>
+            <span className={budget.filesOver ? 'over' : ''}>{budget.fileCount} / {budget.fileLimit} files</span>
+            {budget.mediaBytes > 0 ? <span className={budget.mediaOver ? 'over' : ''}>{(budget.mediaBytes / (1024 * 1024)).toFixed(1)} / {(budget.mediaLimit / (1024 * 1024)).toFixed(0)} MiB media</span> : null}
+          </div>
+          {budget.over ? <p className="small chat-budget-error" role="alert">This message is over a Chat limit. Shorten the text or remove a file before sending.</p> : null}
           {!modelIndependent ? <ChatRequestReview
             provider={provider} model={model} historyCount={messages.filter(message => !message.failed).length}
             useKnowledge={useKnowledge} useMemory={useMemory} approved={requestApproved}
@@ -684,7 +714,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
                 </Field>
               </div>
             </details>
-            {busy ? <Button type="button" variant="danger" onClick={() => abort.current?.abort()}>{modelIndependent ? 'Stop processing' : 'Stop generation'}</Button> : <Button type="submit" variant="primary" disabled={saving || (modelIndependent && processorTaskLimitExceeded) || (!modelIndependent && (!selectedModelReady || !requestApproved)) || industryUnsupported || (!prompt.trim() && !attachments.length)}>Send</Button>}
+            {busy ? <Button type="button" variant="danger" onClick={() => abort.current?.abort()}>{modelIndependent ? 'Stop processing' : 'Stop generation'}</Button> : <Button type="submit" variant="primary" disabled={saving || budget.over || (modelIndependent && processorTaskLimitExceeded) || (!modelIndependent && (!selectedModelReady || !requestApproved)) || industryUnsupported || (!prompt.trim() && !attachments.length)}>Send</Button>}
           </div>
         </div>
         <div className="chat-composer-foot"><span>Enter to send <b>·</b> Shift + Enter for a new line <b>·</b> Ctrl/⌘+K search <b>·</b> Esc clear <b>·</b> Ctrl/⌘+Shift+S stop</span><span>{modelIndependent ? `Klyvaron ${processorTier.toUpperCase()} · deterministic local processing · no model, weights or network` : 'Sent to the selected provider · charges and retention policies may apply'}</span></div>

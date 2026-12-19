@@ -1642,6 +1642,10 @@ pre.code {
 .chat-panel .composer textarea::placeholder { color: var(--text-faint); }
 .chat-composer-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 10px 3px 0; color: var(--text-muted); font-size: var(--font-size-xs); }
 .chat-composer-foot b { color: var(--text-faint); padding: 0 3px; }
+.chat-budget { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 3px 0; color: var(--text-muted); font-size: var(--font-size-xs); font-family: var(--font-mono); }
+.chat-budget span { white-space: nowrap; }
+.chat-budget span.over { color: #e98a8a; font-weight: 650; }
+.chat-budget-error { color: var(--gold) !important; margin: 4px 3px 0; }
 .chat-panel .composer-actions { align-items: center; }
 .chat-panel .composer-actions > details > summary { color: var(--text-soft) !important; padding: 5px 2px; }
 

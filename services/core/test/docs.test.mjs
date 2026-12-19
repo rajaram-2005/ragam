@@ -762,14 +762,14 @@ test('the status doc reports the real test totals', () => {
   // If a suite file is added or removed, the counts in docs/03-status.md and README.md have
   // to move with it.
   assert.equal(count('services/core/test', /\.test\.mjs$/), 111)
-  assert.equal(count('apps/web/test', /\.test\.mjs$/), 24)
+  assert.equal(count('apps/web/test', /\.test\.mjs$/), 25)
 
   const status = squash(doc.status())
   assert.ok(status.includes('**1499 tests**'), 'current core test inventory must be stated')
-  assert.ok(status.includes('**340 tests**'), 'web test inventory must be stated')
-  assert.ok(status.includes('1839 cases across the two suites'), 'the grand total must equal the current suite inventory')
+  assert.ok(status.includes('**348 tests**'), 'web test inventory must be stated')
+  assert.ok(status.includes('1847 cases across the two suites'), 'the grand total must equal the current suite inventory')
   // README and docs/03 must state the *same* total.
-  assert.ok(squash(doc.readme()).includes('1839 tests: core 1499, web 340'),
+  assert.ok(squash(doc.readme()).includes('1847 tests: core 1499, web 348'),
     'README must state the current inventory as docs/03 does')
   assert.ok(squash(doc.readme()).includes('An earlier full CI run')
     && squash(doc.readme()).includes('41394564087')
@@ -784,11 +784,11 @@ test('the status doc reports the real test totals', () => {
   assert.equal(perComponent.length, 2, `expected two component headings, found ${JSON.stringify(perComponent)}`)
   const fromHeadings = perComponent
   assert.ok(fromHeadings.includes(1499), `core heading must say 1499, found ${JSON.stringify(fromHeadings)}`)
-  assert.ok(fromHeadings.includes(340), `web heading must say 340, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(348), `web heading must say 348, found ${JSON.stringify(fromHeadings)}`)
   // And the headings must sum to the stated grand total, not merely contain it.
   assert.equal(
     fromHeadings.reduce((a, b) => a + b, 0),
-    1839,
+    1847,
     `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 1839`,
   )
 })
