@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 50,686 source lines, 33,428 test lines
+### `services/core` — 51,100 source lines, 33,508 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -298,7 +298,14 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/provider-qualification.mjs` | 22 | All-provider evidence inventory with live and hardware status separated |
 | `online/workspace.mjs` | 76 | Bounded account-bound preview, approval, atomic apply and guarded rollback |
 | `klyvaron/visual-assets.mjs` | 210 | Isolated metadata-only visual dataset proposals, exact record/split integrity and fail-closed training admission; no byte inspection, collector, worker or Studio route |
-| **Source module total** | **50,686 total** | Counted from all 221 source-module rows above |
+| `cognition/schema.mjs` | 53 | Unified non-ML cognitive core: shared tier/kind vocabulary, plan shape and errors |
+| `cognition/tiers.mjs` | 58 | Unified Lite/Pro/Max capability profiles spanning reasoning and media generation |
+| `cognition/predictive.mjs` | 93 | Predictive intelligence: deterministic resource/hardware estimates and budget gate |
+| `cognition/adaptive.mjs` | 59 | Adaptive intelligence: case-based strategy selection over a frozen table and episode store |
+| `cognition/emotional.mjs` | 51 | Emotional intelligence: consent-gated, rule-based affect read and tone adaptation |
+| `cognition/reasoning.mjs` | 63 | Unified reasoning/media path: classify, gate on budget, wire the three intelligences |
+| `cognition/index.mjs` | 37 | Public cognitive-core surface composing the three non-ML intelligences |
+| **Source module total** | **51,100 total** | Counted from all 228 source-module rows above |
 
 ### `apps/web` — 13,196 source lines, 5,220 test lines
 
