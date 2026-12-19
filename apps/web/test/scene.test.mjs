@@ -15,6 +15,9 @@ import {
   duplicateObject,
   deleteObject,
   sceneStats,
+  addPrimitive,
+  resetTransform,
+  selectNext,
 } from '../src/scene.js'
 import { boxGeometry } from '../src/viewport.js'
 
@@ -137,4 +140,46 @@ test('operations do not mutate the original scene', () => {
   removeObject(original, b.id)
   assert.equal(original[0].visible, true)
   assert.equal(original.length, 2)
+})
+
+test('addPrimitive appends a box primitive with identity transform by default', () => {
+  const scene = sceneOf(['A'])
+  const next = addPrimitive(scene, { kind: 'cube' })
+  assert.equal(next.length, 2)
+  const cube = next[next.length - 1]
+  assert.equal(cube.name, 'Cube')
+  assert.deepEqual(cube.transform.position, [0, 0, 0])
+  assert.deepEqual(cube.transform.scale, [1, 1, 1])
+  assert.ok(cube.geometry && cube.geometry.vertices.length > 0, 'carries box geometry')
+})
+
+test('addPrimitive honours an explicit transform and name', () => {
+  const scene = []
+  const next = addPrimitive(scene, { kind: 'sphere', name: 'Ball', position: [2, 0, 0], rotation: [0, 45, 0], scale: [2, 2, 2] })
+  const obj = next[0]
+  assert.equal(obj.name, 'Ball')
+  assert.deepEqual(obj.transform.position, [2, 0, 0])
+  assert.deepEqual(obj.transform.rotation, [0, 45, 0])
+  assert.deepEqual(obj.transform.scale, [2, 2, 2])
+})
+
+test('addPrimitive does not mutate the input scene', () => {
+  const scene = sceneOf(['A'])
+  addPrimitive(scene, { kind: 'cube' })
+  assert.equal(scene.length, 1)
+})
+
+test('resetTransform returns an identity transform', () => {
+  const obj = createObject({ name: 'X', position: [5, 5, 5], rotation: [90, 0, 0], scale: [3, 3, 3], geometry: boxGeometry(1) })
+  const reset = resetTransform(obj)
+  assert.deepEqual(reset.transform, { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] })
+  assert.equal(reset.id, obj.id, 'other fields preserved')
+  assert.deepEqual(obj.transform.position, [5, 5, 5], 'original untouched')
+})
+
+test('selectNext wraps to the neighbour after a deleted id', () => {
+  const [a, b, c] = sceneOf(['A', 'B', 'C'])
+  assert.equal(selectNext([a, b, c], a.id), b.id)
+  assert.equal(selectNext([a, b, c], c.id), a.id, 'wraps around')
+  assert.equal(selectNext([], a.id), null, 'no objects -> null')
 })

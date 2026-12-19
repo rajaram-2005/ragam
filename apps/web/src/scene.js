@@ -6,6 +6,8 @@
 // list of objects (the viewport's model); these functions operate on it
 // immutably so the layers panel and the viewport share one source of truth.
 
+import { boxGeometry } from './geometry.js'
+
 let uid = 0
 const nextObjectId = () => `object-${++uid}`
 
@@ -120,6 +122,18 @@ export function deleteObject(scene, objectId) {
 }
 
 /**
+ * Given a scene and a currently-selected id, return the id of the next object
+ * so callers can keep a useful active selection after a delete. Wraps around
+ * the list; returns null when the scene is empty.
+ */
+export function selectNext(scene, id) {
+  if (!scene.length) return null
+  const idx = scene.findIndex((o) => o.id === id)
+  const next = scene[(idx + 1) % scene.length]
+  return next.id
+}
+
+/**
  * Summary statistics for a scene, used by the layers panel header.
  */
 export function sceneStats(scene) {
@@ -128,4 +142,30 @@ export function sceneStats(scene) {
     visible: scene.filter((o) => o.visible).length,
     locked: scene.filter((o) => o.locked).length,
   }
+}
+
+/**
+ * Reset an object's transform to the identity (no position/rotation/scale).
+ * Used by the viewport "Reset transform" control; the original object is
+ * returned unchanged if it is missing.
+ */
+export function resetTransform(object) {
+  if (!object) return object
+  return { ...object, transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] } }
+}
+
+/**
+ * Append a new primitive to the scene. Native HSG only renders box primitives,
+ * so every primitive here carries box geometry; `kind` is used only to name the
+ * object. Returns a new scene array (never mutates the input).
+ */
+export function addPrimitive(scene, { kind = 'cube', name, position = [0, 0, 0], rotation = [0, 0, 0], scale = [1, 1, 1], geometry } = {}) {
+  const object = createObject({
+    name: name ?? `${kind[0].toUpperCase()}${kind.slice(1)}`,
+    position,
+    rotation,
+    scale,
+    geometry: geometry ?? boxGeometry(1),
+  })
+  return addObject(scene, object)
 }

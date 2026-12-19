@@ -16,6 +16,14 @@ import {
   sortTracks,
   createTrack,
   createClip,
+  createKeyframe,
+  addCaptionClip,
+  addAudioClip,
+  addCameraClip,
+  addKeyframe as modelAddKeyframe,
+  updateKeyframe,
+  removeKeyframe,
+  valueAtFrame,
   clipEnd,
   TRACK_ORDER,
 } from '../timeline.js'
@@ -33,15 +41,39 @@ const TRACK_LABELS = {
 const DEFAULT_PX_PER_FRAME = 8
 const MIN_PX_PER_FRAME = 2
 const MAX_PX_PER_FRAME = 40
+const ZOOM_STORAGE_KEY = 'ragam.timeline.zoomPxPerFrame'
+
+// Restore a persisted zoom or fall back to the default; never trust the
+// stored value if it is out of the supported range.
+function loadZoom() {
+  try {
+    const raw = typeof localStorage !== 'undefined' && localStorage.getItem(ZOOM_STORAGE_KEY)
+    if (raw == null) return DEFAULT_PX_PER_FRAME
+    const n = Number(raw)
+    if (!Number.isFinite(n)) return DEFAULT_PX_PER_FRAME
+    return Math.max(MIN_PX_PER_FRAME, Math.min(MAX_PX_PER_FRAME, n))
+  } catch {
+    return DEFAULT_PX_PER_FRAME
+  }
+}
 
 export function Timeline({ timeline, onTimelineChange, shots, onError }) {
   const [playhead, setPlayhead] = useState(0)
   const [playing, setPlaying] = useState(false)
-  const [pxPerFrame, setPxPerFrame] = useState(DEFAULT_PX_PER_FRAME)
+  const [pxPerFrame, setPxPerFrame] = useState(loadZoom)
   const [selectedClipId, setSelectedClipId] = useState(null)
   const [drag, setDrag] = useState(null) // { type, trackId, clipId, startFrame, originStart }
   const rafRef = useRef(0)
   const lastTickRef = useRef(0)
+
+  // Persist the zoom so the timeline keeps the same scale across sessions.
+  useEffect(() => {
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(ZOOM_STORAGE_KEY, String(pxPerFrame))
+    } catch {
+      // Ignore storage failures (private mode, quota) — zoom just won't persist.
+    }
+  }, [pxPerFrame])
 
   const totalFrames = timeline.totalFrames
   const tracks = sortTracks(timeline.tracks)
@@ -128,6 +160,47 @@ export function Timeline({ timeline, onTimelineChange, shots, onError }) {
     commit(timeline.tracks.map((t) => (t.id === track.id ? track : t)))
   }, [commit, onError, timeline.tracks])
 
+  // Clip palette: each button drops a typed clip onto its own track.
+  const addCaption = useCallback((text) => {
+    const { timeline: next, error } = addCaptionClip(timeline, { text })
+    if (error) { onError?.(error); return }
+    onTimelineChange?.(next)
+  }, [onError, onTimelineChange, timeline])
+
+  const addAudio = useCallback((label) => {
+    const { timeline: next, error } = addAudioClip(timeline, { label })
+    if (error) { onError?.(error); return }
+    onTimelineChange?.(next)
+  }, [onError, onTimelineChange, timeline])
+
+  const addCamera = useCallback((name) => {
+    const { timeline: next, error } = addCameraClip(timeline, { name })
+    if (error) { onError?.(error); return }
+    onTimelineChange?.(next)
+  }, [onError, onTimelineChange, timeline])
+
+  // Keyframe editing for the track that owns the selected clip.
+  const selectedTrack = tracks.find((t) => t.clips.some((c) => c.id === selectedClipId)) ?? null
+
+  const addKeyframe = useCallback((frame, value, property = 'value') => {
+    if (!selectedTrack) return
+    const kf = createKeyframe({ frame, value, property })
+    const next = modelAddKeyframe(selectedTrack, kf)
+    commit(timeline.tracks.map((t) => (t.id === next.id ? next : t)))
+  }, [commit, selectedTrack, timeline.tracks])
+
+  const changeKeyframe = useCallback((kfId, patch) => {
+    if (!selectedTrack) return
+    const next = updateKeyframe(selectedTrack, kfId, patch)
+    commit(timeline.tracks.map((t) => (t.id === next.id ? next : t)))
+  }, [commit, selectedTrack, timeline.tracks])
+
+  const deleteKeyframe = useCallback((kfId) => {
+    if (!selectedTrack) return
+    const next = removeKeyframe(selectedTrack, kfId)
+    commit(timeline.tracks.map((t) => (t.id === next.id ? next : t)))
+  }, [commit, selectedTrack, timeline.tracks])
+
   // Dragging a clip to move it.
   const onClipPointerDown = useCallback((event, track, clip) => {
     event.stopPropagation()
@@ -180,6 +253,11 @@ export function Timeline({ timeline, onTimelineChange, shots, onError }) {
               + {TRACK_LABELS[kind]}
             </button>
           ))}
+        </div>
+        <div className="timeline-palette" role="group" aria-label="Add clip">
+          <button type="button" className="btn small" onClick={() => addCaption('New caption')} title="Add a caption clip">+ Caption</button>
+          <button type="button" className="btn small" onClick={() => addAudio('Audio')} title="Add an audio clip">+ Audio</button>
+          <button type="button" className="btn small" onClick={() => addCamera('Camera move')} title="Add a camera clip">+ Camera</button>
         </div>
         <span className="timeline-playhead-readout">frame {Math.min(playhead, totalFrames)} / {totalFrames}</span>
       </div>
@@ -243,6 +321,29 @@ export function Timeline({ timeline, onTimelineChange, shots, onError }) {
           </button>
         ))}
       </div>
+
+      {selectedTrack ? (
+        <div className="timeline-keyframes" aria-label="Keyframes">
+          <div className="timeline-keyframes-head">
+            <span>Keyframes · {selectedTrack.name}</span>
+            <button type="button" className="btn small" onClick={() => addKeyframe(Math.min(playhead, totalFrames), 1, 'value')}>+ Add keyframe</button>
+          </div>
+          {selectedTrack.keyframes.length === 0
+            ? <span className="timeline-keyframes-empty">No keyframes yet.</span>
+            : (
+              <ul className="timeline-keyframes-list" role="list">
+                {selectedTrack.keyframes.map((kf) => (
+                  <li key={kf.id} className="timeline-keyframe">
+                    <label>frame <input type="number" className="timeline-keyframe-frame" value={kf.frame} onChange={(e) => changeKeyframe(kf.id, { frame: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></label>
+                    <label>value <input type="number" className="timeline-keyframe-value" value={kf.value} step="0.1" onChange={(e) => changeKeyframe(kf.id, { value: Number(e.target.value) })} /></label>
+                    <button type="button" className="btn small ghost" onClick={() => deleteKeyframe(kf.id)}>Remove</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          <span className="timeline-keyframe-interp">interpolated at playhead: {valueAtFrame(selectedTrack, 'value', Math.min(playhead, totalFrames)) ?? '—'}</span>
+        </div>
+      ) : null}
     </div>
   )
 }

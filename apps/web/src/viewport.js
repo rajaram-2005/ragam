@@ -209,23 +209,42 @@ export function transformVertices(vertices, transform) {
  * @param {object} transform the current transform {position, rotation, scale}
  * @param {'move'|'rotate'|'scale'} mode
  * @param {[number,number,number]} delta the world-space drag delta
+ * @param {'x'|'y'|'z'|null} [axis] when set, the drag is constrained to this
+ *   world axis (a translate/rotate/scale gizmo handle), otherwise the full
+ *   delta is applied (free drag).
  * @returns {object} a new transform
  */
-export function applyGizmo(transform, mode, delta) {
+export function applyGizmo(transform, mode, delta, axis = null) {
   const next = {
     position: [...(transform.position ?? [0, 0, 0])],
     rotation: [...(transform.rotation ?? [0, 0, 0])],
     scale: [...(transform.scale ?? [1, 1, 1])],
   }
   if (mode === 'move') {
-    next.position = add(next.position, delta)
+    if (axis) {
+      const i = { x: 0, y: 1, z: 2 }[axis]
+      next.position[i] = (next.position[i] ?? 0) + (delta[i] ?? 0)
+    } else {
+      next.position = add(next.position, delta)
+    }
   } else if (mode === 'rotate') {
-    // Rotate around Y by the horizontal delta, X by the vertical delta (degrees).
-    next.rotation[1] = (next.rotation[1] ?? 0) + (delta[0] * 180) / Math.PI
-    next.rotation[0] = (next.rotation[0] ?? 0) - (delta[1] * 180) / Math.PI
+    const radians = (delta[0] * 180) / Math.PI
+    if (axis) {
+      const i = { x: 0, y: 1, z: 2 }[axis]
+      next.rotation[i] = (next.rotation[i] ?? 0) - radians
+    } else {
+      // Free rotate: horizontal drag around Y, vertical drag around X (degrees).
+      next.rotation[1] = (next.rotation[1] ?? 0) + radians
+      next.rotation[0] = (next.rotation[0] ?? 0) - (delta[1] * 180) / Math.PI
+    }
   } else if (mode === 'scale') {
-    // Scale by 1 + the magnitude of the delta along each axis.
-    next.scale = next.scale.map((s, i) => Math.max(0.01, s * (1 + delta[i])))
+    if (axis) {
+      const i = { x: 0, y: 1, z: 2 }[axis]
+      next.scale[i] = Math.max(0.01, (next.scale[i] ?? 1) * (1 + (delta[i] ?? 0)))
+    } else {
+      // Scale by 1 + the magnitude of the delta along each axis.
+      next.scale = next.scale.map((s, i) => Math.max(0.01, s * (1 + delta[i])))
+    }
   }
   return next
 }
@@ -278,28 +297,6 @@ export function renderScenePixels(scene, camera, width, height, opts = {}) {
   }
   const light = [0.4, 0.9, 0.6]
 
-  const fillSquare = (cx, cy, radius, shade, selected) => {
-    const r = Math.max(1, radius)
-    const x0 = Math.max(0, Math.floor(cx - r))
-    const y0 = Math.max(0, Math.floor(cy - r))
-    const x1 = Math.min(width - 1, Math.ceil(cx + r))
-    const y1 = Math.min(height - 1, Math.ceil(cy + r))
-    const base = [Math.round(60 + shade * 120), Math.round(66 + shade * 120), Math.round(78 + shade * 120)]
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const idx = (y * width + x) * 4
-        const dx = x - cx
-        const dy = y - cy
-        if (Math.abs(dx) > r || Math.abs(dy) > r) continue
-        if (Math.abs(dx) > r - 2 && Math.abs(dy) > r - 2 && Math.abs(dx) + Math.abs(dy) > r + r - 4) continue
-        pixels[idx] = selected ? 98 : base[0]
-        pixels[idx + 1] = selected ? 189 : base[1]
-        pixels[idx + 2] = selected ? 232 : base[2]
-        pixels[idx + 3] = 255
-      }
-    }
-  }
-
   if (opts.showGrid) {
     for (const line of worldGrid(24, 24)) {
       const a = projectPoint(line.a, camera, width, height)
@@ -316,25 +313,56 @@ export function renderScenePixels(scene, camera, width, height, opts = {}) {
   }
 
   const drawn = (scene ?? [])
-    .filter((o) => o.visible !== false)
+    .filter((o) => o.visible !== false && o.geometry?.vertices?.length)
     .map((o) => {
-      const center = transformVertices([0, 0, 0], o.transform ?? {})
-      const up = [0, 1, 0]
-      const shade = 0.45 + Math.max(0, up[0] * light[0] + up[1] * light[1] + up[2] * light[2]) * 0.55
-      const screen = projectPoint(center, camera, width, height)
-      return { screen, shade, object: o }
+      // Real geometry: transform local vertices to world space, then project.
+      const world = transformVertices(o.geometry.vertices, o.transform ?? {})
+      const projected = []
+      let visible = false
+      for (let i = 0; i < world.length; i += 3) {
+        const p = projectPoint([world[i], world[i + 1], world[i + 2]], camera, width, height)
+        if (p) visible = true
+        projected.push(p)
+      }
+      const box = boundingBox(world)
+      return { object: o, world, projected, box, visible }
     })
-    .filter((d) => d.screen)
-    .sort((a, b) => b.screen.depth - a.screen.depth)
+    .filter((d) => d.visible)
+    .sort((a, b) => b.box.center[2] - a.box.center[2])
 
-  for (const { screen, shade, object } of drawn) {
-    const radius = Math.max(24, Math.min(width, height) * 0.12)
-    fillSquare(screen.x, screen.y, radius, shade, false)
-    if (opts.selectedId === object.id) {
-      drawRing(pixels, width, height, screen.x, screen.y, radius)
+  for (const { object, world, projected } of drawn) {
+    const selected = opts.selectedId === object.id
+    const indices = object.geometry.indices ?? range(world.length / 3)
+    const baseColor = selected ? [120, 200, 240] : [120, 132, 154]
+    for (let t = 0; t < indices.length; t += 3) {
+      const ia = indices[t]
+      const ib = indices[t + 1]
+      const ic = indices[t + 2]
+      const pa = projected[ia]
+      const pb = projected[ib]
+      const pc = projected[ic]
+      if (!pa || !pb || !pc) continue
+      // Lambert-ish shade from the triangle's world normal.
+      const n = normalize(cross(sub([world[ib * 3], world[ib * 3 + 1], world[ib * 3 + 2]], [world[ia * 3], world[ia * 3 + 1], world[ia * 3 + 2]]), sub([world[ic * 3], world[ic * 3 + 1], world[ic * 3 + 2]], [world[ia * 3], world[ia * 3 + 1], world[ia * 3 + 2]])))
+      const lambert = Math.abs(dot(n, normalize(light)))
+      const shade = 0.35 + 0.65 * Math.max(0, lambert)
+      fillTriangle(pixels, width, height, pa, pb, pc, [
+        Math.round(baseColor[0] * shade),
+        Math.round(baseColor[1] * shade),
+        Math.round(baseColor[2] * shade),
+      ])
+    }
+    if (selected && object.geometry.vertices?.length) {
+      // Outline the projected bounding box so the active object is obvious.
+      const b = boundingBox(projected.filter(Boolean).map((p) => [p.x, p.y, 0]))
+      if (b) drawRect(pixels, width, height, b.min[0], b.min[1], b.max[0], b.max[1])
     }
   }
   return pixels
+}
+
+function range(n) {
+  return Array.from({ length: n }, (_, i) => i)
 }
 
 function drawLine(pixels, width, height, a, b, hex) {
@@ -356,6 +384,44 @@ function drawRing(pixels, width, height, cx, cy, radius) {
     if (x < 0 || y < 0 || x >= width || y >= height) continue
     const idx = (y * width + x) * 4
     pixels[idx] = 255; pixels[idx + 1] = 255; pixels[idx + 2] = 255; pixels[idx + 3] = 255
+  }
+}
+
+function drawRect(pixels, width, height, x0, y0, x1, y1) {
+  for (let x = Math.floor(x0); x <= Math.ceil(x1); x++) {
+    for (const y of [Math.floor(y0), Math.floor(y1)]) {
+      if (x < 0 || y < 0 || x >= width || y >= height) continue
+      const idx = (y * width + x) * 4
+      pixels[idx] = 120; pixels[idx + 1] = 200; pixels[idx + 2] = 240; pixels[idx + 3] = 255
+    }
+  }
+  for (let y = Math.floor(y0); y <= Math.ceil(y1); y++) {
+    for (const x of [Math.floor(x0), Math.ceil(x1)]) {
+      if (x < 0 || y < 0 || x >= width || y >= height) continue
+      const idx = (y * width + x) * 4
+      pixels[idx] = 120; pixels[idx + 1] = 200; pixels[idx + 2] = 240; pixels[idx + 3] = 255
+    }
+  }
+}
+
+// Barycentric triangle fill — adequate for the tiny export buffer.
+function fillTriangle(pixels, width, height, a, b, c, color) {
+  const minX = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x)))
+  const maxX = Math.min(width - 1, Math.ceil(Math.max(a.x, b.x, c.x)))
+  const minY = Math.max(0, Math.floor(Math.min(a.y, b.y, c.y)))
+  const maxY = Math.min(height - 1, Math.ceil(Math.max(a.y, b.y, c.y)))
+  if (maxX < minX || maxY < minY) return
+  const denom = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y)
+  if (Math.abs(denom) < 1e-6) return
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const l1 = ((b.y - c.y) * (x - c.x) + (c.x - b.x) * (y - c.y)) / denom
+      const l2 = ((c.y - a.y) * (x - c.x) + (a.x - c.x) * (y - c.y)) / denom
+      const l3 = 1 - l1 - l2
+      if (l1 < 0 || l2 < 0 || l3 < 0) continue
+      const idx = (y * width + x) * 4
+      pixels[idx] = color[0]; pixels[idx + 1] = color[1]; pixels[idx + 2] = color[2]; pixels[idx + 3] = 255
+    }
   }
 }
 

@@ -196,3 +196,80 @@ export function addShotToTimeline(timeline, shot, startFrame = null) {
   const tracks = timeline.tracks.map((t) => (t.id === track.id ? track : t))
   return { timeline: buildTimeline(tracks), error: null }
 }
+
+/**
+ * Append a clip to the first track of a given kind, creating the track if it
+ * does not yet exist. Returns { timeline, error }. Used by the clip palette
+ * (caption / audio / camera) so each clip type drops onto its own track.
+ */
+export function addClipToTrack(timeline, trackKind, clipOpts, { ensureTrackName } = {}) {
+  let track = timeline.tracks.find((t) => t.kind === trackKind)
+  const tracks = [...timeline.tracks]
+  if (!track) {
+    track = createTrack({ kind: trackKind, name: ensureTrackName ?? trackKind[0].toUpperCase() + trackKind.slice(1) })
+    tracks.push(track)
+  }
+  if (track.locked) return { timeline, error: `the ${trackKind} track is locked` }
+  const frame = clipOpts.startFrame ?? (track.clips.length ? Math.max(...track.clips.map(clipEnd)) : 0)
+  const clip = createClip({ kind: trackKind, ...clipOpts, startFrame: frame })
+  const { track: nextTrack, error } = insertClip(track, clip)
+  if (error) return { timeline, error }
+  const merged = tracks.map((t) => (t.id === nextTrack.id ? nextTrack : t))
+  return { timeline: buildTimeline(merged), error: null }
+}
+
+/** Add a caption (subtitle) clip carrying its text. */
+export function addCaptionClip(timeline, { text = 'New caption', startFrame = null, duration = 60 } = {}) {
+  return addClipToTrack(timeline, 'caption', { name: text.slice(0, 40) || 'Caption', startFrame, duration, payload: { text } }, { ensureTrackName: 'Captions' })
+}
+
+/** Add an audio clip (music / VO) referencing a source. */
+export function addAudioClip(timeline, { src = '', label = 'Audio', startFrame = null, duration = 90 } = {}) {
+  return addClipToTrack(timeline, 'audio', { name: label, startFrame, duration, payload: { src, label } }, { ensureTrackName: 'Audio' })
+}
+
+/** Add a camera move clip (key framed camera parameters). */
+export function addCameraClip(timeline, { name = 'Camera', startFrame = null, duration = 60, payload = {} } = {}) {
+  return addClipToTrack(timeline, 'camera', { name, startFrame, duration, payload }, { ensureTrackName: 'Camera' })
+}
+
+/**
+ * Add a keyframe to a track. Returns a new track; keyframes are kept sorted by
+ * frame so the playback resolver can interpolate.
+ */
+export function addKeyframe(track, keyframe) {
+  const keyframes = [...track.keyframes, keyframe].sort((a, b) => a.frame - b.frame)
+  return { ...track, keyframes }
+}
+
+/**
+ * Update a keyframe by id with a partial patch. Returns a new track. Unknown
+ * ids return the track unchanged.
+ */
+export function updateKeyframe(track, keyframeId, patch) {
+  const keyframes = track.keyframes.map((kf) => (kf.id === keyframeId ? { ...kf, ...patch } : kf))
+  return { ...track, keyframes }
+}
+
+/** Remove a keyframe by id. Returns a new track. */
+export function removeKeyframe(track, keyframeId) {
+  return { ...track, keyframes: track.keyframes.filter((kf) => kf.id !== keyframeId) }
+}
+
+/** The value of a property interpolated from keyframes at a given frame. */
+export function valueAtFrame(track, property, frame) {
+  const kfs = track.keyframes.filter((kf) => kf.property === property).sort((a, b) => a.frame - b.frame)
+  if (!kfs.length) return null
+  if (frame <= kfs[0].frame) return kfs[0].value
+  if (frame >= kfs[kfs.length - 1].frame) return kfs[kfs.length - 1].value
+  for (let i = 0; i < kfs.length - 1; i++) {
+    const a = kfs[i]
+    const b = kfs[i + 1]
+    if (frame >= a.frame && frame <= b.frame) {
+      const t = b.frame === a.frame ? 0 : (frame - a.frame) / (b.frame - a.frame)
+      const av = typeof a.value === 'number' && typeof b.value === 'number' ? a.value + (b.value - a.value) * t : b.value
+      return av
+    }
+  }
+  return kfs[kfs.length - 1].value
+}

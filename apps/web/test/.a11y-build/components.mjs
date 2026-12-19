@@ -29858,16 +29858,22 @@ function Stats({ children }) {
 		children
 	});
 }
-function Progress({ value }) {
-	const percent = Math.max(0, Math.min(100, Math.round((value ?? 0) * 100)));
-	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
-		className: "progress",
-		role: "progressbar",
-		"aria-valuenow": percent,
-		"aria-valuemin": 0,
-		"aria-valuemax": 100,
-		children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", { style: { width: `${percent}%` } })
-	});
+function SegmentedControl({ options, value, onChange, label }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", { children: [label ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", {
+		className: "panel-eyebrow",
+		children: label
+	}) : null, /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
+		className: "segmented",
+		role: "group",
+		"aria-label": label,
+		children: options.map((option) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("button", {
+			type: "button",
+			className: value === option.value ? "active" : "",
+			onClick: () => onChange(option.value),
+			"aria-pressed": value === option.value,
+			children: option.label
+		}, option.value))
+	})] });
 }
 function CopyButton({ text, label = "Copy", copiedLabel = "Copied", ...rest }) {
 	const [copied, setCopied] = useState(false);
@@ -29896,6 +29902,27 @@ function CopyButton({ text, label = "Copy", copiedLabel = "Copied", ...rest }) {
 		onClick: copy,
 		...rest,
 		children: copied ? copiedLabel : label
+	});
+}
+function CollapsedText({ value, limit = 300, className = "", moreLabel = "Show more", lessLabel = "Show less" }) {
+	const [expanded, setExpanded] = useState(false);
+	const text = typeof value === "string" ? value : Array.isArray(value) ? value.join(" ") : "";
+	if (!text) return null;
+	const long = text.length > limit;
+	const shown = long && !expanded ? `${text.slice(0, limit).replace(/\s+$/, "")}…` : text;
+	return /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("span", {
+		className: `collapsed-text ${className}`,
+		children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("span", {
+			style: { whiteSpace: "pre-wrap" },
+			children: shown
+		}), long ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("button", {
+			type: "button",
+			className: "chat-collapse-toggle",
+			"aria-expanded": expanded,
+			"aria-label": expanded ? lessLabel : moreLabel,
+			onClick: () => setExpanded((current) => !current),
+			children: expanded ? lessLabel : moreLabel
+		}) : null]
 	});
 }
 //#endregion
@@ -33288,6 +33315,51 @@ function buildMentionContext(workspace, state = {}) {
 //#endregion
 //#region src/scene.js
 /**
+* Create a scene object.
+*
+* @param {object} opts
+* @param {string} opts.name
+* @param {[number,number,number]} [opts.position]
+* @param {[number,number,number]} [opts.rotation] degrees
+* @param {[number,number,number]} [opts.scale]
+* @param {object} [opts.geometry]
+*/
+function createObject({ name = "Object", position = [
+	0,
+	0,
+	0
+], rotation = [
+	0,
+	0,
+	0
+], scale = [
+	1,
+	1,
+	1
+], geometry = null }) {
+	return {
+		id: nextObjectId(),
+		name,
+		transform: {
+			position,
+			rotation,
+			scale
+		},
+		geometry,
+		visible: true,
+		locked: false
+	};
+}
+/**
+* Add an object to a scene, optionally at a given index.
+*/
+function addObject(scene, object, index = null) {
+	const next = [...scene];
+	if (index == null || index < 0 || index > next.length) next.push(object);
+	else next.splice(index, 0, object);
+	return next;
+}
+/**
 * Remove an object from a scene by id.
 */
 function removeObject(scene, objectId) {
@@ -33310,6 +33382,24 @@ function toggleLock$1(scene, objectId) {
 		...object,
 		locked: !object.locked
 	} : object);
+}
+/**
+* Find the selected object's id in a scene, given a current selection.
+*/
+function findSelectedIndex(scene, objectId) {
+	return scene.findIndex((object) => object.id === objectId);
+}
+/**
+* Move an object to a new position in the hierarchy (layer order).
+*/
+function reorderObject(scene, objectId, newIndex) {
+	const from = findSelectedIndex(scene, objectId);
+	if (from === -1) return scene;
+	const next = [...scene];
+	const [moved] = next.splice(from, 1);
+	const clamped = Math.max(0, Math.min(next.length, newIndex));
+	next.splice(clamped, 0, moved);
+	return next;
 }
 /**
 * Duplicate an object with a new id and a small offset, returning the new
@@ -33361,6 +33451,60 @@ function sceneStats(scene) {
 		locked: scene.filter((o) => o.locked).length
 	};
 }
+/**
+* Reset an object's transform to the identity (no position/rotation/scale).
+* Used by the viewport "Reset transform" control; the original object is
+* returned unchanged if it is missing.
+*/
+function resetTransform(object) {
+	if (!object) return object;
+	return {
+		...object,
+		transform: {
+			position: [
+				0,
+				0,
+				0
+			],
+			rotation: [
+				0,
+				0,
+				0
+			],
+			scale: [
+				1,
+				1,
+				1
+			]
+		}
+	};
+}
+/**
+* Append a new primitive to the scene. Native HSG only renders box primitives,
+* so every primitive here carries box geometry; `kind` is used only to name the
+* object. Returns a new scene array (never mutates the input).
+*/
+function addPrimitive(scene, { kind = "cube", name, position = [
+	0,
+	0,
+	0
+], rotation = [
+	0,
+	0,
+	0
+], scale = [
+	1,
+	1,
+	1
+], geometry } = {}) {
+	return addObject(scene, createObject({
+		name: name ?? `${kind[0].toUpperCase()}${kind.slice(1)}`,
+		position,
+		rotation,
+		scale,
+		geometry: geometry ?? boxGeometry(1)
+	}));
+}
 var uid$1, nextObjectId;
 var init_scene = __esmMin((() => {
 	uid$1 = 0;
@@ -33371,6 +33515,7 @@ var init_scene = __esmMin((() => {
 var LayersPanel_exports = /* @__PURE__ */ __exportAll({ LayersPanel: () => LayersPanel$1 });
 function LayersPanel$1({ scene, onSceneChange, selectedId, onSelect }) {
 	const stats = sceneStats(scene);
+	const [newKind, setNewKind] = useState("cube");
 	const handleVisibility = (object) => {
 		onSceneChange(toggleVisibility(scene, object.id));
 	};
@@ -33387,82 +33532,150 @@ function LayersPanel$1({ scene, onSceneChange, selectedId, onSelect }) {
 		onSceneChange(next);
 		return null;
 	};
+	const handleReset = (object) => {
+		onSceneChange(scene.map((o) => o.id === object.id ? resetTransform(o) : o));
+	};
+	const handleReorder = (object, direction) => {
+		const idx = scene.findIndex((o) => o.id === object.id);
+		onSceneChange(reorderObject(scene, object.id, idx + direction));
+	};
+	const handleAddPrimitive = (kind) => {
+		const next = addPrimitive(scene, { kind });
+		onSceneChange(next);
+		onSelect?.(next[next.length - 1].id);
+	};
 	return /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
 		className: "layers-panel",
-		children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
-			className: "layers-header",
-			children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", {
-				className: "layers-title",
-				children: "Objects"
-			}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("span", {
-				className: "layers-stats",
-				children: [
-					stats.visible,
-					"/",
-					stats.total,
-					" visible · ",
-					stats.locked,
-					" locked"
-				]
-			})]
-		}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("ul", {
-			className: "layers-list",
-			role: "list",
-			children: [scene.map((object) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("li", {
-				className: `layers-item ${selectedId === object.id ? "is-selected" : ""} ${object.visible ? "" : "is-hidden"}`,
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
-						type: "button",
-						className: "layers-eye",
-						"aria-label": object.visible ? `Hide ${object.name}` : `Show ${object.name}`,
-						"aria-pressed": !object.visible,
-						onClick: () => handleVisibility(object),
-						children: object.visible ? "👁" : "—"
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
-						type: "button",
-						className: "layers-lock",
-						"aria-label": object.locked ? `Unlock ${object.name}` : `Lock ${object.name}`,
-						"aria-pressed": object.locked,
-						onClick: () => handleLock(object),
-						children: object.locked ? "🔒" : "🔓"
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
-						type: "button",
-						className: "layers-name",
-						onClick: () => onSelect?.(object.id),
-						title: object.name,
-						children: object.name
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
-						className: "layers-actions",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+				className: "layers-header",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("span", {
+					className: "layers-title",
+					children: "Objects"
+				}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("span", {
+					className: "layers-stats",
+					children: [
+						stats.visible,
+						"/",
+						stats.total,
+						" visible · ",
+						stats.locked,
+						" locked"
+					]
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+				className: "layers-add",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("select", {
+					className: "layers-add-kind",
+					value: newKind,
+					onChange: (event) => setNewKind(event.target.value),
+					"aria-label": "Primitive type to add",
+					children: PRIMITIVE_KINDS.map((kind) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("option", {
+						value: kind,
+						children: kind[0].toUpperCase() + kind.slice(1)
+					}, kind))
+				}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+					type: "button",
+					className: "btn small primary",
+					onClick: () => handleAddPrimitive(newKind),
+					children: "+ Add"
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("ul", {
+				className: "layers-list",
+				role: "list",
+				children: [scene.map((object, index) => /* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("li", {
+					className: `layers-item ${selectedId === object.id ? "is-selected" : ""} ${object.visible ? "" : "is-hidden"}`,
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+							className: "layers-reorder",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+								type: "button",
+								className: "btn tiny ghost",
+								"aria-label": `Move ${object.name} up`,
+								disabled: index === 0,
+								onClick: () => handleReorder(object, -1),
+								children: "↑"
+							}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+								type: "button",
+								className: "btn tiny ghost",
+								"aria-label": `Move ${object.name} down`,
+								disabled: index === scene.length - 1,
+								onClick: () => handleReorder(object, 1),
+								children: "↓"
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
 							type: "button",
-							className: "btn small ghost",
-							onClick: () => handleDuplicate(object),
-							title: `Duplicate ${object.name}`,
-							children: "Duplicate"
-						}), /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+							className: "layers-eye",
+							"aria-label": object.visible ? `Hide ${object.name}` : `Show ${object.name}`,
+							"aria-pressed": !object.visible,
+							onClick: () => handleVisibility(object),
+							children: object.visible ? "👁" : "—"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
 							type: "button",
-							className: "btn small ghost",
-							onClick: () => handleDelete(object),
-							disabled: object.locked,
-							title: object.locked ? "Locked — cannot delete" : `Delete ${object.name}`,
-							children: "Delete"
-						})]
-					})
-				]
-			}, object.id)), scene.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("li", {
-				className: "layers-empty",
-				children: "No objects in the scene."
-			}) : null]
-		})]
+							className: "layers-lock",
+							"aria-label": object.locked ? `Unlock ${object.name}` : `Lock ${object.name}`,
+							"aria-pressed": object.locked,
+							onClick: () => handleLock(object),
+							children: object.locked ? "🔒" : "🔓"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+							type: "button",
+							className: "layers-name",
+							onClick: () => onSelect?.(object.id),
+							title: object.name,
+							children: object.name
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime$2.jsxs)("div", {
+							className: "layers-actions",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+									type: "button",
+									className: "btn small ghost",
+									onClick: () => handleReset(object),
+									disabled: object.locked,
+									title: `Reset ${object.name} transform`,
+									children: "Reset"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+									type: "button",
+									className: "btn small ghost",
+									onClick: () => handleDuplicate(object),
+									title: `Duplicate ${object.name}`,
+									children: "Duplicate"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("button", {
+									type: "button",
+									className: "btn small ghost",
+									onClick: () => handleDelete(object),
+									disabled: object.locked,
+									title: object.locked ? "Locked — cannot delete" : `Delete ${object.name}`,
+									children: "Delete"
+								})
+							]
+						})
+					]
+				}, object.id)), scene.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime$2.jsx)("li", {
+					className: "layers-empty",
+					children: "No objects in the scene."
+				}) : null]
+			})
+		]
 	});
 }
-var import_jsx_runtime$2;
+var import_jsx_runtime$2, PRIMITIVE_KINDS;
 var init_LayersPanel = __esmMin((() => {
 	init_scene();
 	import_jsx_runtime$2 = require_jsx_runtime();
+	PRIMITIVE_KINDS = [
+		"cube",
+		"sphere",
+		"cylinder",
+		"lathe"
+	];
 }));
 //#endregion
 //#region src/viewport.js
@@ -33478,6 +33691,13 @@ function add(a, b) {
 		a[0] + b[0],
 		a[1] + b[1],
 		a[2] + b[2]
+	];
+}
+function scale(a, s) {
+	return [
+		a[0] * s,
+		a[1] * s,
+		a[2] * s
 	];
 }
 function dot(a, b) {
@@ -33680,9 +33900,12 @@ function transformVertices(vertices, transform) {
 * @param {object} transform the current transform {position, rotation, scale}
 * @param {'move'|'rotate'|'scale'} mode
 * @param {[number,number,number]} delta the world-space drag delta
+* @param {'x'|'y'|'z'|null} [axis] when set, the drag is constrained to this
+*   world axis (a translate/rotate/scale gizmo handle), otherwise the full
+*   delta is applied (free drag).
 * @returns {object} a new transform
 */
-function applyGizmo(transform, mode, delta) {
+function applyGizmo(transform, mode, delta, axis = null) {
 	const next = {
 		position: [...transform.position ?? [
 			0,
@@ -33700,11 +33923,38 @@ function applyGizmo(transform, mode, delta) {
 			1
 		]]
 	};
-	if (mode === "move") next.position = add(next.position, delta);
-	else if (mode === "rotate") {
-		next.rotation[1] = (next.rotation[1] ?? 0) + delta[0] * 180 / Math.PI;
-		next.rotation[0] = (next.rotation[0] ?? 0) - delta[1] * 180 / Math.PI;
-	} else if (mode === "scale") next.scale = next.scale.map((s, i) => Math.max(.01, s * (1 + delta[i])));
+	if (mode === "move") {
+		if (axis) {
+			const i = {
+				x: 0,
+				y: 1,
+				z: 2
+			}[axis];
+			next.position[i] = (next.position[i] ?? 0) + (delta[i] ?? 0);
+		} else next.position = add(next.position, delta);
+	} else if (mode === "rotate") {
+		const radians = delta[0] * 180 / Math.PI;
+		if (axis) {
+			const i = {
+				x: 0,
+				y: 1,
+				z: 2
+			}[axis];
+			next.rotation[i] = (next.rotation[i] ?? 0) - radians;
+		} else {
+			next.rotation[1] = (next.rotation[1] ?? 0) + radians;
+			next.rotation[0] = (next.rotation[0] ?? 0) - delta[1] * 180 / Math.PI;
+		}
+	} else if (mode === "scale") {
+		if (axis) {
+			const i = {
+				x: 0,
+				y: 1,
+				z: 2
+			}[axis];
+			next.scale[i] = Math.max(.01, (next.scale[i] ?? 1) * (1 + (delta[i] ?? 0)));
+		} else next.scale = next.scale.map((s, i) => Math.max(.01, s * (1 + delta[i])));
+	}
 	return next;
 }
 /** Generate a world-space grid of lines at y=0. */
@@ -33784,7 +34034,9 @@ function worldAxes(length = 6) {
 		}
 	];
 }
-var init_viewport = __esmMin((() => {}));
+var init_viewport = __esmMin((() => {
+	init_geometry();
+}));
 //#endregion
 //#region src/components/Viewport3D.jsx
 var Viewport3D_exports = /* @__PURE__ */ __exportAll({ Viewport3D: () => Viewport3D });
@@ -33893,46 +34145,40 @@ function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange, showGr
 		}).filter((o) => o.screen).sort((a, b) => b.screen.depth - a.screen.depth);
 		for (const { object, screen, shade } of drawn) {
 			const isSelected = object.id === selected;
-			ctx.fillStyle = isSelected ? "rgba(98,189,232,0.95)" : shade < .6 ? "rgba(120,120,135,0.9)" : "rgba(180,180,195,0.92)";
-			ctx.strokeStyle = isSelected ? "#ffffff" : "rgba(40,40,50,0.6)";
-			ctx.lineWidth = isSelected ? 2 : 1;
-			const r = Math.max(28, Math.min(width, height) * .12);
-			ctx.beginPath();
-			ctx.rect(screen.x - r, screen.y - r, r * 2, r * 2);
-			ctx.fill();
-			ctx.stroke();
-			ctx.fillStyle = "rgba(255,255,255,0.9)";
+			drawObjectGeometry(ctx, object, view, width, height, light, isSelected);
+			ctx.fillStyle = isSelected ? "rgba(255,255,255,0.95)" : "rgba(235,238,245,0.85)";
 			ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
-			ctx.fillText(object.name, screen.x - r, screen.y - r - 6);
+			ctx.fillText(object.name, screen.x - 20, screen.y - 28);
 		}
 		const selectedObject = sceneRef.current.find((o) => o.id === selected);
 		if (selectedObject && selectedObject.visible && selectedObject.locked === false) {
-			const { screen } = projectScene(selectedObject);
+			const { screen, world } = projectScene(selectedObject);
 			if (screen) {
-				const gizmoColor = modeRef.current === "move" ? "#62bde8" : modeRef.current === "rotate" ? "#e98066" : "#73dfb4";
-				const size = 18;
-				for (const axis of [[
-					1,
-					0,
-					size,
-					0
-				], [
-					0,
-					1,
-					size,
-					0
-				]]) {
-					ctx.strokeStyle = gizmoColor;
+				const { tips } = gizmoHandleTips(selectedObject, view, width, height);
+				const axes = {
+					x: "#e98066",
+					y: "#62bde8",
+					z: "#73dfb4"
+				};
+				for (const tip of tips) {
+					ctx.strokeStyle = axes[tip.axis];
 					ctx.lineWidth = 3;
 					ctx.beginPath();
 					ctx.moveTo(screen.x, screen.y);
-					ctx.lineTo(screen.x + axis[2], screen.y + axis[3]);
+					ctx.lineTo(tip.x, tip.y);
 					ctx.stroke();
+					ctx.beginPath();
+					ctx.arc(tip.x, tip.y, 5, 0, Math.PI * 2);
+					ctx.fillStyle = axes[tip.axis];
+					ctx.fill();
 				}
+				const mode = modeRef.current;
+				const gizmoColor = mode === "move" ? "#62bde8" : mode === "rotate" ? "#e98066" : "#73dfb4";
 				ctx.beginPath();
-				ctx.arc(screen.x + size, screen.y, 4, 0, Math.PI * 2);
-				ctx.fillStyle = gizmoColor;
-				ctx.fill();
+				ctx.arc(screen.x, screen.y, 8, 0, Math.PI * 2);
+				ctx.strokeStyle = gizmoColor;
+				ctx.lineWidth = 2;
+				ctx.stroke();
 			}
 		}
 	}, [
@@ -33960,6 +34206,23 @@ function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange, showGr
 		const y = event.clientY - rect.top;
 		const scene = sceneRef.current;
 		const cam = cam();
+		const currentSelected = scene.find((o) => o.id === selected);
+		if (currentSelected && currentSelected.visible && !currentSelected.locked) {
+			const { screen, tips } = gizmoHandleTips(currentSelected, cam, sizeRef.current.width, sizeRef.current.height);
+			if (screen) {
+				for (const tip of tips) if (Math.hypot(tip.x - x, tip.y - y) <= 9) {
+					dirtyRef.current = false;
+					dragRef.current = {
+						type: "gizmo",
+						lastX: x,
+						lastY: y,
+						object: currentSelected,
+						axis: tip.axis
+					};
+					return;
+				}
+			}
+		}
 		const hit = pickObject(scene, {
 			x,
 			y
@@ -33972,7 +34235,8 @@ function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange, showGr
 				type: "gizmo",
 				lastX: x,
 				lastY: y,
-				object
+				object,
+				axis: null
 			};
 		} else {
 			setSelected(null);
@@ -33982,7 +34246,7 @@ function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange, showGr
 				lastY: y
 			};
 		}
-	}, [cam]);
+	}, [cam, selected]);
 	const handlePointerMove = useCallback((event) => {
 		const drag = dragRef.current;
 		if (!drag) return;
@@ -34010,7 +34274,7 @@ function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange, showGr
 					dx * .02,
 					dy * .02,
 					0
-				])
+				], drag.axis)
 			} : o);
 			sceneRef.current = scene;
 			onSceneChange?.(scene);
@@ -34213,6 +34477,149 @@ function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange, showGr
 		onCommit?.(next);
 	}
 }
+/**
+* Rasterise one object's geometry onto a 2D canvas using the same projection
+* math as the viewport. Each triangle is shaded by its world normal, so the
+* render is real geometry rather than a placeholder square.
+*/
+function drawObjectGeometry(ctx, object, view, width, height, light, selected) {
+	const vertices = object.geometry?.vertices;
+	if (!vertices || vertices.length === 0) return;
+	const world = transformVertices(vertices, object.transform);
+	const projected = [];
+	for (let i = 0; i < world.length; i += 3) projected.push(projectPoint([
+		world[i],
+		world[i + 1],
+		world[i + 2]
+	], view, width, height));
+	const indices = object.geometry.indices ?? range(world.length / 3);
+	const base = selected ? [
+		120,
+		200,
+		240
+	] : [
+		150,
+		158,
+		176
+	];
+	const order = [];
+	for (let t = 0; t < indices.length; t += 3) order.push(t);
+	order.sort((a, b) => faceDepth(world, indices, b) - faceDepth(world, indices, a));
+	ctx.strokeStyle = selected ? "rgba(255,255,255,0.85)" : "rgba(30,32,40,0.55)";
+	ctx.lineWidth = selected ? 1.5 : .75;
+	for (const t of order) {
+		const ia = indices[t];
+		const ib = indices[t + 1];
+		const ic = indices[t + 2];
+		const pa = projected[ia];
+		const pb = projected[ib];
+		const pc = projected[ic];
+		if (!pa || !pb || !pc) continue;
+		const n = normalWorld(world, ia, ib, ic);
+		const lambert = Math.abs(n[0] * light[0] + n[1] * light[1] + n[2] * light[2]);
+		const shade = .35 + .65 * Math.max(0, lambert);
+		ctx.fillStyle = `rgb(${Math.round(base[0] * shade)},${Math.round(base[1] * shade)},${Math.round(base[2] * shade)})`;
+		ctx.beginPath();
+		ctx.moveTo(pa.x, pa.y);
+		ctx.lineTo(pb.x, pb.y);
+		ctx.lineTo(pc.x, pc.y);
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
+	}
+}
+function range(n) {
+	return Array.from({ length: n }, (_, i) => i);
+}
+/**
+* Screen-space positions of the three gizmo handles (X/Y/Z axes) for an
+* object, plus the object's centre. Shared by the renderer and the pointer
+* hit-test so a drag can be constrained to whichever axis handle was grabbed.
+*/
+function gizmoHandleTips(object, view, width, height) {
+	const center = transformVertices([
+		0,
+		0,
+		0
+	], object.transform ?? {});
+	const screen = projectPoint(center, view, width, height);
+	if (!screen) return {
+		screen: null,
+		tips: []
+	};
+	const handleLen = 34;
+	const axes = [
+		"x",
+		"y",
+		"z"
+	];
+	const tips = [];
+	for (const axis of axes) {
+		const tip = projectPoint(add(center, scale(axis === "x" ? [
+			1,
+			0,
+			0
+		] : axis === "y" ? [
+			0,
+			1,
+			0
+		] : [
+			0,
+			0,
+			1
+		], handleLen / 10)), view, width, height);
+		if (tip) tips.push({
+			axis,
+			x: tip.x,
+			y: tip.y
+		});
+	}
+	return {
+		screen,
+		tips
+	};
+}
+function vecSub(a, b) {
+	return [
+		a[0] - b[0],
+		a[1] - b[1],
+		a[2] - b[2]
+	];
+}
+function vecCross(a, b) {
+	return [
+		a[1] * b[2] - a[2] * b[1],
+		a[2] * b[0] - a[0] * b[2],
+		a[0] * b[1] - a[1] * b[0]
+	];
+}
+function normalWorld(world, ia, ib, ic) {
+	const a = [
+		world[ia * 3],
+		world[ia * 3 + 1],
+		world[ia * 3 + 2]
+	];
+	const b = [
+		world[ib * 3],
+		world[ib * 3 + 1],
+		world[ib * 3 + 2]
+	];
+	const c = [
+		world[ic * 3],
+		world[ic * 3 + 1],
+		world[ic * 3 + 2]
+	];
+	const n = vecCross(vecSub(b, a), vecSub(c, a));
+	const len = Math.hypot(n[0], n[1], n[2]) || 1;
+	return [
+		n[0] / len,
+		n[1] / len,
+		n[2] / len
+	];
+}
+function faceDepth(world, indices, t) {
+	return (world[indices[t] * 3 + 2] + world[indices[t + 1] * 3 + 2] + world[indices[t + 2] * 3 + 2]) / 3;
+}
 function setComponent(vec, index, value) {
 	const n = Number(value);
 	const clamped = Number.isFinite(n) ? n : vec[index];
@@ -34384,6 +34791,20 @@ const TERMINAL$1 = /* @__PURE__ */ new Set([
 	"cancelled",
 	"timed_out"
 ]);
+const JOB_FILTER_OPTIONS$1 = [
+	{
+		value: "all",
+		label: "All"
+	},
+	{
+		value: "succeeded",
+		label: "Succeeded"
+	},
+	{
+		value: "failed",
+		label: "Failed"
+	}
+];
 const bytesOf$1 = (value) => {
 	const n = Number(value);
 	if (!Number.isFinite(n) || n < 0) return "—";
@@ -34458,6 +34879,9 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState(null);
 	const [notice, setNotice] = useState("");
+	const [jobFilter, setJobFilter] = useState("all");
+	const [jobView, setJobView] = useState("list");
+	const [confirmClear, setConfirmClear] = useState(false);
 	const inputSection = useRef(null);
 	const nativeModels = readiness?.klyvaron?.modelIdentities?.image ?? (readiness?.media?.image?.connectionId === "klyvaron-native" ? readiness.media.image.models ?? [] : []);
 	const chooseNativeProfile = async (id) => {
@@ -34569,6 +34993,35 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 			clearInterval(id);
 		};
 	}, [pending]);
+	const buildImageBody = async (promptText, { model: useModel = model, size: useSize = size, useScene: useSceneFlag = useScene, scene: useSceneState = scene, rawScene, industryMode: useIndustry = industryMode } = {}) => {
+		const segments = parsePrompt(promptText);
+		const { referencedDocumentIds, buildGenerationRequest } = await Promise.resolve().then(() => (init_document_generation(), document_generation_exports));
+		const refIds = referencedDocumentIds(segments, docs);
+		return buildGenerationRequest({
+			prompt: promptText,
+			docs,
+			referencedIds: refIds,
+			base: {
+				size: SIZES.length ? useSize : void 0,
+				model: useModel,
+				provider: connection.id,
+				authorization: {
+					remoteMediaConfirmed: remoteConfirmed,
+					providerRevision: provider?.revision
+				},
+				...connection.firstParty && (rawScene || useSceneFlag) ? { scene: rawScene ?? sceneToHsgScene(useSceneState) } : {},
+				...useIndustry ? { industryMode: "manufacturing" } : {}
+			}
+		});
+	};
+	const submitImage = async (body) => {
+		const report = body._referenceReport;
+		const job = await api.generateImage(body);
+		setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)]);
+		setPrompt("");
+		setNotice((report?.count ? `Attached ${report.count} document(s), ${report.attachedChars} characters. ` : "") + "Generation queued. The image appears here when the provider returns bytes this build can validate.");
+		return job;
+	};
 	const generate = async (event, promptText) => {
 		if (event?.preventDefault) event.preventDefault();
 		const text = (promptText ?? prompt).trim();
@@ -34590,31 +35043,64 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 		setPrompt(text);
 		setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20));
 		try {
-			const segments = parsePrompt(text);
-			const { referencedDocumentIds, buildGenerationRequest } = await Promise.resolve().then(() => (init_document_generation(), document_generation_exports));
-			const refIds = referencedDocumentIds(segments, docs);
-			const body = buildGenerationRequest({
-				prompt: text,
-				docs,
-				referencedIds: refIds,
-				base: {
-					size: SIZES.length ? size : void 0,
-					model,
-					provider: connection.id,
-					authorization: {
-						remoteMediaConfirmed: remoteConfirmed,
-						providerRevision: provider?.revision
-					},
-					...connection.firstParty && useScene ? { scene: sceneToHsgScene(scene) } : {},
-					...industryMode ? { industryMode: "manufacturing" } : {}
-				}
+			const body = await buildImageBody(text, {
+				model,
+				size,
+				useScene,
+				scene,
+				industryMode
 			});
-			const report = body._referenceReport;
-			const job = await api.generateImage(body);
-			if (report.count > 0) setNotice("Generation queued with " + report.count + " document reference(s) attached (" + report.attachedChars + " characters of extracted context)." + (report.truncated.length ? " Some references were truncated: " + report.truncated.join(", ") + "." : ""));
-			setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)]);
-			setPrompt("");
-			setNotice((report.count ? `Attached ${report.count} document(s), ${report.attachedChars} characters. ` : "") + "Generation queued. The image appears here when the provider returns bytes this build can validate.");
+			await submitImage(body);
+		} catch (e) {
+			setError(e);
+		} finally {
+			submitting.current = false;
+			setRemoteConfirmed(false);
+			setBusy(false);
+		}
+	};
+	const reusePrompt = (job) => {
+		const text = (job.params?.prompt ?? "").trim();
+		if (!text) return;
+		setPrompt(text);
+		if (connection?.firstParty && job.params?.scene) setUseScene(true);
+		setRemoteConfirmed(false);
+		setNotice("Loaded this job’s prompt into the composer. Review and generate when ready.");
+	};
+	const regenerate = async (job) => {
+		const jobPrompt = (job.params?.prompt ?? "").trim();
+		if (!jobPrompt || !connection || !models.length || submitting.current || busy) return;
+		const jobModel = job.params?.model ?? "";
+		const jobSize = job.params?.size;
+		const jobScene = job.params?.scene;
+		const jobIndustry = job.params?.industryMode === "manufacturing";
+		setPrompt(jobPrompt);
+		if (models.includes(jobModel)) setModel(jobModel);
+		if (SIZES.includes(jobSize)) setSize(jobSize);
+		if (connection.firstParty && jobScene) setUseScene(true);
+		setRemoteConfirmed(false);
+		if (!connection.firstParty) {
+			setNotice("Loaded this job’s settings. Confirm provider routing below, then Generate to re-run.");
+			return;
+		}
+		if (!models.includes(jobModel)) {
+			setNotice("The original model is no longer available; choose a model and generate to re-run.");
+			return;
+		}
+		submitting.current = true;
+		setBusy(true);
+		setError(null);
+		setNotice("");
+		try {
+			const body = await buildImageBody(jobPrompt, {
+				model: jobModel,
+				size: SIZES.includes(jobSize) ? jobSize : size,
+				useScene: Boolean(jobScene),
+				scene,
+				rawScene: jobScene,
+				industryMode: jobIndustry
+			});
+			await submitImage(body);
 		} catch (e) {
 			setError(e);
 		} finally {
@@ -34656,6 +35142,34 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 			jobAction.current = false;
 			setActingJob(null);
 		}
+	};
+	const filteredJobs = useMemo(() => {
+		if (jobFilter === "succeeded") return jobs.filter((job) => job.state === "succeeded");
+		if (jobFilter === "failed") return jobs.filter((job) => [
+			"failed",
+			"cancelled",
+			"timed_out"
+		].includes(job.state));
+		return jobs;
+	}, [jobs, jobFilter]);
+	const terminalJobs = useMemo(() => jobs.filter((job) => TERMINAL$1.has(job.state)), [jobs]);
+	const clearFinished = async () => {
+		if (!confirmClear) {
+			setConfirmClear(true);
+			setNotice(`This will delete ${terminalJobs.length} finished job(s) and their records. Click “Delete finished” again to confirm.`);
+			return;
+		}
+		let removed = 0;
+		for (const job of terminalJobs) try {
+			await api.deleteImageJob(job.id);
+			removed += 1;
+		} catch (e) {
+			setError(e);
+		}
+		setJobs((current) => current.filter((job) => !TERMINAL$1.has(job.state)));
+		setConfirmClear(false);
+		setNotice(`Deleted ${removed} finished job(s) and their records.`);
+		await refreshReadiness?.();
 	};
 	const succeeded = jobs.filter((job) => job.state === "succeeded");
 	const failed = jobs.filter((job) => job.state === "failed" || job.state === "cancelled" || job.state === "timed_out");
@@ -34844,13 +35358,126 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Stat, {
 									label: "Jobs shown",
-									value: jobs.length,
-									note: "Newest first"
+									value: filteredJobs.length,
+									note: "After the current filter"
 								})
 							] }) : null,
-							jobs.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
+							/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
+								className: "studio-jobs-toolbar",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(SegmentedControl, {
+										label: "Filter",
+										options: JOB_FILTER_OPTIONS$1,
+										value: jobFilter,
+										onChange: setJobFilter
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(SegmentedControl, {
+										label: "Layout",
+										options: [{
+											value: "list",
+											label: "List"
+										}, {
+											value: "grid",
+											label: "Gallery"
+										}],
+										value: jobView,
+										onChange: setJobView
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(CopyButton, {
+										text: filteredJobs.map((job) => JSON.stringify({
+											id: job.id,
+											state: job.state,
+											params: job.params,
+											result: job.result,
+											artifact: job.artifact,
+											createdAt: job.createdAt
+										})).join("\n"),
+										label: "Copy all metadata",
+										className: "ghost small"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
+										variant: confirmClear ? "danger" : "default",
+										disabled: !terminalJobs.length,
+										onClick: clearFinished,
+										children: confirmClear ? `Confirm delete ${terminalJobs.length}` : "Delete finished"
+									})
+								]
+							}),
+							jobs.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(EmptyState, {
+								title: "No image jobs yet",
+								children: "Generate an image to create the first job. A job that fails stays visible with its reason and never becomes a picture."
+							}) : filteredJobs.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(EmptyState, {
+								title: "No jobs match this filter",
+								children: "Clear the filter to see all image jobs."
+							}) : jobView === "grid" ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
+								className: "image-grid",
+								children: filteredJobs.map((job) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("article", {
+									className: "image-grid-item panel",
+									"data-state": job.state,
+									children: [job.state === "succeeded" && job.artifact ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("img", {
+										className: "generated-image",
+										loading: "lazy",
+										src: api.imageArtifactUrl(job.id),
+										alt: job.result?.revisedPrompt ?? job.params?.prompt ?? "Generated image"
+									}) : /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
+										className: "image-grid-placeholder",
+										children: /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("strong", { children: job.state === "succeeded" ? "Generated image" : `Job ${job.state}` })
+									}), /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
+										className: "meta",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("p", {
+											className: "small",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("strong", { children: "Prompt:" }),
+												" ",
+												/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(CollapsedText, {
+													value: job.params?.prompt,
+													limit: 120
+												})
+											]
+										}), /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
+											className: "row",
+											style: {
+												flexWrap: "wrap",
+												gap: 6
+											},
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(CopyButton, {
+													text: job.params?.prompt ?? "",
+													label: "Copy prompt",
+													className: "ghost small"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
+													type: "button",
+													className: "ghost small",
+													onClick: () => reusePrompt(job),
+													children: "Reuse"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
+													type: "button",
+													className: "ghost small",
+													onClick: () => regenerate(job),
+													children: "Regenerate"
+												}),
+												job.artifact ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("a", {
+													className: "button ghost small",
+													href: api.imageArtifactUrl(job.id),
+													download: `image-${job.id.slice(0, 8)}.${job.artifact.format === "jpeg" ? "jpg" : job.artifact.format}`,
+													children: "Download"
+												}) : null,
+												/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
+													variant: "danger",
+													className: "ghost small",
+													disabled: actingJob !== null,
+													onClick: () => remove(job.id),
+													children: "Delete"
+												})
+											]
+										})]
+									})]
+								}, job.id))
+							}) : /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 								className: "image-jobs",
-								children: jobs.map((job) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("article", {
+								children: filteredJobs.map((job) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("article", {
 									className: "image-job panel",
 									"data-state": job.state,
 									children: [
@@ -34863,7 +35490,10 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 											children: [
 												/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("strong", { children: "Prompt:" }),
 												" ",
-												job.params?.prompt
+												/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(CollapsedText, {
+													value: job.params?.prompt,
+													limit: 300
+												})
 											]
 										}),
 										job.params?.industryMode === "manufacturing" ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", {
@@ -34912,6 +35542,23 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 													label: "Copy JSON",
 													className: "ghost small"
 												}) : null,
+												/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(CopyButton, {
+													text: job.params?.prompt ?? "",
+													label: "Copy prompt",
+													className: "ghost small"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
+													type: "button",
+													className: "ghost small",
+													onClick: () => reusePrompt(job),
+													children: "Reuse prompt"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
+													type: "button",
+													className: "ghost small",
+													onClick: () => regenerate(job),
+													children: "Regenerate"
+												}),
 												!TERMINAL$1.has(job.state) ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 													type: "button",
 													disabled: actingJob !== null,
@@ -34928,9 +35575,6 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 										})
 									]
 								}, job.id))
-							}) : /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(EmptyState, {
-								title: "No image jobs yet",
-								children: "Generate an image to create the first job. A job that fails stays visible with its reason and never becomes a picture."
 							})
 						]
 					}),
@@ -35011,6 +35655,15 @@ function ImageArea({ provider, readiness, refreshReadiness, onSettings, industry
 }
 //#endregion
 //#region src/timeline.js
+/** A keyframe pins a property value to a frame. */
+function createKeyframe({ frame, value, property = "value" }) {
+	return {
+		id: nextId("kf"),
+		frame: Math.max(0, Math.floor(frame)),
+		value,
+		property
+	};
+}
 /** A track holds a sequence of clips and, optionally, keyframes. */
 function createTrack({ kind, name, locked = false, hidden = false }) {
 	return {
@@ -35142,6 +35795,119 @@ function createDefaultTimeline() {
 		name: "Scene"
 	})]);
 }
+/**
+* Append a clip to the first track of a given kind, creating the track if it
+* does not yet exist. Returns { timeline, error }. Used by the clip palette
+* (caption / audio / camera) so each clip type drops onto its own track.
+*/
+function addClipToTrack(timeline, trackKind, clipOpts, { ensureTrackName } = {}) {
+	let track = timeline.tracks.find((t) => t.kind === trackKind);
+	const tracks = [...timeline.tracks];
+	if (!track) {
+		track = createTrack({
+			kind: trackKind,
+			name: ensureTrackName ?? trackKind[0].toUpperCase() + trackKind.slice(1)
+		});
+		tracks.push(track);
+	}
+	if (track.locked) return {
+		timeline,
+		error: `the ${trackKind} track is locked`
+	};
+	const frame = clipOpts.startFrame ?? (track.clips.length ? Math.max(...track.clips.map(clipEnd)) : 0);
+	const clip = createClip({
+		kind: trackKind,
+		...clipOpts,
+		startFrame: frame
+	});
+	const { track: nextTrack, error } = insertClip(track, clip);
+	if (error) return {
+		timeline,
+		error
+	};
+	return {
+		timeline: buildTimeline(tracks.map((t) => t.id === nextTrack.id ? nextTrack : t)),
+		error: null
+	};
+}
+/** Add a caption (subtitle) clip carrying its text. */
+function addCaptionClip(timeline, { text = "New caption", startFrame = null, duration = 60 } = {}) {
+	return addClipToTrack(timeline, "caption", {
+		name: text.slice(0, 40) || "Caption",
+		startFrame,
+		duration,
+		payload: { text }
+	}, { ensureTrackName: "Captions" });
+}
+/** Add an audio clip (music / VO) referencing a source. */
+function addAudioClip(timeline, { src = "", label = "Audio", startFrame = null, duration = 90 } = {}) {
+	return addClipToTrack(timeline, "audio", {
+		name: label,
+		startFrame,
+		duration,
+		payload: {
+			src,
+			label
+		}
+	}, { ensureTrackName: "Audio" });
+}
+/** Add a camera move clip (key framed camera parameters). */
+function addCameraClip(timeline, { name = "Camera", startFrame = null, duration = 60, payload = {} } = {}) {
+	return addClipToTrack(timeline, "camera", {
+		name,
+		startFrame,
+		duration,
+		payload
+	}, { ensureTrackName: "Camera" });
+}
+/**
+* Add a keyframe to a track. Returns a new track; keyframes are kept sorted by
+* frame so the playback resolver can interpolate.
+*/
+function addKeyframe(track, keyframe) {
+	const keyframes = [...track.keyframes, keyframe].sort((a, b) => a.frame - b.frame);
+	return {
+		...track,
+		keyframes
+	};
+}
+/**
+* Update a keyframe by id with a partial patch. Returns a new track. Unknown
+* ids return the track unchanged.
+*/
+function updateKeyframe(track, keyframeId, patch) {
+	const keyframes = track.keyframes.map((kf) => kf.id === keyframeId ? {
+		...kf,
+		...patch
+	} : kf);
+	return {
+		...track,
+		keyframes
+	};
+}
+/** Remove a keyframe by id. Returns a new track. */
+function removeKeyframe(track, keyframeId) {
+	return {
+		...track,
+		keyframes: track.keyframes.filter((kf) => kf.id !== keyframeId)
+	};
+}
+/** The value of a property interpolated from keyframes at a given frame. */
+function valueAtFrame(track, property, frame) {
+	const kfs = track.keyframes.filter((kf) => kf.property === property).sort((a, b) => a.frame - b.frame);
+	if (!kfs.length) return null;
+	if (frame <= kfs[0].frame) return kfs[0].value;
+	if (frame >= kfs[kfs.length - 1].frame) return kfs[kfs.length - 1].value;
+	for (let i = 0; i < kfs.length - 1; i++) {
+		const a = kfs[i];
+		const b = kfs[i + 1];
+		if (frame >= a.frame && frame <= b.frame) {
+			const t = b.frame === a.frame ? 0 : (frame - a.frame) / (b.frame - a.frame);
+			return typeof a.value === "number" && typeof b.value === "number" ? a.value + (b.value - a.value) * t : b.value;
+		}
+	}
+	return kfs[kfs.length - 1].value;
+}
 var uid, nextId, TRACK_ORDER;
 var init_timeline = __esmMin((() => {
 	uid = 0;
@@ -35158,14 +35924,30 @@ var init_timeline = __esmMin((() => {
 //#endregion
 //#region src/components/Timeline.jsx
 var Timeline_exports = /* @__PURE__ */ __exportAll({ Timeline: () => Timeline });
+function loadZoom() {
+	try {
+		const raw = typeof localStorage !== "undefined" && localStorage.getItem(ZOOM_STORAGE_KEY);
+		if (raw == null) return DEFAULT_PX_PER_FRAME;
+		const n = Number(raw);
+		if (!Number.isFinite(n)) return DEFAULT_PX_PER_FRAME;
+		return Math.max(MIN_PX_PER_FRAME, Math.min(MAX_PX_PER_FRAME, n));
+	} catch {
+		return DEFAULT_PX_PER_FRAME;
+	}
+}
 function Timeline({ timeline, onTimelineChange, shots, onError }) {
 	const [playhead, setPlayhead] = useState(0);
 	const [playing, setPlaying] = useState(false);
-	const [pxPerFrame, setPxPerFrame] = useState(DEFAULT_PX_PER_FRAME);
+	const [pxPerFrame, setPxPerFrame] = useState(loadZoom);
 	const [selectedClipId, setSelectedClipId] = useState(null);
 	const [drag, setDrag] = useState(null);
 	const rafRef = useRef(0);
 	const lastTickRef = useRef(0);
+	useEffect(() => {
+		try {
+			if (typeof localStorage !== "undefined") localStorage.setItem(ZOOM_STORAGE_KEY, String(pxPerFrame));
+		} catch {}
+	}, [pxPerFrame]);
 	const totalFrames = timeline.totalFrames;
 	const tracks = sortTracks(timeline.tracks);
 	const commit = useCallback((nextTracks) => {
@@ -35258,6 +36040,75 @@ function Timeline({ timeline, onTimelineChange, shots, onError }) {
 	}, [
 		commit,
 		onError,
+		timeline.tracks
+	]);
+	const addCaption = useCallback((text) => {
+		const { timeline: next, error } = addCaptionClip(timeline, { text });
+		if (error) {
+			onError?.(error);
+			return;
+		}
+		onTimelineChange?.(next);
+	}, [
+		onError,
+		onTimelineChange,
+		timeline
+	]);
+	const addAudio = useCallback((label) => {
+		const { timeline: next, error } = addAudioClip(timeline, { label });
+		if (error) {
+			onError?.(error);
+			return;
+		}
+		onTimelineChange?.(next);
+	}, [
+		onError,
+		onTimelineChange,
+		timeline
+	]);
+	const addCamera = useCallback((name) => {
+		const { timeline: next, error } = addCameraClip(timeline, { name });
+		if (error) {
+			onError?.(error);
+			return;
+		}
+		onTimelineChange?.(next);
+	}, [
+		onError,
+		onTimelineChange,
+		timeline
+	]);
+	const selectedTrack = tracks.find((t) => t.clips.some((c) => c.id === selectedClipId)) ?? null;
+	const addKeyframe$1 = useCallback((frame, value, property = "value") => {
+		if (!selectedTrack) return;
+		const kf = createKeyframe({
+			frame,
+			value,
+			property
+		});
+		const next = addKeyframe(selectedTrack, kf);
+		commit(timeline.tracks.map((t) => t.id === next.id ? next : t));
+	}, [
+		commit,
+		selectedTrack,
+		timeline.tracks
+	]);
+	const changeKeyframe = useCallback((kfId, patch) => {
+		if (!selectedTrack) return;
+		const next = updateKeyframe(selectedTrack, kfId, patch);
+		commit(timeline.tracks.map((t) => t.id === next.id ? next : t));
+	}, [
+		commit,
+		selectedTrack,
+		timeline.tracks
+	]);
+	const deleteKeyframe = useCallback((kfId) => {
+		if (!selectedTrack) return;
+		const next = removeKeyframe(selectedTrack, kfId);
+		commit(timeline.tracks.map((t) => t.id === next.id ? next : t));
+	}, [
+		commit,
+		selectedTrack,
 		timeline.tracks
 	]);
 	const onClipPointerDown = useCallback((event, track, clip) => {
@@ -35381,6 +36232,34 @@ function Timeline({ timeline, onTimelineChange, shots, onError }) {
 							children: ["+ ", TRACK_LABELS[kind]]
 						}, kind))
 					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "timeline-palette",
+						role: "group",
+						"aria-label": "Add clip",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: "btn small",
+								onClick: () => addCaption("New caption"),
+								title: "Add a caption clip",
+								children: "+ Caption"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: "btn small",
+								onClick: () => addAudio("Audio"),
+								title: "Add an audio clip",
+								children: "+ Audio"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: "btn small",
+								onClick: () => addCamera("Camera move"),
+								title: "Add a camera clip",
+								children: "+ Camera"
+							})
+						]
+					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 						className: "timeline-playhead-readout",
 						children: [
@@ -35483,11 +36362,61 @@ function Timeline({ timeline, onTimelineChange, shots, onError }) {
 					disabled: !shot.prompt?.trim(),
 					children: ["+ Add shot ", index + 1]
 				}, index))]
-			})
+			}),
+			selectedTrack ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "timeline-keyframes",
+				"aria-label": "Keyframes",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "timeline-keyframes-head",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Keyframes · ", selectedTrack.name] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: "btn small",
+							onClick: () => addKeyframe$1(Math.min(playhead, totalFrames), 1, "value"),
+							children: "+ Add keyframe"
+						})]
+					}),
+					selectedTrack.keyframes.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "timeline-keyframes-empty",
+						children: "No keyframes yet."
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
+						className: "timeline-keyframes-list",
+						role: "list",
+						children: selectedTrack.keyframes.map((kf) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+							className: "timeline-keyframe",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { children: ["frame ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+									type: "number",
+									className: "timeline-keyframe-frame",
+									value: kf.frame,
+									onChange: (e) => changeKeyframe(kf.id, { frame: Math.max(0, Math.floor(Number(e.target.value) || 0)) })
+								})] }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { children: ["value ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+									type: "number",
+									className: "timeline-keyframe-value",
+									value: kf.value,
+									step: "0.1",
+									onChange: (e) => changeKeyframe(kf.id, { value: Number(e.target.value) })
+								})] }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: "btn small ghost",
+									onClick: () => deleteKeyframe(kf.id),
+									children: "Remove"
+								})
+							]
+						}, kf.id))
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "timeline-keyframe-interp",
+						children: ["interpolated at playhead: ", valueAtFrame(selectedTrack, "value", Math.min(playhead, totalFrames)) ?? "—"]
+					})
+				]
+			}) : null
 		]
 	});
 }
-var import_jsx_runtime, TRACK_LABELS, DEFAULT_PX_PER_FRAME, MIN_PX_PER_FRAME, MAX_PX_PER_FRAME;
+var import_jsx_runtime, TRACK_LABELS, DEFAULT_PX_PER_FRAME, MIN_PX_PER_FRAME, MAX_PX_PER_FRAME, ZOOM_STORAGE_KEY;
 var init_Timeline = __esmMin((() => {
 	init_timeline();
 	import_jsx_runtime = require_jsx_runtime();
@@ -35502,6 +36431,7 @@ var init_Timeline = __esmMin((() => {
 	DEFAULT_PX_PER_FRAME = 8;
 	MIN_PX_PER_FRAME = 2;
 	MAX_PX_PER_FRAME = 40;
+	ZOOM_STORAGE_KEY = "ragam.timeline.zoomPxPerFrame";
 }));
 //#endregion
 //#region src/areas/VideoArea.jsx
@@ -35515,6 +36445,20 @@ const TERMINAL = /* @__PURE__ */ new Set([
 	"cancelled",
 	"timed_out"
 ]);
+const JOB_FILTER_OPTIONS = [
+	{
+		value: "all",
+		label: "All"
+	},
+	{
+		value: "succeeded",
+		label: "Succeeded"
+	},
+	{
+		value: "failed",
+		label: "Failed"
+	}
+];
 const bytesOf = (value) => {
 	const n = Number(value);
 	if (!Number.isFinite(n) || n < 0) return "—";
@@ -35546,6 +36490,8 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState(null);
 	const [notice, setNotice] = useState("");
+	const [jobFilter, setJobFilter] = useState("all");
+	const [confirmClear, setConfirmClear] = useState(false);
 	const [shots, setShots] = useState([{
 		prompt: "",
 		durationMs: 3e3
@@ -35669,6 +36615,35 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 			clearInterval(id);
 		};
 	}, [pending]);
+	const buildVideoBody = async (promptText, { model: useModel = model, aspectRatio: useAspect = aspectRatio, resolution: useResolution = resolution, industryMode: useIndustry = industryMode } = {}) => {
+		const segments = parsePrompt(promptText);
+		const { referencedDocumentIds, buildGenerationRequest } = await Promise.resolve().then(() => (init_document_generation(), document_generation_exports));
+		const refIds = referencedDocumentIds(segments, docs);
+		return buildGenerationRequest({
+			prompt: promptText,
+			docs,
+			referencedIds: refIds,
+			base: {
+				aspectRatio: useAspect,
+				resolution: useResolution,
+				model: useModel,
+				provider: connection.id,
+				authorization: {
+					remoteMediaConfirmed: remoteConfirmed,
+					providerRevision: provider?.revision
+				},
+				...useIndustry ? { industryMode: "manufacturing" } : {}
+			}
+		});
+	};
+	const submitVideo = async (body) => {
+		const report = body._referenceReport;
+		const job = await api.generateVideo(body);
+		setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)]);
+		setPrompt("");
+		setNotice((report?.count ? `Attached ${report.count} document(s), ${report.attachedChars} characters. ` : "") + "Generation queued. A provider renders this for minutes; the clip appears here only when its bytes pass validation.");
+		return job;
+	};
 	const generate = async (event, promptText) => {
 		if (event?.preventDefault) event.preventDefault();
 		const text = (promptText ?? prompt).trim();
@@ -35690,31 +36665,63 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 		setPrompt(text);
 		setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20));
 		try {
-			const segments = parsePrompt(text);
-			const { referencedDocumentIds, buildGenerationRequest } = await Promise.resolve().then(() => (init_document_generation(), document_generation_exports));
-			const refIds = referencedDocumentIds(segments, docs);
-			const body = buildGenerationRequest({
-				prompt: text,
-				docs,
-				referencedIds: refIds,
-				base: {
-					aspectRatio,
-					resolution,
-					model,
-					provider: connection.id,
-					authorization: {
-						remoteMediaConfirmed: remoteConfirmed,
-						providerRevision: provider?.revision
-					},
-					...industryMode ? { industryMode: "manufacturing" } : {}
-				}
+			const body = await buildVideoBody(text, {
+				model,
+				aspectRatio,
+				resolution,
+				industryMode
 			});
-			const report = body._referenceReport;
-			const job = await api.generateVideo(body);
-			if (report.count > 0) setNotice("Generation queued with " + report.count + " document reference(s) attached (" + report.attachedChars + " characters of extracted context)." + (report.truncated.length ? " Some references were truncated: " + report.truncated.join(", ") + "." : ""));
-			setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)]);
-			setPrompt("");
-			setNotice((report.count ? `Attached ${report.count} document(s), ${report.attachedChars} characters. ` : "") + "Generation queued. A provider renders this for minutes; the clip appears here only when its bytes pass validation.");
+			await submitVideo(body);
+		} catch (e) {
+			setError(e);
+		} finally {
+			submitting.current = false;
+			setRemoteConfirmed(false);
+			setBusy(false);
+		}
+	};
+	const reusePrompt = (job) => {
+		const text = (job.params?.prompt ?? "").trim();
+		if (!text) return;
+		setPrompt(text);
+		if (models.includes(job.params?.model ?? "")) setModel(job.params.model);
+		if (aspectOptions.includes(job.params?.aspectRatio ?? "")) setAspectRatio(job.params.aspectRatio);
+		if (resolutionOptions.includes(job.params?.resolution ?? "")) setResolution(job.params.resolution);
+		setRemoteConfirmed(false);
+		setNotice("Loaded this job’s prompt into the composer. Review and generate when ready.");
+	};
+	const regenerate = async (job) => {
+		const jobPrompt = (job.params?.prompt ?? "").trim();
+		if (!jobPrompt || !connection || !models.length || submitting.current || busy) return;
+		const jobModel = job.params?.model ?? "";
+		const jobAspect = job.params?.aspectRatio ?? "";
+		const jobResolution = job.params?.resolution ?? "";
+		const jobIndustry = job.params?.industryMode === "manufacturing";
+		setPrompt(jobPrompt);
+		if (models.includes(jobModel)) setModel(jobModel);
+		if (aspectOptions.includes(jobAspect)) setAspectRatio(jobAspect);
+		if (resolutionOptions.includes(jobResolution)) setResolution(jobResolution);
+		setRemoteConfirmed(false);
+		if (!connection.firstParty) {
+			setNotice("Loaded this job’s settings. Confirm provider routing below, then Generate to re-run.");
+			return;
+		}
+		if (!models.includes(jobModel)) {
+			setNotice("The original model is no longer available; choose a model and generate to re-run.");
+			return;
+		}
+		submitting.current = true;
+		setBusy(true);
+		setError(null);
+		setNotice("");
+		try {
+			const body = await buildVideoBody(jobPrompt, {
+				model: jobModel,
+				aspectRatio: aspectOptions.includes(jobAspect) ? jobAspect : aspectRatio,
+				resolution: resolutionOptions.includes(jobResolution) ? jobResolution : resolution,
+				industryMode: jobIndustry
+			});
+			await submitVideo(body);
 		} catch (e) {
 			setError(e);
 		} finally {
@@ -35744,6 +36751,34 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 		} catch (e) {
 			setError(e);
 		}
+	};
+	const filteredJobs = useMemo(() => {
+		if (jobFilter === "succeeded") return jobs.filter((job) => job.state === "succeeded");
+		if (jobFilter === "failed") return jobs.filter((job) => [
+			"failed",
+			"cancelled",
+			"timed_out"
+		].includes(job.state));
+		return jobs;
+	}, [jobs, jobFilter]);
+	const terminalJobs = useMemo(() => jobs.filter((job) => TERMINAL.has(job.state)), [jobs]);
+	const clearFinished = async () => {
+		if (!confirmClear) {
+			setConfirmClear(true);
+			setNotice(`This will delete ${terminalJobs.length} finished job(s) and their records. Click “Delete finished” again to confirm.`);
+			return;
+		}
+		let removed = 0;
+		for (const job of terminalJobs) try {
+			await api.deleteVideoJob(job.id);
+			removed += 1;
+		} catch (e) {
+			setError(e);
+		}
+		setJobs((current) => current.filter((job) => !TERMINAL.has(job.state)));
+		setConfirmClear(false);
+		setNotice(`Deleted ${removed} finished job(s) and their records.`);
+		await refreshReadiness?.();
 	};
 	const succeeded = jobs.filter((job) => job.state === "succeeded");
 	const failed = jobs.filter((job) => [
@@ -36054,13 +37089,48 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Stat, {
 									label: "Jobs shown",
-									value: jobs.length,
-									note: "Newest first"
+									value: filteredJobs.length,
+									note: "After the current filter"
 								})
 							] }) : null,
-							jobs.length ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
+							/* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("div", {
+								className: "studio-jobs-toolbar",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(SegmentedControl, {
+										label: "Filter",
+										options: JOB_FILTER_OPTIONS,
+										value: jobFilter,
+										onChange: setJobFilter
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(CopyButton, {
+										text: filteredJobs.map((job) => JSON.stringify({
+											id: job.id,
+											state: job.state,
+											params: job.params,
+											result: job.result,
+											artifact: job.artifact,
+											createdAt: job.createdAt
+										})).join("\n"),
+										label: "Copy all metadata",
+										className: "ghost small"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
+										variant: confirmClear ? "danger" : "default",
+										disabled: !terminalJobs.length,
+										onClick: clearFinished,
+										children: confirmClear ? `Confirm delete ${terminalJobs.length}` : "Delete finished"
+									})
+								]
+							}),
+							jobs.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(EmptyState, {
+								title: "No video jobs yet",
+								children: "Generate a clip to create the first job. A job that fails stays visible with its reason and never becomes a video element."
+							}) : filteredJobs.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(EmptyState, {
+								title: "No jobs match this filter",
+								children: "Clear the filter to see all video jobs."
+							}) : /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("div", {
 								className: "video-jobs",
-								children: jobs.map((job) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("article", {
+								children: filteredJobs.map((job) => /* @__PURE__ */ (0, import_jsx_runtime$3.jsxs)("article", {
 									className: "video-job panel",
 									"data-state": job.state,
 									children: [
@@ -36073,7 +37143,10 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 											children: [
 												/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("strong", { children: "Prompt:" }),
 												" ",
-												job.params?.prompt
+												/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(CollapsedText, {
+													value: job.params?.prompt,
+													limit: 300
+												})
 											]
 										}),
 										job.params?.industryMode === "manufacturing" ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)("p", {
@@ -36151,6 +37224,23 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 													label: "Copy JSON",
 													className: "ghost small"
 												}) : null,
+												/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(CopyButton, {
+													text: job.params?.prompt ?? "",
+													label: "Copy prompt",
+													className: "ghost small"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
+													type: "button",
+													className: "ghost small",
+													onClick: () => reusePrompt(job),
+													children: "Reuse prompt"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
+													type: "button",
+													className: "ghost small",
+													onClick: () => regenerate(job),
+													children: "Regenerate"
+												}),
 												!TERMINAL.has(job.state) ? /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(Button, {
 													onClick: () => cancel(job.id),
 													children: "Cancel"
@@ -36164,9 +37254,6 @@ function VideoArea({ provider, readiness, refreshReadiness, onSettings, industry
 										})
 									]
 								}, job.id))
-							}) : /* @__PURE__ */ (0, import_jsx_runtime$3.jsx)(EmptyState, {
-								title: "No video jobs yet",
-								children: "Generate a clip to create the first job. A job that fails stays visible with its reason and never becomes a video element."
 							})
 						]
 					}),

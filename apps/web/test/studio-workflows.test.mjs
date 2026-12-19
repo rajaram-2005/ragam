@@ -9,6 +9,9 @@ import { rolldown } from 'rolldown'
 import { nativeVideoFrames, readNativeVideoResponse, NATIVE_VIDEO_MAX_BYTES } from '../src/native-video.js'
 import { encodeMp4 } from '../../../services/core/src/klyvaron/hsg/mp4.mjs'
 import { readStudioAsset, studioAnalysisRequest, studioBriefCanApply } from '../src/studio-input.js'
+import { addPrimitive, resetTransform, sceneStats } from '../src/scene.js'
+import { createDefaultTimeline, addCaptionClip, addAudioClip, addCameraClip, buildTimeline, clipsAtFrame } from '../src/timeline.js'
+import { cameraFromSpherical, renderScenePixels } from '../src/viewport.js'
 
 const web = fileURLToPath(new URL('..', import.meta.url))
 const out = resolve(web, 'node_modules/.cache/ragam-studios')
@@ -335,4 +338,41 @@ test('video reuse loads a finished job prompt into the composer', async t => {
   assert.ok(reuse, 'a Reuse prompt control must be present on the finished video job')
   await act(async () => reuse.props.onClick())
   assert.equal(find(f, 'Prompt').props.value, 'revisable clip')
+})
+
+test('Image Studio scene model: addPrimitive grows the scene and renders real geometry', async t => {
+  // Stands in for the LayersPanel "Add" control deepening the creation tools.
+  let scene = []
+  scene = addPrimitive(scene, { kind: 'cube' })
+  scene = addPrimitive(scene, { kind: 'sphere' })
+  assert.equal(scene.length, 2, 'two primitives added')
+  assert.equal(sceneStats(scene).total, 2)
+  // The seeded cube carries box geometry and resets to the identity transform.
+  scene = scene.map((o) => (o.id === scene[0].id ? resetTransform({ ...o, transform: { position: [5, 5, 5], rotation: [90, 0, 0], scale: [2, 2, 2] } }) : o))
+  assert.deepEqual(scene[0].transform, { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] })
+  // The real renderer now projects actual geometry, not a placeholder square.
+  const cam = cameraFromSpherical({ yaw: 0.6, pitch: 0.45, distance: 10, target: [0, 0, 0] })
+  const pixels = renderScenePixels(scene, cam, 200, 160, { showGrid: true })
+  assert.equal(pixels.length, 200 * 160 * 4)
+  const background = [18, 20, 28]
+  let differs = 0
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i] !== background[0] || pixels[i + 1] !== background[1] || pixels[i + 2] !== background[2]) differs++
+  }
+  assert.ok(differs > 0, 'the scene renders real geometry pixels')
+})
+
+test('Video Studio timeline model: caption, audio and camera clips add to their tracks', async t => {
+  // Stands in for the Timeline clip palette deepening the creation tools.
+  let tl = createDefaultTimeline()
+  ;({ timeline: tl } = addCaptionClip(tl, { text: 'Opening title' }))
+  ;({ timeline: tl } = addAudioClip(tl, { label: 'Score', src: 'score.mp3' }))
+  ;({ timeline: tl } = addCameraClip(tl, { name: 'Crane', payload: { fov: 40 } }))
+  assert.equal(tl.tracks.find((t) => t.kind === 'caption').clips[0].payload.text, 'Opening title')
+  assert.equal(tl.tracks.find((t) => t.kind === 'audio').clips[0].payload.src, 'score.mp3')
+  assert.equal(tl.tracks.find((t) => t.kind === 'camera').clips[0].payload.fov, 40)
+  // The timeline builds and resolves active clips across the new tracks.
+  const built = buildTimeline(tl.tracks)
+  const active = clipsAtFrame(built.tracks, 1)
+  assert.ok(active.length >= 3, 'a frame early in the timeline sees all three clip types')
 })

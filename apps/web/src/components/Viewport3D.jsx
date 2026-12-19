@@ -15,6 +15,8 @@ import {
   worldGrid,
   worldAxes,
   boxGeometry,
+  add,
+  scale,
 } from '../viewport.js'
 
 let idCounter = 0
@@ -116,45 +118,39 @@ export function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange,
 
     for (const { object, screen, shade } of drawn) {
       const isSelected = object.id === selected
-      const fill = isSelected ? 'rgba(98,189,232,0.95)' : shade < 0.6 ? 'rgba(120,120,135,0.9)' : 'rgba(180,180,195,0.92)'
-      ctx.fillStyle = fill
-      ctx.strokeStyle = isSelected ? '#ffffff' : 'rgba(40,40,50,0.6)'
-      ctx.lineWidth = isSelected ? 2 : 1
-      // Draw a projected square (bounding-box projection) as a stand-in for
-      // the full triangle rasteriser — the interaction is what matters.
-      const r = Math.max(28, Math.min(width, height) * 0.12)
-      ctx.beginPath()
-      ctx.rect(screen.x - r, screen.y - r, r * 2, r * 2)
-      ctx.fill()
-      ctx.stroke()
-      ctx.fillStyle = 'rgba(255,255,255,0.9)'
+      drawObjectGeometry(ctx, object, view, width, height, light, isSelected)
+      ctx.fillStyle = isSelected ? 'rgba(255,255,255,0.95)' : 'rgba(235,238,245,0.85)'
       ctx.font = '11px ui-sans-serif, system-ui, sans-serif'
-      ctx.fillText(object.name, screen.x - r, screen.y - r - 6)
+      ctx.fillText(object.name, screen.x - 20, screen.y - 28)
     }
 
-    // Gizmo for the selected object.
+    // Gizmo for the selected object: one handle per world axis (X/Y/Z) so a
+    // drag can be constrained to a single axis.
     const selectedObject = sceneRef.current.find((o) => o.id === selected)
     if (selectedObject && selectedObject.visible && selectedObject.locked === false) {
-      const { screen } = projectScene(selectedObject)
+      const { screen, world } = projectScene(selectedObject)
       if (screen) {
-        const gizmoColor = modeRef.current === 'move' ? '#62bde8' : modeRef.current === 'rotate' ? '#e98066' : '#73dfb4'
-        const size = 18
-        for (const axis of [
-          [1, 0, size, 0],
-          [0, 1, size, 0],
-        ]) {
-          ctx.strokeStyle = gizmoColor
+        const { tips } = gizmoHandleTips(selectedObject, view, width, height)
+        const axes = { x: '#e98066', y: '#62bde8', z: '#73dfb4' }
+        for (const tip of tips) {
+          ctx.strokeStyle = axes[tip.axis]
           ctx.lineWidth = 3
           ctx.beginPath()
           ctx.moveTo(screen.x, screen.y)
-          ctx.lineTo(screen.x + axis[2], screen.y + axis[3])
+          ctx.lineTo(tip.x, tip.y)
           ctx.stroke()
+          ctx.beginPath()
+          ctx.arc(tip.x, tip.y, 5, 0, Math.PI * 2)
+          ctx.fillStyle = axes[tip.axis]
+          ctx.fill()
         }
-        // Arrow head on the move axis.
+        const mode = modeRef.current
+        const gizmoColor = mode === 'move' ? '#62bde8' : mode === 'rotate' ? '#e98066' : '#73dfb4'
         ctx.beginPath()
-        ctx.arc(screen.x + size, screen.y, 4, 0, Math.PI * 2)
-        ctx.fillStyle = gizmoColor
-        ctx.fill()
+        ctx.arc(screen.x, screen.y, 8, 0, Math.PI * 2)
+        ctx.strokeStyle = gizmoColor
+        ctx.lineWidth = 2
+        ctx.stroke()
       }
     }
   }, [selected, showGridState, showAxesState])
@@ -175,17 +171,32 @@ export function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange,
     const y = event.clientY - rect.top
     const scene = sceneRef.current
     const cam = cam()
+    // If an object is already selected, a click on one of its gizmo axis
+    // handles starts an axis-constrained transform drag.
+    const currentSelected = scene.find((o) => o.id === selected)
+    if (currentSelected && currentSelected.visible && !currentSelected.locked) {
+      const { screen, tips } = gizmoHandleTips(currentSelected, cam, sizeRef.current.width, sizeRef.current.height)
+      if (screen) {
+        for (const tip of tips) {
+          if (Math.hypot(tip.x - x, tip.y - y) <= 9) {
+            dirtyRef.current = false
+            dragRef.current = { type: 'gizmo', lastX: x, lastY: y, object: currentSelected, axis: tip.axis }
+            return
+          }
+        }
+      }
+    }
     const hit = pickObject(scene, { x, y }, cam, sizeRef.current.width, sizeRef.current.height, 28)
     if (hit >= 0) {
       const object = scene[hit]
       setSelected(object.id)
       dirtyRef.current = false
-      dragRef.current = { type: 'gizmo', lastX: x, lastY: y, object }
+      dragRef.current = { type: 'gizmo', lastX: x, lastY: y, object, axis: null }
     } else {
       setSelected(null)
       dragRef.current = { type: 'orbit', lastX: x, lastY: y }
     }
-  }, [cam])
+  }, [cam, selected])
 
   const handlePointerMove = useCallback((event) => {
     const drag = dragRef.current
@@ -207,7 +218,7 @@ export function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange,
       drag.lastY = y
       const mode = modeRef.current
       const scene = sceneRef.current.map((o) =>
-        o.id === drag.object.id ? { ...o, transform: applyGizmo(o.transform, mode, [dx * 0.02, dy * 0.02, 0]) } : o,
+        o.id === drag.object.id ? { ...o, transform: applyGizmo(o.transform, mode, [dx * 0.02, dy * 0.02, 0], drag.axis) } : o,
       )
       sceneRef.current = scene
       onSceneChange?.(scene)
@@ -369,6 +380,90 @@ export function Viewport3D({ scene, onSceneChange, onCommit, mode, onModeChange,
     onSceneChange?.(next)
     onCommit?.(next)
   }
+}
+
+/**
+ * Rasterise one object's geometry onto a 2D canvas using the same projection
+ * math as the viewport. Each triangle is shaded by its world normal, so the
+ * render is real geometry rather than a placeholder square.
+ */
+function drawObjectGeometry(ctx, object, view, width, height, light, selected) {
+  const vertices = object.geometry?.vertices
+  if (!vertices || vertices.length === 0) return
+  const world = transformVertices(vertices, object.transform)
+  const projected = []
+  for (let i = 0; i < world.length; i += 3) {
+    projected.push(projectPoint([world[i], world[i + 1], world[i + 2]], view, width, height))
+  }
+  const indices = object.geometry.indices ?? range(world.length / 3)
+  const base = selected ? [120, 200, 240] : [150, 158, 176]
+  // Back-to-front within the object for correct overlap.
+  const order = []
+  for (let t = 0; t < indices.length; t += 3) order.push(t)
+  order.sort((a, b) => faceDepth(world, indices, b) - faceDepth(world, indices, a))
+  ctx.strokeStyle = selected ? 'rgba(255,255,255,0.85)' : 'rgba(30,32,40,0.55)'
+  ctx.lineWidth = selected ? 1.5 : 0.75
+  for (const t of order) {
+    const ia = indices[t]
+    const ib = indices[t + 1]
+    const ic = indices[t + 2]
+    const pa = projected[ia]
+    const pb = projected[ib]
+    const pc = projected[ic]
+    if (!pa || !pb || !pc) continue
+    const n = normalWorld(world, ia, ib, ic)
+    const lambert = Math.abs(n[0] * light[0] + n[1] * light[1] + n[2] * light[2])
+    const shade = 0.35 + 0.65 * Math.max(0, lambert)
+    ctx.fillStyle = `rgb(${Math.round(base[0] * shade)},${Math.round(base[1] * shade)},${Math.round(base[2] * shade)})`
+    ctx.beginPath()
+    ctx.moveTo(pa.x, pa.y)
+    ctx.lineTo(pb.x, pb.y)
+    ctx.lineTo(pc.x, pc.y)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+  }
+}
+
+function range(n) {
+  return Array.from({ length: n }, (_, i) => i)
+}
+
+/**
+ * Screen-space positions of the three gizmo handles (X/Y/Z axes) for an
+ * object, plus the object's centre. Shared by the renderer and the pointer
+ * hit-test so a drag can be constrained to whichever axis handle was grabbed.
+ */
+function gizmoHandleTips(object, view, width, height) {
+  const center = transformVertices([0, 0, 0], object.transform ?? {})
+  const screen = projectPoint(center, view, width, height)
+  if (!screen) return { screen: null, tips: [] }
+  const handleLen = 34
+  const axes = ['x', 'y', 'z']
+  const tips = []
+  for (const axis of axes) {
+    const dir = axis === 'x' ? [1, 0, 0] : axis === 'y' ? [0, 1, 0] : [0, 0, 1]
+    const tip = projectPoint(add(center, scale(dir, handleLen / 10)), view, width, height)
+    if (tip) tips.push({ axis, x: tip.x, y: tip.y })
+  }
+  return { screen, tips }
+}
+
+function vecSub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]] }
+function vecCross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]] }
+
+function normalWorld(world, ia, ib, ic) {
+  const a = [world[ia * 3], world[ia * 3 + 1], world[ia * 3 + 2]]
+  const b = [world[ib * 3], world[ib * 3 + 1], world[ib * 3 + 2]]
+  const c = [world[ic * 3], world[ic * 3 + 1], world[ic * 3 + 2]]
+  const n = vecCross(vecSub(b, a), vecSub(c, a))
+  const len = Math.hypot(n[0], n[1], n[2]) || 1
+  return [n[0] / len, n[1] / len, n[2] / len]
+}
+
+function faceDepth(world, indices, t) {
+  const ia = indices[t]
+  return (world[ia * 3 + 2] + world[indices[t + 1] * 3 + 2] + world[indices[t + 2] * 3 + 2]) / 3
 }
 
 function setComponent(vec, index, value) {
