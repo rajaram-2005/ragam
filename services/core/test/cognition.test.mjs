@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url'
 import { cognitiveCore, TIERS, TASK_KIND, tierProfile } from '../src/cognition/index.mjs'
 import { estimateCompute, estimateTime, estimateMemory, evaluateBudget } from '../src/cognition/predictive.mjs'
 import { readEmotionalState } from '../src/cognition/emotional.mjs'
+import { buildBrief, deriveHardwareClass, tierFromModelTags } from '../src/cognition/integration.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const COGNITION = join(HERE, '..', 'src', 'cognition')
@@ -77,4 +78,47 @@ test('the cognitive core composes the three intelligences for a media request', 
   })
   assert.equal(brief.kind, TASK_KIND.IMAGE)
   assert.ok(['predict', 'adapt', 'feel'].every((k) => cognitiveCore[k]), 'all three intelligences are exposed')
+})
+
+test('planRequest honours an explicit kind override from the media path', () => {
+  // A bare prompt with no image verbs still plans as an image when the caller knows the modality.
+  const brief = cognitiveCore.plan({
+    tier: TIERS.PRO, text: 'a coast', hardwareClass: 'desktop', kind: TASK_KIND.IMAGE, params: {}, messages: [], consent: null,
+  })
+  assert.equal(brief.kind, TASK_KIND.IMAGE)
+  assert.equal(brief.strategy, 'hsg_image_default')
+})
+
+test('deriveHardwareClass maps a RAM/GPU snapshot to a throughput class', () => {
+  assert.equal(deriveHardwareClass({ totalRamBytes: 2 * 1024 ** 3 }), 'mobile')
+  assert.equal(deriveHardwareClass({ totalRamBytes: 8 * 1024 ** 3 }), 'laptop')
+  assert.equal(deriveHardwareClass({ totalRamBytes: 24 * 1024 ** 3 }), 'desktop')
+  assert.equal(deriveHardwareClass({ totalRamBytes: 64 * 1024 ** 3, gpus: [{ id: '0', name: 'cuda' }] }), 'workstation')
+})
+
+test('tierFromModelTags reads the routed model tier, falling back to pro', () => {
+  assert.equal(tierFromModelTags(['first_party', 'tier:max']), 'max')
+  assert.equal(tierFromModelTags(['tier:lite']), 'lite')
+  assert.equal(tierFromModelTags(['base_completion']), TIERS.PRO, 'no readable tier falls back to pro')
+})
+
+test('buildBrief gates and annotates a real image request without consent', () => {
+  const brief = buildBrief({
+    tier: TIERS.PRO, kind: TASK_KIND.IMAGE, text: 'a house on a coast', params: {},
+    messages: [{ role: 'user', content: 'a house on a coast' }], consent: null,
+    hardwareClass: 'desktop',
+  })
+  assert.equal(brief.error, null, 'a supported request must not be refused')
+  assert.equal(brief.kind, TASK_KIND.IMAGE)
+  assert.equal(brief.strategy, 'hsg_image_default')
+  assert.equal(brief.emotionalConsent, false, 'no emotional guess without consent')
+  assert.ok('overBudget' in brief && 'estimate' in brief, 'predictive budget is reported')
+})
+
+test('buildBrief returns a safe error shape when the core refuses (never throws on the live path)', () => {
+  // Lite cannot serve video; the core refuses, and buildBrief carries the reason instead of crashing.
+  const brief = buildBrief({ tier: TIERS.LITE, kind: TASK_KIND.VIDEO, text: 'a clip', params: {}, messages: [], consent: null, hardwareClass: 'desktop' })
+  assert.ok(brief.error, 'the refusal reason is captured')
+  assert.equal(brief.emotionalConsent, false)
+  assert.equal(brief.strategy, null)
 })

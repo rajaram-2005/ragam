@@ -40,6 +40,7 @@ import { generateImagePng, IMAGE_TIER_IDS } from './klyvaron/hsg/image-engine.mj
 import { generateVideoFile, VIDEO_TIER_IDS } from './klyvaron/hsg/video-engine.mjs'
 import { ModelCatalog } from './catalog/registry.mjs'
 import { configuredCatalogSources } from './catalog/sources.mjs'
+import { buildBrief, deriveHardwareClass, tierFromModelTags } from './cognition/integration.mjs'
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024
 
@@ -539,7 +540,7 @@ export class AetherisOmniApp {
     return { workingMessages, classification, allowExternal, grounding, memory }
   }
 
-  async chat({ messages, prompt = null, model = null, temperature = 0.2, maxTokens = 1024, stop = [], topK = 40, seed = 0, stream = false, principal = null, dataClass = null, useKnowledge = false, useMemory = false, sessionId = null, signal = null, executionMode = 'local' }) {
+  async chat({ messages, prompt = null, model = null, temperature = 0.2, maxTokens = 1024, stop = [], topK = 40, seed = 0, stream = false, principal = null, dataClass = null, useKnowledge = false, useMemory = false, sessionId = null, signal = null, executionMode = 'local', consent = null }) {
     const normalized = messages ? normalizeMessages(messages) : [{ role: 'user', content: String(prompt ?? '') }]
     const userText = normalized.filter((message) => message.role === 'user').map((message) => (typeof message.content === 'string' ? message.content : '')).join('\n')
 
@@ -567,6 +568,19 @@ export class AetherisOmniApp {
     this.#assertAnswerable(chosen, model)
     const isExternal = chosen.location === 'online'
 
+    // Gate + annotate the reasoning request through the unified non-ML cognitive core.
+    // The brief reports the predictive budget, the chosen adaptive strategy and the
+    // (consent-gated) emotional read of the user's own words, keyed to the routed model's
+    // tier. It is annotation only — it does not alter routing, the provider, or the answer.
+    const cognition = buildBrief({
+      tier: tierFromModelTags(chosen.tags),
+      text: userText,
+      params: {},
+      messages: normalized,
+      consent,
+      hardwareClass: deriveHardwareClass(this.hardware),
+    })
+
     // Minimise transmitted data: redact secrets before an external send.
     let outbound = workingMessages
     let redaction = null
@@ -591,7 +605,7 @@ export class AetherisOmniApp {
         const durationMs = Date.now() - started
         this.#recordChat({ chosen, classification, isExternal, durationMs, textLength: text.length, stream: true, grounding, redaction })
         if (sessionId) this.#recordTurns(sessionId, [['assistant', text]], classification.dataClass)
-        return { text, resourceAdjustment, stream: true, chunks: chunks.length, modelId: chosen.id, durationMs, routing: routeSummary(route), classification: classification.dataClass, sentExternally: isExternal, grounding: groundingSummary(grounding), memory: memorySummary(memory), redaction }
+        return { text, resourceAdjustment, stream: true, chunks: chunks.length, modelId: chosen.id, durationMs, routing: routeSummary(route), classification: classification.dataClass, sentExternally: isExternal, grounding: groundingSummary(grounding), memory: memorySummary(memory), redaction, cognition }
       }
 
       const provider = this.#providerFor(chosen)
@@ -620,6 +634,7 @@ export class AetherisOmniApp {
         sentExternally: isExternal,
         grounding: groundingSummary(grounding),
         redaction,
+        cognition,
       }
     } catch (error) {
       this.ledger.record({
@@ -775,7 +790,7 @@ export class AetherisOmniApp {
    * engine (real PNG bytes, recorded as a validated job); everything else is
    * routed and refused honestly when no runtime is configured.
    */
-  async generateImage({ prompt, model = null, n = 1, size = null, principal = null, dataClass = null, externalAuthorization = null, executionMode = 'local' }) {
+  async generateImage({ prompt, model = null, n = 1, size = null, principal = null, dataClass = null, externalAuthorization = null, executionMode = 'local', consent = null }) {
     if (!prompt || !String(prompt).trim()) throw badRequest('prompt is required')
     const classification = dataClass ? { dataClass } : classifyText(String(prompt))
 
@@ -784,10 +799,23 @@ export class AetherisOmniApp {
     // product path — no external provider, no weights, no placeholder.
     const hsgTier = this.#hsgImageTier(model)
     if (hsgTier) {
+      // Gate + annotate the real request through the unified non-ML cognitive core.
+      // The brief reports the predictive budget, the chosen adaptive strategy and the
+      // (consent-gated) emotional read; it never changes the artifact the engine renders.
+      const cognition = buildBrief({
+        tier: hsgTier,
+        kind: 'image',
+        text: String(prompt),
+        params: {},
+        messages: [{ role: 'user', content: String(prompt) }],
+        consent,
+        hardwareClass: deriveHardwareClass(this.hardware),
+      })
       return this.media.enqueue({
         kind: MEDIA_KINDS.IMAGE,
         subject: principal?.subject ?? null,
         filenameHint: `klyvaron-${hsgTier}-image`,
+        meta: { cognition },
         run: async ({ signal }) => {
           const result = generateImagePng({ prompt: String(prompt), tier: hsgTier, seed: 0 })
           return {
@@ -838,7 +866,7 @@ export class AetherisOmniApp {
    * As with images, this build has no video runtime and no online provider, so the
    * refusal states the limitation instead of substituting a still image (§9).
    */
-  async generateVideo({ prompt, model = null, duration = null, aspectRatio = null, image = null, seed = null, audio = null, principal = null, dataClass = null, externalAuthorization = null, executionMode = 'local' }) {
+  async generateVideo({ prompt, model = null, duration = null, aspectRatio = null, image = null, seed = null, audio = null, principal = null, dataClass = null, externalAuthorization = null, executionMode = 'local', consent = null }) {
     if (!prompt || !String(prompt).trim()) throw badRequest('prompt is required')
     const classification = dataClass ? { dataClass } : classifyText(String(prompt))
 
@@ -846,10 +874,21 @@ export class AetherisOmniApp {
     // a real, reproducible MP4 with genuine motion, recorded as a validated job.
     const hsgVideoTier = this.#hsgVideoTier(model)
     if (hsgVideoTier) {
+      // Gate + annotate the real request through the unified non-ML cognitive core.
+      const cognition = buildBrief({
+        tier: hsgVideoTier,
+        kind: 'video',
+        text: String(prompt),
+        params: {},
+        messages: [{ role: 'user', content: String(prompt) }],
+        consent,
+        hardwareClass: deriveHardwareClass(this.hardware),
+      })
       return this.media.enqueue({
         kind: MEDIA_KINDS.VIDEO,
         subject: principal?.subject ?? null,
         filenameHint: `klyvaron-${hsgVideoTier}-video`,
+        meta: { cognition },
         run: async () => {
           const result = generateVideoFile({ prompt: String(prompt), tier: hsgVideoTier, seed: 0 })
           return {

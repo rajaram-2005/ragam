@@ -30,19 +30,22 @@ export function classifyIntent({ text = '' } = {}) {
  * read consent-gated emotional context. Returns an execution brief; the actual `execute` call
  * into the HSG engines / adaptive loops is filled in during implementation.
  */
-export function planRequest({ tier, text, hardwareClass, params = {}, messages = [], consent = null } = {}) {
-  const kind = classifyIntent({ text })
-  if (kind !== TASK_KIND.REASONING && !supportsModality(tier, kind)) {
-    throw new CognitionError(`${tier} does not support modality ${kind}`, 'unsupported_modality')
+export function planRequest({ tier, text, hardwareClass, params = {}, messages = [], consent = null, kind = null } = {}) {
+  // The caller may already know the task kind (the media path knows it from the model id);
+  // otherwise derive it deterministically from the text. Either way the rest of the plan
+  // is the same, so the three tiers mean one thing across reasoning and media generation.
+  const resolvedKind = kind && Object.values(TASK_KIND).includes(kind) ? kind : classifyIntent({ text })
+  if (resolvedKind !== TASK_KIND.REASONING && !supportsModality(tier, resolvedKind)) {
+    throw new CognitionError(`${tier} does not support modality ${resolvedKind}`, 'unsupported_modality')
   }
-  const plan = describePlan({ tier, kind, hardwareClass, params })
+  const plan = describePlan({ tier, kind: resolvedKind, hardwareClass, params })
   const budget = evaluateBudget(plan)
-  const shape = kind === TASK_KIND.REASONING ? 'reasoning.fact' : `media.${kind}`
+  const shape = resolvedKind === TASK_KIND.REASONING ? 'reasoning.fact' : `media.${resolvedKind}`
   const strategy = selectStrategy({ shape })
   const emotional = readEmotionalState({ userId: params.userId, messages, consent })
   return {
     tier: budget.recommended,
-    kind,
+    kind: resolvedKind,
     strategy,
     estimate: {
       computeUnits: budget.computeUnits,

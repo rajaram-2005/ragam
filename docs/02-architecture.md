@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 51,100 source lines, 33,508 test lines
+### `services/core` — 51,225 source lines, 33,552 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -102,11 +102,11 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/api-version.mjs` | 93 | Versioned developer API surface (`/api/v1`): a stable, version-pinned GET-only HTTP surface whose endpoints are scope-gated and audited, so programmatic clients can pin a version while the API evolves |
 | `online/capability-manifest.mjs` | 228 | Versioned machine-readable capability inventory for canonical and compatibility API discovery, including scope, auth, modality, availability, streaming and job metadata |
 | `online/remote-servers.mjs` | 299 | Owner-managed MCP Streamable HTTP and Ragam plugin endpoints, encrypted credentials, schema-checked discovery, per-call consent, bounded transport and persisted enable state |
-| `app.mjs` | 1,953 | Online composition root, authenticated routes, native HSG media jobs, explicit modality-specific Image/Video provider dispatch, Chat dispatch and readiness |
+| `app.mjs` | 1,992 | Online composition root, authenticated routes, native HSG media jobs, explicit modality-specific Image/Video provider dispatch, Chat dispatch and readiness |
 | `godcore/lifecycle.mjs` | 738 | The eight-phase lifecycle, budgets, retries, checkpoints, pause/resume/cancel/approve, verification |
 | `klyvaron/format.mjs` | 721 | The Klyvaron artifact format: manifest validation, character and learned Byte-BPE vocabulary digests, differentiator head metadata, and a ZIP/`.npy` reader that refuses a mismatched checkpoint |
 | `builtins.mjs` | 378 | Two built-in plugins and the in-process MCP server |
-| `media/jobs.mjs` | 459 | Job queue, progress, cancellation, timeouts, job-owned image/video/audio artifact storage |
+| `media/jobs.mjs` | 463 | Job queue, progress, cancellation, timeouts, job-owned image/video/audio artifact storage |
 | `klyvaron/runtime.mjs` | 1,045 | Retained legacy model-artifact inference runtime, separate from the built-in Klyvaron processor |
 | `klyvaron/processor.mjs` | 320 | Model-independent deterministic text tasks, bounded Lite/Pro/Max resource profiles, extractive summaries with source offsets, local retrieval and opt-in persistence |
 | `klyvaron/qualification.mjs` | 259 | Persistent runtime qualification registry keyed by hardware signature, backend, runtime version, model version, and SHA-256 digest with automatic staleness invalidation |
@@ -303,9 +303,10 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `cognition/predictive.mjs` | 93 | Predictive intelligence: deterministic resource/hardware estimates and budget gate |
 | `cognition/adaptive.mjs` | 59 | Adaptive intelligence: case-based strategy selection over a frozen table and episode store |
 | `cognition/emotional.mjs` | 51 | Emotional intelligence: consent-gated, rule-based affect read and tone adaptation |
-| `cognition/reasoning.mjs` | 63 | Unified reasoning/media path: classify, gate on budget, wire the three intelligences |
+| `cognition/reasoning.mjs` | 66 | Unified reasoning/media path: classify, gate on budget, wire the three intelligences |
 | `cognition/index.mjs` | 37 | Public cognitive-core surface composing the three non-ML intelligences |
-| **Source module total** | **51,100 total** | Counted from all 228 source-module rows above |
+| `cognition/integration.mjs` | 79 | Wiring seam: maps runtime hardware/model/request facts into a cognitive brief |
+| **Source module total** | **51,225 total** | Counted from all 229 source-module rows above |
 
 ### `apps/web` — 13,196 source lines, 5,220 test lines
 

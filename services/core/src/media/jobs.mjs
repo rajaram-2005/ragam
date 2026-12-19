@@ -100,7 +100,7 @@ export class MediaJobQueue {
    * @param {number} [spec.timeoutMs]
    * @param {string} [spec.subject]  audit subject (e.g. conversation id)
    */
-  enqueue({ kind, run, params = {}, timeoutMs = 600_000, subject = null, filenameHint = null }) {
+  enqueue({ kind, run, params = {}, timeoutMs = 600_000, subject = null, filenameHint = null, meta = {} }) {
     if (!this.validKinds.has(kind)) throw new TypeError(`invalid media kind '${kind}'`)
     if (typeof run !== 'function') throw new TypeError('job requires a run() function')
 
@@ -111,6 +111,9 @@ export class MediaJobQueue {
       kind,
       state: JOB_STATES.QUEUED,
       params,
+      // Caller-side request annotations (e.g. a cognitive-core plan brief). Kept separate
+      // from params so provenance/audit fields stay distinct from planning metadata.
+      meta: meta && typeof meta === 'object' ? meta : {},
       subject,
       progress: 0,
       stage: 'queued',
@@ -437,6 +440,7 @@ export class MediaJobQueue {
       validation: job.validation,
       artifact: job.artifact,
       result: job.result ?? null,
+      meta: job.meta ?? {},
       terminal: TERMINAL.has(job.state),
       history: job.history.slice(-25),
     }

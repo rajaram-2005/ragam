@@ -74,6 +74,43 @@ execution brief ──▶ (HSG engine / adaptive loop) ──▶ feel.present(dr
 `reasoning.mjs` is the scaffold that wires these together; `execute` is intentionally `null`
 until the engine calls are filled in during implementation.
 
+### 4.1 Live wiring into `app.mjs` (request pipeline)
+
+The three intelligences are connected to the real request/plan + HSG media pipeline through a
+thin seam, `cognition/integration.mjs`, called from three `AetherisOmniApp` entry points:
+
+- `generateImage({ ..., consent })` — native Klyvaron image tiers.
+- `generateVideo({ ..., consent })` — native Klyvaron video tiers.
+- `chat({ ..., consent })` — the reasoning/text path.
+
+For each request the seam builds a **cognitive brief** via `buildBrief({ tier, kind, text,
+params, messages, consent, hardwareClass })`:
+
+- `deriveHardwareClass(this.hardware)` maps the detected RAM/GPU snapshot to a throughput class.
+- `tierFromModelTags(chosen.tags)` picks the cognitive tier for the reasoning path from the
+  routed model's `tier:<id>` tag (falls back to `pro`).
+- `planRequest` then classifies (or accepts the media path's known `kind`), gates on the
+  predictive budget, selects an adaptive strategy, and reads the consent-gated emotional state.
+
+The brief is attached to the request, **not** used to rewrite it:
+
+- Media jobs carry it in `job.meta.cognition` (the media queue surfaces `meta` in its public
+  view and persists it), so it is present on both the queued job and the completed result.
+- `chat` returns it as `response.cognition` alongside the model answer.
+
+Honesty properties that hold at the wiring layer:
+
+- **Annotation, not silent change.** The brief reports `overBudget` and a `recommended` tier, but
+  the HSG engine still renders at the tier the caller requested and `chat` still routes to the
+  chosen model. The core never auto-upgrades, and it does not silently downgrade an artifact the
+  user asked for — the gate signal is reported for the caller/UI to act on.
+- **Consent by default off.** `consent` is an optional, explicit parameter. When absent (the
+  default), `emotionalConsent` is `false` and the brief carries no inferred signal — the
+  emotional intelligence abstains, exactly as `klyvaron/affect.mjs` requires.
+- **Fail-safe.** `buildBrief` catches any core refusal (e.g. an unsupported modality) and returns
+  an error-shaped object instead of throwing, so the live path keeps working and carries the
+  honest reason.
+
 ## 5. Honesty invariants (testable)
 
 1. **No ML** anywhere in `cognition/` (import scan test).

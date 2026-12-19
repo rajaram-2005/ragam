@@ -217,7 +217,7 @@ applies. No GPU. No Image/Video model weights are
 downloaded.
 
 ```bash
-npm test          # 1874 tests: core 1505, web 369; release qualification must still pass on the current commit
+npm test          # 1879 tests: core 1510, web 369; release qualification must still pass on the current commit
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -299,12 +299,12 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 51,100 | 33,508 | **zero npm packages** | 1505 |
+| `services/core` | Node 22 ESM | 51,225 | 33,552 | **zero npm packages** | 1510 |
 | `apps/web` | React 18 + Vite | 13,196 | 5,220 | pdfjs-dist, react, react-dom | 369 |
 
 
 
-**Current suite inventory:** 1874 tests: core 1505, web 369.
+**Current suite inventory:** 1879 tests: core 1510, web 369.
 
 #### Historical CI context (pre-HSG migration)
 
