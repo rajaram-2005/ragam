@@ -39,6 +39,33 @@ defines Chat, Image, Video, Plugins and MCP and nothing else, and `structure.tes
 Memory, emotions, skills, agents and training are internal services rendered inside those areas, never
 a sixth navigation entry.
 
+### 1.1 This branch — adaptive features only
+
+This page is checked against the tree at PR #70 (head `42cc8b6`). The scope of that branch is
+**adaptive features only**: the separate Fabric (Python) training service (`services/fabric/`) and the
+Klyvaron weight-updating training modules (`training-controller.mjs`, `training-worker.mjs`) were removed.
+What remains as the only intelligent subsystem is the adaptive core — `adaptive/loop`, `adaptive/plan`,
+`adaptive/providers`, `adaptive/runner` — together with its evaluation and skills pipeline. The adaptive
+`training-orchestrator` remains, but only as a planner: it selects an explicit training mode from user
+intent and available evidence and never starts a worker or changes weights, so removing the worker did
+not leave it able to train.
+
+Two things that could be mistaken for "the trained model" are unchanged and are still real:
+
+* **The six native HSG engines** (Klyvaron Lite/Pro/Max × Image/Video) remain. They are procedural
+  algorithms with no trained media weights; `docs/release/model-register.json` qualifies them separately
+  from learned artifacts, and the benchmark evidence `klyvaron-hsg-benchmark-2026-12-03` qualifies all
+  six engine IDs.
+* **The native HSG default Image/Video route remains.** Image and video generation default to the
+  first-party HSG engines (`klyvaron-hsg-image`, `klyvaron-hsg-video`), registered as `ready`
+  first-party catalogue providers in `services/core/src/providers/catalog.mjs`;
+  `services/core/src/online/capability-manifest.mjs` states "Native HSG by default". No weights, GPU
+  runtime or external generation API is involved — which is exactly why dropping the training service
+  and workers does not remove the media capability.
+
+None of this reinstates the composed path `23` records as refused: a tier is still a routing profile,
+and native HSG generation is a deterministic engine, not a Klyvaron-trained model.
+
 ## 2. Phase 1 — Sparsiz inspected, at an exact commit
 
 Repository: `github.com/rajaram-2005/sparsiz`, inspected at
