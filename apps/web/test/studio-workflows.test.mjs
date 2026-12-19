@@ -256,3 +256,83 @@ test('native Image scene rendering is opt-in and sends a validated committed sce
   assert.equal(body.scene.objects.length, 1)
   assert.equal(body.scene.objects[0].geometry.type, 'box')
 })
+
+const imageProps = (readiness = { media: { image: { connectionId: 'klyvaron-native', models: ['klyvaron-lite-image'] } } }) => ({ readiness, provider: { revision: 1, connections: [] } })
+const videoProps = (readiness = { media: { video: { connectionId: 'klyvaron-native', models: ['klyvaron-lite-video'], aspectRatios: ['16:9', '9:16'], resolutions: ['720p', '1080p'] } } }) => ({ readiness, provider: { revision: 1, connections: [] } })
+const imageJob = (over = {}) => ({
+  id: 'j1', state: 'succeeded', createdAt: 1,
+  params: { prompt: 'revisable prompt', model: 'klyvaron-lite-image', provider: 'klyvaron-native' },
+  artifact: { format: 'png', byteLength: 10, sha256: 'deadbeef00' },
+  ...over,
+})
+
+test('image reuse loads a finished job prompt into the composer without resending', async t => {
+  const respond = (path) => path === '/api/image/jobs' ? { jobs: [imageJob()] } : (path === '/api/image/generate' ? { id: 'x', state: 'succeeded' } : {})
+  const f = await mount(t, 'ImageArea', imageProps(), respond)
+  const reuse = button(f, 'Reuse prompt')
+  assert.ok(reuse, 'a Reuse prompt control must be present on the finished job')
+  await act(async () => reuse.props.onClick())
+  assert.equal(find(f, 'Prompt').props.value, 'revisable prompt')
+  assert.equal(f.calls.filter(call => call.path === '/api/image/generate').length, 0, 'reuse must not resend a request')
+})
+
+test('image regenerate re-queues a native job with the same provenance', async t => {
+  let queued = null
+  const respond = (path, init) => {
+    if (path === '/api/image/jobs') return { jobs: [imageJob()] }
+    if (path === '/api/image/generate') { queued = JSON.parse(init.body); return { id: 'j2', state: 'succeeded', params: queued, artifact: { format: 'png', byteLength: 1, sha256: 'aa' } }
+    }
+    return {}
+  }
+  const f = await mount(t, 'ImageArea', imageProps(), respond)
+  const regen = button(f, 'Regenerate')
+  assert.ok(regen, 'a Regenerate control must be present on the finished job')
+  await act(async () => regen.props.onClick())
+  assert.ok(queued, 'regenerate must queue a new image job')
+  assert.equal(queued.prompt, 'revisable prompt')
+  assert.equal(queued.model, 'klyvaron-lite-image')
+})
+
+test('image delete finished is a two-step confirm and clears terminal jobs', async t => {
+  const jobs = [
+    imageJob({ id: 'ok', state: 'succeeded' }),
+    imageJob({ id: 'bad', state: 'failed', error: 'boom' }),
+  ]
+  const deletes = []
+  const respond = (path, init) => {
+    if (path === '/api/image/jobs') return { jobs }
+    if (path === '/api/image/generate') return { id: 'n', state: 'succeeded' }
+    if (path.startsWith('/api/image/jobs/') && init?.method === 'DELETE') { deletes.push(path); return {} }
+    return {}
+  }
+  const f = await mount(t, 'ImageArea', imageProps(), respond)
+  const del = () => f.renderer.root.findAllByType('button').find(node => /delete/i.test(textOf(node)))
+  assert.ok(del(), 'a Delete finished control must be present')
+  await act(async () => del().props.onClick())
+  assert.equal(deletes.length, 0, 'the first click only arms the deletion')
+  await act(async () => del().props.onClick())
+  assert.equal(deletes.length, 2, 'the confirm click deletes every terminal job')
+  assert.equal(f.renderer.root.findAllByProps({ className: 'image-job panel' }).length, 0, 'terminal jobs are removed from the view')
+})
+
+test('image job filter hides jobs that do not match', async t => {
+  const jobs = [
+    imageJob({ id: 'ok', state: 'succeeded' }),
+    imageJob({ id: 'bad', state: 'failed', error: 'x' }),
+  ]
+  const respond = (path) => path === '/api/image/jobs' ? { jobs } : {}
+  const f = await mount(t, 'ImageArea', imageProps(), respond)
+  assert.equal(f.renderer.root.findAllByProps({ className: 'image-job panel' }).length, 2, 'all jobs show by default')
+  await act(async () => button(f, 'Succeeded').props.onClick())
+  assert.equal(f.renderer.root.findAllByProps({ className: 'image-job panel' }).length, 1, 'only the succeeded job remains after filtering')
+})
+
+test('video reuse loads a finished job prompt into the composer', async t => {
+  const jobs = [{ id: 'v1', state: 'succeeded', createdAt: 1, params: { prompt: 'revisable clip', model: 'klyvaron-lite-video', provider: 'klyvaron-native', aspectRatio: '16:9', resolution: '720p' }, artifact: { format: 'mp4', byteLength: 10, sha256: 'zz' } }]
+  const respond = (path) => path === '/api/video/jobs' ? { jobs } : (path === '/api/video/generate' ? { id: 'x', state: 'succeeded' } : {})
+  const f = await mount(t, 'VideoArea', videoProps(), respond)
+  const reuse = button(f, 'Reuse prompt')
+  assert.ok(reuse, 'a Reuse prompt control must be present on the finished video job')
+  await act(async () => reuse.props.onClick())
+  assert.equal(find(f, 'Prompt').props.value, 'revisable clip')
+})

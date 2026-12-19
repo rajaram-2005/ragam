@@ -365,6 +365,31 @@ export function CopyButton({ text, label = 'Copy', copiedLabel = 'Copied', ...re
 }
 
 // ---------------------------------------------------------------------------
+// CollapsedText — long values (prompts, JSON, descriptions) shown truncated with
+// a Show more/less toggle. The full text is always present in the DOM, so Copy
+// and export keep the complete value; only the visual length changes.
+// ---------------------------------------------------------------------------
+export function CollapsedText({ value, limit = 300, className = '', moreLabel = 'Show more', lessLabel = 'Show less' }) {
+  const [expanded, setExpanded] = useState(false)
+  const text = typeof value === 'string' ? value : Array.isArray(value) ? value.join(' ') : ''
+  if (!text) return null
+  const long = text.length > limit
+  const shown = long && !expanded ? `${text.slice(0, limit).replace(/\s+$/, '')}…` : text
+  return (
+    <span className={`collapsed-text ${className}`}>
+      <span style={{ whiteSpace: 'pre-wrap' }}>{shown}</span>
+      {long ? <button
+        type="button"
+        className="chat-collapse-toggle"
+        aria-expanded={expanded}
+        aria-label={expanded ? lessLabel : moreLabel}
+        onClick={() => setExpanded((current) => !current)}
+      >{expanded ? lessLabel : moreLabel}</button> : null}
+    </span>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // NEW: Tabs — accessible tab list
 // ---------------------------------------------------------------------------
 

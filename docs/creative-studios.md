@@ -120,7 +120,7 @@ was performed, and no trained-model production gate is promoted by these changes
 | Check | Result |
 |---|---|
 | Full Core, with locked Python prerequisites | 1,456 passed, 0 failed, 4 existing missing-trained-artifact skips (1,460 total) |
-| Full Web | 351 passed, 0 failed |
+| Full Web | 356 passed, 0 failed |
 | Full Fabric compatibility | 837 passed, 0 failed |
 | Focused native codec/routes/docs/release | 91 passed, 0 failed |
 | Cross-feature loopback HTTP qualification | 23 passed, 0 failed; synthetic provider only |
