@@ -1,6 +1,6 @@
 # 04 — Setup
 
-> **Active execution: independent per-person self-host, with cloud or optional local-model connectors. No offline mode or central account is required.** See [personal setup](personal-self-host.md). Historical offline and Vercel/Supabase descriptions below are not active launch instructions or production qualification.
+> **Active execution: independent per-person self-host, with cloud or optional local-model connectors. No offline mode or central account is required.** See [personal setup](personal-self-host.md). Historical offline descriptions below are not active launch instructions or production qualification.
 
 Every command below was run on the host described in
 [`03-status.md`](./03-status.md). Nothing here is aspirational.
@@ -27,7 +27,7 @@ The built-in, model-independent deterministic text processor for Klyvaron Chat a
 
 ## 2. Quick start
 
-**The end-user target is an independent installation on each person’s computer.** Use `npm ci --prefix apps/web` then `npm run self-host` for the personal Node launcher, or the desktop app. Docker Compose remains supported. Use the [self-hosted Docker guide](22-self-hosted-deployment.md), including the Windows double-click launcher, to run an independent local instance with persistent storage. The Vercel/Supabase hosted edition has been removed. See [docs/30](30-hosted-byok.md). The Node/Vite steps below are for repository development and tests.
+**The end-user target is an independent installation on each person’s computer.** Use `npm ci --prefix apps/web` then `npm run self-host` for the personal Node launcher, or the desktop app. Docker Compose remains supported. Use the [self-hosted Docker guide](22-self-hosted-deployment.md), including the Windows double-click launcher, to run an independent local instance with persistent storage. The hosted BYOK edition has been removed. See [docs/30](30-hosted-byok.md). The Node/Vite steps below are for repository development and tests.
 
 ```bash
 git clone https://github.com/rajaram-2005/ragam.git aetheris-omni

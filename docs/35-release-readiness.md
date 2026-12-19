@@ -60,7 +60,7 @@ The checksum file must be generated from the exact downloaded bytes, committed t
 
 - Docker workspace: use `scripts/Backup-Ragam.*` and `scripts/Restore-Ragam.*`. CI exercises cold backup of the named volume, restore and persistence of a synthetic workspace ID and conversation-history marker. Keep the previous volume snapshot until the restored service passes health checks.
 - Desktop: preserve `.aetheris-data` (or the configured `AETHERIS_ONLINE_DATA_DIR`) before replacing an installation. Roll back by reinstalling the previous verified installer and restoring the preserved data directory; do not mix data directories across incompatible schema changes.
-- Hosted BYOK: roll back the Vercel deployment to the previous known-good deployment and keep the Supabase migration unchanged unless an explicit, reviewed down migration exists. No production deployment or credential change was performed here.
+- Hosted BYOK (removed): no production deployment or credential change was performed here; its migration is no longer part of the repository.
 - Release rollback: unpublish or mark the GitHub release as a draft, retain the prior version's artifacts and checksums, and restore documentation to the prior tagged commit. Release publication requires explicit approval.
 
 ## Required release evidence still outstanding

@@ -9,7 +9,7 @@
 | Docker Compose single-user deployment (loopback, Caddy, named volume) | Code + CI smoke | `compose.yaml`, `.github/workflows/ci.yml` job `Docker Compose build, health, persistence and restore smoke` in `main` CI `42396395722` |
 | LAN overlay (private bind, Basic Auth, internal TLS) | Code, not deployed | `compose.lan.yaml`, `deploy/Caddyfile.lan` |
 | Cold backup / restore scripts | Code + CI smoke | `scripts/Backup-Ragam.ps1`, `scripts/Restore-Ragam.ps1`, CI job above |
-| Hosted BYOK (Vercel + Supabase) | Code path only; no production deployment | `services/core/src/hosted/byok.mjs`, `supabase/migrations/`, `docs/30-hosted-byok.md` |
+| Hosted BYOK (removed) | Code path only; no production deployment | `services/core/src/hosted/byok.mjs`, `docs/30-hosted-byok.md` |
 | Isolated staging environment | **Does not exist** | [evidence/baseline.json](evidence/baseline.json): GitHub Environments `total_count: 0`; no staging host/DNS/TLS/DB/volume/monitoring provided |
 
 The CI smoke verifies a synthetic local single-user workspace: cold backup of the named volume, restore, persistence of a synthetic workspace id and a SQLite conversation-history marker, plus health and auth-disabled checks. It is **build/runtime CI evidence**, not a staging deployment and not production restore evidence.

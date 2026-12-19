@@ -1,6 +1,6 @@
 # Personal self-host: one installation per person
 
-Ragam runs on each person's own supported computer. It does not require a central Ragam server, Ragam account, Vercel project, Supabase database, shared developer API key or hosted subscription. Cloud vendors still charge for their services under the user's own account.
+Ragam runs on each person's own supported computer. It does not require a central Ragam server, Ragam account, shared developer API key or hosted subscription. Cloud vendors still charge for their services under the user's own account.
 
 **There is no product offline mode.** The desktop and direct Core launch the same connector-enabled single-user workspace. Choose a cloud provider or optionally connect a local service running models you have downloaded. Nothing silently downloads models, switches providers or approves data transfers. The built-in deterministic Chat processor and native procedural HSG media remain separate from model inference.
 

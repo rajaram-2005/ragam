@@ -1,6 +1,6 @@
 # 03 — Implementation status
 
-> **Active execution: local-first for direct Core and desktop; hosted BYOK is an explicit separate mode.** See [Universal API/local-runtime evidence](api/implementation-status.md) for launch instructions, contracts and qualification limits. The existing Docker Compose/LAN stack explicitly retains its hosted transport and loopback-published single-user workspace; it is not a strict-offline container inference claim. Hosted Supabase/Vercel deployment remains opt-in. Historical run descriptions below are not new production qualification.
+> **Active execution: local-first for direct Core and desktop; the hosted BYOK edition has been removed.** See [Universal API/local-runtime evidence](api/implementation-status.md) for launch instructions, contracts and qualification limits. The existing Docker Compose/LAN stack retains its loopback-published single-user workspace; it is not a strict-offline container inference claim. Historical run descriptions below are not new production qualification.
 
 Provider fabric Phase 2 (Chat/local catalogue and adapter framework) remains active; Chat includes in-transcript search/filter tools; Phases 3–9 continue through separate qualification work. Current Provider Connection Center evidence and limitations are recorded in [its implementation report](provider-connection-report.md); the following historical run descriptions are not new live-provider or Docker evidence.
 

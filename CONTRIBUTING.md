@@ -23,7 +23,6 @@ read the layout below before changing anything.
 | `apps/web` | React + Vite single-page UI (the five areas: Chat, Image, Video, Plugins, MCP). | npm dependencies (React, pdfjs-dist, Vite). |
 | `apps/desktop` | Electron wrapper that runs Core on loopback and serves the built UI. | npm dependencies. |
 | `services/fabric` | Python + NumPy training/verification service (CPU-only, no torch). | `numpy`, `pytest` (see `requirements.lock`). |
-| `supabase/migrations` | **Historical schema records only** — see the header comments. Not part of the active build. | — |
 | `docs` | Architecture, status, security, release, and provider documentation. | — |
 
 ### Hard rule: keep Core dependency-free
@@ -84,8 +83,7 @@ Notes:
 
 Found a vulnerability? Do **not** open a public issue with details. Follow
 [SECURITY.md](./SECURITY.md) and report privately. The "historical hosted BYOK"
-modules and the Supabase migration under `supabase/migrations/` are retained for
-reference only and are explicitly out of scope for the active self-hosted build —
+modules are removed and explicitly out of scope for the active self-hosted build —
 see `docs/30-hosted-byok.md`.
 
 ## Documentation

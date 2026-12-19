@@ -5,7 +5,7 @@ own supported computer, with optional configured local/cloud connectors.
 
 Removed from executable entry points and the active interface:
 
-- Central hosted BYOK Web/API and the fixed Vercel rewrite.
+- Central hosted BYOK Web/API and the fixed hosted rewrite.
 - Account login, signup, recovery, logout and hosted SSO HTTP routes/pages.
 - The dedicated strict-offline runtime composition, its networking monkey patches,
   runtime/probe APIs and the older standalone server entry point. Old startup modes

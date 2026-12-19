@@ -4,7 +4,7 @@
 
 | Interface | Exists | Evidence |
 |---|---|---|
-| Web app (React + Vite, served same-origin with Core or via Vercel) | **Yes** | `apps/web/`, `apps/web/vercel.json`, `compose.yaml`, CI build |
+| Web app (React + Vite, served same-origin with Core) | **Yes** | `apps/web/`, `compose.yaml`, CI build |
 | Desktop app (Electron; Linux x64/ARM64, Windows x64/ARM64, macOS Intel/Apple Silicon) | **Yes** | `apps/desktop/`, `.github/workflows/desktop.yml`, Desktop run `42396395647` |
 | Self-hosted single-user workspace (Docker Compose + Caddy, launcher scripts) | **Yes** | `compose.yaml`, `compose.lan.yaml`, `scripts/Start-Ragam.cmd`, `scripts/Start-Lan-Ragam.ps1` |
 | Hosted BYOK web deployment | **Yes (code path; not deployed)** | `services/core/src/hosted/byok.mjs`, `docs/30-hosted-byok.md` |

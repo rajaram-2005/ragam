@@ -7,15 +7,16 @@ it is never silently converted into an account-free public service.
 
 Use [personal self-host](personal-self-host.md) on each person's computer. Cloud
 providers and optional downloaded-model runtimes use the same Provider Settings.
-No central Ragam account, Vercel project or Supabase database is required.
+No central Ragam account or external hosted database is required.
 
 ## Existing installations and data
 
 This source cleanup does not delete or modify any remote project, database, account,
 credential, or deployment. Existing remote deployments are not automatically stopped.
 Retire them privately after exporting any required data and revoking their credentials.
-The historical SQL migration is retained as a record of the old data schema, not an
-installation step. Do not apply a destructive down migration to perform this cleanup.
+The historical SQL migration that described the old schema has been removed from the
+repository along with the hosted edition; this note remains only as a record of the cleanup.
+Do not recreate or apply a destructive migration.
 There is no automatic conversion of a multi-user remote database into a private local
 workspace. Keep backups; do not copy secrets into the repository or browser storage.
 

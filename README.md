@@ -19,7 +19,7 @@
 
 # Aetheris Omni
 
-Aetheris Omni is an AI workspace, not a model. **Each person runs their own private installation on a laptop or another supported computer.** No central Ragam server, account, Vercel project or Supabase database is required. Use the desktop app, the [cross-platform personal launcher](docs/personal-self-host.md), or Docker at **http://localhost**. There is **no product offline mode**: choose your own cloud connector or optionally run downloaded models in Ollama, llama.cpp or another supported local runtime. Cloud use still needs your own credentials and explicit request approval; the provider bills your account.
+Aetheris Omni is an AI workspace, not a model. **Each person runs their own private installation on a laptop or another supported computer.** No central Ragam server or account is required. Use the desktop app, the [cross-platform personal launcher](docs/personal-self-host.md), or Docker at **http://localhost**. There is **no product offline mode**: choose your own cloud connector or optionally run downloaded models in Ollama, llama.cpp or another supported local runtime. Cloud use still needs your own credentials and explicit request approval; the provider bills your account.
 
 **Klyvaron's built-in Chat path is model-independent.** It uses deterministic parsing, extractive summaries, lexical comparison, local BM25 retrieval and bounded workflows; it does not require model training, model weights, a download, provider credentials or network access. Lite, Pro and Max change context and workflow limits, not model identity. This is not open-ended language reasoning; unsupported inference is not implied. See [model-independent Klyvaron](docs/33-model-independent-klyvaron.md).
 
@@ -45,7 +45,7 @@ Aetheris Omni takes a deliberately user-controlled, provider-connected approach.
 
 | Design choice | What it means in practice |
 |---|---|
-| **Independent per-person deployment** | Desktop, the personal Node launcher and Docker keep a private single-user workspace on your computer. The older Vercel/Supabase edition is retained as historical code, not an active Web build option. |
+| **Independent per-person deployment** | Desktop, the personal Node launcher and Docker keep a private single-user workspace on your computer. The older hosted BYOK edition has been removed; the product is self-host only. |
 | **You choose the AI connection** | Connect a supported provider and explicitly select a model it returns. Aetheris Omni does not silently switch providers or invent model listings. Provider API use may cost money; the app does not include or pay for it. |
 | **Local mode stays private** | Default Compose binds to `127.0.0.1`. Optional LAN mode adds one shared Caddy password and private HTTPS for a trusted home network; it is still one user, not individual accounts. Never expose it to the public internet. |
 | **External tools require deliberate approval** | In the local workspace, remote MCP and plugin calls are shown as external actions and require per-call approval; Ragam does not download and execute remote plugin code. The historical hosted BYOK scope exposes neither MCP nor Plugins. |
@@ -58,7 +58,7 @@ Aetheris Omni takes a deliberately user-controlled, provider-connected approach.
 - **No central dependency:** the active Web build cannot switch to the old hosted BYOK service through a build-time flag. Historical hosted modules and migrations are retained without deploying, migrating or deleting any remote data.
 - **Cloud AI requests:** when you configure and use a cloud provider, the request goes to that provider. Check its privacy, retention and pricing terms before sending sensitive information.
 - **Localhost is not offline AI:** the browser address `http://localhost` means the app is on your computer. Chat with a cloud model still needs internet and sends the request to the selected vendor. No model weights are included.
-- **Local-mode accounts:** the Compose app remains single-user and has no email, account creation, or individual sign-in/password reset. Optional LAN Basic Auth is one shared access password, not separate accounts. The historical hosted BYOK edition uses Supabase Auth; it is not required or selected by the personal installation.
+- **Local-mode accounts:** the Compose app remains single-user and has no email, account creation, or individual sign-in/password reset. Optional LAN Basic Auth is one shared access password, not separate accounts. The historical hosted edition is not required or selected by the personal installation.
 
 ## Download and run on Windows
 
