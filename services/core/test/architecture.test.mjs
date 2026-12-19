@@ -357,10 +357,11 @@ test('image and video are model-independent HSG engine identities, not neural ch
     assert.notEqual(record.modelId, ARCHITECTURE.id)
     assert.notEqual(record.modelId, SIZE_PRESETS.pro.modelId)
   }
-  // audio is out of scope for the HSG directive and retains its recorded design.
+  // audio is out of scope for the HSG directive and, with training removed, carries no
+  // trainer and no checkpoint, so Voice inference remains unsupported.
   const audio = modalityModel('audio')
   assert.equal(audio.implemented, true)
-  assert.ok(audio.trainer && audio.trainer.endsWith('.py'))
+  assert.equal(audio.trainer, null, 'audio carries no neural trainer')
   assert.notEqual(audio.modelId, ARCHITECTURE.id)
   assert.throws(() => modalityModel('smell'), /unknown modality/)
 })

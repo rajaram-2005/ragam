@@ -202,8 +202,8 @@ export const MODALITY_MODELS = Object.freeze({
     modelId: 'aetheris-voice-v1',
     kind: 'conformer_ctc_mel_transformer',
     implemented: true,
-    trainer: 'services/fabric/fabric/multimodal/voice_model.py',
-    note: 'Bidirectional 16 kHz speech model combining Log-Mel STFT ASR transcription and neural Mel-envelope + formant WAV synthesis backing klyvaron-{pro,max}-voice-0.1.0.',
+    trainer: null,
+    note: 'Voice synthesis modality alias for the klyvaron-{pro,max}-voice engine identities. The trained Voice model was produced in the removed Fabric service; with training removed there is no trainer and no checkpoint is claimed, so Voice inference remains unsupported (HSG Image/Video are procedural engines and have no trainer).',
   }),
 })
 

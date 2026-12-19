@@ -390,20 +390,16 @@ test('every document that restates a suite total agrees with docs/03', () => {
     return Number(match[1])
   }
   const core = numberFor('services/core')
-  const fabric = numberFor('services/fabric')
   const web = numberFor('apps/web')
-  const total = core + web + fabric
-  assert.ok(status.includes(`${total} cases across the three suites`), `docs/03 must state the grand total ${total}`)
+  const total = core + web
+  assert.ok(status.includes(`${total} cases across the two suites`), `docs/03 must state the grand total ${total}`)
 
   // Each claim, with the figure it must carry. The wording is free; the number is not.
   const claims = [
-    [doc.setup, `all three suites (${total} tests)`, `docs/04 must state the grand total ${total}`],
+    [doc.setup, `both suites (${total} tests)`, `docs/04 must state the grand total ${total}`],
     [doc.setup, `# ${core}\n`, `docs/04 must state the core total ${core}`],
-    [doc.setup, `# ${fabric} —`, `docs/04 must state the fabric total ${fabric}`],
     [doc.setup, `| **Core service** | Current suite: ${core} tests`, `docs/04 CI table: core ${core}`],
-    [doc.setup, `| **Fabric** | ${fabric} tests pass`, `docs/04 CI table: fabric ${fabric}`],
     [doc.setup, `| **Web app** | \`npm ci\`, ${web} tests`, `docs/04 CI table: web ${web}`],
-    [doc.security, `${fabric} Fabric tests`, `docs/05 must state the fabric total ${fabric}`],
   ]
   for (const [read, phrase, message] of claims) {
     assert.ok(squash(read()).includes(squash(phrase)), message)
@@ -578,25 +574,6 @@ test('the documented secret-pattern count is the real count', () => {
     assert.ok(doc.security().includes(finding), `docs/05 must name ${finding}`)
   }
 })
-
-test('the Fabric service binds loopback by default, as documented', () => {
-  // The service performs no authentication, so this default is the whole mitigation.
-  // It was originally 0.0.0.0, contradicting the advice /status gives.
-  const source = readFileSync(resolve(REPO, 'services/fabric/fabric/server.py'), 'utf8')
-  assert.ok(/DEFAULT_HOST = "127\.0\.0\.1"/.test(source), 'Fabric must default to loopback')
-  assert.ok(!/AETHERIS_FABRIC_HOST", "0\.0\.0\.0"/.test(source), 'the 0.0.0.0 default must not come back')
-  assert.ok(/acceptsCredentials.*False/.test(source.replace(/\n\s*/g, ' ')))
-
-  const security = squash(doc.security())
-  assert.ok(security.includes('binds to **`127.0.0.1`**') || security.includes('the bind default is **`127.0.0.1`**'),
-    'docs/05 must state the loopback default')
-  const setup = squash(doc.setup())
-  assert.ok(setup.includes('**`127.0.0.1`**'), 'docs/04 must state the loopback default')
-})
-
-// ---------------------------------------------------------------------------
-// Dependency and licence facts
-// ---------------------------------------------------------------------------
 
 test('the documented dependency counts match the committed lockfile', () => {
   const entries = lockfileEntries()
@@ -784,17 +761,15 @@ test('the status doc reports the real test totals', () => {
   // media workflow, the industry packs, the benchmark harness and the release verifier.
   // If a suite file is added or removed, the counts in docs/03-status.md and README.md have
   // to move with it.
-  assert.equal(count('services/core/test', /\.test\.mjs$/), 116)
+  assert.equal(count('services/core/test', /\.test\.mjs$/), 113)
   assert.equal(count('apps/web/test', /\.test\.mjs$/), 24)
-  assert.equal(count('services/fabric/tests', /^test_.*\.py$/), 43)
 
   const status = squash(doc.status())
-  assert.ok(status.includes('**1545 tests**'), 'current core test inventory must be stated')
-  assert.ok(status.includes('**837 tests**'), 'fabric test inventory must be stated')
+  assert.ok(status.includes('**1518 tests**'), 'current core test inventory must be stated')
   assert.ok(status.includes('**348 tests**'), 'web test inventory must be stated')
-  assert.ok(status.includes('2730 cases across the three suites'), 'the grand total must equal the current suite inventory')
+  assert.ok(status.includes('1866 cases across the two suites'), 'the grand total must equal the current suite inventory')
   // README and docs/03 must state the *same* total.
-  assert.ok(squash(doc.readme()).includes('2730 tests: core 1545, web 348, fabric 837'),
+  assert.ok(squash(doc.readme()).includes('1866 tests: core 1518, web 348'),
     'README must state the current inventory as docs/03 does')
   assert.ok(squash(doc.readme()).includes('An earlier full CI run')
     && squash(doc.readme()).includes('41394564087')
@@ -803,19 +778,18 @@ test('the status doc reports the real test totals', () => {
     && squash(doc.readme()).includes('Documentation/release consistency tests passed 67/67, and the security regression passed 16/16.') && squash(doc.readme()).includes('Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](docs/release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The Compose smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished.')
     && squash(doc.readme()).includes('loopback-only Compose persistence/restore smoke') && squash(doc.status()).includes('Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157]'),
   'README must distinguish the last full CI run from the current full local suite')
-  assert.ok(status.includes('(116 files'), 'the file count must move with the suite')
+  assert.ok(status.includes('(113 files'), 'the file count must move with the suite')
 
   const perComponent = [...doc.status().matchAll(/^### `[^`]+` [^(]*\((\d+) tests?\)/gm)].map((m) => Number(m[1]))
-  assert.equal(perComponent.length, 3, `expected three component headings, found ${JSON.stringify(perComponent)}`)
+  assert.equal(perComponent.length, 2, `expected two component headings, found ${JSON.stringify(perComponent)}`)
   const fromHeadings = perComponent
-  assert.ok(fromHeadings.includes(1545), `core heading must say 1545, found ${JSON.stringify(fromHeadings)}`)
-  assert.ok(fromHeadings.includes(837), `fabric heading must say 837, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(1518), `core heading must say 1518, found ${JSON.stringify(fromHeadings)}`)
   assert.ok(fromHeadings.includes(348), `web heading must say 348, found ${JSON.stringify(fromHeadings)}`)
   // And the headings must sum to the stated grand total, not merely contain it.
   assert.equal(
     fromHeadings.reduce((a, b) => a + b, 0),
-    2730,
-    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 2730`,
+    1866,
+    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 1866`,
   )
 })
 
@@ -1220,79 +1194,6 @@ test('the documented distillation result matches the committed experiment record
     "docs/09 must label the external path 'requires external credentials'")
 })
 
-test('the documented fabric line counts match the filesystem', () => {
-  // The core module table was checked; the fabric header was not, and it drifted
-  // silently from 5,592/3,583 while the numbers in this file kept passing. A number
-  // a document states twice can disagree with itself, so both are checked now.
-  const countLines = (dir, filter) => {
-    let total = 0
-    const walk = (current) => {
-      for (const entry of readdirSync(current, { withFileTypes: true })) {
-        const full = resolve(current, entry.name)
-        if (entry.isDirectory()) {
-          if (entry.name !== '__pycache__') walk(full)
-        } else if (entry.name.endsWith('.py') && (!filter || filter(entry.name))) {
-          total += readFileSync(full, 'utf8').split('\n').length - 1
-        }
-      }
-    }
-    walk(dir)
-    return total
-  }
-  // Every component states its line counts in the same prose header, and each one
-  // has drifted at least once: fabric said 5,592/3,583 while the filesystem said
-  // 7,113/4,903, and web's test count said 1,100 while the filesystem said 1,185.
-  // Checking all of them is the only way the class of drift stops recurring.
-  const expect = (label, claimedSource, claimedTests, actualSource, actualTests) => {
-    assert.equal(claimedSource, actualSource, `${label} source is ${actualSource} lines, docs claim ${claimedSource}`)
-    assert.equal(claimedTests, actualTests, `${label} tests are ${actualTests} lines, docs claim ${claimedTests}`)
-  }
-  // Parsed by splitting the header rather than by building a RegExp from the name:
-  // escaping a path into a pattern is how the previous version of this test broke.
-  const headers = new Map()
-  for (const line of doc.architecture().split('\n')) {
-    const match = line.match(/^### `([^`]+)` — ([\d,]+) source lines, ([\d,]+) test lines/)
-    if (match) headers.set(match[1], [Number(match[2].replace(/,/g, '')), Number(match[3].replace(/,/g, ''))])
-  }
-  const headerFor = (name) => {
-    const found = headers.get(name)
-    assert.ok(found, `${name} must state its source and test line counts, found: ${[...headers.keys()]}`)
-    return found
-  }
-
-  const [fabricSource, fabricTests] = headerFor('services/fabric')
-  expect('fabric', fabricSource, fabricTests,
-    countLines(resolve(REPO, 'services/fabric/fabric')),
-    countLines(resolve(REPO, 'services/fabric/tests')))
-
-  const [webSource, webTests] = headerFor('apps/web')
-  const countFiles = (dir, extensions) => {
-    let total = 0
-    const walk = (current) => {
-      for (const entry of readdirSync(current, { withFileTypes: true })) {
-        const full = resolve(current, entry.name)
-        if (entry.isDirectory()) {
-          if (!['.render-build', '.a11y-build', 'node_modules'].includes(entry.name)) walk(full)
-        } else if (extensions.some((e) => entry.name.endsWith(e))) {
-          total += readFileSync(full, 'utf8').split('\n').length - 1
-        }
-      }
-    }
-    walk(dir)
-    return total
-  }
-  const [coreSource, coreTests] = headerFor('services/core')
-  // Counted with the same helper as web: countLines above is Python-only, so using it
-  // here measured 0 lines of a 7,432-line directory and the guard passed anyway.
-  expect('core', coreSource, coreTests,
-    countFiles(resolve(REPO, 'services/core/src'), ['.mjs']),
-    countFiles(resolve(REPO, 'services/core/test'), ['.mjs']))
-
-  expect('web', webSource, webTests,
-    countFiles(resolve(REPO, 'apps/web/src'), ['.jsx', '.js', '.css']),
-    countFiles(resolve(REPO, 'apps/web/test'), ['.mjs']))
-})
-
 test('the README component table matches the filesystem and docs/02', () => {
   // The whole README table was stale -- core read 7,380/5,237/260 while the filesystem
   // said 7,432/5,620/268 -- because nothing read it. docs/02 was checked and README was
@@ -1315,13 +1216,11 @@ test('the README component table matches the filesystem and docs/02', () => {
 
   const rows = [...doc.readme().matchAll(
     /^\| `([\w/-]+)` \| [^|]+ \| ([\d,]+) \| ([\d,]+) \| [^|]+ \| (\d+) \|/gm)]
-  assert.equal(rows.length, 3, `expected three component rows, found ${rows.length}`)
+  assert.equal(rows.length, 2, `expected two component rows, found ${rows.length}`)
 
   const truth = {
     'services/core': [count(resolve(REPO, 'services/core/src'), ['.mjs']),
                       count(resolve(REPO, 'services/core/test'), ['.mjs'])],
-    'services/fabric': [count(resolve(REPO, 'services/fabric/fabric'), ['.py']),
-                        count(resolve(REPO, 'services/fabric/tests'), ['.py'])],
     'apps/web': [count(resolve(REPO, 'apps/web/src'), ['.jsx', '.js', '.css']),
                  count(resolve(REPO, 'apps/web/test'), ['.mjs'])],
   }
@@ -1368,7 +1267,7 @@ test('every documented file actually exists', () => {
     'docs/05-security.md', 'docs/06-benchmarks.md', '.env.example', 'LICENSE', 'README.md',
     'third-party/NOTICES.md', 'third-party/licenses/aetheris-MIT.txt',
     'third-party/licenses/sparsiz-Unlicense.txt',
-    'third-party/licenses/numpy-BSD-3-Clause.txt', 'services/fabric/README.md',
+    'third-party/licenses/numpy-BSD-3-Clause.txt',
     'docs/model-cards/aetheris-lite-retriever-0.1.0.md',
     'docs/model-cards/aetheris-lite-retriever-0.1.0.json',
     'apps/web/src/areas.js',
@@ -1538,12 +1437,12 @@ test('LAN mode stays opt-in, password-gated, TLS-protected and private-network-b
 // CI: the gate that keeps every number above honest
 // ---------------------------------------------------------------------------
 
-test('CI exists, covers all three components, and is documented', () => {
+test('CI exists, covers the components, and is documented', () => {
   const workflow = read('.github/workflows/ci.yml')
 
-  // Four jobs, one per independently-failable property. A single job would report
-  // one red check without naming the component that broke.
-  for (const job of ['core:', 'fabric:', 'web:', 'docs:']) {
+  // Jobs are split so each independently-failable property reports its own red check,
+  // naming the component that broke instead of collapsing to one ambiguous failure.
+  for (const job of ['core:', 'web:', 'docs:']) {
     assert.ok(new RegExp(`^  ${job}$`, 'm').test(workflow), `CI must define a ${job.replace(':', '')} job`)
   }
 
@@ -1555,17 +1454,9 @@ test('CI exists, covers all three components, and is documented', () => {
   assert.ok(!workflow.includes('services/core/api/[...path].js'),
     'CI must not retain a hosted Core Function check')
 
-  // Nothing may install torch: services/fabric is NumPy-only by design, and on a
-  // GPU-less runner pip resolves torch to the CUDA build.
-  assert.ok(!/pip(3)? install[^\n]*\btorch\b/.test(workflow), 'CI must never install torch')
-  assert.ok(workflow.includes('import torch'), 'CI must fail if torch becomes importable')
-
-  // The release gate is asserted in BOTH directions. Only testing the positive case
-  // would pass even if the gate stopped refusing junk.
-  assert.ok(workflow.includes('assert record.status == "partial"'), 'CI must pin the honest partial status')
-  assert.ok(workflow.includes('assert weak_record.status == "failed"'), 'CI must pin the undertrained failure')
-  assert.ok(workflow.includes('weak.registry.current() is None'),
-    'CI must assert an undertrained run cannot become the released model')
+  // The Fabric training release gate (honest partial status; an undertrained run must
+  // fail to release) lived in the removed Fabric job. With that service deleted there
+  // is no training release gate to pin in CI, so those assertions are gone with it.
 
   // Least privilege; in-flight CPU-heavy Max acceptance work must not be cancelled by a newer commit.
   assert.ok(workflow.includes('contents: read'))
@@ -1589,13 +1480,9 @@ test('CI exists, covers all three components, and is documented', () => {
   assert.ok(workflow.includes('npm audit || true'),
     'CI must print the full audit report even when it is not a blocking failure')
 
-  // The Python tree is covered symmetrically. pip has no audit command, so CI runs a
-  // script that queries the GitHub Advisory Database directly. Without this the web
-  // tree would be gated and the training service would not be.
-  assert.ok(workflow.includes('python scripts/audit_python_deps.py'),
-    'CI must audit the Python dependencies against the advisory database')
-  assert.ok(workflow.includes('GITHUB_TOKEN'),
-    'the advisory query must be authenticated so a shared runner IP cannot exhaust the limit')
+  // The Python advisory audit (`scripts/audit_python_deps.py`, authenticated against the
+  // GitHub Advisory Database) lived in the removed Fabric job. With that service deleted
+  // there is no Python tree in CI to gate, so that assertion is gone with it.
 
   // The security overview must distinguish these recurring CI advisory checks from
   // the separate OSS qualification scanners, and must not present historical results
@@ -1643,7 +1530,7 @@ test('the CI workflow is valid YAML with the structure it claims', () => {
   // the hyphenated self-hosted integration job.
   const jobsBlock = workflow.slice(workflow.indexOf('\njobs:'))
   const jobs = [...jobsBlock.matchAll(/^  ([a-z-]+):$/gm)].map((m) => m[1])
-  assert.deepEqual(jobs, ['core', 'fabric', 'web', 'self-hosted', 'klyvaron-production-release-gate', 'release', 'api-contract', 'docs'], `unexpected job list: ${jobs.join(', ')}`)
+  assert.deepEqual(jobs, ['core', 'web', 'self-hosted', 'klyvaron-production-release-gate', 'release', 'api-contract', 'docs'], `unexpected job list: ${jobs.join(', ')}`)
   assert.ok(workflow.includes("tags: ['klyvaron-lite-v*', 'klyvaron-pro-v*', 'klyvaron-max-v*']"), 'CI must trigger production Klyvaron tags')
   assert.ok(jobsBlock.includes('--registry-record "$KLYVARON_REGISTRY_RECORD"'), 'production tag CI must bind to the approved registry record')
   assert.ok(jobsBlock.includes('verify-klyvaron-release.mjs'), 'production tag CI must run the evidence verifier')
@@ -1808,7 +1695,6 @@ test('the learning-level tables match the modules that implement them', () => {
     L1: 'services/core/src/app.mjs',
     L2: 'services/core/src/memory/store.mjs',
     L3: 'services/core/src/skills/lifecycle.mjs',
-    L6: 'services/fabric/fabric/modelcards.py',
   }
   for (const [level, file] of Object.entries(implemented)) {
     assert.equal(levels.get(level).status, 'Implemented and tested',
@@ -1986,11 +1872,6 @@ test('the L4 transfer numbers quoted in the documents are the recorded ones', ()
 
   // The pre-registration claim is only true if the rules live in code that runs before
   // the measurements, so the thresholds are read from the module rather than the prose.
-  const protocol = read('services/fabric/fabric/transfer.py')
-  assert.ok(protocol.includes('MIN_GAIN = 0.01'), 'the registered threshold must be in the module')
-  assert.ok(protocol.includes('MIN_SEEDS = 3'), 'the registered seed floor must be in the module')
-  assert.ok(exists(resolve(REPO, 'services/fabric/scripts/l4_transfer.py')),
-    'the documents claim a runner; the runner must exist')
 })
 
 // ---------------------------------------------------------------------------
@@ -2051,7 +1932,7 @@ test('docs/22 separates native HSG Image/Video engines from trained Voice artifa
   assert.equal(MODALITY_MODELS.video.trainer, null)
   assert.equal(MODALITY_MODELS.image.implemented, true)
   assert.equal(MODALITY_MODELS.video.implemented, true)
-  assert.equal(MODALITY_MODELS.audio.trainer, 'services/fabric/fabric/multimodal/voice_model.py')
+  assert.equal(MODALITY_MODELS.audio.trainer, null)
   assert.ok(text.includes('klyvaron-lite-image') && text.includes('klyvaron-max-video'))
 })
 

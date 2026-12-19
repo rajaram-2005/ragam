@@ -110,13 +110,13 @@ export function parseStatusTotals(statusDoc = '') {
 
 /** Extract the README's one-line totals, in the form the docs tests require. */
 export function parseReadmeTotals(readme = '') {
-  const line = /(\d[\d,]*) tests: core (\d[\d,]*), web (\d[\d,]*), fabric (\d[\d,]*)/.exec(readme)
+  const line = /(\d[\d,]*) tests: core (\d[\d,]*), web (\d[\d,]*)(?<!,)(?:, fabric (\d[\d,]*))?/.exec(readme)
   if (!line) return null
   return {
     total: Number(line[1].replace(/,/g, '')),
     core: Number(line[2].replace(/,/g, '')),
     web: Number(line[3].replace(/,/g, '')),
-    fabric: Number(line[4].replace(/,/g, '')),
+    fabric: line[4] !== undefined ? Number(line[4].replace(/,/g, '')) : null,
   }
 }
 
@@ -175,7 +175,8 @@ export function verifyRelease(state) {
   if (!measured) {
     problems.push('measured: no suite totals were supplied, so the documented totals cannot be checked')
   } else {
-    const total = measured.core + measured.web + measured.fabric
+    const measuredFabric = measured.fabric ?? 0
+    const total = measured.core + measured.web + measuredFabric
     const stated = parseStatusTotals(statusDoc)
     if (stated.suites['services/core'] !== measured.core) {
       problems.push(`docs/03: core total is ${stated.suites['services/core'] ?? 'unstated'}, the measured suite has ${measured.core}`)
@@ -193,8 +194,9 @@ export function verifyRelease(state) {
     if (!readmeTotals) {
       problems.push('README.md: no suite totals line in the documented form')
     } else {
-      if (readmeTotals.total !== total || readmeTotals.core !== measured.core || readmeTotals.web !== measured.web || readmeTotals.fabric !== measured.fabric) {
-        problems.push(`README.md: states ${readmeTotals.core}/${readmeTotals.web}/${readmeTotals.fabric} (${readmeTotals.total}), measured ${measured.core}/${measured.web}/${measured.fabric} (${total})`)
+      const fabricMismatch = measured.fabric !== undefined && readmeTotals.fabric !== measured.fabric
+      if (readmeTotals.total !== total || readmeTotals.core !== measured.core || readmeTotals.web !== measured.web || fabricMismatch) {
+        problems.push(`README.md: states ${readmeTotals.core}/${readmeTotals.web}/${readmeTotals.fabric ?? '—'} (${readmeTotals.total}), measured ${measured.core}/${measured.web}/${measured.fabric ?? 0} (${total})`)
       }
     }
   }
@@ -220,7 +222,7 @@ export function verifyRelease(state) {
     problems: Object.freeze(problems),
     facts: Object.freeze({
       version,
-      totals: measured ? Object.freeze({ ...measured, total: measured.core + measured.web + measured.fabric }) : null,
+      totals: measured ? Object.freeze({ ...measured, total: measured.core + measured.web + (measured.fabric ?? 0) }) : null,
       changelog: Object.freeze({ ...entry }),
       artefacts: Object.keys(requiredFiles).length,
       packs: packs.length,

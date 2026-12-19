@@ -1,3 +1,18 @@
+-- ============================================================================
+--  HISTORICAL SCHEMA RECORD — DO NOT APPLY TO A LIVE INSTALLATION
+-- ============================================================================
+--  This migration describes the data schema of the removed Vercel/Supabase
+--  hosted-account ("BYOK") edition. That edition is no longer shipped:
+--  `AETHERIS_MODE=hosted` is rejected by the server and the Web build cannot be
+--  switched into it via a flag. The active product is personal self-host
+--  (local single-user Core + optional cloud/local provider connections); it
+--  does not use this table, RLS policy, or service-role credential path.
+--
+--  It is retained ONLY as a record of the old schema for audits and reference.
+--  Do not run it against a database, and do not build new features on top of it.
+--  See docs/30-hosted-byok.md ("Hosted BYOK edition removed") for the boundary.
+-- ============================================================================
+--
 -- One active BYOK connection per authenticated Supabase user. Provider credentials are
 -- AES-256-GCM ciphertext produced by the trusted Core API; this table never stores a
 -- plaintext provider key. Browser roles have no table privileges. The Core API uses the

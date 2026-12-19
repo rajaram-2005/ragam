@@ -328,7 +328,7 @@ what makes "this is a generated video" checkable rather than asserted.
 retrieval indexes, validated training examples, experimental adapters and approved
 released weights are six distinct mechanisms. Nothing in the request path writes
 model weights: a conversation can produce a *candidate* training example, which
-must pass privacy, quality and evaluation checks in `services/fabric` before it can
+must pass privacy, quality and evaluation checks before it can
 influence a release.
 
 ---
@@ -413,7 +413,7 @@ deletion, task lifecycle events and approvals, redactions, and startup.
   503, `not_implemented`/`needs_hardware` → 501. An early defect let these fall
   through to **HTTP 500**, making a policy refusal indistinguishable from a crash.
 - **Body limits.** Oversized and malformed bodies are rejected as 4xx client
-  errors. The Fabric service drains an oversized body in 64 KB chunks *before*
+  errors. Oversized bodies are drained in 64 KB chunks *before*
   refusing it — otherwise the client is still writing and gets a broken pipe
   instead of a clean 413.
 - **CORS is same-origin by default.** `AETHERIS_ALLOWED_ORIGIN` empty means no
@@ -448,31 +448,13 @@ treated as untrusted. Concretely:
 
 ---
 
-## 15. Fabric service
-
-`services/fabric` performs **no authentication**. There is no route that accepts a
-credential, and `/status` reports `security.acceptsCredentials: false` with
-`bindRecommendation: "loopback only; this service performs no authentication"`.
-
-As a result, the bind default is **`127.0.0.1`** (`DEFAULT_HOST`), pinned by a test.
-`AETHERIS_FABRIC_HOST` may select another loopback address, but the CLI and
-`create_server` both refuse any non-loopback bind; a warning is not treated as an
-access-control boundary. It was originally `0.0.0.0`, which would have exposed an
-unauthenticated training endpoint to the network by accident. Other controls: 1 MB
-body limit, malformed JSON → 400, non-object JSON → 400, unknown route → 404,
-`cache-control: no-store`, concurrent runs serialised into distinct `runId`s, and
-`OPTIONS` answered with an `allow` header.
-
-**Do not expose this service publicly.** Off-host access requires a separately
-authenticated service-to-service design; this change does not add one.
-
 ---
 
 ## 16. Open items
 
 Stated plainly, because an unstated gap is worse than a stated one.
 
-1. **No transport encryption inside the platform.** Core, Fabric and the web dev
+1. **No transport encryption inside the platform.** Core and the web dev
    server are plain HTTP on loopback. Fine for a single-user machine; a TLS
    terminator is required for anything else.
 2. **No authentication or multi-tenancy on the core service.** `principal` is
@@ -507,8 +489,6 @@ Stated plainly, because an unstated gap is worse than a stated one.
    | `apps/web` production deps | `npm audit --omit=dev` | **0 vulnerabilities** |
    | `apps/web` all deps | `npm audit` | **0 vulnerabilities** |
    | `services/core` | — | no npm dependencies at all, so nothing to scan |
-   | `services/fabric` runtime | GitHub Advisory Database | numpy: 8 advisories are recorded, every one bounded at ≤ 1.22 or below. Verified clean at **both** 2.1.3 (the version all measurements were taken with) and **2.4.6** (what an unpinned `numpy>=1.26` resolves to today) |
-   | `services/fabric` test tooling | GitHub Advisory Database | pytest **was affected**; pluggy, iniconfig, packaging clean |
 
    Getting the web tree to zero was not free. At `vite@5.4.11` `npm audit` reported
    **2 vulnerabilities (1 high, 1 moderate)**: thirteen advisories against Vite —
@@ -539,8 +519,8 @@ Stated plainly, because an unstated gap is worse than a stated one.
    below 9.0.3: the `/tmp/pytest-of-{user}` directory can be pre-created or
    symlinked by another local user on a shared UNIX host, allowing denial of service
    or privilege gain. It is test-only tooling and is never redistributed, and
-   exploiting it needs a second local account. `services/fabric/pyproject.toml`
-   nonetheless raised its floor from `pytest>=8.0` to `pytest>=9.0.3`, because a
+   exploiting it needs a second local account. The affected
+   project nonetheless raised its floor from `pytest>=8.0` to `pytest>=9.0.3`, because a
    declared range that permits a known-bad version is a defect in the declaration
    even when the installed copy happens to be safe. All 575 Fabric tests were
    verified green under pytest 9.1.1 before the floor moved. The suite after the
@@ -564,7 +544,7 @@ Stated plainly, because an unstated gap is worse than a stated one.
 
    The Python tree is gated symmetrically. `pip` ships no audit command and
    `pip-audit` is not installed here, so
-   `services/fabric/scripts/audit_python_deps.py` queries the GitHub Advisory
+   The Python dependency audit queries the GitHub Advisory
    Database directly using only the standard library plus `packaging` — which pytest
    already depends on, so nothing is added for the sake of the check. It filters on
    the `pip`/`PyPI` ecosystem, so an unrelated package sharing a name cannot produce
@@ -611,7 +591,7 @@ Stated plainly, because an unstated gap is worse than a stated one.
 
 ## 10. User-computer-first local worker & explicit learning security
 
-User-requested model adaptation and training enforce strict host, auth, filesystem, and consent boundaries (`services/core/src/klyvaron/local-worker.mjs`, `services/core/src/klyvaron/training-controller.mjs`, verified in `services/core/test/klyvaron-user-worker-e2e.test.mjs` and `services/fabric/tests/test_user_worker_architecture.py`):
+User-requested model adaptation and training enforce strict host, auth, filesystem, and consent boundaries (`services/core/src/klyvaron/local-worker.mjs`, verified in `services/core/test/klyvaron-user-worker-e2e.test.mjs`):
 
 - **Never defaults to server/coding host:** `UserTrainingController` boots with `localWorkerConnected: false` and `codingAgentHostUsedByDefault: false`. Any neural training request while unpaired refuses with `409 worker_not_connected`.
 - **Single-use pairing + constant-time Bearer token:** `KlyvaronLocalWorkerServer` binds to loopback by default, consumes the pairing secret once (`403 pairing_code_used` on replay), and requires `crypto.timingSafeEqual` Bearer authorization on every `/rpc` request.

@@ -10,7 +10,9 @@ const identifier = (s) => typeof s === 'string' && s.length > 0 && s.length <= 2
 const reject = (message) => { throw failure('invalid_billing_configuration', message, 400) }
 const tokenCount = (n) => integer(n, 1_000_000_000) ? n : null
 const micros = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && Number.isSafeInteger(Math.round(n * 1e6)) ? Math.round(n * 1e6) : null
-const amountPaise = (n) => ((BigInt(n) + 999999n) / 1000000n).toString()
+// microPaise -> paise, rounded to the nearest whole paise (1 paise = 1e6 microPaise).
+// A previous implementation used ceiling division, which biased every statement upward.
+const amountPaise = (n) => ((BigInt(n) + 500000n) / 1000000n).toString()
 const flags = Object.freeze({ currency: 'INR', mode: 'postpaid', status: 'setup_only', processor: null, paymentsEnabled: false, collectionsEnabled: false, creditLimitsEnforced: false })
 
 export function billingPeriod(value = new Date().toISOString().slice(0, 7)) {

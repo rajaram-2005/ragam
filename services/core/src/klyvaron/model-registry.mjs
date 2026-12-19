@@ -7,7 +7,7 @@
 
 import { isVerifiedPinnedLocalFileReport } from './local-provenance.mjs'
 import { klyvaronEvidenceAttestationPayload } from './evidence-trust.mjs'
-import { isValidKlyvaronEvaluationReport, isValidKlyvaronTrainingRunReport } from './training-evidence.mjs'
+import { isValidKlyvaronEvaluationReport } from './evaluation-evidence.mjs'
 import { isQualifiedKlyvaronDeployment, isValidKlyvaronTierQualificationReport } from './qualification-evidence.mjs'
 import { verifyKlyvaronProductionEvidencePackage } from './release/signature-verifier.mjs'
 import { canonicalProvenanceSha256 } from './provenance.mjs'
@@ -162,7 +162,6 @@ export function klyvaronReleaseGateReport(record = {}, { trustStore = null } = {
   const foundation = record.foundationModel
   const datasets = record.trainingDatasets
   const training = record.trainingConfiguration
-  const trainingRun = record.trainingRunEvidence
   const artifact = record.artifact
   const tokenizer = record.tokenizer
   const evaluation = record.evaluationReport
@@ -239,23 +238,6 @@ export function klyvaronReleaseGateReport(record = {}, { trustStore = null } = {
           provenanceManifestSha256: dataset.provenanceManifestSha256,
         },
       })), 
-    reproducibleTrainingConfiguration: Boolean(
-      isValidKlyvaronTrainingRunReport(trainingRun, { modelId: record.id })
-      && training?.method === trainingRun.method
-      && training?.runId === trainingRun.runId
-      && training?.configurationSha256 === trainingRun.configurationSha256
-      && training?.runRecordSha256 === trainingRun.reportSha256
-      && trainingRun.foundationModelId === foundation?.id
-      && trainingRun.foundationRevisionSha256 === foundation?.revisionDigest
-      && Array.isArray(datasets) && datasets.some((dataset) => dataset.provenanceManifestSha256 === trainingRun.datasetManifestSha256)
-      && trainingRun.artifactSha256 === artifact?.sha256
-      && trainingRun.artifactBytes === artifact?.bytes,
-    ),
-    trainingRunAttested: attestationVerified(trustStore, {
-      purpose: 'training_run', modelId: record.id,
-      evidenceSha256: trainingRun?.reportSha256,
-      attestation: record.trainingRunAttestation,
-    }),
     verifiedArtifactAndChecksum: Boolean(
       artifact?.location && artifact?.format && Number.isSafeInteger(artifact?.bytes) && artifact.bytes > 0
       && SHA256.test(artifact.sha256 ?? '')
@@ -272,9 +254,7 @@ export function klyvaronReleaseGateReport(record = {}, { trustStore = null } = {
     ),
     heldOutEvaluationPassed: isValidKlyvaronEvaluationReport(evaluation, {
       modelId: record.id,
-      trainingRunReportSha256: trainingRun?.reportSha256,
       artifactSha256: artifact?.sha256,
-      mode: trainingRun?.adaptiveMode,
     }),
     heldOutEvaluationAttested: attestationVerified(trustStore, {
       purpose: 'held_out_evaluation', modelId: record.id,
@@ -394,10 +374,6 @@ export function advanceKlyvaronModelRelease(record, nextStatus, evidence = {}, {
   const gates = klyvaronReleaseGateReport(next, { trustStore })
   if (nextStatus === MODEL_RELEASE_STATES.TRAINED && !gates.gates.verifiedArtifactAndChecksum) {
     throw new Error('a model cannot become trained without an artifact whose checksum was verified')
-  }
-  if (nextStatus === MODEL_RELEASE_STATES.TRAINED
-    && (!gates.gates.reproducibleTrainingConfiguration || !gates.gates.trainingRunAttested)) {
-    throw new Error('a model cannot become trained without a valid, trusted training-run report')
   }
   if (nextStatus === MODEL_RELEASE_STATES.EVALUATED
     && (!gates.gates.heldOutEvaluationPassed || !gates.gates.heldOutEvaluationAttested)) {

@@ -164,7 +164,9 @@ export async function runStdioServer(server, { read = null, write = null } = {})
       return // ignore non-JSON noise
     }
     if (!message || typeof message !== 'object' || message.jsonrpc !== '2.0') return
-    const hasId = message.id != null && typeof message.id === 'number'
+    // JSON-RPC 2.0 (and the MCP spec) allow the request id to be a string or a number;
+    // rejecting string ids would leave compliant clients with no response.
+    const hasId = message.id !== null && message.id !== undefined
     try {
       const result = await server.handleCall({ method: message.method, params: message.params, id: message.id })
       if (hasId) {

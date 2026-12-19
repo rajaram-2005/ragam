@@ -158,7 +158,7 @@ test('assertReleasable throws a ReleaseError carrying every problem', () => {
 test('the parsers read the documented forms exactly and report absence rather than guessing', () => {
   assert.deepEqual(parseStatusTotals(GOOD_STATUS), { core: 700, total: 1_590, suites: { 'services/core': 700, 'services/fabric': 800, 'apps/web': 90 } })
   const inventoryStatus = readFileSync(resolve(REPO, 'docs/03-status.md'), 'utf8')
-  assert.deepEqual(parseStatusTotals(inventoryStatus), { core: 1545, total: 2_730, suites: { 'services/core': 1545, 'services/fabric': 837, 'apps/web': 348 } })
+  assert.deepEqual(parseStatusTotals(inventoryStatus), { core: 1518, total: 1866, suites: { 'services/core': 1518, 'apps/web': 348 } })
   assert.deepEqual(parseStatusTotals('nothing here'), { core: null, total: null, suites: {} })
   assert.deepEqual(parseReadmeTotals(GOOD_README), { total: 1_590, core: 700, web: 90, fabric: 800 })
   assert.equal(parseReadmeTotals('no numbers'), null)
@@ -194,7 +194,7 @@ test('the status document states every suite the release reports', () => {
   assert.ok(totals.core > 0)
   assert.ok(totals.total > totals.core)
   assert.equal(totals.suites['services/core'], totals.core)
-  assert.equal(totals.suites['services/fabric'] + totals.suites['apps/web'] + totals.suites['services/core'], totals.total)
+  assert.equal([...Object.values(totals.suites)].reduce((a, b) => a + b, 0), totals.total)
 })
 
 test('desktop packaging does not cancel an in-flight platform matrix', () => {

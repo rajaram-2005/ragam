@@ -206,29 +206,18 @@ npm ci --prefix apps/web
 npm run web                               # UI, proxies /api to core
 ```
 
-For the optional Fabric service and its test tools, install into an isolated
-virtual environment (macOS/Linux):
-
-```bash
-python3 -m venv services/fabric/.venv
-services/fabric/.venv/bin/python -m pip install -e 'services/fabric[dev]'
-# Point the test runner at that environment when running all suites:
-AETHERIS_PYTHON="$PWD/services/fabric/.venv/bin/python" npm test
-```
-
 The root `package.json` is a script runner, not a dependency workspace. The only
 npm dependency tree is `apps/web`; `npm ci --prefix apps/web` installs it from the
-lockfile. Core has zero npm dependencies. Fabric needs NumPy at runtime and pytest
-for tests; the `[dev]` extra installs both. **Do not install PyTorch** for normal
+lockfile. Core has zero npm dependencies. **Do not install PyTorch** for normal
 setup or tests—no GPU or model weights are required.
 
 Requirements: **Node ≥ 22.12** — the core service needs ≥ 22.5 for `node:sqlite`
 and the web app's build tooling (Vite 8) needs ≥ 22.12, so the higher bound
-applies — and, for Fabric voice compatibility, **Python ≥ 3.11 + NumPy + JAX**. No GPU. No Image/Video model weights are
+applies. No GPU. No Image/Video model weights are
 downloaded.
 
 ```bash
-npm test          # 2730 tests: core 1545, web 348, fabric 837; release qualification must still pass on the current commit
+npm test          # 1866 tests: core 1518, web 348; release qualification must still pass on the current commit
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -310,13 +299,12 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 52,946 | 34,931 | **zero npm packages** | 1545 |
-| `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
+| `services/core` | Node 22 ESM | 50,838 | 33,657 | **zero npm packages** | 1518 |
 | `apps/web` | React 18 + Vite | 12,399 | 4,887 | pdfjs-dist, react, react-dom | 348 |
 
 
 
-**Current suite inventory:** 2730 tests: core 1545, web 348, fabric 837.
+**Current suite inventory:** 1866 tests: core 1518, web 348.
 
 #### Historical CI context (pre-HSG migration)
 
@@ -513,7 +501,6 @@ Details, including seven open items stated plainly:
 | [`docs/12-feature-matrix.md`](docs/12-feature-matrix.md) | Every capability marked completed / partial / planned / unsupported |
 | [`docs/model-cards/`](docs/model-cards/) | Versioned model cards (Markdown + machine-readable JSON) |
 | [`third-party/NOTICES.md`](third-party/NOTICES.md) | Provenance, what was adopted vs replaced, licence compatibility |
-| [`services/fabric/README.md`](services/fabric/README.md) | Training pipeline and experiment ledger |
 | [`.env.example`](.env.example) | Every environment variable, with its real default |
 
 ---

@@ -22,7 +22,7 @@ import {
 } from '../src/klyvaron/evidence-trust.mjs'
 import { verifyPinnedLocalFiles } from '../src/klyvaron/local-provenance.mjs'
 import { verifyKlyvaronDatasetIntake } from '../src/klyvaron/dataset-intake.mjs'
-import { prepareKlyvaronEvaluationReport, prepareKlyvaronTrainingRunReport } from '../src/klyvaron/training-evidence.mjs'
+import { prepareKlyvaronEvaluationReport } from '../src/klyvaron/evaluation-evidence.mjs'
 import { prepareKlyvaronTierQualificationReport } from '../src/klyvaron/qualification-evidence.mjs'
 import { prepareKlyvaronPlatformMeasurementReport } from '../src/klyvaron/platform-measurement-evidence.mjs'
 import { auditKlyvaronQualificationAttestation, prepareKlyvaronQualificationSigningRequest } from '../src/klyvaron/qualification-ceremony.mjs'
@@ -72,36 +72,10 @@ function syntheticIntegrityVerification() {
 
 function completeReleaseEvidence(modelId) {
   const integrityVerification = syntheticIntegrityVerification()
-  const trainingRun = prepareKlyvaronTrainingRunReport({
-    modelId,
-    runId: 'synthetic-run-1',
-    method: 'lora',
-    adaptiveMode: 'lightweight_adapter',
-    foundationModelId: 'foundation-candidate',
-    foundationRevisionSha256: TEST_SHA256,
-    datasetManifestSha256: TEST_SHA256,
-    configuration: {
-      seed: 1234, optimizer: 'adamw', learningRate: 0.0002, batchSize: 1,
-      epochs: 1, maxSteps: 3, sequenceLength: 128,
-    },
-    codeRevisionSha256: TEST_SHA256,
-    adaptivePlanSha256: TEST_SHA256,
-    execution: {
-      environment: 'paired_user_computer',
-      workerId: 'synthetic-worker-1',
-      consent: { confirmed: true, disclosureDigest: TEST_SHA256 },
-      privateChatAutoIngested: false,
-      durationMs: 30_000,
-      budget: { kind: 'interactive_adapter', approved: true, maxDurationMs: 120_000 },
-    },
-    artifactSha256: integrityVerification.artifactSha256,
-    artifactBytes: integrityVerification.totalBytes,
-  })
-  assert.equal(trainingRun.passed, true)
   const evaluation = prepareKlyvaronEvaluationReport({
     modelId,
     mode: 'lightweight_adapter',
-    trainingRunReportSha256: trainingRun.report.reportSha256,
+    trainingRunReportSha256: TEST_SHA256,
     artifactSha256: integrityVerification.artifactSha256,
     heldOutManifestSha256: 'b'.repeat(64),
     outOfDomainManifestSha256: 'c'.repeat(64),
@@ -202,14 +176,6 @@ function completeReleaseEvidence(modelId) {
         datasetId: 'klyvaron-sft', datasetVersion: '1.0.0', provenanceManifestSha256: TEST_SHA256,
       }),
     }],
-    trainingConfiguration: {
-      method: trainingRun.report.method,
-      runId: trainingRun.report.runId,
-      configurationSha256: trainingRun.report.configurationSha256,
-      runRecordSha256: trainingRun.report.reportSha256,
-    },
-    trainingRunEvidence: trainingRun.report,
-    trainingRunAttestation: testEvidenceAttestation('training_run', modelId, trainingRun.report.reportSha256),
     artifact: {
       location: 'artifact-store/klyvaron.gguf', format: 'gguf', bytes: integrityVerification.totalBytes,
       sha256: integrityVerification.artifactSha256, integrityVerification,
@@ -494,33 +460,14 @@ test('release state transitions refuse missing evidence and corrupt persisted re
   const trustStore = testEvidenceTrustStore()
   const modelId = planned.id
   const releaseEvidence = completeReleaseEvidence(modelId)
-  assert.equal(prepareKlyvaronTrainingRunReport({
-    ...releaseEvidence.trainingRunEvidence,
-    execution: {
-      ...releaseEvidence.trainingRunEvidence.execution,
-      durationMs: 120_001,
-      budget: { kind: 'interactive_adapter', approved: true, maxDurationMs: 130_000 },
-    },
-  }).passed, false, 'interactive adaptation cannot exceed the 120-second hard cap')
-  assert.equal(prepareKlyvaronTrainingRunReport({
-    ...releaseEvidence.trainingRunEvidence,
-    execution: { ...releaseEvidence.trainingRunEvidence.execution, privateChatAutoIngested: true },
-  }).passed, false, 'private chats cannot be auto-ingested')
   assert.equal(prepareKlyvaronEvaluationReport({
     ...releaseEvidence.evaluationReport,
     adaptiveChecks: { ...releaseEvidence.evaluationReport.adaptiveChecks, evaluationPassed: false },
   }).passed, false, 'Adaptive must reject an evaluation failure')
-  assert.throws(
-    () => advanceKlyvaronModelRelease(training, MODEL_RELEASE_STATES.TRAINED, { artifact: releaseEvidence.artifact }, { trustStore }),
-    /valid, trusted training-run report/,
-  )
   const trained = advanceKlyvaronModelRelease(training, MODEL_RELEASE_STATES.TRAINED, {
     foundationModel: releaseEvidence.foundationModel,
     trainingDatasets: releaseEvidence.trainingDatasets,
     artifact: releaseEvidence.artifact,
-    trainingConfiguration: releaseEvidence.trainingConfiguration,
-    trainingRunEvidence: releaseEvidence.trainingRunEvidence,
-    trainingRunAttestation: releaseEvidence.trainingRunAttestation,
   }, { trustStore })
   assert.throws(
     () => advanceKlyvaronModelRelease(trained, MODEL_RELEASE_STATES.EVALUATED, {}),
@@ -655,9 +602,6 @@ test('synthetic qualification can reach release-candidate but never production a
     foundationModel: evidence.foundationModel,
     trainingDatasets: evidence.trainingDatasets,
     artifact: evidence.artifact,
-    trainingConfiguration: evidence.trainingConfiguration,
-    trainingRunEvidence: evidence.trainingRunEvidence,
-    trainingRunAttestation: evidence.trainingRunAttestation,
   })
   const evaluated = store.advance(planned.id, MODEL_RELEASE_STATES.EVALUATED, {
     evaluationReport: evidence.evaluationReport,

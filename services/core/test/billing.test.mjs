@@ -43,7 +43,7 @@ test('draft rating snapshots exact rates and aggregates fractional paise before 
   b.recordUsage(event({ rate: snapshot }))
   b.recordUsage(event({ eventId: 'event-2', rate: snapshot }))
   const s = b.statement('a')
-  assert.equal(s.totalMicroPaise, '1600'); assert.equal(s.totalPaise, '1')
+  assert.equal(s.totalMicroPaise, '1600'); assert.equal(s.totalPaise, '0')
   assert.equal(s.items[0].rate.revision, 1)
   assert.equal(s.creditLimitPaise, 50000)
   assert.equal(b.rateFor('another-provider', rate.model), null)

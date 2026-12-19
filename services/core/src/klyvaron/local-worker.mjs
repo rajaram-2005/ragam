@@ -1133,7 +1133,7 @@ export class KlyvaronLocalWorkerServer {
 
         if (req.method === 'POST' && req.url === '/rpc') {
           const authHeader = String(req.headers.authorization ?? '')
-          const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
+          const bearer = /^bearer\s+/i.test(authHeader) ? authHeader.replace(/^bearer\s+/i, '').trim() : ''
           if (!this.sessionToken || !safeTokenEquals(this.sessionToken, bearer)) {
             throw new LocalWorkerRpcError('Authenticated local worker session credential required.', {
               code: 'worker_unauthorized',

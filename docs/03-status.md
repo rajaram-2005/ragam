@@ -28,12 +28,11 @@ separate from the previous head's passing CI.
 
 **2026-12-04 Phase 1 update:** Chat/connector setup now separates saving from explicit tests and binds exact model selection to the reviewed connection/revision. Local full Core: **1,454 passed, 4 missing-artifact skips, 0 failed**; Web: **310 passed**; build, API consistency and 10 repository security checks passed. See [feature phases](feature-phases.md) for bounded evidence and limitations. This is not live-provider qualification.
 
-**Test inventory: 2730 cases across the three suites** (Core 1,545, Web 348, Fabric 837). The earlier full CI run [41324293475](https://github.com/rajaram-2005/ragam/actions/runs/41324293475) passed the then-present 1,907 tests (Core 976, Web 109, Fabric 822). An earlier full CI run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed all 1,916 tests and six jobs, including release verification and the loopback-only Docker Compose health/persistence/restore smoke. Since that run, follow-on onboarding, history, project organization, Chat parity, hosted BYOK and Manufacturing Operations media guidance have expanded the suites. In this sandbox, the full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed; the test itself remains unchanged apart from a larger timeout. CI runs Core test files serially and no longer cancels an in-flight acceptance run when a newer commit arrives. The legacy artifacts are downloaded only for that compatibility test, never for application startup or desktop packaging. Web passed 143/143 and the production bundle built. On the historical Arena branch, Fabric passed 837/837 with NumPy, JAX, PyAV and Pillow installed. That run predates native HSG; the current Fabric lock excludes PyAV and Pillow and retains Chat/Voice compatibility dependencies; no optional training test was skipped or failed. Documentation/release consistency tests passed 67/67, and the security regression passed 16/16. Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The isolated Compose persistence smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished. The tracked [36 — Final engineering report](36-final-engineering-report.md) records the passing `main` CI run [42352898134](https://github.com/rajaram-2005/ragam/actions/runs/42352898134) and Desktop run [42352898123](https://github.com/rajaram-2005/ragam/actions/runs/42352898123) on `36fef57`. The documented-provider API contracts use deterministic fixtures, not live vendor access. The Compose smoke verifies a synthetic local single-user workspace, disabled account creation, provider catalogue, restored workspace ID and a SQLite conversation-history marker; it is not a permanent deployment or live-provider inference. A read-only inventory of the external `ragam-core` Supabase project on 2026-11-01 found 28 Ragam public tables with zero rows, zero `auth.users`, zero `storage.objects`, and one private `ragam-media` bucket. For hosted BYOK, migration `20261103110151` now adds an empty, RLS-protected `byok_provider_connections` table. The existing Supabase project Site URL/redirect allow-list now use the production Ragam origin, and sign-up is deliberately disabled until SMTP is configured. Production-only Core environment variables are present in the existing Vercel `ragam-core` project; no production deployment has been made. Vercel currently reports deployment SSO protection for non-custom domains, so public access also needs to be enabled or a custom domain selected. No provider key was created/read/used and no live provider call was made.
+**Test inventory: 1866 cases across the two suites** (Core 1,518, Web 348). The earlier full CI run [41324293475](https://github.com/rajaram-2005/ragam/actions/runs/41324293475) passed the then-present 1,907 tests (Core 976, Web 109, Fabric 822). An earlier full CI run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed all 1,916 tests and six jobs, including release verification and the loopback-only Docker Compose health/persistence/restore smoke. Since that run, follow-on onboarding, history, project organization, Chat parity, hosted BYOK and Manufacturing Operations media guidance have expanded the suites. In this sandbox, the full Core suite passed 1,082/1,086 with four skipped real-artifact acceptance cases because the ignored Pro/Max fixtures are not installed; the test itself remains unchanged apart from a larger timeout. CI runs Core test files serially and no longer cancels an in-flight acceptance run when a newer commit arrives. The legacy artifacts are downloaded only for that compatibility test, never for application startup or desktop packaging. Web passed 143/143 and the production bundle built. On the historical Arena branch, Fabric passed 837/837 with NumPy, JAX, PyAV and Pillow installed. That run predates native HSG; the current Fabric lock excludes PyAV and Pillow and retains Chat/Voice compatibility dependencies; no optional training test was skipped or failed. Documentation/release consistency tests passed 67/67, and the security regression passed 16/16. Commit `bc6fe42f15aa04428a79babb13e349a0be8ada79` on this Arena branch passed CI run [43807333157] (six jobs; the production evidence gate was skipped) and Desktop run [43807333164] (all four platform jobs). See [the supplementary CI log](release/evidence/arena-ci-runs-supplementary-2026-11-16.log). The isolated Compose persistence smoke is not a Trivy/ZAP scan, and unsigned package outputs are not signing evidence. Open-source scanner qualification was NOT TESTED on that commit; required-signature verification and full release qualification remain unestablished. The tracked [36 — Final engineering report](36-final-engineering-report.md) records the passing `main` CI run [42352898134](https://github.com/rajaram-2005/ragam/actions/runs/42352898134) and Desktop run [42352898123](https://github.com/rajaram-2005/ragam/actions/runs/42352898123) on `36fef57`. The documented-provider API contracts use deterministic fixtures, not live vendor access. The Compose smoke verifies a synthetic local single-user workspace, disabled account creation, provider catalogue, restored workspace ID and a SQLite conversation-history marker; it is not a permanent deployment or live-provider inference. A read-only inventory of the external `ragam-core` Supabase project on 2026-11-01 found 28 Ragam public tables with zero rows, zero `auth.users`, zero `storage.objects`, and one private `ragam-media` bucket. For hosted BYOK, migration `20261103110151` now adds an empty, RLS-protected `byok_provider_connections` table. The existing Supabase project Site URL/redirect allow-list now use the production Ragam origin, and sign-up is deliberately disabled until SMTP is configured. Production-only Core environment variables are present in the existing Vercel `ragam-core` project; no production deployment has been made. Vercel currently reports deployment SSO protection for non-custom domains, so public access also needs to be enabled or a custom domain selected. No provider key was created/read/used and no live provider call was made.
 
 | Suite | Command | Result |
 |---|---|---|
-| `services/core` | `node --test test/*.test.mjs test/klyvaron-release/*.test.mjs` | **1545 tests** (116 files; previous full suite passed in CI at [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) with Python prerequisites; that CI result does not establish a Klyvaron model release; Baidu Qianfan has deterministic fixture coverage) |
-| `services/fabric` | `npm run test:fabric` | **837 tests** (43 files; 837/837 passed on the current Arena branch in an isolated venv with the locked Python dependencies) |
+| `services/core` | `node --test test/*.test.mjs test/klyvaron-release/*.test.mjs` | **1518 tests** (113 files; previous full suite passed in CI at [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) with Python prerequisites; that CI result does not establish a Klyvaron model release; Baidu Qianfan has deterministic fixture coverage) |
 | `apps/web` | `npm run test:web` | **348 tests** (24 files; see the Provider Connection Center report for the current execution) |
 | `apps/web` build | `npm run build --prefix apps/web` | production bundle built successfully locally |
 
@@ -188,7 +187,7 @@ instead.
 | — | Legacy Fabric robustness measurement | **Historical experiment record** | `scripts/robustness.py` records seed and training-size experiments for the separate Fabric retriever path; it does not qualify the active Klyvaron processor. |
 | 12 | Release readiness docs | **Complete** | This document plus 04, 05, 06 and the model card |
 | — | Archived from-scratch language-model experiment | **Complete** | [`08-aetheris-lite.md`](./08-aetheris-lite.md): character-level transformer, 98 new tests including every gradient against a finite difference. Found and fixed a real positional-gradient bug the numeric check reported as `pos: exceeds tolerance by 1.6e-01` |
-| — | Legacy optional remote-training research | **Built; smoke run not executed; not required** | [`21-remote-training.md`](./21-remote-training.md) records an unexecuted experiment using a pinned base and synthetic starter data. It is separate from Klyvaron’s built-in deterministic workflows and from explicit knowledge/memory persistence. No Pro or Max model was trained or released. |
+| — | Legacy optional remote-training research | **Blocked — requires weights; smoke run not executed; not required** | [`21-remote-training.md`](./21-remote-training.md) records an unexecuted experiment using a pinned base and synthetic starter data. It is separate from Klyvaron’s built-in deterministic workflows and from explicit knowledge/memory persistence. No Pro or Max model was trained or released. |
 | — | Historical Klyvaron model differentiator specifications | **Archived specifications; no model artifact** | [`22-klyvaron-differentiation.md`](./22-klyvaron-differentiation.md) describes unbuilt learned-model capabilities. Trend and expressed-history features are not part of the built-in Chat processor. Native HSG Image/Video are procedural engines, not learned model capabilities; Voice inference remains unsupported. |
 | — | Klyvaron trained-model work (superseded; not a model release) | **No trained media release; HSG engines active** | Earlier Chat/Voice training notes and the retired Image/Video weight cards remain historical only. Chat uses `klyvaron/processor.mjs`; Image/Video use native HSG procedural engines. No trained Image/Video checkpoint or production Chat/Voice model release is claimed. Optional Image/Video provider adapters are distinct from HSG and remain unqualified against live vendor accounts. Lite/Pro/Max are resource profiles, not model-size or quality promises. |
 | — | External provider/model selection (online) | **Modality-specific external integrations** | `GET /api/klyvaron` exposes processor metadata and resource profiles; Chat, Image and Video model/provider selection remains separate. Image/Video default to native HSG but can route to a configured adapter only when its exact connection ID is explicitly selected. Legacy tier-to-provider mappings return Gone and are discarded during store migration. |
@@ -286,7 +285,7 @@ Phases 9 and 10 of that programme are summarised in §4 below.
 
 ## 4. Component status
 
-### `services/core` — Current test inventory (1545 tests) — full Core suite passed 1,082/1,086 locally; four genuine legacy-artifact acceptance cases skipped because fixtures are not installed. CI checks are recorded in [36 — Final engineering report](36-final-engineering-report.md).
+### `services/core` — Current test inventory (1518 tests) — full Core suite passed 1,082/1,086 locally; four genuine legacy-artifact acceptance cases skipped because fixtures are not installed. CI checks are recorded in [36 — Final engineering report](36-final-engineering-report.md).
 
 | Subsystem | Status | Notes |
 |---|---|---|
@@ -324,104 +323,6 @@ Phases 9 and 10 of that programme are summarised in §4 below.
 
 | Measured procedure comparison | **Implemented and tested** | The owner can measure two versions on up to five cases through the active chat connection, with explicit consent and a listed model. Each case is scored deterministically against phrases it must and must not contain; a regression is checked before the aggregate, equal scores are reported as no measured difference, and the record stores measurements and prompt digests, never prompt text. It does not promote a version. `test/online-skill-measure.test.mjs` (6 tests) |
 | Video workflow | **Implemented and tested; no provider installed** | Same module: a video request needs a real clip — a still image returned instead is refused as `still_image_substitution`, a stub under 8 KiB as `output_too_small`, and a clip shorter than requested as `duration_short`. Duration is read from the MP4 `mvhd` box; a WebM returns `verified: partial` naming the unparsed EBML duration rather than assuming it. The legacy route still refuses with `needs_hardware` (501); **never substitutes a still image**, and this workflow is the check that would catch it if it tried. See [docs/25](25-adaptive-intelligence.md) §4 |
-
-### `services/fabric` — Implemented and tested (837 tests)
-
-| Stage | Status |
-|---|---|
-| data_validation | **Implemented and tested** |
-| base_selection | **Implemented and tested** — compares candidate widths by held-out MRR; a language-model base is *not* selected ("no weights available on this host") |
-| domain_training | **Implemented and tested** — hand-written Adam; all 5 parameter gradients match central finite differences to ~3e-10 |
-| sft | **Blocked — requires weights** |
-| preference_optimization | **Blocked — requires weights, data and a reward signal** |
-| distillation | **Implemented and tested** — logit distillation from a locally trained teacher runs here with no credentials; distillation from an *external* teacher is **Requires external credentials** (built and tested against a local fixture, never run against a provider). See [`09-distillation.md`](./09-distillation.md) |
-| evaluation | **Implemented and tested** |
-| release | **Implemented and tested** — validates before releasing; rollback restores a prior version |
-
-Overall run status is therefore **`partial`**, never `completed`. Supporting
-pieces all tested: failure taxonomy, failure memory (`E_{t+1} = E_t ∪ F_t`),
-experiment ledger (baseline → experiment → verdict), metrics with a latency noise
-floor, DataForge, the Node↔Python text-parity fixture, model cards, and the HTTP
-server (23 tests).
-
-The separate real Hugging Face + PEFT LoRA smoke path is built but **not run**. It no
-longer requires a notebook or GPU: `services/fabric/remote/run_smoke_local.py` installs
-the reviewed optional stack, uses CUDA when available and CPU otherwise, and keeps its
-checkpoints and `status.json` under an explicit work directory. This sandbox still cannot
-reach the model hub, so that implementation does not turn NOT RUN into a result; the first
-external run remains the evidence needed. See [docs/21](./21-remote-training.md).
-
-**Cross-task transfer (L4) is implemented and was run as a pre-registered
-experiment.** `fabric/transfer.py` holds the protocol — five fusion strategies, one
-a-priori baseline, a one-metric decision rule, a family split decided in advance —
-and `scripts/l4_transfer.py` produces the measurements; `tests/test_transfer.py` (27
-tests) pins the decision procedure, including the cases where it must *refuse* a
-conclusion. The recorded run is a **null**: over eight seeds the a-priori baseline
-was the best strategy on the selection family, so no lesson qualified for transfer,
-and the held-out families are recorded as observations rather than as a transfer.
-Numbers: [`06-benchmarks.md`](./06-benchmarks.md) §9, narrative:
-[`07-improvement-cycle.md`](./07-improvement-cycle.md) §9, raw cells:
-[`experiments/l4-transfer.json`](./experiments/l4-transfer.json).
-
-`fabric/lm/` is the one part of this service that does **not** follow the
-`base_selection → domain_training → sft` path, because it does not need a base to
-select from. It trains a character-level language model from random initialisation
-using corpora it already has, which is why it is not blocked where the retrieval
-pipeline is. See [`08-aetheris-lite.md`](./08-aetheris-lite.md). It carries the
-same discipline: a corpus split that cannot leak, held-out evaluation against
-computed baselines, a versioned card, and a gate that refuses.
-
-Two limits on that statement are worth stating plainly rather than implying. The
-corpus is this repository's own text, so **every commit changes the corpus and
-therefore the model**; the first attempt at a reproduction produced a different
-model (first loss 4.8057 against the release's 4.8380) and the first attempt at the
-distillation experiment was refused outright when eight characters entered the
-corpus. A run now writes its exact corpus beside its weights, and a reproduction can
-be demanded or refused by digest rather than assumed. The full release configuration
-was then run twice more, end to end. The first, on the tree at `67cdd58`: 2,005 s of
-training, a corpus manifest of its own, a model of 359,520 parameters, and a gate verdict of
-**RELEASED** (perplexity 5.3585 against the bigram's 16.7151, 0 hard failures). That run's
-corpus turned out to include this project's own build products — `artifacts/` was missing
-from the directories discovery skips — so it was fixed and the configuration re-run on the
-tree at `8d9cdf8`, whose corpus rebuilds byte for byte from the commit: **that artifact is
-the released `aetheris-lite-lm@0.1.1`** (359,616 parameters, perplexity 4.8932 against the
-bigram's 15.7588, ratio 0.310505, gate verdict RELEASED, 0 hard and 0 soft failures). The
-superseded `@0.1.0` (359,136 parameters) stays published with its own card; none of the
-three perplexities is comparable with another, because the same token budget went into
-corpora of different sizes, and none is reported as an improvement. That
-artifact was then installed into a core data directory through `KlyvaronStore.install`,
-loaded by the app, and served over HTTP: `/api/ready` reports `textCompletion: true`
-and `chat: false`, an unpinned `/api/chat` is refused with `model_not_instruction_tuned`
-(501), a pinned one returns a labelled continuation, and the streaming path emits
-`route`/`delta`/`done` events. Python and JavaScript produce the same greedy text from
-the same bytes (max logit difference 8.2e-06). Record:
-[`experiments/lm-verification-run-67cdd58.json`](./experiments/lm-verification-run-67cdd58.json).
-### What the CI check found, and why it took a diagnostic to see it
-
-The **Fabric** job was red on this branch from the first Klyvaron Lite commit while every
-local run of the same suite was green — a clean venv, a pristine clone, depth-1 and full
-history, the same NumPy and pytest. The reason could not be read the usual way: a job log is
-served from a host an agent without the repository's browser session cannot reach, and the
-log page itself is behind a sign-in wall. The test step now emits the failing test and its
-assertion as a check annotation, which the checks API serves openly, and the answer arrived
-in one line: the committed cross-language parity fixture regenerated *byte for byte
-differently* on the runner while all fourteen arrays were identical. CPython 3.11.2 frames
-each local record with version-needed 20 beside the real sizes; 3.11.17 writes 45 with both
-sizes replaced by the `0xffffffff` sentinel that ZIP64 defines for "the value is in the extra
-field". Same members, same weights, a different container — the fixture test was comparing a
-container built by the standard library.
-
-Two things changed, both in the honest direction. The fixture test now compares the *model*
-(tokenizer digest, member names, per-array dtype, shape and values) and reports which array
-changed and by how much when it fails; the container is the standard library's, not this
-project's. And the JavaScript reader resolves ZIP64 sentinels instead of trusting the fixed
-fields, because an artifact is bytes and the interpreter that wrote it is not recorded in
-them — `klyvaron-runtime.test.mjs` reads the committed fixture reframed both ways and asserts
-the weights are identical, and asserts a refusal (not a guess) when a sentinel cannot be
-resolved anywhere. Both tests fail against the previous reader.
-
-And the model emits mush at this size — 359,616 parameters is enough to beat every
-baseline it was measured against and not enough to hold a conversation.
 
 ### `apps/web` — Implemented and tested (348 tests)
 
