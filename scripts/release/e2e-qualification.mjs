@@ -259,42 +259,11 @@ try {
     })
   }
 
-  await check('billing.pricing_usage_draft_and_provider_costs', 'Billing', 'isolated_test_service', async () => {
-    const config = await request('GET', '/api/billing/config')
-    const saved = await request('PUT', '/api/billing/config', {
-      expectedRevision: config.data.revision,
-      rates: [{ provider: 'openai', model: 'isolated-model-a', inputPaisePerMillion: 1000000, outputPaisePerMillion: 2000000 }],
-      customers: [{ accountId, creditLimitPaise: 5000 }],
-    })
-    expect(saved.status === 200, `pricing save returned ${saved.status}: ${saved.text}`)
-    const before = await request('GET', '/api/billing/statement')
-    const reply = await request('POST', '/api/chat', chatBody())
-    expect(reply.status === 200, `metered chat returned ${reply.status}`)
-    const after = await request('GET', '/api/v1/billing/statement')
-    expect(after.data.events === before.data.events + 1, 'chat usage did not reach private draft')
-    expect(BigInt(after.data.totalMicroPaise) - BigInt(before.data.totalMicroPaise) === 20000000n, 'customer draft did not use configured INR rates')
-    expect(after.data.documentStatus === 'draft_non_payable' && after.data.paymentsEnabled === false, 'draft became payable')
-    const costs = await request('GET', '/api/billing/provider-costs')
-    expect(costs.status === 200 && costs.data.reportedCosts.some((cost) => cost.currency === 'USD'), 'separate provider-cost evidence missing')
-    return { usageRecorded: true, documentStatus: after.data.documentStatus, paymentsEnabled: false, providerCostCurrency: 'USD', customerCurrency: 'INR' }
-  })
-
-  await check('billing.contact_is_link_only_and_old_payment_routes_removed', 'Billing', 'in_process', async () => {
-    const initial = await request('GET', '/api/billing/contact')
-    expect(initial.data.enabled === false && initial.data.href === null, 'fresh contact should not be shared')
-    const before = calls.length
-    // Reserved example number in an ephemeral fixture, never an owner number.
-    const saved = await request('PUT', '/api/billing/contact', { expectedRevision: initial.data.revision, enabled: true, phone: '+12025550123' })
-    expect(saved.status === 200 && saved.data.href === 'https://wa.me/12025550123', 'contact link configuration failed')
-    expect(saved.data.automaticPayments === false && saved.data.paymentVerification === false, 'contact enabled a payment capability')
-    for (const path of ['/api/billing/manual-upi', '/api/billing/manual-upi/qr', '/api/billing/manual-upi/claims']) {
-      expect((await request('GET', path)).status === 404, `retired route still reachable: ${path}`)
-    }
-    const disabled = await request('PUT', '/api/billing/contact', { expectedRevision: saved.data.revision, enabled: false, phone: '' })
-    expect(disabled.status === 200 && disabled.data.href === null, 'contact could not be disabled')
-    expect(calls.length === before, 'contact settings made an external request')
-    return { explicitLinkOnly: true, paymentVerification: false, externalCalls: 0, retiredRoutesReachable: false }
-  })
+  // Money/billing is intentionally out of scope on this branch. The Universal
+  // API identifies accounts and enforces ownership; it does not expose balances,
+  // invoices, pricing or payment settings (see docs/api/implementation-status.md).
+  // The dedicated billing cross-feature checks therefore live in 'notTested'
+  // rather than as executable checks.
 
   for (const [kind, provider, model] of [['image', 'openai-images', 'gpt-image-isolated'], ['video', 'fal-video', 'fal-ai/veo3']]) {
     await check(`${kind}.external_consent_required_before_any_transfer`, kind === 'image' ? 'Image' : 'Video', 'isolated_test_service', async () => {
@@ -421,13 +390,12 @@ try {
     const memberRegister = await fixtureAccount(app, { email: 'member@example.test', password: 'a-long-member-password' })
     expect(memberRegister.status === 201, `member fixture account setup returned ${memberRegister.status}`)
     const memberCookie = memberRegister.headers.get('set-cookie').split(';')[0]
-    const memberDraft = await request('GET', `/api/billing/statement?accountId=${accountId}`, undefined, { useCookie: memberCookie })
-    expect(memberDraft.status === 200 && memberDraft.data.accountId === memberRegister.data.account.id && memberDraft.data.events === 0, 'member can read another account billing usage')
-    const ownerConfig = await request('GET', '/api/billing/config', undefined, { useCookie: memberCookie })
-    expect(ownerConfig.status === 403, 'member can read owner-only billing settings')
+    // Ownership boundary: a non-owner may exercise read-only plugin capabilities
+    // but must never be able to configure plugins. Money/billing is out of scope
+    // here, so the permission boundary that remains is plugin configuration.
     const ownerOnly = await request('POST', '/api/plugins/connect', { url: isolatedUrl }, { useCookie: memberCookie })
     expect(ownerOnly.status === 403 && ownerOnly.data.error === 'owner_required', 'member must not be able to configure plugins')
-    return { invoke: invoked.status, unknown: unknown.status, install: install.status, memberOwnerOnly: ownerOnly.status }
+    return { invoke: invoked.status, unknown: unknown.status, install: install.status, connectOwnerRequired: ownerOnly.status }
   })
 
   // --- MCP ------------------------------------------------------------------
@@ -480,6 +448,7 @@ const report = {
     { id: 'chat.live_provider_inference', reason: 'No authorized live/staging provider credential.' },
     { id: 'image.live_provider_generation', reason: 'No authorized live/staging provider credential.' },
     { id: 'video.real_artifact', reason: 'No authorized live/staging video provider. The native procedural MP4 check does not qualify learned or third-party video generation.' },
+    { id: 'billing.money_and_payment_routes', reason: 'Intentionally out of scope on this branch: the Universal API is identification-only and does not expose balances, invoices, pricing or payment settings. Cross-account billing access and payment routing were removed by design (see docs/api/implementation-status.md).' },
   ],
   results,
 }

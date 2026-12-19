@@ -580,9 +580,10 @@ test('the documented dependency counts match the committed lockfile', () => {
   const platformSpecific = entries.filter(([, entry]) => entry.os || entry.cpu)
 
   // Vite 8 replaced Rollup/esbuild/Babel with rolldown/oxc/lightningcss, which cut
-  // the tree by more than half. These are the measured figures for that tree.
-  assert.equal(entries.length, 63, 'lockfile entries changed')
-  assert.equal(platformSpecific.length, 38, 'platform-specific binaries changed')
+  // the tree by more than half; the vite 8.4.4 security pin adds two
+  // platform-specific binaries. These are the measured figures for that tree.
+  assert.equal(entries.length, 65, 'lockfile entries changed')
+  assert.equal(platformSpecific.length, 40, 'platform-specific binaries changed')
   assert.equal(entries.length - platformSpecific.length, 25, 'platform-independent count changed')
 
   const manifest = JSON.parse(readFileSync(resolve(REPO, 'apps/web/package.json'), 'utf8'))
