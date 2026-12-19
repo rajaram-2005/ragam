@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 50,923 source lines, 33,663 test lines
+### `services/core` — 51,048 source lines, 33,910 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -215,7 +215,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `adaptive/verify.mjs` | 139 | Verification by recomputation against a counterpart implementation, plus a stride-sampled `wc -l` check that is honest about being a sample |
 | `adaptive/episodes.mjs` | 296 | Outcome computed rather than asserted, labelled failure hypotheses, acceptance evaluation, and an append-only JSONL episode log with a digest chain that reports where it broke |
 | `adaptive/wording.mjs` | 673 | Seven interaction states over one verbatim facts block, settings that report when they changed nothing, and a render-time §4 audit that throws instead of emitting |
-| `adaptive/loop.mjs` | 593 | The loop itself: measure, run, verify through a named counterpart, propose a skill from a verified success only, test it, promote it, reuse it, roll back by appending a version |
+| `adaptive/loop.mjs` | 718 | The loop itself: measure, run, verify through a named counterpart, propose a skill from a verified success only, test it, promote it, reuse it, roll back by appending a version |
 | `adaptive/training-orchestrator.mjs` | 123 | Adaptive's training-only planner/evaluator: chooses among explicit methods from user evidence, never starts training, and cannot bypass local pairing, consent, evaluation, or release gates |
 | `adaptive/intent.mjs` | 183 | Capability requirements read from a request with the phrase that produced each; an unmatched request gets a question rather than a default, and emotional signals are read and used for nothing |
 | `adaptive/registry.mjs` | 157 | Which implementations exist for a capability tag and which tags a plan needs that nothing provides; one id with two meanings is refused |
@@ -300,7 +300,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/provider-qualification.mjs` | 22 | All-provider evidence inventory with live and hardware status separated |
 | `online/workspace.mjs` | 76 | Bounded account-bound preview, approval, atomic apply and guarded rollback |
 | `klyvaron/visual-assets.mjs` | 210 | Isolated metadata-only visual dataset proposals, exact record/split integrity and fail-closed training admission; no byte inspection, collector, worker or Studio route |
-| **Source module total** | **50,923 total** | Counted from all 224 source-module rows above |
+| **Source module total** | **51,048 total** | Counted from all 224 source-module rows above |
 
 ### `apps/web` — 12,399 source lines, 4,887 test lines
 

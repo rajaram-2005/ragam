@@ -32,7 +32,7 @@ separate from the previous head's passing CI.
 
 | Suite | Command | Result |
 |---|---|---|
-| `services/core` | `node --test test/*.test.mjs test/klyvaron-release/*.test.mjs` | **1518 tests** (113 files; previous full suite passed in CI at [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) with Python prerequisites; that CI result does not establish a Klyvaron model release; Baidu Qianfan has deterministic fixture coverage) |
+| `services/core` | `node --test test/*.test.mjs test/klyvaron-release/*.test.mjs` | **1518 tests** (114 files; previous full suite passed in CI at [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) with Python prerequisites; that CI result does not establish a Klyvaron model release; Baidu Qianfan has deterministic fixture coverage) |
 | `apps/web` | `npm run test:web` | **348 tests** (24 files; see the Provider Connection Center report for the current execution) |
 | `apps/web` build | `npm run build --prefix apps/web` | production bundle built successfully locally |
 
