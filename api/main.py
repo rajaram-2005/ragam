@@ -33,7 +33,7 @@ if ROOT not in sys.path:
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 
 from klyvaron import get_engine
@@ -126,6 +126,40 @@ async def health():
             "shadow_suppress": dispatcher.shadow_suppress,
         },
     }
+
+
+@app.get("/metrics")
+async def metrics():
+    """Minimal Prometheus text-exposition endpoint for the incident alert rule.
+
+    Exposes open-incident count and memory/engine gauges so an operator can alert
+    the moment Klyvaron opens an incident (or anomaly volume spikes) without
+    building a custom exporter.
+    """
+    stats = store.stats()
+    open_incidents = len(store.incidents(status="open"))
+    mem = engine.summary()
+    lines = [
+        "# HELP klyvaron_open_incidents Number of currently open (un-closed) incidents",
+        "# TYPE klyvaron_open_incidents gauge",
+        f"klyvaron_open_incidents {open_incidents}",
+        "# HELP klyvaron_total_anomalies Total anomalies recorded in memory",
+        "# TYPE klyvaron_total_anomalies counter",
+        f"klyvaron_total_anomalies {stats['anomalies']}",
+        "# HELP klyvaron_total_events Total events recorded in memory",
+        "# TYPE klyvaron_total_events counter",
+        f"klyvaron_total_events {stats['events']}",
+        "# HELP klyvaron_threshold_shifts Total threshold adaptations recorded",
+        "# TYPE klyvaron_threshold_shifts counter",
+        f"klyvaron_threshold_shifts {stats['threshold_shifts']}",
+        "# HELP klyvaron_channels Number of live model channels",
+        "# TYPE klyvaron_channels gauge",
+        f"klyvaron_channels {len(mem)}",
+        "# HELP klyvaron_shadow_mode Whether the engine is in dry-run/shadow mode",
+        "# TYPE klyvaron_shadow_mode gauge",
+        f"klyvaron_shadow_mode {1 if engine._shadow else 0}",
+    ]
+    return Response("\n".join(lines) + "\n", media_type="text/plain")
 
 
 @app.post("/ingest")
