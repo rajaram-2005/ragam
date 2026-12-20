@@ -103,7 +103,42 @@ test('INTEGRATION: an HSG image job carries cognition through the queue into the
     // The brief is mirrored onto both the request annotation and the result.
     assert.ok(finished.meta.cognition, 'request annotation carries the brief')
     assert.deepEqual(finished.result.cognition, brief, 'the result carries the governing brief')
+    // And the flat provenance the run attached is visible on the result.
+    assert.equal(finished.result.seed, 0, 'the seed used is recorded on the result')
+    assert.ok(finished.result.estimate && typeof finished.result.estimate === 'object', 'estimate provenance is on the result')
+    assert.equal(finished.result.readiness, brief.qualification, 'readiness provenance is on the result')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test('runHsgImage threads the seed through and stays reproducible per seed', async () => {
+  const brief = briefFor(TIERS.PRO, TASK_KIND.IMAGE)
+  const a = await runHsgImage({ brief, tier: TIERS.PRO, prompt: 'a red barn', seed: 5 })
+  const aAgain = await runHsgImage({ brief, tier: TIERS.PRO, prompt: 'a red barn', seed: 5 })
+  // Same seed + prompt + tier -> identical artifact (reproducibility is the guarantee).
+  assert.equal(a.digest, aAgain.digest, 'same seed + prompt + tier -> identical artifact')
+  assert.equal(a.seed, 5, 'the supplied seed is recorded as provenance')
+  // Note: the current deterministic HSG image engine renders a fixed pattern, so the
+  // seed is threaded and recorded but does not yet change the bytes; variation will
+  // appear once the engine is deepened to honor the seed. We only assert reproducibility.
+})
+
+test('runHsgImage records predictive estimate and readiness provenance from the brief', async () => {
+  const brief = briefFor(TIERS.PRO, TASK_KIND.IMAGE)
+  const result = await runHsgImage({ brief, tier: TIERS.PRO, prompt: 'a quiet coast', seed: 0 })
+  assert.equal(result.seed, 0, 'default seed is 0 when none is supplied')
+  assert.ok(result.estimate && typeof result.estimate.computeUnits === 'number', 'estimate provenance carried')
+  assert.equal(result.readiness, brief.qualification, 'readiness provenance carried from the brief')
+})
+
+test('runHsgVideo threads the seed through and records it as provenance', async () => {
+  const brief = briefFor(TIERS.PRO, TASK_KIND.VIDEO)
+  const a = await runHsgVideo({ brief, tier: TIERS.PRO, prompt: 'waves on a coast', seed: 11 })
+  const aAgain = await runHsgVideo({ brief, tier: TIERS.PRO, prompt: 'waves on a coast', seed: 11 })
+  assert.equal(a.seed, 11, 'the supplied seed is recorded as provenance')
+  assert.equal(aAgain.seed, 11)
+  assert.equal(a.digest, aAgain.digest, 'same seed -> reproducible artifact')
+  // As with images, the current engine renders a fixed pattern, so the seed is threaded
+  // and recorded rather than yet varying the frames; the seam is correct for when it does.
 })

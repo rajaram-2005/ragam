@@ -337,6 +337,11 @@ export class MediaJobQueue {
           // consent state, readiness). Mirrors job.meta.cognition but lives on the
           // result so a caller that polled the job sees the governing cognition too.
           cognition: result.cognition && typeof result.cognition === 'object' ? result.cognition : null,
+          // Flat provenance for quick consumption: the seed that produced this exact
+          // artifact, and the predictive estimate + readiness that governed it.
+          seed: typeof result.seed === 'number' && Number.isFinite(result.seed) ? result.seed : null,
+          estimate: result.estimate && typeof result.estimate === 'object' ? result.estimate : null,
+          readiness: result.readiness ?? null,
         }
       : null
     const applied = this.#transition(job, JOB_STATES.SUCCEEDED, { stage: 'complete', progress: 100, artifact, validation, result: resultMeta, finishedAt: Date.now() })

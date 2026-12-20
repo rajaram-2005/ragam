@@ -791,7 +791,7 @@ export class AetherisOmniApp {
    * engine (real PNG bytes, recorded as a validated job); everything else is
    * routed and refused honestly when no runtime is configured.
    */
-  async generateImage({ prompt, model = null, n = 1, size = null, principal = null, dataClass = null, externalAuthorization = null, executionMode = 'local', consent = null }) {
+  async generateImage({ prompt, model = null, n = 1, size = null, seed = 0, principal = null, dataClass = null, externalAuthorization = null, executionMode = 'local', consent = null }) {
     if (!prompt || !String(prompt).trim()) throw badRequest('prompt is required')
     const classification = dataClass ? { dataClass } : classifyText(String(prompt))
 
@@ -817,7 +817,7 @@ export class AetherisOmniApp {
         subject: principal?.subject ?? null,
         filenameHint: `klyvaron-${hsgTier}-image`,
         meta: { cognition },
-        run: async (ctx) => runHsgImage({ brief: cognition, tier: hsgTier, prompt: String(prompt), progress: ctx.progress }),
+        run: async (ctx) => runHsgImage({ brief: cognition, tier: hsgTier, prompt: String(prompt), seed, progress: ctx.progress }),
       })
     }
 
@@ -879,7 +879,7 @@ export class AetherisOmniApp {
         subject: principal?.subject ?? null,
         filenameHint: `klyvaron-${hsgVideoTier}-video`,
         meta: { cognition },
-        run: async (ctx) => runHsgVideo({ brief: cognition, tier: hsgVideoTier, prompt: String(prompt), progress: ctx.progress }),
+        run: async (ctx) => runHsgVideo({ brief: cognition, tier: hsgVideoTier, prompt: String(prompt), seed, progress: ctx.progress }),
       })
     }
 

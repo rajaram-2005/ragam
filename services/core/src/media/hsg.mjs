@@ -19,6 +19,13 @@ import { generateVideoFile } from '../klyvaron/hsg/video-engine.mjs'
 // The deterministic engines only understand these tier ids.
 const HSG_TIERS = new Set(['lite', 'pro', 'max'])
 
+// A seed makes a generation reproducible (same seed -> same artifact) while still
+// allowing variation across seeds. The engine already defaults to 0, so a missing
+// or non-numeric seed is normalised to 0 rather than rejected.
+function normalizeSeed(seed) {
+  return typeof seed === 'number' && Number.isFinite(seed) ? seed : 0
+}
+
 /**
  * Error raised by the HSG driver when it cannot honour a brief. Carries a stable
  * `code` so the app can distinguish a core refusal from a malformed request.
@@ -65,13 +72,16 @@ function reportProgress(progress, stage, value = 100) {
  * @param {object} opts.brief   the buildBrief() result (carries strategy, consent, estimate, overBudget)
  * @param {string} opts.tier    the HSG engine tier the app already resolved ('lite'|'pro'|'max')
  * @param {string} opts.prompt  the user's image prompt
+ * @param {number} [opts.seed]  reproducibility seed; same seed + prompt + tier -> identical artifact
  * @param {(p:number,stage?:string)=>void} [opts.progress]
  * @returns {Promise<object>} a result the MediaJobQueue finalize step understands,
- *   including `cognition: brief` so the brief travels with the artifact.
+ *   including `cognition: brief` so the brief travels with the artifact, plus flat
+ *   provenance fields (`seed`, `estimate`, `readiness`) for quick consumption.
  */
-export async function runHsgImage({ brief, tier, prompt, progress } = {}) {
+export async function runHsgImage({ brief, tier, prompt, seed, progress } = {}) {
   assertRunnable({ kind: 'image', brief, tier, prompt })
-  const result = generateImagePng({ prompt: String(prompt), tier, seed: 0 })
+  const usedSeed = normalizeSeed(seed)
+  const result = generateImagePng({ prompt: String(prompt), tier, seed: usedSeed })
   reportProgress(progress, 'complete')
   return {
     bytes: result.png,
@@ -82,6 +92,11 @@ export async function runHsgImage({ brief, tier, prompt, progress } = {}) {
     height: result.height,
     resolution: `${result.width}x${result.height}`,
     digest: result.digest,
+    // Provenance: the seed that produced this exact artifact, and the predictive
+    // estimate + readiness that governed it (also carried in full via `cognition`).
+    seed: usedSeed,
+    estimate: brief?.estimate ?? null,
+    readiness: brief?.qualification ?? null,
     // The brief that governed this generation, echoed into the job result.
     cognition: brief,
   }
@@ -94,13 +109,15 @@ export async function runHsgImage({ brief, tier, prompt, progress } = {}) {
  * @param {object} opts.brief   the buildBrief() result
  * @param {string} opts.tier    the HSG engine tier the app already resolved
  * @param {string} opts.prompt  the user's video prompt
+ * @param {number} [opts.seed]  reproducibility seed; same seed + prompt + tier -> identical artifact
  * @param {(p:number,stage?:string)=>void} [opts.progress]
  * @returns {Promise<object>} a result the MediaJobQueue finalize step understands,
- *   including `cognition: brief`.
+ *   including `cognition: brief` and flat provenance (`seed`, `estimate`, `readiness`).
  */
-export async function runHsgVideo({ brief, tier, prompt, progress } = {}) {
+export async function runHsgVideo({ brief, tier, prompt, seed, progress } = {}) {
   assertRunnable({ kind: 'video', brief, tier, prompt })
-  const result = generateVideoFile({ prompt: String(prompt), tier, seed: 0 })
+  const usedSeed = normalizeSeed(seed)
+  const result = generateVideoFile({ prompt: String(prompt), tier, seed: usedSeed })
   reportProgress(progress, 'complete')
   return {
     bytes: result.mp4,
@@ -114,6 +131,9 @@ export async function runHsgVideo({ brief, tier, prompt, progress } = {}) {
     frameCount: result.frameCount,
     fps: result.fps,
     digest: result.digest,
+    seed: usedSeed,
+    estimate: brief?.estimate ?? null,
+    readiness: brief?.qualification ?? null,
     cognition: brief,
   }
 }

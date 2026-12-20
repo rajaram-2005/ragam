@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 51,324 source lines, 33,760 test lines
+### `services/core` — 51,349 source lines, 33,795 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -106,8 +106,8 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `godcore/lifecycle.mjs` | 738 | The eight-phase lifecycle, budgets, retries, checkpoints, pause/resume/cancel/approve, verification |
 | `klyvaron/format.mjs` | 721 | The Klyvaron artifact format: manifest validation, character and learned Byte-BPE vocabulary digests, differentiator head metadata, and a ZIP/`.npy` reader that refuses a mismatched checkpoint |
 | `builtins.mjs` | 378 | Two built-in plugins and the in-process MCP server |
-| `media/jobs.mjs` | 467 | Job queue, progress, cancellation, timeouts, job-owned image/video/audio artifact storage |
-| `media/hsg.mjs` | 119 | HSG media-driver seam: runs the deterministic Klyvaron image/video engines under a cognitive brief and echoes the brief (cognition) into the job result |
+| `media/jobs.mjs` | 472 | Job queue, progress, cancellation, timeouts, job-owned image/video/audio artifact storage |
+| `media/hsg.mjs` | 139 | HSG media-driver seam: runs the deterministic Klyvaron image/video engines under a cognitive brief and echoes the brief (cognition) into the job result |
 | `klyvaron/runtime.mjs` | 1,045 | Retained legacy model-artifact inference runtime, separate from the built-in Klyvaron processor |
 | `klyvaron/processor.mjs` | 320 | Model-independent deterministic text tasks, bounded Lite/Pro/Max resource profiles, extractive summaries with source offsets, local retrieval and opt-in persistence |
 | `klyvaron/qualification.mjs` | 259 | Persistent runtime qualification registry keyed by hardware signature, backend, runtime version, model version, and SHA-256 digest with automatic staleness invalidation |
@@ -307,7 +307,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `cognition/reasoning.mjs` | 66 | Unified reasoning/media path: classify, gate on budget, wire the three intelligences |
 | `cognition/index.mjs` | 37 | Public cognitive-core surface composing the three non-ML intelligences |
 | `cognition/integration.mjs` | 79 | Wiring seam: maps runtime hardware/model/request facts into a cognitive brief |
-| **Source module total** | **51,324 total** | Counted from all 230 source-module rows above |
+| **Source module total** | **51,349 total** | Counted from all 230 source-module rows above |
 
 ### `apps/web` — 13,196 source lines, 5,220 test lines
 
