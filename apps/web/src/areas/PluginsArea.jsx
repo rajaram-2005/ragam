@@ -143,7 +143,10 @@ export default function PluginsArea({ account }) {
     const kind = String(source.id).split('--acct-')[0]
     // Image/Video model selection lives in their own Studio; here we only activate the source.
     if (source.modality && source.modality !== 'chat') {
-      await api.activateProvider(source.id, source.modality)
+      // Activate the source for this modality, then pin the exact model the person chose. The
+      // image/video engines read the per-modality active connection's selectedModel; no fallback.
+      const next = await api.activateProvider(source.id, source.modality)
+      await api.selectModel(model, { providerId: kind, providerRevision: next?.revision ?? providerRevision, modality: source.modality })
     } else {
       // Activate as the active Chat provider, then pin an exact model.
       const next = await api.activateProvider(source.id, undefined)
@@ -171,6 +174,7 @@ export default function PluginsArea({ account }) {
     {/* ---------------- Model sources ---------------- */}
     <Panel title="Model sources" eyebrow="Connectors" actions={<Button busy={busy === 'reload-src'} onClick={() => act('reload-src', loadSources)}>Refresh</Button>}>
       <p className="muted">Your model sources are provider connections (local runtimes like Ollama or OpenAI-compatible endpoints). Add a source, then assign its models to the requirement they serve. Removing a source deletes its encrypted connection from this installation. These are owner-managed; Ragam never downloads model weights.</p>
+      <Banner tone="info" title="How model sources work"><p className="small">A source is a connection to a fixed provider kind you reviewed. Choose a source, then “Use for chat”, “Use for image”, or “Use for video” to activate it and pin the exact model — there is no fallback. Chat routes to the global Chat provider; Image and Video each use their own provider and model. The models listed are exactly what that endpoint advertised; Ragam will not invent or substitute a different one.</p></Banner>
       <div className="connector-layout">
         <aside className="connector-sidebar" aria-label="Model sources">
           {sourceLoading ? <Skeleton lines={3} /> : null}
@@ -221,14 +225,14 @@ export default function PluginsArea({ account }) {
                       return <li key={model} className="model-row">
                         <code>{model}</code>
                         {isChat
-                          ? <Button variant={chosen ? 'primary' : 'ghost'} className="tiny" busy={busy === `model-${selectedSource.id}`} disabled={chosen} onClick={() => chooseSource(selectedSource, model)}>{chosen ? 'Selected' : 'Use for chat'}</Button>
-                          : <Button variant={chosen ? 'primary' : 'ghost'} className="tiny" disabled title="Active source for this requirement; choose the exact model in the Image/Video Studio." onClick={() => chooseSource(selectedSource, model)}>{chosen ? 'Selected' : 'Use for ' + selectedSource.modality}</Button>}
+                          ? <Button variant={chosen ? 'primary' : 'ghost'} className="tiny" busy={busy === `model-${selectedSource.id}-${model}`} disabled={chosen} onClick={() => chooseSource(selectedSource, model)}>{chosen ? 'Selected' : 'Use for chat'}</Button>
+                          : <Button variant={chosen ? 'primary' : 'ghost'} className="tiny" busy={busy === `model-${selectedSource.id}-${model}`} disabled={chosen} onClick={() => chooseSource(selectedSource, model)}>{chosen ? 'Selected' : 'Use for ' + selectedSource.modality}</Button>}
                       </li>
                     })}
                   </ul>
                 ) : <p className="muted small">No models discovered yet. Save and connect the source to list its models.</p>
               })()}
-              {(!selectedSource.modality || selectedSource.modality === 'chat') ? null : <p className="small muted">This source serves {selectedSource.modality}. Activating it makes it the {selectedSource.modality} provider for this installation; pick the exact model in the {selectedSource.modality === 'image' ? 'Image' : 'Video'} studio.</p>}
+              {(!selectedSource.modality || selectedSource.modality === 'chat') ? null : <p className="small muted">This source serves {selectedSource.modality}. Activating it makes it the {selectedSource.modality} provider for this installation; choosing a model above pins that exact model — there is no fallback.</p>}
             </>
           )}
         </section>

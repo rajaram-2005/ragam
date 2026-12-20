@@ -1769,9 +1769,26 @@ export class OnlineApp {
         }
         if (req.method === 'GET' && path === '/api/models') return sendJson(res, 200, { models: this.models(), selectedModel: this.defaultSelectedModel() })
         if (req.method === 'PUT' && path === '/api/models/selection') {
-          const { model, providerId, providerRevision } = await readBody(req, { principal: session.accountId })
-          // Connection Center binds selection to the connection/revision the person reviewed.
-          // Reject a stale tab even when another provider advertises the same model ID.
+          const { model, providerId, providerRevision, modality } = await readBody(req, { principal: session.accountId })
+          // Image/Video exact-model selection pins the model on the per-modality active provider,
+          // reusing the same endpoint as Chat. A stale tab (different connection or revision) is
+          // rejected so a different provider cannot silently receive the selection.
+          if (modality) {
+            if (!['image', 'video'].includes(modality)) throw failure('invalid_modality', 'Model selection pins a model for Image or Video; Chat selection omits the modality field.', 400)
+            const record = this.store.recordForModality(modality)
+            const recordId = record?.id
+            const recordKind = recordId?.split('--acct-')[0]
+            if ((providerId !== undefined || providerRevision !== undefined)
+              && ((providerId !== recordId && providerId !== recordKind) || providerRevision !== this.store.state.revision)) {
+              throw failure('provider_changed', 'The active provider or its settings changed. Refresh and review the connection before selecting a model.', 409)
+            }
+            if (this.nativeKlyvaron.isKnownFirstPartyId(model)) {
+              throw failure('model_independent_architecture', 'Tier-specific native weights are retired. Select a listed provider model instead.', 410)
+            }
+            const next = this.store.selectModelForModality(modality, model)
+            return sendJson(res, 200, { selectedModel: model, modality, record: next })
+          }
+          // Chat path: bind selection to the connection/revision the person reviewed.
           if ((providerId !== undefined || providerRevision !== undefined)
             && (providerId !== this.store.kind() || providerRevision !== this.store.state.revision)) {
             throw failure('provider_changed', 'The active provider or its settings changed. Refresh and review the connection before selecting a model.', 409)
