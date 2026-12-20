@@ -278,7 +278,7 @@ test('the policy is displayed but never rendered as a control', () => {
 
 test('MCP describes remote calls as external and results as untrusted', () => {
   const markup = render('McpArea', React.createElement(components.McpArea))
-  assert.match(markup, /No tool matches/)
+  assert.match(markup, /Select a server/)
   assert.match(markup, /arguments are sent to that endpoint only after you approve each call/)
   assert.match(markup, /untrusted data/)
 })

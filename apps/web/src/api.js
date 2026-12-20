@@ -103,7 +103,7 @@ export const api = {
   klyvaron: () => request('GET', '/api/klyvaron'),
   klyvaronProcessor: () => request('GET', '/api/klyvaron/processor'),
   processKlyvaron: (body, options) => request('POST', '/api/klyvaron/process', body, options),
-  selectModel: (model, guard = {}) => request('PUT', '/api/models/selection', { model, ...(guard.providerId !== undefined ? { providerId: guard.providerId } : {}), ...(guard.providerRevision !== undefined ? { providerRevision: guard.providerRevision } : {}) }),
+  selectModel: (model, guard = {}) => request('PUT', '/api/models/selection', { model, ...(guard.providerId !== undefined ? { providerId: guard.providerId } : {}), ...(guard.providerRevision !== undefined ? { providerRevision: guard.providerRevision } : {}), ...(guard.modality ? { modality: guard.modality } : {}) }),
   modelCatalog: (q = '') => request('GET', `/api/models/catalog?q=${encodeURIComponent(q)}`),
   refreshCatalog: (sourceId, authorizeNetwork = false) => request('POST', '/api/models/catalog/refresh', { sourceId, authorizeNetwork }),
   get: (path, options) => request('GET', path, undefined, options),

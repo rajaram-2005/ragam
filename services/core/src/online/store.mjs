@@ -314,6 +314,32 @@ export class OnlineStore {
     return this.public()
   }
 
+  /** The stored record for the active provider of a modality, or null. */
+  recordForModality(modality) {
+    const id = this.data.activeByModality?.[modality]
+    return id ? this.#record(id) : null
+  }
+
+  /**
+   * Pin an exact model on the active provider for a non-chat modality (image/video). The Chat
+   * path already pins a model on the global active connection; this mirrors it for the per-modality
+   * active connection that the image/video engines actually read. No fallback is performed: the
+   * model must be one the endpoint advertised for that connection.
+   */
+  selectModelForModality(modality, model) {
+    if (!['image', 'video'].includes(modality)) throw failure('invalid_modality', 'Choose Image or Video.', 400)
+    const id = this.data.activeByModality?.[modality]
+    if (!id) throw failure('provider_not_configured', `No active ${modality} provider connection. Choose one first.`, 409)
+    const record = this.#record(id)
+    if (!record) throw failure('provider_not_found', 'No such saved connection.', 404)
+    const models = record.models ?? []
+    if (!models.includes(model)) throw failure('model_unavailable', 'Select a listed model; no fallback is performed.', 409)
+    record.selectedModel = model
+    this.data.revision += 1
+    this.#persist()
+    return this.public()
+  }
+
   /** Remove a connection and its credential. Any other connection is untouched. */
   removeConnection(id) {
     if (!this.#record(id)) throw failure('provider_not_found', 'No such saved connection.', 404)
