@@ -25,8 +25,13 @@ __all__ = ["compress_telemetry", "decompress_telemetry", "benchmark"]
 _MAGIC = b"AER1"
 
 
-def _quantize(values: Sequence[float], scale: float):
-    """Return (deltas, redundant_dropped) where deltas keep only non-redundant steps."""
+def _quantize(values: Sequence[float], scale: float, keep_all: bool = False):
+    """Return (deltas, redundant_dropped) where deltas keep only non-redundant steps.
+
+    When ``keep_all`` is set (a full-resolution burst), every sample is stored as
+    a delta even if it is unchanged within the quantisation step — the sample is
+    kept, but it still stores a (zero) delta rather than being dropped entirely.
+    """
     deltas: List[int] = []
     redundant = 0
     prev = 0.0
@@ -39,26 +44,38 @@ def _quantize(values: Sequence[float], scale: float):
             continue
         d = int(round((v - prev) * scale))
         if d == 0:
-            redundant += 1  # identical within quantisation -> drop it
+            if keep_all:
+                deltas.append(0)  # preserve the sample, store a zero delta
+            else:
+                redundant += 1  # identical within quantisation -> drop it
             continue
         deltas.append(d)
         prev = v
     return deltas, redundant
 
 
-def compress_telemetry(values: Sequence[float], scale: float = 1000.0) -> dict:
+def compress_telemetry(
+    values: Sequence[float],
+    scale: float = 1000.0,
+    *,
+    keep_all: bool = False,
+) -> dict:
     """Compress a list of sensor readings.
 
     Returns a report with raw/compressed byte counts, the compression ratio, the
     number of redundant readings dropped, and a ``blob`` (bytes) suitable for the
     wire. ``decompress_telemetry(blob)`` recovers the (quantised) series.
+
+    ``keep_all=True`` disables redundant-sample dropping — used by the adaptive
+    bandwidth layer to send a full-resolution *burst* the moment an anomaly score
+    crosses the warning band.
     """
     values = [float(v) for v in values]
     n = len(values)
 
     raw = struct.pack("<%dd" % n, *values) if n else b""
 
-    deltas, redundant = _quantize(values, scale)
+    deltas, redundant = _quantize(values, scale, keep_all=keep_all)
     maxabs = max((abs(d) for d in deltas), default=0)
     width = 4 if maxabs > 32767 else 2
     fmt = (">%dh" % len(deltas)) if width == 2 else (">%di" % len(deltas))

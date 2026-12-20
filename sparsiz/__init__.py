@@ -13,5 +13,13 @@ Public API:
 """
 
 from .compress import compress_telemetry, decompress_telemetry, benchmark
+from .adaptive import BandwidthGovernor, compress_adaptive, estimate_link_quality
 
-__all__ = ["compress_telemetry", "decompress_telemetry", "benchmark"]
+__all__ = [
+    "compress_telemetry",
+    "decompress_telemetry",
+    "benchmark",
+    "BandwidthGovernor",
+    "compress_adaptive",
+    "estimate_link_quality",
+]

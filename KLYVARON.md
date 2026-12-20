@@ -9,13 +9,46 @@ from a single `docker compose up -d`.
 
 | Path | Role |
 |------|------|
-| `klyvaron/` | Core online model: EWMA / damped additive Holt-Winters prediction, online CUSUM + dynamic-threshold concept-drift detection, deterministic anomaly scorer with JSON "why" events. |
-| `smrita/` | Append-only memory (SQLite WAL, no server). Logs every anomaly, threshold shift and snapshot; queryable recall by channel / anomaly / reason. |
-| `sparsiz/` | Telemetry compression: delta + quantize + zlib ("AeroZip SCADA" style). Drops redundant readings; reports raw vs compressed bytes. |
-| `mcp-server/` | Stateless 2026 MCP bridge (Python MCP SDK `mcp==2.4.0`, streamable-http + `stateless_http`). Tools: `klyvaron_predict`, `smrita_recall`, `sparsiz_compress`. |
-| `telemetry/` | Async ingest: simulated source (offline) + optional MQTT / Modbus, streaming packets into Klyvaron + Smrita. |
-| `api/` | FastAPI + WebSocket gateway: `/health`, `/ingest`, `/predict`, `/logs`, `/compression`, `/state`, and live `/ws`. |
+| `klyvaron/` | Core online model: EWMA / damped additive Holt-Winters prediction, online CUSUM + dynamic-threshold concept-drift detection, deterministic anomaly scorer with JSON "why" events. Adds **cold-start auto-baseline calibration**, **load/regime-aware adaptation**, **drift explanation cards**, and **shadow / dry-run mode**. |
+| `smrita/` | Append-only memory (SQLite WAL, no server). Logs every anomaly, threshold shift and snapshot; queryable recall by channel / tenant / asset / anomaly / reason. Adds **incident timeline** + **alert dispatch log**. |
+| `sparsiz/` | Telemetry compression: delta + quantize + zlib ("AeroZip SCADA" style). Drops redundant readings; reports raw vs compressed bytes. Adds **adaptive bandwidth throttling** (weak link coarser; anomaly burst full-res). |
+| `alerts/` | One-click alert connectors (Slack / Telegram / email / SCADA / generic webhook, stdlib only) + **live de-duplication** (incident consolidation) + a dispatcher that suppresses shadow-mode events. |
+| `mcp-server/` | Stateless 2026 MCP bridge (Python MCP SDK `mcp==2.4.0`, streamable-http + `stateless_http`). Tools: `klyvaron_predict`, `klyvaron_replay`, `klyvaron_fleet`, `klyvaron_incidents`, `smrita_recall`, `sparsiz_compress`, `klyvaron_connectors`. |
+| `telemetry/` | Async ingest: simulated source (offline, optionally regime-tagged) + optional MQTT / Modbus, streaming packets into Klyvaron + Smrita + the alert layer. |
+| `api/` | FastAPI + WebSocket gateway: `/health`, `/ingest`, `/predict`, `/logs`, `/compression`, `/state`, `/fleet`, `/replay`, `/incidents`, `/connectors`, `/shadow`, and live `/ws`. |
 | `tests/test_drift_replay.py` | Deterministic replay: synthetic spike → detects anomaly + adapts threshold, logs to Smrita, compresses with measurable reduction. |
+| `tests/test_production_features.py` | Deterministic coverage of all 9 production features (calibration, regimes, cards, shadow, replay, adaptive bandwidth, dedup, connectors, multi-tenant fleet). |
+
+## Production features (what makes it pilot-ready)
+
+1. **Auto-Baseline Calibration (cold-start).** Start a channel in calibration
+   mode (`calibration_window=N`); Klyvaron buffers the first N live samples,
+   learns level + a robust MAD-based scale, then begins scoring — so plugging
+   into a new turbine never false-alarms on the first reading.
+2. **Seasonal & load-aware adaptation.** Each operating *regime* (e.g.
+   `low_wind` vs `high_wind`, or an explicit load tag) keeps its own isolated
+   Holt-Winters + dynamic-threshold state, so a normal gust under high wind is
+   not mistaken for a fault.
+3. **Drift explanation cards ("Why I Adapted").** Every threshold shift emits a
+   structured `adaptation` object with a plain-English `plain_english` sentence,
+   before/after bounds, and the % change — full explainability, zero black box.
+4. **Shadow / dry-run mode.** Run live beside an existing SCADA system; the model
+   computes scores but marks events `shadow=true` / `actionable=false` and the
+   alert layer never fires — prove accuracy before switching it on.
+5. **Time-Travel Replay (smrita).** Feed a past day of telemetry back through a
+   fresh model to show *how early* Klyvaron would have caught a fault (lead time
+   before a known `failure_ts`) — a powerful B2B demo.
+6. **Adaptive Bandwidth Throttling (sparsiz).** On a weak link, coarsen
+   quantisation (smaller payload); the instant an anomaly crosses the warning
+   band, switch to a full-resolution *burst* with no detail dropped.
+7. **Live Alert De-duplication.** Rapid repeated breaches collapse into one
+   *incident* timeline, so operators get one notification, not alert fatigue.
+8. **One-Click Webhook & Alert Connectors.** Route high-severity events to
+   Slack / Telegram / email / a plant SCADA endpoint / any webhook — configured
+   via env or a mounted `/data/connectors.json`, no core-code changes.
+9. **Multi-Tenant Fleet View.** Namespace every stream by `tenant` + `asset`;
+   state and thresholds are isolated per (tenant, asset, channel); `/fleet`
+   rolls everything up.
 
 ## Quick start (WSL2 Kali / any Docker host)
 
@@ -48,19 +81,35 @@ export SMRITA_DB=./data/smrita.db && mkdir -p data
 uv run python -m api                      # http://localhost:8000
 # MCP bridge (Qwen/Hermes via Ollama/LM Studio call this over HTTP)
 uv run --with "mcp==2.4.0" python mcp-server/server.py --transport streamable-http --port 9000
-# Simulated live feed
+# Simulated live feed (optionally regime-tagged via SIM_REGIME_CYCLE=N)
 uv run python telemetry/consumer.py
 ```
 
 ## Verifying behaviour (no Docker, stdlib only)
 
 ```bash
-python tests/test_drift_replay.py
+python tests/test_drift_replay.py          # core drift replay
+python tests/test_production_features.py    # all 9 production features
 ```
 
-Streams a synthetic sensor series with a sudden spike and asserts Klyvaron detects
-the anomaly and adapts its threshold, Smrita logs & recalls it, and Sparsiz reports
-a measurable byte reduction.
+## Alert connectors (one-click, no code changes)
+
+Set `KLYVARON_CONNECTORS` (JSON list) or mount `/data/connectors.json`:
+
+```json
+[
+  {"type":"slack",      "webhook_url":"https://hooks.slack.com/services/xxx"},
+  {"type":"telegram",   "token":"123:ABC", "chat_id":"-100123"},
+  {"type":"email",      "smtp_host":"smtp.example.com", "smtp_port":587,
+   "to":"ops@example.com", "from":"klyvaron@example.com", "user":"...", "password":"..."},
+  {"type":"scada",      "url":"https://scada.plant.example/ingest"},
+  {"type":"webhook",    "url":"https://alerts.example.com/klyvaron"}
+]
+```
+
+Register at runtime via `POST /connectors` (or the `klyvaron_connectors` MCP
+tool); they persist to `/data/connectors.json`. Shadow-mode events are never
+dispatched.
 
 ## Design notes / guarantees
 

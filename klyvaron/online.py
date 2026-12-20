@@ -41,6 +41,19 @@ class Ewma:
     def predict_next(self) -> float:
         return self.level
 
+    def seed(self, values: Sequence[float]) -> None:
+        """Cold-start the level from a calibration window (no scoring yet).
+
+        Sets the level to the window mean so the *first* live reading after
+        calibration is not flagged as an anomaly simply because the model had
+        no baseline. This is the engine half of Auto-Baseline Calibration.
+        """
+        if not values:
+            return
+        self.level = sum(values) / len(values)
+        self._seeded = True
+        self.n = len(values)
+
 
 class HoltWinters:
     """Online damped additive Holt-Winters.
@@ -123,3 +136,41 @@ class HoltWinters:
             return self.level
         idx = self.t % self.m
         return self.level + self.phi * self.trend + self.seasonals[idx]
+
+    def seed(self, values: Sequence[float]) -> None:
+        """Cold-start the model from a calibration window (Auto-Baseline mode).
+
+        Centres the level, trend and seasonal indices on the observed window so
+        that live operation begins from a real baseline instead of a cold zero.
+        Any residual calibration samples are replayed through ``update`` so the
+        EWMA state is fully settled before scoring starts.
+        """
+        import statistics
+
+        if not values:
+            return
+        self._boot = []
+        self.seasonals = []
+        self.t = 0
+        self._initialised = False
+
+        n = len(values)
+        m = min(self.m, n)
+        boot = list(values[:m])
+        avg = sum(boot) / m
+        self.seasonals = [s - avg for s in boot]
+        self.level = avg
+        # Rough trend estimate from first vs second half of the window.
+        half = max(1, n // 2)
+        first = sum(values[:half]) / half
+        second = sum(values[half:2 * half]) / half if n >= 2 * half else first
+        self.trend = (second - first) / half if half > 0 else 0.0
+        self._initialised = True
+
+        # Settle the EWMA state with any remaining calibration samples.
+        for v in values[m:]:
+            self.update(v)
+        # But keep predict_next honest: the last update set forecast/residual
+        # for a value we will not actually re-see.
+        self.forecast = self.predict_next()
+        self.residual = 0.0

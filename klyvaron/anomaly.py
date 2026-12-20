@@ -58,3 +58,51 @@ def explain(
     if drift:
         text += " " + drift_reason
     return text
+
+
+def adaptation_card(
+    *,
+    channel: str,
+    trigger: str | None,
+    sigma_before: float,
+    sigma_after: float,
+    base_before: float,
+    base_after: float,
+    threshold_before: float,
+    threshold_after: float,
+    regime: str = "default",
+    ts: float | None = None,
+    n_since_adapt: int = 0,
+    drift_reason: str = "",
+) -> dict:
+    """Build a structured, plain-English explainability card for a threshold shift.
+
+    This is the "Why I Adapted" object plant engineers see: WHY the model moved
+    its control band, by how much, in which operating regime, and a one-line
+    sentence they can paste into a shift log. Fully deterministic, zero ML.
+    """
+    pct = ((sigma_after - sigma_before) / sigma_before * 100.0) if sigma_before else 0.0
+    regime_text = f" (regime: {regime})" if regime and regime != "default" else ""
+    plain = (
+        f"Rolling variance shifted {pct:+.1f}% over {n_since_adapt} samples"
+        f"{regime_text}; upper control bound adjusted from "
+        f"{threshold_before:.3f} to {threshold_after:.3f} to retain sensitivity "
+        f"while avoiding alarm fatigue."
+    )
+    return {
+        "type": "threshold_adaptation",
+        "channel": channel,
+        "trigger": trigger,
+        "regime": regime,
+        "sigma_before": sigma_before,
+        "sigma_after": sigma_after,
+        "sigma_pct_change": round(pct, 2),
+        "base_before": base_before,
+        "base_after": base_after,
+        "threshold_before": threshold_before,
+        "threshold_after": threshold_after,
+        "n_since_adapt": n_since_adapt,
+        "plain_english": plain,
+        "detail": drift_reason,
+        "ts": ts,
+    }

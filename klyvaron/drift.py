@@ -82,9 +82,23 @@ class DynamicThreshold:
 
         self.sigma = 0.0
         self.cusum = Cusum(limit=self.limit, slack=self.slack)
+        self.n_seen = 0  # samples observed since last adaptation (for cards)
 
     def threshold(self) -> float:
         return self.base + self.k * self.sigma
+
+    def seed(self, *, sigma: float | None = None, base: float | None = None) -> None:
+        """Cold-start calibration hook.
+
+        Seed the scale estimate (``sigma``) from observed baseline variability so
+        the very first live threshold is sensible instead of collapsing to the
+        floor. ``base`` optionally lifts the floor for naturally-noisy channels.
+        """
+        if sigma is not None:
+            self.sigma = float(sigma)
+        if base is not None:
+            self.base = min(float(base), self.max_base)
+        self.n_seen = 0
 
     def update(self, residual: float):
         residual = float(residual)
@@ -98,10 +112,14 @@ class DynamicThreshold:
 
         threshold = self.threshold()
         pos, neg = self.cusum.update(residual)
+        self.n_seen += 1
 
         drift = False
         reason = ""
         base_before = self.base
+        sigma_before = self.sigma
+        threshold_before = threshold
+        trigger = None
         if self.cusum.exceeded():
             drift = True
             trigger = "positive" if pos > self.limit else "negative"
@@ -115,6 +133,7 @@ class DynamicThreshold:
             )
             self.base = new_base
             self.cusum.reset()
+            self.n_seen = 0
             threshold = self.threshold()
 
         return {
@@ -126,4 +145,11 @@ class DynamicThreshold:
             "reason": reason,
             "base_before": base_before,
             "base_after": self.base,
+            # Structured fields for the "Why I Adapted" card (backward compatible):
+            "trigger": trigger,
+            "sigma_before": sigma_before,
+            "sigma_after": self.sigma,
+            "threshold_before": threshold_before,
+            "threshold_after": threshold,
+            "n_since_adapt": self.n_seen,
         }

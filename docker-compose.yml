@@ -16,7 +16,10 @@ services:
       - "8000:8000"
     environment:
       SMRITA_DB: /data/smrita.db
-      # ENABLE_SIM_FEED=1  # uncomment to also generate a simulated feed in-process
+      DATA_DIR: /data
+      # ENABLE_SIM_FEED=1            # uncomment to also generate a simulated feed in-process
+      # KLYVARON_SHADOW=1            # uncomment to boot the gateway in dry-run mode
+      # KLYVARON_CONNECTORS: '[{"type":"slack","webhook_url":"https://..."}]'
     volumes:
       - klyvaron-data:/data
     restart: unless-stopped
@@ -28,6 +31,8 @@ services:
       - "9000:9000"
     environment:
       SMRITA_DB: /data/smrita.db
+      DATA_DIR: /data
+      # KLYVARON_CONNECTORS: '[{"type":"scada","url":"https://scada.plant.example/ingest"}]'
     volumes:
       - klyvaron-data:/data
     restart: unless-stopped
@@ -37,6 +42,8 @@ services:
     command: ["python", "telemetry/consumer.py"]
     environment:
       SMRITA_DB: /data/smrita.db
+      DATA_DIR: /data
+      # SIM_REGIME_CYCLE=200   # uncomment to tag packets with alternating low/high-wind regimes
     volumes:
       - klyvaron-data:/data
     restart: unless-stopped
