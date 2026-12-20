@@ -1,0 +1,177 @@
+"""Async sensor consumer feeding Klyvaron + Smrita.
+
+Sources
+-------
+* ``SimulatedSensorSource`` — generates realistic packets offline (no broker).
+* ``MqttSensorSource``      — subscribes to an MQTT topic (needs ``paho-mqtt``).
+* ``ModbusSensorSource``    — polls Modbus TCP holding registers (needs ``pymodbus``).
+
+Both networked sources are imported lazily so the module imports cleanly without
+those optional packages installed.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import random
+import time
+from dataclasses import dataclass
+from typing import AsyncIterator, Callable, Optional
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if ROOT not in __import__("sys").path:
+    __import__("sys").path.insert(0, ROOT)
+
+from klyvaron import get_engine
+from smrita import open_store
+
+
+@dataclass
+class Packet:
+    channel: str
+    value: float
+    ts: float
+
+
+class SimulatedSensorSource:
+    """Yields synthetic turbine packets: vibration / current / temperature.
+
+    Occasionally injects a spike so the drift detector has something to catch.
+    """
+
+    def __init__(
+        self,
+        channels: Optional[dict] = None,
+        spike_every: int = 200,
+        spike_magnitude: float = 15.0,
+        interval: float = 0.05,
+        seed: int = 42,
+    ):
+        self.channels = channels or {
+            "vibration": 10.0,
+            "current": 48.0,
+            "temperature": 65.0,
+        }
+        self.spike_every = spike_every
+        self.spike_magnitude = spike_magnitude
+        self.interval = interval
+        self.rng = random.Random(seed)
+        self._i = 0
+
+    async def __aiter__(self) -> AsyncIterator[Packet]:
+        while True:
+            self._i += 1
+            for name, base in self.channels.items():
+                noise = self.rng.uniform(-0.1, 0.1)
+                v = base + noise
+                if self.spike_every and self._i % self.spike_every == 0:
+                    v += self.spike_magnitude
+                yield Packet(channel=name, value=round(v, 4), ts=time.time())
+            await asyncio.sleep(self.interval)
+
+
+class MqttSensorSource:
+    """Subscribes to ``topic`` and parses JSON ``{"channel":..,"value":..,"ts":..}``."""
+
+    def __init__(self, broker: str = "localhost", port: int = 1883, topic: str = "ragam/telemetry/#"):
+        import paho.mqtt.client as mqtt  # lazy import
+
+        self._mqtt = mqtt
+        self.broker = broker
+        self.port = port
+        self.topic = topic
+        self._queue: asyncio.Queue[Packet] = asyncio.Queue()
+
+    async def __aiter__(self) -> AsyncIterator[Packet]:
+        loop = asyncio.get_running_loop()
+
+        def on_message(_client, _userdata, msg):
+            try:
+                payload = json.loads(msg.payload.decode())
+                self._queue.put_nowait(
+                    Packet(
+                        channel=payload["channel"],
+                        value=float(payload["value"]),
+                        ts=payload.get("ts", time.time()),
+                    )
+                )
+            except Exception:
+                pass
+
+        client = self._mqtt.Client(callback_api_version=self._mqtt.CallbackAPIVersion.VERSION2)
+        client.on_message = on_message
+        client.connect(self.broker, self.port, 60)
+        client.subscribe(self.topic)
+        client.loop_start()
+        try:
+            while True:
+                yield await self._queue.get()
+        finally:
+            client.loop_stop()
+            client.disconnect()
+
+
+class ModbusSensorSource:
+    """Polls Modbus TCP holding registers and maps them to named channels."""
+
+    def __init__(self, host: str = "localhost", port: int = 502, mapping: Optional[dict] = None, poll: float = 1.0):
+        from pymodbus.client import ModbusTcpClient  # lazy import
+
+        self._client_cls = ModbusTcpClient
+        self.host = host
+        self.port = port
+        self.mapping = mapping or {0: "vibration", 1: "current", 2: "temperature"}
+        self.poll = poll
+
+    async def __aiter__(self) -> AsyncIterator[Packet]:
+        client = self._client_cls(self.host, self.port)
+        client.connect()
+        try:
+            while True:
+                for reg, name in self.mapping.items():
+                    rr = client.read_holding_registers(reg, 1)
+                    if rr and not rr.isError():
+                        yield Packet(channel=name, value=float(rr.registers[0]), ts=time.time())
+                await asyncio.sleep(self.poll)
+        finally:
+            client.close()
+
+
+async def run(
+    source: AsyncIterator[Packet],
+    *,
+    db_path: Optional[str] = None,
+    max_packets: Optional[int] = None,
+    on_event: Optional[Callable[[dict], None]] = None,
+):
+    """Consume packets forever (or ``max_packets``), observing Klyvaron and logging to Smrita."""
+    engine = get_engine()
+    store = open_store(db_path) if db_path else None
+    count = 0
+    async for pkt in source:
+        ev = engine.observe(pkt.channel, pkt.value, ts=pkt.ts)
+        if store is not None:
+            store.log_event(ev)
+            store.log_threshold_shift(ev)
+        if on_event:
+            on_event(ev)
+        count += 1
+        if max_packets and count >= max_packets:
+            break
+    return count
+
+
+async def _main():
+    db = os.environ.get("SMRITA_DB", os.path.join(ROOT, "data", "smrita.db"))
+    src = SimulatedSensorSource()
+    print(f"telemetry: streaming simulated sensors -> {db} (Ctrl-C to stop)")
+    await run(src, db_path=db)
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(_main())
+    except KeyboardInterrupt:
+        print("telemetry stopped")

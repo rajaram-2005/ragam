@@ -1,0 +1,10 @@
+# Optional Prometheus scrape config for the Klyvaron gateway.
+# The gateway exposes operational status at /health; point your exporter or a
+# lightweight probe at it. This is illustrative — no metrics endpoint is bundled.
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: klyvaron-api
+    metrics_path: /health
+    static_configs:
+      - targets: ["klyvaron-api:8000"]
