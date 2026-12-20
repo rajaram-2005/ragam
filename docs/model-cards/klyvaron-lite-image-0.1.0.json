@@ -1,0 +1,116 @@
+{
+  "format": "aetheris-model-card/v1",
+  "generatedBy": "services/core/src/klyvaron/hsg/image-engine.mjs",
+  "reproduce": null,
+  "runId": "native-hsg-lite-image",
+  "runStatus": "native_procedural",
+  "card": {
+    "name": "klyvaron-lite-image",
+    "version": "0.1.0",
+    "identifier": "klyvaron-lite-image@0.1.0",
+    "family": "klyvaron-lite",
+    "licence": "MIT",
+    "weightsDigest": null,
+    "baseCheckpoint": null,
+    "configDigest": null,
+    "datasetDigest": null,
+    "parameterCount": 0,
+    "status": "not_released",
+    "metrics": {
+      "deterministic": 1,
+      "weightsRequired": false,
+      "gpuRuntimeRequired": false,
+      "externalApiRequired": false
+    },
+    "provenance": {
+      "subject": "klyvaron-lite-image (native HSG procedural engine, Lite profile)",
+      "comparator": "deterministic scene renderer; no learned weights",
+      "hardware": {
+        "machine": "any",
+        "platform": "Node 22 ESM",
+        "accelerator": "none required"
+      },
+      "decoding": {
+        "mode": "deterministic",
+        "seed": 0
+      },
+      "context": {
+        "modality": "image",
+        "supportedTasks": [
+          "image.generate"
+        ]
+      },
+      "quantization": null,
+      "prompts": [
+        "bounded scene prompt compilation"
+      ],
+      "datasetDigest": null,
+      "corpusSize": 0,
+      "queries": null,
+      "codeRevision": null,
+      "seed": 0,
+      "limitations": [
+        "Deterministic procedural renderer: compiles a prompt to a scene graph, rasterises it and encodes a PNG. It is not unrestricted photorealistic synthesis.",
+        "Resolution and scene-object budgets are bounded by the Lite profile; larger scenes are rejected rather than silently shrunk.",
+        "Image editing and image understanding remain out of scope for the engine."
+      ],
+      "status": "active_native_engine",
+      "measuredAt": null
+    },
+    "limitations": [
+      "Deterministic procedural renderer: compiles a prompt to a scene graph, rasterises it and encodes a PNG. It is not unrestricted photorealistic synthesis.",
+      "Resolution and scene-object budgets are bounded by the Lite profile; larger scenes are rejected rather than silently shrunk.",
+      "Image editing and image understanding remain out of scope for the engine."
+    ],
+    "requirements": [],
+    "validation": {
+      "passed": [
+        "deterministic output for a fixed seed",
+        "no weights, GPU runtime or external generation API required"
+      ],
+      "hardFailures": [],
+      "softFailures": [],
+      "validatedAt": null,
+      "metrics": {
+        "deterministic": 1,
+        "weightsRequired": false,
+        "gpuRuntimeRequired": false,
+        "externalApiRequired": false
+      }
+    },
+    "artifacts": {
+      "filename": null,
+      "fileDigest": null,
+      "bytes": 0,
+      "processorFile": null,
+      "processorDigest": null,
+      "modality": "image",
+      "supportedTasks": [
+        "image.generate"
+      ],
+      "unsupportedTasks": [
+        "photorealistic_megapixel_open_world_synthesis",
+        "typographic_text_rendering_in_images",
+        "image.edit",
+        "vision.understand"
+      ],
+      "trainer": null
+    },
+    "parentVersion": null,
+    "createdAt": null,
+    "supersededAt": null,
+    "retiredAt": null,
+    "history": [
+      {
+        "at": null,
+        "event": "registered",
+        "status": "not_released"
+      }
+    ],
+    "activeArchitecture": "klyvaron-hsg-v1",
+    "activeGenerationMode": "native-procedural",
+    "weightsRequired": false,
+    "releaseNote": "Native HSG model manifest for the Lite Image engine. Not release evidence, not a trained-weight artifact, and not to be loaded or downloaded as a model. The Klyvaron HSG engine generates deterministically with no pretrained weights."
+  },
+  "archiveNotice": "Native HSG model manifest; not release evidence, not a trained-weight artifact, and not to be loaded or downloaded as a model. The Klyvaron HSG engine generates deterministically with no pretrained weights."
+}

@@ -1,8 +1,8 @@
 # 27 — Provider framework and native media boundary
 
-> The catalogue contains **45 entries**: **23 ready adapters** (8 Chat, 10 Image, 5 Video), **22 gateway-only Chat adapters**, and **no pending adapters**. Native Klyvaron HSG is the default Image/Video route. Separately configured modality providers remain available only after explicit selection by the user.
+> The catalogue contains **47 entries**: **25 ready adapters** (8 Chat, 11 Image, 6 Video), **22 gateway-only Chat adapters**, and **no pending adapters**. Native Klyvaron HSG is the default Image/Video route. Separately configured modality providers remain available only after explicit selection by the user.
 >
-> API catalogue summary: **23 ready, 22 individually adapted Chat providers (contract tested; live verification pending), 0 pending**.
+> API catalogue summary: **25 ready, 22 individually adapted Chat providers (contract tested; live verification pending), 0 pending**.
 
 ## Scope and evidence rules
 
@@ -19,9 +19,9 @@
 | Modality | Ready | Gateway-only | Pending | Total |
 |---|---:|---:|---:|---:|
 | Chat and local Chat runtimes | 8 | 22 | 0 | 30 |
-| Image generation adapters | 10 | 0 | 0 | 10 |
+| Image generation adapters | 11 | 0 | 0 | 11 |
 | Video generation adapters | 5 | 0 | 0 | 5 |
-| **All catalogue entries** | **23** | **22** | **0** | **45** |
+| **All catalogue entries** | **25** | **22** | **0** | **47** |
 
 ### Chat and local Chat providers
 
@@ -72,6 +72,7 @@
 | `replicate` — Replicate | ready |
 | `firefly` — Adobe Firefly | ready |
 | `comfyui` — ComfyUI (local) | ready |
+| `klyvaron-hsg-image` — Klyvaron Native HSG Image | ready |
 
 ### Video adapters
 
@@ -82,6 +83,7 @@
 | `luma` — Luma AI | ready |
 | `fal-video` — fal.ai video | ready |
 | `replicate-video` — Replicate video | ready |
+| `klyvaron-hsg-video` — Klyvaron Native HSG Video | ready |
 
 ### Pending catalogue entry
 
@@ -126,7 +128,7 @@ Provider credentials remain encrypted in the self-hosted vault. API keys, Google
 
 ## Verification status
 
-- Catalogue integrity: 45 unique descriptors, all with implemented wires.
+- Catalogue integrity: 47 unique descriptors, all with implemented wires.
 - Chat adapters: contract/fixture-tested according to the catalogue; no live vendor calls.
 - Image and Video adapters: contract/fixture-tested according to the catalogue; live credentials and vendor inference remain unqualified.
 - Native HSG Image/Video: Core route and provenance tests; no claim of neural model quality or photorealistic generation.
@@ -135,15 +137,15 @@ Provider credentials remain encrypted in the self-hosted vault. API keys, Google
 ## Universal API rollout
 
 See the [step-by-step rollout](universal-provider-rollout.md) for current evidence.
-All 45 universal discovery descriptors expose per-account health and implemented
+All 47 universal discovery descriptors expose per-account health and implemented
 adapter contracts. All 30 Chat providers have completion/denial/error coverage through both universal
 HTTP namespaces and isolated provider peers. The specialized cohort also checks
 native SSE termination, usage and cancellation; Bedrock intentionally returns a
 buffered final event rather than claiming native token streaming. Explicit native
 quota errors are classified separately from rate limits without forwarding raw
-vendor messages. All ten Image and five Video providers now also have dedicated universal HTTP
+vendor messages. All eleven Image and six Video providers now also have dedicated universal HTTP
 job/artifact/denial/cancellation/error cohorts. Their delivery hosts receive no API
 credentials, redirects/foreign polls are refused, and external approval is bound
-to the current connection revision. This completes the 45-provider fixture
+to the current connection revision. This completes the 47-provider fixture
 matrix, not live vendor or every-model qualification.
 No new live vendor qualification, credentials, paid calls or deployments are claimed.

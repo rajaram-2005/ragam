@@ -18,7 +18,6 @@ export const API_KEY_SCOPES = Object.freeze({
   CHAT: 'chat',
   IMAGE: 'image',
   VIDEO: 'video',
-  USAGE_READ: 'usage.read',
   PLUGIN_READ: 'plugin.read',
   MODEL_READ: 'model.read',
   KNOWLEDGE_READ: 'knowledge.read',
@@ -79,7 +78,7 @@ function generateSecret() {
  * @param {string[]} [options.defaultScopes] scopes granted when none are specified
  */
 export class ApiKeyStore {
-  constructor({ ledger = null, defaultScopes = [API_KEY_SCOPES.CHAT, API_KEY_SCOPES.USAGE_READ], filePath = null } = {}) {
+  constructor({ ledger = null, defaultScopes = [API_KEY_SCOPES.CHAT], filePath = null } = {}) {
     /** @type {Map<string, object>} id -> record */
     this.keys = new Map()
     this.ledger = ledger

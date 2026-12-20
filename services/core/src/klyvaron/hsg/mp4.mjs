@@ -84,12 +84,18 @@ function mvhdBox(timescale, duration) {
 }
 
 function tkhdBox(trackId, duration, width, height) {
-  const payload = Buffer.alloc(84)
-  payload.writeUInt32BE(3, 0) // track enabled, in movie
+  // FullBox version/flags(4) + creation(4) + modification(4) + track_ID(4)
+  // + reserved(4) + duration(4) + reserved(8) + matrix(36) + width(4) + height(4) = 76 bytes.
+  // Field offsets follow ISO/IEC 14496-12 §8.3.2 (version 0). A previous revision
+  // allocated 84 bytes and wrote the matrix at +40 / width at +76 / height at +80,
+  // which shifted every field by 8 bytes and made the box 8 bytes oversized; strict
+  // ISO-BMFF parsers read width=0 and height=16384 from the misplaced matrix entries.
+  const payload = Buffer.alloc(76)
+  payload.writeUInt32BE(3, 0) // version 0, flags = track enabled + in movie
   payload.writeUInt32BE(trackId, 12); payload.writeUInt32BE(duration, 20)
   const matrix = [0x00010000, 0, 0, 0, 0x00010000, 0, 0, 0, 0x40000000]
-  matrix.forEach((value, i) => payload.writeUInt32BE(value, 40 + i * 4))
-  payload.writeUInt32BE(width * 65536, 76); payload.writeUInt32BE(height * 65536, 80)
+  matrix.forEach((value, i) => payload.writeUInt32BE(value, 32 + i * 4))
+  payload.writeUInt32BE(width * 65536, 68); payload.writeUInt32BE(height * 65536, 72)
   return box('tkhd', payload)
 }
 

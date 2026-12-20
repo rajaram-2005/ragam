@@ -9,7 +9,8 @@ import LocalReadAloud from '../components/LocalReadAloud.jsx'
 import { chatFailureAdvice, chatReviewMatches } from '../chat-workflow.js'
 import { recommendationsForProfile } from '../profile.js'
 import { CHAT_FILE_LIMITS, messageWithChatFiles, readChatAttachment } from '../chat-files.js'
-import { CHAT_TRANSCRIPT_SEARCH_LIMIT, cleanPinnedIds, contextLimitLabel, downloadMarkdownFile, highlightSegments, isClearSearchKey, isSearchShortcut, isStopShortcut, messageText, normalizeSearchQuery, outputLimitLabel, replaceLastMessage, replaceLastTurn, selectVisibleMessages, transcriptToMarkdown, validateStructuredOutput, withMessageId } from '../chat-transcript.js'
+import { CHAT_MESSAGE_CHAR_LIMIT, clearChatDraft, computeChatBudget, readChatDraft, writeChatDraft } from '../chat-draft.js'
+import { CHAT_TRANSCRIPT_SEARCH_LIMIT, cleanPinnedIds, contextLimitLabel, downloadMarkdownFile, highlightSegments, isClearSearchKey, isSearchShortcut, isStopShortcut, messageText, normalizeSearchQuery, outputLimitLabel, replaceLastMessage, replaceLastTurn, selectVisibleMessages, transcriptToMarkdown, transcriptToPlainText, validateStructuredOutput, withMessageId } from '../chat-transcript.js'
 import { buildLocalOrchestrationContext, buildLocalOrchestrationEnvelope, ORCHESTRATION_CAPABILITY_OPTIONS } from '../orchestration-client.js'
 import { setSetupGuideDismissed, setupGuideDismissed } from '../onboarding.js'
 
@@ -26,6 +27,16 @@ const BUILT_IN_RECOMMENDATIONS = [
   { id: 'extract', number: '03', title: 'Extract common patterns', detail: 'Find supported dates, email addresses, URLs and phone-like strings', prompt: 'Extract supported dates, email addresses, URLs and phone-like strings from this text:\n\n' },
   { id: 'outline', number: '04', title: 'Build a short outline', detail: 'Create an outline from headings and source sentences', prompt: 'Build a short outline from the following text:\n\n' },
 ]
+
+// Replies longer than this render collapsed with a Show more toggle; the full text
+// stays in the transcript and is always available via Copy/Export.
+const COLLAPSE_LIMIT = 1400
+function truncateText(value, max) {
+  if (value.length <= max) return value
+  const cut = value.slice(0, max)
+  const lastSpace = cut.lastIndexOf(' ')
+  return `${lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut.replace(/\s+$/, '')}…`
+}
 
 export default function ChatArea({ provider, readiness, refreshReadiness, onSettings, onProfile, profile, account, industryMode = false, industryPrompt = '', onIndustryPromptConsumed }) {
   const gatewayModels = provider?.models ?? []
@@ -49,6 +60,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
   const recommendations = modelIndependent ? BUILT_IN_RECOMMENDATIONS : recommendationsForProfile(profile)
   const [comparisonInput, setComparisonInput] = useState(''), [saveProcessedInput, setSaveProcessedInput] = useState(false)
   const [searchQuery, setSearchQuery] = useState(''), [pinnedIds, setPinnedIds] = useState(new Set()), [pinnedOnly, setPinnedOnly] = useState(false)
+  const [expandedIds, setExpandedIds] = useState(new Set()), [atBottom, setAtBottom] = useState(true)
   const [structuredOutputCheck, setStructuredOutputCheck] = useState(false), [transcriptNotice, setTranscriptNotice] = useState('')
   const [orchestrationCapability, setOrchestrationCapability] = useState('document.parse'), [orchestrationProfile, setOrchestrationProfile] = useState('lite')
   const [orchestrationPlanResult, setOrchestrationPlanResult] = useState(null), [orchestrationRunResult, setOrchestrationRunResult] = useState(null)
@@ -60,6 +72,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
   const normalizedSearchQuery = normalizeSearchQuery(searchQuery)
   const visibleMessages = useMemo(() => selectVisibleMessages(messages, { query: normalizedSearchQuery, pinnedOnly, pinnedIds }), [messages, normalizedSearchQuery, pinnedOnly, pinnedIds])
   const pinnedMessages = useMemo(() => messages.map((message, index) => ({ message, index })).filter(({ message }) => pinnedIds.has(message.id)), [messages, pinnedIds])
+  const budget = useMemo(() => computeChatBudget({ prompt, attachments }), [prompt, attachments])
 
   useEffect(() => {
     setModel(readiness?.provider?.selectedModel || provider?.selectedModel || '')
@@ -67,9 +80,43 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
   useEffect(() => () => {
     abort.current?.abort()
   }, [])
+  // Restore a locally saved draft once on mount. Only text and local-only mode/option
+  // selections are restored; attachments are never persisted, so the user re-adds them.
+  // Model selection is left to the readiness-driven default (no silent substitution).
+  useEffect(() => {
+    const draft = readChatDraft()
+    if (!draft) return
+    setPrompt(draft.prompt)
+    if (draft.processingMode) setProcessingMode(draft.processingMode)
+    if (draft.processorTier) setProcessorTier(draft.processorTier)
+    if (draft.processorTask) setProcessorTask(draft.processorTask)
+    if (Array.isArray(draft.processorAdditionalTasks)) setProcessorAdditionalTasks(draft.processorAdditionalTasks)
+    if (draft.temperature) setTemperature(draft.temperature)
+    if (draft.maxTokens) setMaxTokens(draft.maxTokens)
+    setTranscriptNotice('Draft restored from a previous session. Re-attach any files before sending.')
+    composerInput.current?.focus()
+  }, [])
+  // Persist the local-only draft as the user types; an empty draft is removed, not stored.
+  useEffect(() => {
+    if (prompt.trim()) writeChatDraft({ prompt, processingMode, processorTier, processorTask, processorAdditionalTasks, temperature, maxTokens })
+    else clearChatDraft()
+  }, [prompt, processingMode, processorTier, processorTask, processorAdditionalTasks, temperature, maxTokens])
   // The preference is read from the server, never inferred from what is typed here.
   useEffect(() => { api.styles().then((data) => { setStyles(data.styles); setStyle(data.preference?.style ?? '') }).catch(() => {}) }, [])
   useEffect(() => { if (thread.current) thread.current.scrollTop = thread.current.scrollHeight }, [messages])
+  // Track whether the transcript is scrolled to the bottom so the jump-to-latest
+  // control only appears when the user has deliberately scrolled up to read history.
+  useEffect(() => {
+    const el = thread.current
+    if (!el || typeof el.addEventListener !== 'function') return
+    const onScroll = () => {
+      const distance = el.scrollHeight - el.scrollTop - el.clientHeight
+      setAtBottom(distance < 40)
+    }
+    el.addEventListener('scroll', onScroll)
+    onScroll()
+    return () => el.removeEventListener('scroll', onScroll)
+  }, [])
   useEffect(() => {
     setPinnedIds((current) => {
       const next = cleanPinnedIds(current, messages)
@@ -328,6 +375,43 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
       ? `Exported ${visibleMessages.length} visible message${visibleMessages.length === 1 ? '' : 's'} as Markdown.`
       : 'This browser blocked the local Markdown export. No data left the page.')
   }
+  const copyCurrentTranscript = async () => {
+    const text = transcriptToPlainText(visibleMessages.map(({ message }) => message), {
+      query: normalizedSearchQuery, pinnedOnly, pinnedIds,
+    })
+    try {
+      if (globalThis.navigator?.clipboard?.writeText) await globalThis.navigator.clipboard.writeText(text)
+      else throw Error('clipboard unavailable')
+      setTranscriptNotice(`Copied ${visibleMessages.length} visible message${visibleMessages.length === 1 ? '' : 's'} as text.`)
+    } catch {
+      setTranscriptNotice('This browser blocked copying the transcript. No data left the page.')
+    }
+  }
+  const toggleExpanded = (id) => {
+    if (!id) return
+    setExpandedIds((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+  const reviseMessage = (message) => {
+    const text = messageText(message)
+    if (!text.trim()) return
+    setPrompt(text)
+    setAttachments([])
+    setApprovedReview(null)
+    setTranscriptNotice('Loaded a previous message into the composer. Review and send when ready.')
+    composerInput.current?.focus()
+  }
+  const scrollToLatest = () => {
+    const el = thread.current
+    if (!el) return
+    if (typeof el.scrollTo === 'function') el.scrollTo({ top: el.scrollHeight })
+    else el.scrollTop = el.scrollHeight
+    setAtBottom(true)
+  }
   const renderMessageText = (message) => {
     const fallback = message.pending
       ? (modelIndependent ? 'Processing with deterministic Klyvaron workflows…' : 'Waiting for the gateway…')
@@ -399,6 +483,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
     setMessages([]); setSessionId(null); setLoadedSavedSession(false); setLoadedSavedSessionHasMedia(false)
     setMediaConsent(false); setToolsConsent(false); setNativeSearchConsent(false); setError(null)
     setPrompt(''); setAttachments([]); setAttachmentError(''); clearTranscriptState()
+    clearChatDraft()
   }
 
   return <div className="online-chat chat-shell">
@@ -559,6 +644,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
           <input type="checkbox" checked={pinnedOnly} disabled={!pinnedMessages.length} onChange={(event) => { setPinnedOnly(event.target.checked); setTranscriptNotice('') }} />Pinned only
         </label>
         <Button type="button" className="ghost small" disabled={!visibleMessages.length} onClick={exportCurrentTranscript}>Export Markdown</Button>
+        <Button type="button" className="ghost small" disabled={!visibleMessages.length} onClick={copyCurrentTranscript}>Copy text</Button>
         {transcriptNotice ? <span className="small chat-transcript-notice" role="status">{transcriptNotice}</span> : null}
       </div>
       {pinnedMessages.length ? <div className="chat-pinned-list" aria-label="Pinned messages">
@@ -569,6 +655,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
         </li>)}</ul>
       </div> : null}
 
+      {!atBottom && visibleMessages.length ? <div className="chat-jump-latest"><Button type="button" className="ghost small" onClick={scrollToLatest}>Jump to latest ↓</Button></div> : null}
       <div className="thread" id="chat-transcript" ref={thread} aria-live="polite" aria-label="Conversation transcript">
         {visibleMessages.length ? visibleMessages.map(({ message: m, index: i }) => (
           <div className={`message ${m.role}${pinnedIds.has(m.id) ? ' pinned' : ''}`} data-role={m.role} key={m.id ?? i}>
@@ -576,10 +663,20 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
               <strong className="message-role">{m.historical && m.role === 'assistant' ? 'Earlier assistant reply' : m.role === 'user' ? 'You' : m.meta?.engine ? 'Klyvaron Processor' : m.meta?.modelId ?? m.requestLabel ?? model}</strong>
               <div className="message-actions" style={{ marginLeft: 'auto' }}>
                 {messageText(m) ? <CopyButton text={messageText(m)} label="Copy" className="ghost small" /> : null}
+                {m.role === 'user' && messageText(m) ? <Button type="button" className="ghost small" aria-label={`Revise message ${i + 1}`} onClick={() => reviseMessage(m)}>Revise</Button> : null}
                 <Button type="button" className="ghost small" aria-pressed={pinnedIds.has(m.id)} aria-label={pinnedIds.has(m.id) ? `Unpin message ${i + 1}` : `Pin message ${i + 1}`} onClick={() => togglePinned(m.id)}>{pinnedIds.has(m.id) ? 'Unpin' : 'Pin'}</Button>
               </div>
             </div>
-            <div className="message-body message-text" style={{ whiteSpace: 'pre-wrap' }}>{renderMessageText(m)}</div>
+            {(() => {
+              const full = messageText(m)
+              const long = full.length > COLLAPSE_LIMIT
+              const expanded = expandedIds.has(m.id)
+              const shown = long && !expanded ? truncateText(full, COLLAPSE_LIMIT) : full
+              return <>
+                <div className="message-body message-text" style={{ whiteSpace: 'pre-wrap' }}>{expanded ? renderMessageText(m) : shown}</div>
+                {long ? <button type="button" className="chat-collapse-toggle" aria-expanded={expanded} aria-label={`${expanded ? 'Collapse' : 'Expand'} message ${i + 1}`} onClick={() => toggleExpanded(m.id)}>{expanded ? 'Show less' : 'Show more'}</button> : null}
+              </>
+            })()}
             {(() => { const check = structuredValidationFor(m); return check ? <small className={check.ok ? 'chat-json-ok' : 'chat-json-fail'}>Client-side JSON syntax check: {check.ok ? `PASS (${check.kind})` : `FAIL — ${check.error}`}. No provider schema was enforced; the reply is shown unchanged.</small> : null })()}
             {m.meta?.toolCalls?.length ? <div className="chat-tool-proposals" role="status"><strong>Provider function-call proposals — not executed</strong><p className="small">Review these untrusted model-proposed arguments. No provider or MCP tool runs unless you separately choose it in the manual tool panel.</p>{m.meta.toolCalls.map((call, index) => <details key={`${call.name}-${index}`}><summary>{call.name}</summary><pre className="code">{JSON.stringify(call.arguments, null, 2)}</pre></details>)}</div> : null}
             {(() => { const sources = m.meta?.grounding?.sources ?? m.meta?.grounding?.provider?.sources ?? []; return sources.length ? <div className="chat-grounding-sources"><strong>Provider search sources</strong><ul>{sources.map((source, index) => <li key={`${source.url}-${index}`}><a href={source.url} target="_blank" rel="noreferrer">{source.title || source.url}</a></li>)}</ul><small>Sources were returned by the provider; verify them independently.</small></div> : null })()}
@@ -622,7 +719,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
               value={prompt}
               onChange={(e) => { setPrompt(e.target.value); setMediaConsent(false) }}
               placeholder={modelIndependent ? 'Paste text or enter a bounded task…' : 'Message your selected model…'}
-              maxLength={100000}
+              maxLength={CHAT_MESSAGE_CHAR_LIMIT}
               disabled={busy}
               rows={1}
               onKeyDown={(e) => {
@@ -630,6 +727,12 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
               }}
             />
           </div>
+          <div className="chat-budget" role="status" aria-live="polite">
+            <span className={budget.charOver ? 'over' : ''}>{budget.combinedChars.toLocaleString('en-US')} / {budget.charLimit.toLocaleString('en-US')} chars</span>
+            <span className={budget.filesOver ? 'over' : ''}>{budget.fileCount} / {budget.fileLimit} files</span>
+            {budget.mediaBytes > 0 ? <span className={budget.mediaOver ? 'over' : ''}>{(budget.mediaBytes / (1024 * 1024)).toFixed(1)} / {(budget.mediaLimit / (1024 * 1024)).toFixed(0)} MiB media</span> : null}
+          </div>
+          {budget.over ? <p className="small chat-budget-error" role="alert">This message is over a Chat limit. Shorten the text or remove a file before sending.</p> : null}
           {!modelIndependent ? <ChatRequestReview
             provider={provider} model={model} historyCount={messages.filter(message => !message.failed).length}
             useKnowledge={useKnowledge} useMemory={useMemory} approved={requestApproved}
@@ -684,7 +787,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
                 </Field>
               </div>
             </details>
-            {busy ? <Button type="button" variant="danger" onClick={() => abort.current?.abort()}>{modelIndependent ? 'Stop processing' : 'Stop generation'}</Button> : <Button type="submit" variant="primary" disabled={saving || (modelIndependent && processorTaskLimitExceeded) || (!modelIndependent && (!selectedModelReady || !requestApproved)) || industryUnsupported || (!prompt.trim() && !attachments.length)}>Send</Button>}
+            {busy ? <Button type="button" variant="danger" onClick={() => abort.current?.abort()}>{modelIndependent ? 'Stop processing' : 'Stop generation'}</Button> : <Button type="submit" variant="primary" disabled={saving || budget.over || (modelIndependent && processorTaskLimitExceeded) || (!modelIndependent && (!selectedModelReady || !requestApproved)) || industryUnsupported || (!prompt.trim() && !attachments.length)}>Send</Button>}
           </div>
         </div>
         <div className="chat-composer-foot"><span>Enter to send <b>·</b> Shift + Enter for a new line <b>·</b> Ctrl/⌘+K search <b>·</b> Esc clear <b>·</b> Ctrl/⌘+Shift+S stop</span><span>{modelIndependent ? `Klyvaron ${processorTier.toUpperCase()} · deterministic local processing · no model, weights or network` : 'Sent to the selected provider · charges and retention policies may apply'}</span></div>

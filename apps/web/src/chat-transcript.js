@@ -165,6 +165,21 @@ export function transcriptToMarkdown(messages, { query = '', pinnedOnly = false,
   return `${lines.join('\n').trimEnd()}\n`
 }
 
+/** Plain-text view of the visible transcript (no Markdown fences), for clipboard copy. */
+export function transcriptToPlainText(messages, { query = '', pinnedOnly = false, pinnedIds = new Set() } = {}) {
+  const needle = normalizeSearchQuery(query).toLocaleLowerCase()
+  const pinned = toPinnedSet(pinnedIds)
+  const lines = []
+  for (const message of messages) {
+    if (!message || !['user', 'assistant'].includes(message.role)) continue
+    if (pinnedOnly && !pinned.has(message?.id)) continue
+    if (needle && !searchableText(message).toLocaleLowerCase().includes(needle)) continue
+    const role = message.role === 'user' ? 'You' : (message.meta?.engine ? 'Klyvaron Processor' : message.meta?.modelId ?? 'Assistant')
+    lines.push(`${role}: ${messageText(message) || '(no text)'}`)
+  }
+  return lines.join('\n')
+}
+
 export function downloadMarkdownFile(markdown, filename = 'ragam-chat-transcript.md') {
   if (typeof document === 'undefined' || typeof Blob === 'undefined'
       || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return false

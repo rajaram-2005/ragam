@@ -28,7 +28,7 @@ verifiable.
 
 ### Top-level layout
 `apps/` (desktop, web) · `services/` (core, fabric) · `docs/` · `scripts/` ·
-`security/` · `supabase/` · `deploy/` · `assets/` · `third-party/` ·
+`security/` · `deploy/` · `assets/` · `third-party/` ·
 `release-evidence/` · `compose.yaml` · `compose.lan.yaml` · `Dockerfile.core` ·
 `Dockerfile.web`.
 
@@ -126,7 +126,7 @@ resource management) render **inside** these areas, never as a sixth nav entry.
   attachments, consent gates, knowledge/memory, tools, orchestration, history.
 - **Image** (`ImageArea.jsx`): generation + validation via provider wires.
 - **Video** (`VideoArea.jsx`): generation + provenance via provider wires.
-- **Hosted BYOK** (`HostedByokApp.jsx`): separate Vercel/Supabase edition.
+- **Hosted BYOK** (`HostedByokApp.jsx`): separate hosted edition (removed).
 - **Desktop** (`apps/desktop/`): Electron-style local server wrapper.
 
 ### 2.6 Release, CI/CD, security

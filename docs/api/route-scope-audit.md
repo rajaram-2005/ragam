@@ -5,7 +5,6 @@ Unknown methods/paths deny all bearer keys. Universal never bypasses interactive
 | Operation | Method | Canonical path | Scope | Owner only | Deployment |
 |---|---|---|---|---|---|
 | status | GET | /api/v1/status | authenticated | false | all |
-| usage.summary | GET | /api/v1/usage | usage.read | false | all |
 | providers.list | GET | /api/v1/providers | model.read | false | all |
 | providers.detail | GET | /api/v1/providers/{providerId} | model.read | false | all |
 | providers.wire | GET | /api/v1/providers/{providerId}/wire | model.read | false | all |
@@ -13,12 +12,6 @@ Unknown methods/paths deny all bearer keys. Universal never bypasses interactive
 | providers.connection.configure | PUT | /api/v1/connections/{providerId} | authenticated | true | all |
 | providers.connection.remove | DELETE | /api/v1/connections/{providerId} | authenticated | true | all |
 | models.list | GET | /api/v1/models | model.read | false | all |
-| billing.statement | GET | /api/v1/billing/statement | usage.read | false | all |
-| billing.config.read | GET | /api/v1/billing/config | authenticated | true | all |
-| billing.config.save | PUT | /api/v1/billing/config | authenticated | true | all |
-| billing.providerCosts | GET | /api/v1/billing/provider-costs | authenticated | true | all |
-| billing.contact.read | GET | /api/v1/billing/contact | usage.read | false | all |
-| billing.contact.configure | PUT | /api/v1/billing/contact | authenticated | true | all |
 | chat.complete | POST | /api/v1/chat | chat.write | false | all |
 | chat.stream | POST | /api/v1/chat/stream | chat.write | false | all |
 | image.generate | POST | /api/v1/image/generate | image.write | false | all |
@@ -32,7 +25,6 @@ Unknown methods/paths deny all bearer keys. Universal never bypasses interactive
 | qualification | GET | /api/v1/providers-qualification | authenticated | false | all |
 | config | GET | /api/v1/config | authenticated | false | all |
 | readiness | GET | /api/v1/ready | authenticated | false | all |
-| usage.events | GET | /api/v1/usage/events | usage.read | false | all |
 | connections.list | GET | /api/v1/connections | model.read | false | all |
 | connections.catalog | GET | /api/v1/connections/catalog | model.read | false | all |
 | klyvaron.status | GET | /api/v1/klyvaron | model.read | false | all |

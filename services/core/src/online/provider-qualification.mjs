@@ -16,7 +16,7 @@ export function providerQualificationMatrix() {
       fixtureEvidence: implemented ? [`services/core/test/${cohort}.test.mjs`] : [],
       credentialReadiness: 'ACCOUNT_DEPENDENT',
       liveAuthentication: 'NOT_TESTED', liveInference: 'NOT_TESTED',
-      billing: 'OWNER_AUTHORIZATION_REQUIRED', hardware: 'NOT_TESTED',
+      hardware: 'NOT_TESTED',
     }
   })
 }

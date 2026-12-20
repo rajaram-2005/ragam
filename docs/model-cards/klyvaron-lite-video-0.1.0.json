@@ -1,0 +1,115 @@
+{
+  "format": "aetheris-model-card/v1",
+  "generatedBy": "services/core/src/klyvaron/hsg/video-engine.mjs",
+  "reproduce": null,
+  "runId": "native-hsg-lite-video",
+  "runStatus": "native_procedural",
+  "card": {
+    "name": "klyvaron-lite-video",
+    "version": "0.1.0",
+    "identifier": "klyvaron-lite-video@0.1.0",
+    "family": "klyvaron-lite",
+    "licence": "MIT",
+    "weightsDigest": null,
+    "baseCheckpoint": null,
+    "configDigest": null,
+    "datasetDigest": null,
+    "parameterCount": 0,
+    "status": "not_released",
+    "metrics": {
+      "deterministic": 1,
+      "weightsRequired": false,
+      "gpuRuntimeRequired": false,
+      "externalApiRequired": false
+    },
+    "provenance": {
+      "subject": "klyvaron-lite-video (native HSG procedural engine, Lite profile)",
+      "comparator": "deterministic scene/time sampler; no learned weights",
+      "hardware": {
+        "machine": "any",
+        "platform": "Node 22 ESM",
+        "accelerator": "none required"
+      },
+      "decoding": {
+        "mode": "deterministic",
+        "seed": 0
+      },
+      "context": {
+        "modality": "video",
+        "supportedTasks": [
+          "video.generate"
+        ]
+      },
+      "quantization": null,
+      "prompts": [
+        "bounded scene + timeline compilation"
+      ],
+      "datasetDigest": null,
+      "corpusSize": 0,
+      "queries": null,
+      "codeRevision": null,
+      "seed": 0,
+      "limitations": [
+        "Deterministic procedural renderer: samples a scene over time and encodes a single-file Motion-JPEG-in-MP4. It is not unrestricted cinematic text-to-video.",
+        "Resolution, frame count and duration are bounded by the Lite profile; excessive clips are rejected rather than silently truncated.",
+        "Video editing and video understanding remain out of scope for the engine."
+      ],
+      "status": "active_native_engine",
+      "measuredAt": null
+    },
+    "limitations": [
+      "Deterministic procedural renderer: samples a scene over time and encodes a single-file Motion-JPEG-in-MP4. It is not unrestricted cinematic text-to-video.",
+      "Resolution, frame count and duration are bounded by the Lite profile; excessive clips are rejected rather than silently truncated.",
+      "Video editing and video understanding remain out of scope for the engine."
+    ],
+    "requirements": [],
+    "validation": {
+      "passed": [
+        "deterministic output for a fixed seed",
+        "no weights, GPU runtime or external generation API required"
+      ],
+      "hardFailures": [],
+      "softFailures": [],
+      "validatedAt": null,
+      "metrics": {
+        "deterministic": 1,
+        "weightsRequired": false,
+        "gpuRuntimeRequired": false,
+        "externalApiRequired": false
+      }
+    },
+    "artifacts": {
+      "filename": null,
+      "fileDigest": null,
+      "bytes": 0,
+      "processorFile": null,
+      "processorDigest": null,
+      "modality": "video",
+      "supportedTasks": [
+        "video.generate"
+      ],
+      "unsupportedTasks": [
+        "cinematic_open_world_text_to_video",
+        "video.edit",
+        "video.understand"
+      ],
+      "trainer": null
+    },
+    "parentVersion": null,
+    "createdAt": null,
+    "supersededAt": null,
+    "retiredAt": null,
+    "history": [
+      {
+        "at": null,
+        "event": "registered",
+        "status": "not_released"
+      }
+    ],
+    "activeArchitecture": "klyvaron-hsg-v1",
+    "activeGenerationMode": "native-procedural",
+    "weightsRequired": false,
+    "releaseNote": "Native HSG model manifest for the Lite Video engine. Not release evidence, not a trained-weight artifact, and not to be loaded or downloaded as a model. The Klyvaron HSG engine generates deterministically with no pretrained weights."
+  },
+  "archiveNotice": "Native HSG model manifest; not release evidence, not a trained-weight artifact, and not to be loaded or downloaded as a model. The Klyvaron HSG engine generates deterministically with no pretrained weights."
+}

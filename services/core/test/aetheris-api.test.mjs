@@ -81,14 +81,14 @@ test('universal Ragam API key grants supported Aetheris-compatible scopes', () =
   const store = new ApiKeyStore()
   const issued = store.issue({ scopes: ['universal'] })
   const record = store.verify(issued.secret)
-  for (const scope of ['chat', 'image', 'video', 'audio', 'usage.read', 'provider.read', 'model.read']) {
+  for (const scope of ['chat', 'image', 'video', 'audio', 'provider.read', 'model.read']) {
     assert.equal(store.allows(record, scope), true, `universal scope should grant ${scope}`)
   }
 })
 
-test('all 45 universal provider descriptors expose actual adapter contracts, without inventing live readiness', () => {
+test('all 47 universal provider descriptors expose actual adapter contracts, without inventing live readiness', () => {
   const rows = createAetherisApi().listProviders()
-  assert.equal(rows.length, 45)
+  assert.equal(rows.length, 47)
   for (const row of rows) {
     assert.equal(row.adapterImplemented, true, row.id)
     assert.ok(['chat', 'generation'].includes(row.adapterCapabilities.inference), row.id)

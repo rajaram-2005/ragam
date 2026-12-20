@@ -129,7 +129,7 @@ test('API keys are issued, listed and revoked over HTTP as owner', async (t) => 
   const ownerCookie = cookieOf(reg)
   assert.equal(reg.status, 201)
 
-  const created = await request('POST', '/api/api-keys', { label: 'CI', scopes: ['chat', 'usage.read'] }, { cookie: ownerCookie })
+  const created = await request('POST', '/api/api-keys', { label: 'CI', scopes: ['chat'] }, { cookie: ownerCookie })
   assert.equal(created.status, 201)
   assert.match(created.data.secret, /^ragam_/)
   const keyId = created.data.id
@@ -152,7 +152,7 @@ test('API keys are issued, listed and revoked over HTTP as owner', async (t) => 
   assert.equal(viaKey.status, 403, 'an API key cannot mint or inspect other credentials')
 
   // An unknown bearer key is refused.
-  const badKey = await request('GET', '/api/usage', null, { auth: 'Bearer ragam_' + '0'.repeat(48) })
+  const badKey = await request('GET', '/api/api-keys', null, { auth: 'Bearer ragam_' + '0'.repeat(48) })
   assert.equal(badKey.status, 401)
 
   // Revoke the key; it stops authenticating.

@@ -12,7 +12,6 @@ export const API_VERSIONS = Object.freeze({ SUPPORTED: ['v1'], CURRENT: 'v1' })
 
 export const API_SCOPES = Object.freeze({
   STATUS: null,
-  USAGE: 'usage.read',
   PROVIDERS: 'model.read',
   API_KEYS: 'api_keys.manage',
   CAPABILITIES: null,
@@ -20,7 +19,6 @@ export const API_SCOPES = Object.freeze({
 
 const ENDPOINT_SCOPE_KEY = Object.freeze({
   status: 'STATUS',
-  usage: 'USAGE',
   providers: 'PROVIDERS',
   'api-keys': 'API_KEYS',
   capabilities: 'CAPABILITIES',
@@ -35,7 +33,7 @@ export class ApiVersionError extends Error {
   }
 }
 
-export function createApiVersion({ usage, readiness, providers = null, apiKeys = null, ledger = null }) {
+export function createApiVersion({ readiness, providers = null, apiKeys = null, ledger = null }) {
   const audit = (action, outcome, detail, subject) => {
     ledger?.record?.({ category: 'api_version', action, outcome, subject, detail })
   }
@@ -51,7 +49,6 @@ export function createApiVersion({ usage, readiness, providers = null, apiKeys =
         modalities: Object.entries(value?.capabilities ?? {}).filter(([, enabled]) => enabled === true).map(([name]) => name),
       }
     },
-    usage: (session) => usage.summary({ accountId: session.accountId }),
     providers: (session, id = null) => {
       if (!providers) throw new ApiVersionError('Provider discovery is unavailable.', { code: 'providers_unavailable', status: 503 })
       return id ? providers.provider(id) : { api: 'ragam', brand: 'aetheris', version: API_VERSIONS.CURRENT, providers: providers.listProviders() }

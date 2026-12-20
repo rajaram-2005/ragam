@@ -29,6 +29,7 @@ import {
 } from './episodes.mjs'
 import { routeTask } from './router.mjs'
 import { verifyLineCount } from './verify.mjs'
+import { DEFAULT_WINDOW_DAYS } from '../klyvaron/trends.mjs'
 
 export const DEFAULT_SAMPLES = 3
 
@@ -65,7 +66,7 @@ export class AdaptiveLoop {
    * @param {EpisodeLog} [options.episodes]
    * @param {number} [options.samples] runs per candidate when measuring cost
    */
-  constructor({ registry, episodes = null, evaluations = null, samples = DEFAULT_SAMPLES, ledger = null, now = () => Date.now(), timer = () => performance.now() }) {
+  constructor({ registry, episodes = null, evaluations = null, trend = null, affect = null, samples = DEFAULT_SAMPLES, ledger = null, now = () => Date.now(), timer = () => performance.now() }) {
     if (!registry) throw new LoopError('the loop needs a skill registry', 'no_registry')
     this.registry = registry
     this.episodes = episodes ?? new EpisodeLog(':memory:')
@@ -74,6 +75,11 @@ export class AdaptiveLoop {
     // filesystem, and it is never `null`, because "no evaluation log" would be a way to promote
     // a version that was never evaluated.
     this.evaluations = evaluations ?? new EvaluationLog(':memory:')
+    // Present- and person-awareness are optional integrations: the loop runs without them, but
+    // when present they are consulted before the loop asserts anything about currency or the
+    // person, and they can refuse a run the loop would otherwise have made.
+    this.trend = trend
+    this.affect = affect
     this.samples = samples
     this.ledger = ledger
     this.now = now
@@ -152,6 +158,29 @@ export class AdaptiveLoop {
   runTask(task, { candidates, constraints = {}, acceptance, verifyWith = null, ledgerCategory = 'adaptive.task' }) {
     if (!acceptance) {
       throw new LoopError('a task needs acceptance criteria; success without them is unfalsifiable', 'no_acceptance')
+    }
+    // PRESENT-AWARE GUARD. A task may declare the topic whose currency the answer depends on.
+    // If a trend ledger is configured and the topic is stale or unknown, the loop abstains here
+    // -- it will not assert a fact it cannot verify as current. This is the refusal that makes
+    // trend.awareness a differentiator rather than a decoration: a caller that answers anyway is
+    // answering over an episode whose route says "stale_source".
+    if (task.requiresCurrency) {
+      try {
+        this.assertCurrent(task.requiresCurrency)
+      } catch (error) {
+        if (error.code === 'stale_source') {
+          const route = { refused: { code: 'stale_source', topic: task.requiresCurrency, message: error.message } }
+          const classified = classifyOutcome({ route, execution: null, verification: null, acceptance: [] })
+          this.#record(ledgerCategory, 'route', 'denied', { subject: task.id ?? null, refused: 'stale_source', topic: task.requiresCurrency })
+          return this.episodes.append({
+            kind: 'task', task: describeTask(task), route, execution: null, verification: null,
+            acceptance: [], outcome: classified.outcome, failureKind: classified.failureKind,
+            because: classified.because, diagnosis: diagnose({ ...classified, task }),
+            at: new Date(this.now()).toISOString(),
+          })
+        }
+        throw error
+      }
     }
     const route = routeTask(task, this.#withCosts(candidates, task), constraints)
     this.#record(ledgerCategory, 'route', route.refused ? 'denied' : 'allowed', {
@@ -491,7 +520,7 @@ export class AdaptiveLoop {
    * from an estimate that is reported as an estimate, can be corrected, and is switched off
    * entirely by a setting.
    */
-  explain({ episode, messages = [], state = null, feedback = null, personality = null, corrections = null, citations = [], consent = null } = {}) {
+  explain({ episode, messages = [], state = null, feedback = null, personality = null, corrections = null, citations = [], consent = null, persona = null } = {}) {
     if (!episode || typeof episode !== 'object') {
       throw new LoopError('explain needs an episode to explain', 'no_episode')
     }
@@ -542,6 +571,9 @@ export class AdaptiveLoop {
       applied: rendered.applied,
       noEffectYet: rendered.noEffectYet,
       audit: rendered.audit,
+      // Carries the person-aware context (affect.history) the loop read under consent, if any,
+      // so the prose is person-aware without ever becoming a diagnosis.
+      persona: persona ?? null,
     })
   }
 
@@ -561,6 +593,99 @@ export class AdaptiveLoop {
     this.registry.install(relabelled, { state: SKILL_STATES.CANDIDATE })
     this.#record('adaptive.skill', 'rollback', 'info', { subject: name, restored: version, asVersion: next })
     return Object.freeze({ name, restored: version, newVersion: next, state: SKILL_STATES.CANDIDATE })
+  }
+
+  // === Present-aware integration: trend.awareness =================================
+  //
+  // The loop will not assert a fact that depends on currency it cannot verify. These methods
+  // wrap an injected TrendLedger; without one, observability of currency is absent and the
+  // loop reports abstention rather than pretending to know.
+
+  /** Record a dated, sourced observation about what is current. */
+  observeTrend(observation) {
+    if (!this.trend) throw new LoopError('the loop has no trend ledger; present-awareness is not configured', 'no_trend_ledger')
+    const entry = this.trend.observe(observation)
+    this.#record('adaptive.trend', 'observe', 'info', { topic: entry.topic, source: entry.sourceUrl })
+    return entry
+  }
+
+  /**
+   * What may be asserted about a topic right now. Without a trend ledger this reports
+   * `abstained: true`, so "unconfigured" is never mistaken for "current".
+   */
+  currencyOf(topic, { maxAgeDays = DEFAULT_WINDOW_DAYS } = {}) {
+    if (!this.trend) {
+      return {
+        topic, maxAgeDays, abstained: true, entries: [], stale: [],
+        statement: 'no trend ledger is configured, so nothing about currency is asserted',
+      }
+    }
+    return this.trend.current({ topic, maxAgeDays })
+  }
+
+  /**
+   * Refuse to assert a fact whose currency cannot be verified. Throws a `stale_source`
+   * LoopError carrying the ledger's abstention, so a run that answers anyway is an answer
+   * given over a field that said no.
+   */
+  assertCurrent(topic, options = {}) {
+    const result = this.currencyOf(topic, options)
+    if (result.abstained) {
+      throw new LoopError(
+        `refusing to assert currency of '${topic}': ${result.statement}`,
+        'stale_source',
+        { topic, statement: result.statement, stale: result.stale ?? [] },
+      )
+    }
+    return result
+  }
+
+  // === Person-aware integration: affect.history ==================================
+  //
+  // The loop carries the user's expressed states only under explicit consent, quoting the
+  // message each came from, and never diagnosing. These wrap an injected affect module.
+
+  /**
+   * Read the user's expressed states under explicit consent. Delegates to the affect module and
+   * returns citeable signals, an abstention list and a trajectory -- never a diagnosis.
+   */
+  personaContext({ userId, messages, consent }) {
+    if (!this.affect) throw new LoopError('the loop has no affect module; person-awareness is not configured', 'no_affect')
+    const signals = this.affect.signalsFrom({ userId, messages, consent })
+    const trajectoryResult = this.affect.trajectory({ signals: signals.signals })
+    this.#record('adaptive.affect', 'read', 'info', { userId, signalCount: signals.signals.length, abstained: signals.abstained.length })
+    return { ...signals, trajectory: trajectoryResult }
+  }
+
+  // === Improve via verified experience ==========================================
+  //
+  // The refusal is the feature: the loop captures a skill only from a verified success, and
+  // promotes it only after its checks are evaluated and pass. A task that cannot be routed,
+  // verified or accepted is reported, not silently stored.
+
+  /**
+   * Run a task, and if it is a verified success, capture it as a skill and promote it so the
+   * next same-shaped task can REUSE it. Returns the episode and the promotion result.
+   */
+  learnAndReuse({ task, candidates, constraints = {}, acceptance, verifyWith = null, name, version = '0.1.0', tags = [], limitations = [], comparison = null, checks }) {
+    const episode = this.runTask(task, { candidates, constraints, acceptance, verifyWith })
+    if (episode.outcome !== OUTCOMES.SUCCESS) {
+      return { episode, skill: null, reason: episode.because }
+    }
+    const proposal = this.proposeSkill({ episode, name, version, tags, limitations, comparison })
+    if (!checks || !checks.length) {
+      return { episode, skill: { proposal, promoted: false, reason: 'no checks supplied; the proposal is recorded but not promoted' } }
+    }
+    const tested = this.testSkill({ name, checks })
+    if (!tested.passed) {
+      return { episode, skill: { proposal, promoted: false, reason: 'checks did not pass', checks: tested } }
+    }
+    const evaluation = this.evaluate({ name, version, checks })
+    if (evaluation.verdict !== VERDICTS.ACCEPTED) {
+      return { episode, skill: { proposal, promoted: false, reason: `evaluation ${evaluation.verdict}`, evaluation } }
+    }
+    const descriptor = this.promote({ name, checks: tested.checks })
+    return { episode, skill: { proposal, promoted: true, descriptor } }
   }
 }
 

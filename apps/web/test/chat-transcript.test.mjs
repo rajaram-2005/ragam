@@ -18,6 +18,7 @@ import {
   searchableText,
   selectVisibleMessages,
   transcriptToMarkdown,
+  transcriptToPlainText,
   validateStructuredOutput,
   withMessageId,
 } from '../src/chat-transcript.js'
@@ -121,4 +122,33 @@ test('message ids stay stable across replacement and stale pins are removed', ()
   assert.deepEqual([...clean], ['a'])
   assert.equal(messageText({ content: [{ type: 'text', text: 'hello' }] }), 'hello')
   assert.equal(messageText({ content: [{ type: 'image', data: 'bytes' }] }), '')
+})
+
+test('plain-text transcript export mirrors visible messages without Markdown fences', () => {
+  const messages = [
+    { id: 'u1', role: 'user', content: 'Summarize this.' },
+    { id: 'a1', role: 'assistant', content: 'Summary of the text.', meta: { modelId: 'exact-model' } },
+    { id: 'a2', role: 'assistant', content: '', pending: true },
+    { id: 'x1', role: 'system', content: 'should be ignored' },
+  ]
+  const text = transcriptToPlainText(messages)
+  assert.match(text, /You: Summarize this\./)
+  assert.match(text, /exact-model: Summary of the text\./)
+  assert.doesNotMatch(text, /system|should be ignored/)
+  assert.doesNotMatch(text, /```/)
+})
+
+test('plain-text export honours the same search and pin filters as the visible list', () => {
+  const messages = [
+    { id: 'u1', role: 'user', content: 'first question' },
+    { id: 'a1', role: 'assistant', content: 'first answer' },
+    { id: 'u2', role: 'user', content: 'second question' },
+    { id: 'a2', role: 'assistant', content: 'second answer' },
+  ]
+  const byQuery = transcriptToPlainText(messages, { query: 'second' })
+  assert.match(byQuery, /second question/)
+  assert.doesNotMatch(byQuery, /first question/)
+  const byPin = transcriptToPlainText(messages, { pinnedOnly: true, pinnedIds: new Set(['u1', 'a1']) })
+  assert.match(byPin, /first question/)
+  assert.doesNotMatch(byPin, /second question/)
 })

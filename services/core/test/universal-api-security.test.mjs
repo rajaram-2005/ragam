@@ -99,13 +99,11 @@ test('canonical and compatibility APIs share scope checks without local-owner fa
     assert.equal((await f.request(`${prefix}/providers`, models)).status, 200)
     assert.equal((await f.request(`${prefix}/providers/openai/wire`, models)).status, 200)
     assert.equal((await f.request(`${prefix}/providers`, chat)).status, 403)
-    assert.equal((await f.request(`${prefix}/usage`, chat)).status, 403)
     assert.equal((await f.request(`${prefix}/status`, chat)).data.version, 'v1')
-    assert.equal((await f.request(`${prefix}/usage/extra`, universal)).status, 403)
   }
-  assert.equal((await f.request('/api/usage', 'invalid')).status, 401)
+  assert.equal((await f.request('/api/api-keys', 'invalid')).status, 401)
   const unbound = f.app.apiKeys.issue({ scopes: ['universal'] }).secret
-  assert.equal((await f.request('/api/usage', unbound)).status, 401)
+  assert.equal((await f.request('/api/api-keys', unbound)).status, 401)
   for (const path of ['/api/api-keys', '/api/api-keys/', '/api/%61pi-keys', '/api/provider-auth/catalog']) {
     assert.equal((await f.request(path, universal)).status, 403, path)
   }

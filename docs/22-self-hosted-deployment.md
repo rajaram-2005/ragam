@@ -1,6 +1,6 @@
 # Self-hosted deployment (Docker Compose)
 
-> **Current product direction:** each person hosts their own workspace. There is no offline-mode toggle. Desktop and the [cross-platform Node launcher](personal-self-host.md) expose the full connector settings with optional local-model runtimes. The Vercel/Supabase sections below describe historical code, not the active Web build. No centralized production deployment is required.
+> **Current product direction:** each person hosts their own workspace. There is no offline-mode toggle. Desktop and the [cross-platform Node launcher](personal-self-host.md) expose the full connector settings with optional local-model runtimes. No centralized production deployment is required; this guide covers the self-hosted Docker stack only.
 
 The default Compose deployment is **one local single-user instance**: the owner runs Core,
 the Vite-built web app, and Caddy with Docker on their computer. Caddy serves the web bundle
@@ -25,8 +25,8 @@ The separate hosted BYOK edition is documented in [30 — Hosted BYOK](30-hosted
 - LAN Basic Auth is a shared gate, not per-person identity or authorization. Everyone who
   knows the password can access the same single-user workspace. Choose a strong unique
   password and share the Caddy root certificate only with devices you control.
-- Hosted BYOK still uses the separate Vercel/Supabase path. The Docker LAN mode does not
-  enable hosted accounts or Supabase; it stores this one workspace on the Docker host.
+- The Docker LAN mode does not enable hosted accounts; it stores this one workspace on the
+  Docker host.
 - Provider URLs are opened by the Core **container**. A host's `127.0.0.1` is not the
   Core container; configure a provider on an address reachable from that container (or
   within the same Docker network) and add only its exact origin to

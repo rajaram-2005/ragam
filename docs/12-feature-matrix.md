@@ -42,8 +42,8 @@ them rather than restating them.
 
 | Capability | Status | Note |
 |---|---|---|
-| Text-to-image generation | **Unsupported** | No image provider is configured in this build — no local runtime and no online one — so a request is refused with an explicit limitation. The queue, magic-byte validation and storage that a provider would feed are implemented and tested, but nothing generates an image |
-| Local image generation | **Planned** | Needs weights and a GPU; this host has neither |
+| Text-to-image generation | **Partial** | The built-in native HSG engine is the default route and generates PNG images with no weights, GPU runtime or external API; resolution and photorealism are bounded. No image provider is configured beyond it, so an external Image connection is used only when explicitly selected |
+| Local image generation | **Completed** | The native HSG engine runs locally on CPU with no weights or GPU; resolution and scene-object budgets are bounded by the Lite/Pro/Max profiles |
 | Image understanding | **Partial** | Adapters declared; no vision model is installed |
 | Upload validation before processing | **Completed** | Magic-byte sniffing; a mislabelled file is refused |
 | Prompt and output validation | **Completed** | Output is checked for genuineness, not just for arrival |
@@ -54,8 +54,8 @@ them rather than restating them.
 
 | Capability | Status | Note |
 |---|---|---|
-| Text-to-video generation | **Unsupported** | No video provider is configured in this build, so a request is refused with an explicit limitation and a still image is never substituted. The job queue, container sniffing and genuineness check are implemented and tested |
-| Local video generation | **Unsupported** | Too demanding for this hardware class. The limitation is stated rather than hidden, and the refusal is explicit rather than routed somewhere else |
+| Text-to-video generation | **Partial** | The built-in native HSG engine is the default route and encodes a deterministic Motion-JPEG-in-MP4 with no weights, GPU runtime or external API; duration and resolution are bounded. No video provider is configured beyond it, so an external Video connection is used only when explicitly selected |
+| Local video generation | **Partial** | The native HSG engine renders video locally on CPU with no weights or GPU; frame count, duration and resolution are bounded by the Lite/Pro/Max profiles |
 | Video input handling | **Partial** | Magic-byte genuineness check; no frame-level analysis |
 | Honest quality reporting | **Completed** | No quality adjective is attached to a generated video; the parameters are shown |
 | Long-form / multi-shot | **Planned** | Requires a real video model |
@@ -191,10 +191,12 @@ of it:
 - **Partial** rows cluster around *quality* rather than *existence*: retrieval whose
   precision is unmeasured, a sandbox that is enforced by scopes rather than by kernel
   isolation.
-- **Image and video generation are Unsupported, not Partial.** With the online
-  integration removed there is no provider of any kind, and calling that "implemented
-  with a named limitation" would overstate it. What exists — the queue, the
-  validation and the refusals — is recorded in the rows below.
+- **Image and video generation are Partial, not Unsupported.** The built-in native
+  HSG engine is the default Image/Video route and generates PNG/MP4 with no
+  pretrained weights, GPU runtime or external generation API; what remains Partial
+  is photorealism, unbounded resolution and media understanding, which the notes
+  state. No external image or video provider is configured beyond it, so an
+  external connection is used only when explicitly selected.
 - **Planned** rows are mostly model-dependent. They fail together if a model cannot be
   obtained, which is why the from-scratch Lite artifact matters: it is the one path that
   does not depend on a download.
@@ -207,6 +209,7 @@ of it:
   result. L3 stays Partial because nothing loads a procedure automatically, and L4 stays
   Partial because nothing selects a strategy from experience; both notes say exactly that
   instead of claiming a level is finished because its test exists.
-- **Unsupported** rows are deliberate. Local video generation, competitor-model
-  benchmarking and a multi-tier local family are not blocked by effort; they are blocked
-  by hardware, weights and honesty respectively.
+- **Unsupported** rows are deliberate. Competitor-model benchmarking and a multi-tier
+  local assistant family are not blocked by effort; they are blocked by weights and
+  honesty respectively. Local image and video generation are no longer Unsupported: the
+  native HSG engine provides them on CPU with bounded resources, which the notes state.

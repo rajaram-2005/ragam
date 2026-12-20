@@ -22,7 +22,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -48,7 +47,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -69,7 +67,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -90,7 +87,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -111,7 +107,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -132,7 +127,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -153,7 +147,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -174,7 +167,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -189,7 +181,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -204,7 +195,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -219,7 +209,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -234,7 +223,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -249,7 +237,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -264,7 +251,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -279,7 +265,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -294,7 +279,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -309,7 +293,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -324,7 +307,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -339,7 +321,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -354,7 +335,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -369,7 +349,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -384,7 +363,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -399,7 +377,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -414,7 +391,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -429,7 +405,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -444,7 +419,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -459,7 +433,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -474,7 +447,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -489,7 +461,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -504,7 +475,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -525,7 +495,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -546,7 +515,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -567,7 +535,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -588,7 +555,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -609,7 +575,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -630,7 +595,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -651,7 +615,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -672,7 +635,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -693,7 +655,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -714,7 +675,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -735,7 +695,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -756,7 +715,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -777,7 +735,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -798,7 +755,6 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
     "hardware": "NOT_TESTED"
   },
   {
@@ -819,7 +775,46 @@
     "credentialReadiness": "ACCOUNT_DEPENDENT",
     "liveAuthentication": "NOT_TESTED",
     "liveInference": "NOT_TESTED",
-    "billing": "OWNER_AUTHORIZATION_REQUIRED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "klyvaron-hsg-image",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "image_generation",
+        "source": "test",
+        "ref": "test/hsg-image-engine.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
+    "hardware": "NOT_TESTED"
+  },
+  {
+    "id": "klyvaron-hsg-video",
+    "category": "media",
+    "modalities": [
+      {
+        "id": "video_generation",
+        "source": "test",
+        "ref": "test/hsg-video-engine.test.mjs"
+      }
+    ],
+    "adapter": "IMPLEMENTED",
+    "fixture": "CONTRACT_COVERED",
+    "fixtureEvidence": [
+      "services/core/test/universal-media-http.test.mjs"
+    ],
+    "credentialReadiness": "ACCOUNT_DEPENDENT",
+    "liveAuthentication": "NOT_TESTED",
+    "liveInference": "NOT_TESTED",
     "hardware": "NOT_TESTED"
   }
 ]

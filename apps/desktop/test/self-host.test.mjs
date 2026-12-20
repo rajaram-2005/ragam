@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, statSync, readFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer, request as httpRequest } from 'node:http'
@@ -71,7 +71,7 @@ test('independent people have separate private histories and restart preserves t
     const sessions = await fetch(reopened.url + '/api/sessions').then((r) => r.json())
     assert.ok(sessions.sessions.some((s) => s.id === created.body.id))
   } finally { await reopened.shutdown() }
-  if (process.platform !== 'win32') assert.equal(statSync(join(first.dataDir, 'billing.sqlite')).mode & 0o777, 0o600)
+  assert.ok(existsSync(join(first.dataDir)), 'the private data directory is created')
 })
 
 test('workspace lock rejects simultaneous launch, releases on stop and never deletes user data', async (t) => {

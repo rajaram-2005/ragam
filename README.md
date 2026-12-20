@@ -19,7 +19,7 @@
 
 # Aetheris Omni
 
-Aetheris Omni is an AI workspace, not a model. **Each person runs their own private installation on a laptop or another supported computer.** No central Ragam server, account, Vercel project or Supabase database is required. Use the desktop app, the [cross-platform personal launcher](docs/personal-self-host.md), or Docker at **http://localhost**. There is **no product offline mode**: choose your own cloud connector or optionally run downloaded models in Ollama, llama.cpp or another supported local runtime. Cloud use still needs your own credentials and explicit request approval; the provider bills your account.
+Aetheris Omni is an AI workspace, not a model. **Each person runs their own private installation on a laptop or another supported computer.** No central Ragam server or account is required. Use the desktop app, the [cross-platform personal launcher](docs/personal-self-host.md), or Docker at **http://localhost**. There is **no product offline mode**: choose your own cloud connector or optionally run downloaded models in Ollama, llama.cpp or another supported local runtime. Cloud use still needs your own credentials and explicit request approval; the provider bills your account.
 
 **Klyvaron's built-in Chat path is model-independent.** It uses deterministic parsing, extractive summaries, lexical comparison, local BM25 retrieval and bounded workflows; it does not require model training, model weights, a download, provider credentials or network access. Lite, Pro and Max change context and workflow limits, not model identity. This is not open-ended language reasoning; unsupported inference is not implied. See [model-independent Klyvaron](docs/33-model-independent-klyvaron.md).
 
@@ -45,7 +45,7 @@ Aetheris Omni takes a deliberately user-controlled, provider-connected approach.
 
 | Design choice | What it means in practice |
 |---|---|
-| **Independent per-person deployment** | Desktop, the personal Node launcher and Docker keep a private single-user workspace on your computer. The older Vercel/Supabase edition is retained as historical code, not an active Web build option. |
+| **Independent per-person deployment** | Desktop, the personal Node launcher and Docker keep a private single-user workspace on your computer. The older hosted BYOK edition has been removed; the product is self-host only. |
 | **You choose the AI connection** | Connect a supported provider and explicitly select a model it returns. Aetheris Omni does not silently switch providers or invent model listings. Provider API use may cost money; the app does not include or pay for it. |
 | **Local mode stays private** | Default Compose binds to `127.0.0.1`. Optional LAN mode adds one shared Caddy password and private HTTPS for a trusted home network; it is still one user, not individual accounts. Never expose it to the public internet. |
 | **External tools require deliberate approval** | In the local workspace, remote MCP and plugin calls are shown as external actions and require per-call approval; Ragam does not download and execute remote plugin code. The historical hosted BYOK scope exposes neither MCP nor Plugins. |
@@ -58,7 +58,7 @@ Aetheris Omni takes a deliberately user-controlled, provider-connected approach.
 - **No central dependency:** the active Web build cannot switch to the old hosted BYOK service through a build-time flag. Historical hosted modules and migrations are retained without deploying, migrating or deleting any remote data.
 - **Cloud AI requests:** when you configure and use a cloud provider, the request goes to that provider. Check its privacy, retention and pricing terms before sending sensitive information.
 - **Localhost is not offline AI:** the browser address `http://localhost` means the app is on your computer. Chat with a cloud model still needs internet and sends the request to the selected vendor. No model weights are included.
-- **Local-mode accounts:** the Compose app remains single-user and has no email, account creation, or individual sign-in/password reset. Optional LAN Basic Auth is one shared access password, not separate accounts. The historical hosted BYOK edition uses Supabase Auth; it is not required or selected by the personal installation.
+- **Local-mode accounts:** the Compose app remains single-user and has no email, account creation, or individual sign-in/password reset. Optional LAN Basic Auth is one shared access password, not separate accounts. The historical hosted edition is not required or selected by the personal installation.
 
 ## Download and run on Windows
 
@@ -206,29 +206,18 @@ npm ci --prefix apps/web
 npm run web                               # UI, proxies /api to core
 ```
 
-For the optional Fabric service and its test tools, install into an isolated
-virtual environment (macOS/Linux):
-
-```bash
-python3 -m venv services/fabric/.venv
-services/fabric/.venv/bin/python -m pip install -e 'services/fabric[dev]'
-# Point the test runner at that environment when running all suites:
-AETHERIS_PYTHON="$PWD/services/fabric/.venv/bin/python" npm test
-```
-
 The root `package.json` is a script runner, not a dependency workspace. The only
 npm dependency tree is `apps/web`; `npm ci --prefix apps/web` installs it from the
-lockfile. Core has zero npm dependencies. Fabric needs NumPy at runtime and pytest
-for tests; the `[dev]` extra installs both. **Do not install PyTorch** for normal
+lockfile. Core has zero npm dependencies. **Do not install PyTorch** for normal
 setup or tests—no GPU or model weights are required.
 
 Requirements: **Node ≥ 22.12** — the core service needs ≥ 22.5 for `node:sqlite`
 and the web app's build tooling (Vite 8) needs ≥ 22.12, so the higher bound
-applies — and, for Fabric voice compatibility, **Python ≥ 3.11 + NumPy + JAX**. No GPU. No Image/Video model weights are
+applies. No GPU. No Image/Video model weights are
 downloaded.
 
 ```bash
-npm test          # 2730 tests: core 1545, web 348, fabric 837; release qualification must still pass on the current commit
+npm test          # 1897 tests: core 1528, web 369; release qualification must still pass on the current commit
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -310,13 +299,12 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 52,946 | 34,931 | **zero npm packages** | 1545 |
-| `services/fabric` | Python 3.11 | 15,757 | 10,880 | NumPy only | 837 |
-| `apps/web` | React 18 + Vite | 12,399 | 4,887 | pdfjs-dist, react, react-dom | 348 |
+| `services/core` | Node 22 ESM | 51,349 | 33,795 | **zero npm packages** | 1528 |
+| `apps/web` | React 18 + Vite | 13,196 | 5,220 | pdfjs-dist, react, react-dom | 369 |
 
 
 
-**Current suite inventory:** 2730 tests: core 1545, web 348, fabric 837.
+**Current suite inventory:** 1897 tests: core 1528, web 369.
 
 #### Historical CI context (pre-HSG migration)
 
@@ -513,7 +501,6 @@ Details, including seven open items stated plainly:
 | [`docs/12-feature-matrix.md`](docs/12-feature-matrix.md) | Every capability marked completed / partial / planned / unsupported |
 | [`docs/model-cards/`](docs/model-cards/) | Versioned model cards (Markdown + machine-readable JSON) |
 | [`third-party/NOTICES.md`](third-party/NOTICES.md) | Provenance, what was adopted vs replaced, licence compatibility |
-| [`services/fabric/README.md`](services/fabric/README.md) | Training pipeline and experiment ledger |
 | [`.env.example`](.env.example) | Every environment variable, with its real default |
 
 ---
@@ -577,11 +564,14 @@ licence approval, credentials and inference readiness.
 
 Direct Core and desktop now start the connector-enabled private workspace on loopback. The personal launcher serves the built UI and API together; run `npm ci --prefix apps/web` once, then `npm run self-host`. The old `AETHERIS_MODE=local` strict-offline startup is removed and fails with migration guidance. Existing data and downloaded model files are not deleted. Docker uses the same personal runtime with Core bound to loopback in a shared container network namespace. See the [implementation/evidence boundary](docs/api/implementation-status.md), [generated OpenAPI 3.1](docs/api/openapi.json), [route-to-scope audit](docs/api/route-scope-audit.md), [45-provider qualification inventory](docs/api/provider-qualification.json), and [SDK](sdk/README.md). Run `npm run api:check` and `npm run api:test`. Fixture results are not live-provider or signed production release evidence.
 
-### Cloud billing setup
+### Free and self-hosted
 
-The Core-backed Provider Connection Center supports owner-managed model rates and customer credit-policy configuration for **INR postpaid setup**. Account statements are private, token-only, non-payable drafts; provider-reported costs stay separate. **No payment processor is selected, automatic payments/collections are disabled, and credit limits are not enforced.** See [cloud configuration and billing boundaries](docs/api/cloud-billing.md).
-
-An optional [Contact on WhatsApp button](docs/api/payment-contact.md) lets signed-in customers arrange payment directly with the owner. The number is privately configured, not hard-coded into source. QR display, payment claims and receipt-review APIs have been removed; old records remain archived with sharing disabled. No message is sent automatically, and no payment is collected or verified. Model pricing, usage drafts and provider costs remain available.
+Ragam is free and open: every feature runs on your own hardware, and the product
+contains no billing, paid plan, account tier or payment processor. You bring your own
+cloud or local-model provider accounts, and those vendors bill you directly for any
+usage under your own account. The personal launcher, desktop and Docker paths all run
+the same private single-user workspace — no central Ragam server or subscription is
+required. See `scripts/self-host.mjs`.
 
 Visual dataset governance is a **metadata-only foundation** incorporated after the
 Studios; it does not collect Studio inputs or admit training. See

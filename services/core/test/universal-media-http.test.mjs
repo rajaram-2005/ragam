@@ -148,10 +148,16 @@ function auth(spec, call) {
   if (spec.id === 'firefly') { assert.equal(call.headers['x-api-key'], 'fixture-client'); assert.equal(call.headers['x-model-version'], spec.model) }
 }
 
-test('universal media matrix covers exactly all ten Image and five Video catalogue entries', () => {
-  const expected = PROVIDERS.filter(p => ['image', 'video'].includes(wireFor(p.wire).modality)).map(p => p.id).sort()
+test('universal media matrix covers exactly all vendor Image and Video catalogue entries', () => {
+  // The first-party native HSG engines (klyvaron-hsg-image / klyvaron-hsg-video) are served by the
+  // default engine route, not the vendor media transport, so they are exercised by the HSG engine and
+  // native-image/native-video suites rather than this vendor HTTP matrix.
+  const expected = PROVIDERS.filter(p => ['image', 'video'].includes(wireFor(p.wire).modality) && !p.id.startsWith('klyvaron-hsg')).map(p => p.id).sort()
   assert.deepEqual(SPECS.map(s => s.id).sort(), expected)
   assert.equal(SPECS.filter(s => s.kind === 'image').length, 10)
+  assert.equal(SPECS.filter(s => s.kind === 'video').length, 5)
+  assert.ok(PROVIDERS.some(p => p.id === 'klyvaron-hsg-image' && wireFor(p.wire).modality === 'image'))
+  assert.ok(PROVIDERS.some(p => p.id === 'klyvaron-hsg-video' && wireFor(p.wire).modality === 'video'))
   assert.ok(MP4.length > 8192)
 })
 

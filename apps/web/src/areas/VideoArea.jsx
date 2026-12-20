@@ -2,7 +2,7 @@ import StudioInput from '../components/StudioInput.jsx'
 import { StudioHeader, StudioStage, KlyvaronProfiles, StudioProviders } from '../components/StudioWorkspace.jsx'
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
-import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Progress, Stat, Stats } from '../components/ui.jsx'
+import { Banner, Button, CollapsedText, CopyButton, EmptyState, ErrorNote, Field, Panel, SegmentedControl, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
 import { buildMentionContext } from '../mention-context.js'
 import { parsePrompt } from '../mentions.js'
@@ -19,6 +19,11 @@ import { createDefaultTimeline } from '../timeline.js'
 const ASPECT_RATIOS = ['16:9', '9:16']
 const RESOLUTIONS = ['720p', '1080p']
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled', 'timed_out'])
+const JOB_FILTER_OPTIONS = [
+  { value: 'all', label: 'All' },
+  { value: 'succeeded', label: 'Succeeded' },
+  { value: 'failed', label: 'Failed' },
+]
 
 const bytesOf = (value) => {
   const n = Number(value)
@@ -52,6 +57,8 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
+  const [jobFilter, setJobFilter] = useState('all')
+  const [confirmClear, setConfirmClear] = useState(false)
 
   // Storyboard (Phase 5): an ordered list of shots that compose into a
   // timeline before anything is rendered. The plan is validated by the Core
@@ -152,6 +159,26 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     return () => { alive = false; clearInterval(id) }
   }, [pending])
 
+  const buildVideoBody = async (promptText, { model: useModel = model, aspectRatio: useAspect = aspectRatio, resolution: useResolution = resolution, industryMode: useIndustry = industryMode } = {}) => {
+    // Document-aware generation (section 8): attach referenced documents.
+    const segments = parsePrompt(promptText)
+    const { referencedDocumentIds, buildGenerationRequest } = await import('../document-generation.js')
+    const refIds = referencedDocumentIds(segments, docs)
+    return buildGenerationRequest({
+      prompt: promptText,
+      docs,
+      referencedIds: refIds,
+      base: { aspectRatio: useAspect, resolution: useResolution, model: useModel, provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed, providerRevision: provider?.revision }, ...(useIndustry ? { industryMode: 'manufacturing' } : {}) },
+    })
+  }
+  const submitVideo = async (body) => {
+    const report = body._referenceReport
+    const job = await api.generateVideo(body)
+    setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
+    setPrompt('')
+    setNotice((report?.count ? `Attached ${report.count} document(s), ${report.attachedChars} characters. ` : '') + 'Generation queued. A provider renders this for minutes; the clip appears here only when its bytes pass validation.')
+    return job
+  }
   const generate = async (event, promptText) => {
     if (event?.preventDefault) event.preventDefault()
     const text = (promptText ?? prompt).trim()
@@ -163,24 +190,50 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     setPrompt(text)
     setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
     try {
-      // Document-aware generation (section 8): attach referenced documents.
-      const segments = parsePrompt(text)
-      const { referencedDocumentIds, buildGenerationRequest } = await import('../document-generation.js')
-      const refIds = referencedDocumentIds(segments, docs)
-      const body = buildGenerationRequest({
-        prompt: text,
-        docs,
-        referencedIds: refIds,
-        base: { aspectRatio, resolution, model, provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed, providerRevision: provider?.revision }, ...(industryMode ? { industryMode: 'manufacturing' } : {}) },
-      })
-      const report = body._referenceReport
-      const job = await api.generateVideo(body)
-      if (report.count > 0) {
-        setNotice('Generation queued with ' + report.count + ' document reference(s) attached (' + report.attachedChars + ' characters of extracted context).' + (report.truncated.length ? ' Some references were truncated: ' + report.truncated.join(', ') + '.' : ''))
-      }
-      setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
-      setPrompt('')
-      setNotice((report.count ? `Attached ${report.count} document(s), ${report.attachedChars} characters. ` : '') + 'Generation queued. A provider renders this for minutes; the clip appears here only when its bytes pass validation.')
+      const body = await buildVideoBody(text, { model, aspectRatio, resolution, industryMode })
+      await submitVideo(body)
+    } catch (e) { setError(e) } finally { submitting.current = false; setRemoteConfirmed(false); setBusy(false) }
+  }
+
+  // Reuse a finished job's prompt in the composer (mirrors Chat "Revise"): loaded for
+  // review, nothing resent, and remote routing consent is cleared.
+  const reusePrompt = (job) => {
+    const text = (job.params?.prompt ?? '').trim()
+    if (!text) return
+    setPrompt(text)
+    if (models.includes(job.params?.model ?? '')) setModel(job.params.model)
+    if (aspectOptions.includes(job.params?.aspectRatio ?? '')) setAspectRatio(job.params.aspectRatio)
+    if (resolutionOptions.includes(job.params?.resolution ?? '')) setResolution(job.params.resolution)
+    setRemoteConfirmed(false)
+    setNotice('Loaded this job’s prompt into the composer. Review and generate when ready.')
+  }
+  // Re-run a job with the same provenance. Native/local routes re-queue immediately; external
+  // routes only fill the composer and require the user to confirm routing and generate.
+  const regenerate = async (job) => {
+    const jobPrompt = (job.params?.prompt ?? '').trim()
+    if (!jobPrompt || !connection || !models.length || submitting.current || busy) return
+    const jobModel = job.params?.model ?? ''
+    const jobAspect = job.params?.aspectRatio ?? ''
+    const jobResolution = job.params?.resolution ?? ''
+    const jobIndustry = job.params?.industryMode === 'manufacturing'
+    setPrompt(jobPrompt)
+    if (models.includes(jobModel)) setModel(jobModel)
+    if (aspectOptions.includes(jobAspect)) setAspectRatio(jobAspect)
+    if (resolutionOptions.includes(jobResolution)) setResolution(jobResolution)
+    setRemoteConfirmed(false)
+    if (!connection.firstParty) {
+      setNotice('Loaded this job’s settings. Confirm provider routing below, then Generate to re-run.')
+      return
+    }
+    if (!models.includes(jobModel)) {
+      setNotice('The original model is no longer available; choose a model and generate to re-run.')
+      return
+    }
+    submitting.current = true
+    setBusy(true); setError(null); setNotice('')
+    try {
+      const body = await buildVideoBody(jobPrompt, { model: jobModel, aspectRatio: aspectOptions.includes(jobAspect) ? jobAspect : aspectRatio, resolution: resolutionOptions.includes(jobResolution) ? jobResolution : resolution, industryMode: jobIndustry })
+      await submitVideo(body)
     } catch (e) { setError(e) } finally { submitting.current = false; setRemoteConfirmed(false); setBusy(false) }
   }
 
@@ -202,6 +255,35 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
       setNotice('Video and its job record deleted.')
       await refreshReadiness?.()
     } catch (e) { setError(e) }
+  }
+
+  // A filtered view for bulk cleanup and JSON export.
+  const filteredJobs = useMemo(() => {
+    if (jobFilter === 'succeeded') return jobs.filter((job) => job.state === 'succeeded')
+    if (jobFilter === 'failed') return jobs.filter((job) => ['failed', 'cancelled', 'timed_out'].includes(job.state))
+    return jobs
+  }, [jobs, jobFilter])
+  const terminalJobs = useMemo(() => jobs.filter((job) => TERMINAL.has(job.state)), [jobs])
+  const clearFinished = async () => {
+    if (!confirmClear) { setConfirmClear(true); setNotice(`This will delete ${terminalJobs.length} finished job(s) and their records. Click “Delete finished” again to confirm.`); return }
+    let removed = 0
+    for (const job of terminalJobs) {
+      try { await api.deleteVideoJob(job.id); removed += 1 } catch (e) { setError(e) }
+    }
+    setJobs((current) => current.filter((job) => !TERMINAL.has(job.state)))
+    setConfirmClear(false)
+    setNotice(`Deleted ${removed} finished job(s) and their records.`)
+    await refreshReadiness?.()
+  }
+  const exportAllMetadata = () => {
+    const text = JSON.stringify(filteredJobs.map((job) => ({
+      id: job.id, state: job.state, createdAt: job.createdAt,
+      params: job.params, result: job.result, artifact: job.artifact,
+    })), null, 2)
+    try {
+      if (globalThis.navigator?.clipboard?.writeText) navigator.clipboard.writeText(text)
+    } catch { /* clipboard may be blocked; the JSON is still in the job cards */ }
+    setNotice(`Copied metadata for ${filteredJobs.length} visible job(s) as JSON.`)
   }
 
   const succeeded = jobs.filter((job) => job.state === 'succeeded')
@@ -354,17 +436,27 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     {jobs.length ? <Stats>
       <Stat label="Videos stored" value={succeeded.length} note="Validated containers only" />
       <Stat label="Failed or cancelled" value={failed.length} note="No substitute output" />
-      <Stat label="Jobs shown" value={jobs.length} note="Newest first" />
+      <Stat label="Jobs shown" value={filteredJobs.length} note="After the current filter" />
     </Stats> : null}
 
-    {jobs.length ? (
+    <div className="studio-jobs-toolbar">
+      <SegmentedControl label="Filter" options={JOB_FILTER_OPTIONS} value={jobFilter} onChange={setJobFilter} />
+      <CopyButton text={filteredJobs.map((job) => JSON.stringify({ id: job.id, state: job.state, params: job.params, result: job.result, artifact: job.artifact, createdAt: job.createdAt })).join('\n')} label="Copy all metadata" className="ghost small" />
+      <Button variant={confirmClear ? 'danger' : 'default'} disabled={!terminalJobs.length} onClick={clearFinished}>{confirmClear ? `Confirm delete ${terminalJobs.length}` : 'Delete finished'}</Button>
+    </div>
+
+    {jobs.length === 0 ? (
+      <EmptyState title="No video jobs yet">Generate a clip to create the first job. A job that fails stays visible with its reason and never becomes a video element.</EmptyState>
+    ) : filteredJobs.length === 0 ? (
+      <EmptyState title="No jobs match this filter">Clear the filter to see all video jobs.</EmptyState>
+    ) : (
       <div className="video-jobs">
-        {jobs.map((job) => <article className="video-job panel" key={job.id} data-state={job.state}>
+        {filteredJobs.map((job) => <article className="video-job panel" key={job.id} data-state={job.state}>
           <div className="row between">
             <strong>{job.state === 'succeeded' ? 'Generated video' : `Job ${job.state}`}</strong>
             <small>{when(job.createdAt)}</small>
           </div>
-          <p className="small"><strong>Prompt:</strong> {job.params?.prompt}</p>
+          <p className="small"><strong>Prompt:</strong> <CollapsedText value={job.params?.prompt} limit={300} /></p>
           {job.params?.industryMode === 'manufacturing' ? <p className="small">Manufacturing prompt guidance applied · illustrative clip only.</p> : null}
           <p className="small">
             {job.params?.provider} · {job.result?.model ?? job.params?.model}
@@ -396,13 +488,14 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
           <div className="row">
             {job.artifact ? <a className="button" href={api.videoArtifactUrl(job.id)} download={`video-${job.id.slice(0, 8)}.${job.artifact.format === 'mp4' ? 'mp4' : job.artifact.format}`}>Download</a> : null}
             {job.artifact ? <CopyButton text={JSON.stringify(job, null, 2)} label="Copy JSON" className="ghost small" /> : null}
+            <CopyButton text={job.params?.prompt ?? ''} label="Copy prompt" className="ghost small" />
+            <Button type="button" className="ghost small" onClick={() => reusePrompt(job)}>Reuse prompt</Button>
+            <Button type="button" className="ghost small" onClick={() => regenerate(job)}>Regenerate</Button>
             {!TERMINAL.has(job.state) ? <Button onClick={() => cancel(job.id)}>Cancel</Button> : null}
             <Button variant="danger" onClick={() => remove(job.id)}>Delete video and record</Button>
           </div>
         </article>)}
       </div>
-    ) : (
-      <EmptyState title="No video jobs yet">Generate a clip to create the first job. A job that fails stays visible with its reason and never becomes a video element.</EmptyState>
     )}
   </Panel>
   <DocumentsPanel docs={docs} onDocsChange={setDocs} />

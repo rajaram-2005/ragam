@@ -37,6 +37,8 @@ import * as together from './together.mjs'
 import * as vllm from './vllm.mjs'
 import * as xai from './xai.mjs'
 import * as geminiImages from './gemini-images.mjs'
+import * as klyvaronHsgImage from './klyvaron-hsg-image.mjs'
+import * as klyvaronHsgVideo from './klyvaron-hsg-video.mjs'
 import * as ideogramImages from './ideogram-images.mjs'
 import * as images from './images.mjs'
 import * as lumaVideo from './luma-video.mjs'
@@ -85,6 +87,8 @@ const WIRES = Object.freeze({
   [stabilityImages.wire]: stabilityImages,
   [recraftImages.wire]: recraftImages,
   [ideogramImages.wire]: ideogramImages,
+  [klyvaronHsgImage.wire]: klyvaronHsgImage,
+  [klyvaronHsgVideo.wire]: klyvaronHsgVideo,
   [bflImages.wire]: bflImages,
   [falImages.wire]: falImages,
   [falVideo.wire]: falVideo,

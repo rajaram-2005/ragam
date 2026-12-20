@@ -1,6 +1,6 @@
 # 04 — Setup
 
-> **Active execution: independent per-person self-host, with cloud or optional local-model connectors. No offline mode or central account is required.** See [personal setup](personal-self-host.md). Historical offline and Vercel/Supabase descriptions below are not active launch instructions or production qualification.
+> **Active execution: independent per-person self-host, with cloud or optional local-model connectors. No offline mode or central account is required.** See [personal setup](personal-self-host.md). Historical offline descriptions below are not active launch instructions or production qualification.
 
 Every command below was run on the host described in
 [`03-status.md`](./03-status.md). Nothing here is aspirational.
@@ -27,7 +27,7 @@ The built-in, model-independent deterministic text processor for Klyvaron Chat a
 
 ## 2. Quick start
 
-**The end-user target is an independent installation on each person’s computer.** Use `npm ci --prefix apps/web` then `npm run self-host` for the personal Node launcher, or the desktop app. Docker Compose remains supported. Use the [self-hosted Docker guide](22-self-hosted-deployment.md), including the Windows double-click launcher, to run an independent local instance with persistent storage. The Vercel/Supabase hosted edition has been removed. See [docs/30](30-hosted-byok.md). The Node/Vite steps below are for repository development and tests.
+**The end-user target is an independent installation on each person’s computer.** Use `npm ci --prefix apps/web` then `npm run self-host` for the personal Node launcher, or the desktop app. Docker Compose remains supported. Use the [self-hosted Docker guide](22-self-hosted-deployment.md), including the Windows double-click launcher, to run an independent local instance with persistent storage. The hosted BYOK edition has been removed. See [docs/30](30-hosted-byok.md). The Node/Vite steps below are for repository development and tests.
 
 ```bash
 git clone https://github.com/rajaram-2005/ragam.git aetheris-omni
@@ -291,17 +291,14 @@ PATH="$PWD/.venv/bin:$PATH" node --test services/core/test/*.test.mjs services/c
 The provisioner downloads only Pro/Max Chat and Voice compatibility files from a pinned historical commit, verifies their SHA-256 digests, and never downloads Image or Video checkpoints. CI uses the same script. The old full source archive is retained as historical evidence but is no longer fetched by CI or installation instructions. The Core service still declares zero npm dependencies.
 
 
-# 1545
-
-# 837 —
+# 1528
 
 ```bash
-all three suites (2730 tests)
+both suites (1897 tests)
 
-PATH="$PWD/.venv/bin:$PATH" npm test  # Core 1545, Web 348, Fabric 837
-npm run test:core                  # 1545
+PATH="$PWD/.venv/bin:$PATH" npm test  # Core 1528, Web 369
+npm run test:core                  # 1528
 npm run test:web                   # 348
-npm run test:fabric                # 837 — needs numpy + pytest on the interpreter
 ```
 
 Beyond the suites, one check is run by hand rather than by CI, because it costs nine suite
@@ -359,28 +356,11 @@ when something else changes would not notice.
 
 | Job | What it proves |
 |---|---|
-| **Core service** | Current suite: 1545 tests; verifies `services/core` still declares **zero** dependencies and confirms no `services/core/node_modules` exists. Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) is a historical CI result and does not establish a Klyvaron model release; Baidu Qianfan is covered by local contract fixtures. |
-| **Fabric** | 837 tests pass; `torch` is **not** importable; the release gate is exercised end to end in both directions; and `scripts/audit_python_deps.py` checks numpy and the test tooling against the GitHub Advisory Database, failing on a covered version **and** on being unable to reach the database |
-| **Web app** | `npm ci`, 348 tests, **two `npm audit` gates** (production clean at every severity; full tree failing on high/critical), production build, then a scan of the built artifact for an absolute loopback backend URL and for credential-shaped strings |
+| **Core service** | Current suite: 1528 tests; verifies `services/core` still declares **zero** dependencies and confirms no `services/core/node_modules` exists. Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) is a historical CI result and does not establish a Klyvaron model release; Baidu Qianfan is covered by local contract fixtures. |
+| **Web app** | `npm ci`, 369 tests, **two `npm audit` gates** (production clean at every severity; full tree failing on high/critical), production build, then a scan of the built artifact for an absolute loopback backend URL and for credential-shaped strings |
 | **Docker Compose** | Run [41394564087](https://github.com/rajaram-2005/ragam/actions/runs/41394564087) passed: builds both images, starts Core/web/Caddy on loopback, checks local-workspace health and the provider catalogue with account creation disabled, then cold-backs up and restores the named volume and verifies workspace identity plus a SQLite history marker. Synthetic CI only: no live provider inference or persistent-deployment guarantee. |
-| **Docs** | The 50-test documentation-accuracy suite, checked out with full history because it asserts the model card records a real git SHA and was re-verified at a *different* revision; plus a check that the four licence copies are present and untruncated |
-| **Release** | Runs all three suites with TAP output, counts what they reported, and passes those counts to `services/core/scripts/release-check.mjs`; then runs the benchmark harness and fails if any benchmark failed. This is the job that makes "the documents state the measured totals" a checked claim rather than a convention |
-
-The Fabric job's release-gate step is the one worth reading, because it asserts the
-negative case as well as the positive one:
-
-```python
-assert record.status == "partial"          # 3 of 8 stages cannot run here
-assert card.base_checkpoint is None        # trained from scratch, not a fine-tune
-assert card.metrics["mrr"] >= 0.60         # clears the release floor
-
-weak = Pipeline(PipelineConfig(epochs=3, evaluate_topic_split=False))
-assert weak.run().status == "failed"       # undertrained must fail
-assert weak.registry.current() is None     # and must NOT become the released model
-```
-
-Without the last two lines the job would pass even if the release gate stopped
-refusing junk — which is the failure mode that matters.
+| **Docs** | The 48-test documentation-accuracy suite, checked out with full history because it asserts the model card records a real git SHA and was re-verified at a *different* revision; plus a check that the four licence copies are present and untruncated |
+| **Release** | Runs both suites with TAP output, counts what they reported, and passes those counts to `services/core/scripts/release-check.mjs`; then runs the benchmark harness and fails if any benchmark failed. This is the job that makes "the documents state the measured totals" a checked claim rather than a convention |
 
 Both bundle regexes were verified against planted secrets before being committed,
 because a grep that cannot match anything is worse than no grep.

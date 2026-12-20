@@ -3,7 +3,7 @@ import { StudioHeader, StudioStage, KlyvaronProfiles, StudioProviders } from '..
 import { sceneToHsgScene } from '../hsg-scene.js'
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
-import { Banner, Button, CopyButton, EmptyState, ErrorNote, Field, Panel, Stat, Stats } from '../components/ui.jsx'
+import { Banner, Button, CollapsedText, CopyButton, EmptyState, ErrorNote, Field, Panel, SegmentedControl, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
 import DocumentsPanel from '../components/DocumentsPanel.jsx'
 const LayersPanel = lazy(() => import('../components/LayersPanel.jsx').then((m) => ({ default: m.LayersPanel })))
@@ -22,6 +22,11 @@ import { parsePrompt } from '../mentions.js'
 
 const DEFAULT_SIZES = ['1024x1024', '1536x1024', '1024x1536', 'auto']
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled', 'timed_out'])
+const JOB_FILTER_OPTIONS = [
+  { value: 'all', label: 'All' },
+  { value: 'succeeded', label: 'Succeeded' },
+  { value: 'failed', label: 'Failed' },
+]
 
 const bytesOf = (value) => {
   const n = Number(value)
@@ -86,6 +91,9 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
+  const [jobFilter, setJobFilter] = useState('all')
+  const [jobView, setJobView] = useState('list')
+  const [confirmClear, setConfirmClear] = useState(false)
 
   // The server publishes which configured connection an image request will use, and what
   // controls that wire documents. Reading both from the readiness record means this area
@@ -175,6 +183,34 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     return () => { alive = false; clearInterval(id) }
   }, [pending])
 
+  const buildImageBody = async (promptText, { model: useModel = model, size: useSize = size, useScene: useSceneFlag = useScene, scene: useSceneState = scene, rawScene, industryMode: useIndustry = industryMode } = {}) => {
+    // Document-aware generation (section 8): attach referenced, referenceable
+    // documents as structured context. The backend ignores unknown fields,
+    // and the reference report records exactly what was attached.
+    const segments = parsePrompt(promptText)
+    const { referencedDocumentIds, buildGenerationRequest } = await import('../document-generation.js')
+    const refIds = referencedDocumentIds(segments, docs)
+    return buildGenerationRequest({
+      prompt: promptText,
+      docs,
+      referencedIds: refIds,
+      base: {
+        size: SIZES.length ? useSize : undefined,
+        model: useModel,
+        provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed, providerRevision: provider?.revision },
+        ...(connection.firstParty && (rawScene || useSceneFlag) ? { scene: rawScene ?? sceneToHsgScene(useSceneState) } : {}),
+        ...(useIndustry ? { industryMode: 'manufacturing' } : {}),
+      },
+    })
+  }
+  const submitImage = async (body) => {
+    const report = body._referenceReport
+    const job = await api.generateImage(body)
+    setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
+    setPrompt('')
+    setNotice((report?.count ? `Attached ${report.count} document(s), ${report.attachedChars} characters. ` : '') + 'Generation queued. The image appears here when the provider returns bytes this build can validate.')
+    return job
+  }
   const generate = async (event, promptText) => {
     if (event?.preventDefault) event.preventDefault()
     const text = (promptText ?? prompt).trim()
@@ -186,32 +222,49 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     setPrompt(text)
     setPromptHistory((current) => [text, ...current.filter((entry) => entry !== text)].slice(0, 20))
     try {
-      // Document-aware generation (section 8): attach referenced, referenceable
-      // documents as structured context. The backend ignores unknown fields,
-      // and the reference report records exactly what was attached.
-      const segments = parsePrompt(text)
-      const { referencedDocumentIds, buildGenerationRequest } = await import('../document-generation.js')
-      const refIds = referencedDocumentIds(segments, docs)
-      const body = buildGenerationRequest({
-        prompt: text,
-        docs,
-        referencedIds: refIds,
-        base: {
-          size: SIZES.length ? size : undefined,
-          model,
-          provider: connection.id, authorization: { remoteMediaConfirmed: remoteConfirmed, providerRevision: provider?.revision },
-          ...(connection.firstParty && useScene ? { scene: sceneToHsgScene(scene) } : {}),
-          ...(industryMode ? { industryMode: 'manufacturing' } : {}),
-        },
-      })
-      const report = body._referenceReport
-      const job = await api.generateImage(body)
-      if (report.count > 0) {
-        setNotice('Generation queued with ' + report.count + ' document reference(s) attached (' + report.attachedChars + ' characters of extracted context).' + (report.truncated.length ? ' Some references were truncated: ' + report.truncated.join(', ') + '.' : ''))
-      }
-      setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)])
-      setPrompt('')
-      setNotice((report.count ? `Attached ${report.count} document(s), ${report.attachedChars} characters. ` : '') + 'Generation queued. The image appears here when the provider returns bytes this build can validate.')
+      const body = await buildImageBody(text, { model, size, useScene, scene, industryMode })
+      await submitImage(body)
+    } catch (e) { setError(e) } finally { submitting.current = false; setRemoteConfirmed(false); setBusy(false) }
+  }
+
+  // Reuse a finished job's prompt in the composer (mirrors Chat "Revise"): the text is
+  // loaded for review, nothing is resent, and remote routing consent is cleared.
+  const reusePrompt = (job) => {
+    const text = (job.params?.prompt ?? '').trim()
+    if (!text) return
+    setPrompt(text)
+    if (connection?.firstParty && job.params?.scene) setUseScene(true)
+    setRemoteConfirmed(false)
+    setNotice('Loaded this job’s prompt into the composer. Review and generate when ready.')
+  }
+  // Re-run a job with the same provenance. Native/local routes are free and consent-free,
+  // so they re-queue immediately; external routes only fill the composer and require the
+  // user to confirm routing and generate, never an automatic remote charge.
+  const regenerate = async (job) => {
+    const jobPrompt = (job.params?.prompt ?? '').trim()
+    if (!jobPrompt || !connection || !models.length || submitting.current || busy) return
+    const jobModel = job.params?.model ?? ''
+    const jobSize = job.params?.size
+    const jobScene = job.params?.scene
+    const jobIndustry = job.params?.industryMode === 'manufacturing'
+    setPrompt(jobPrompt)
+    if (models.includes(jobModel)) setModel(jobModel)
+    if (SIZES.includes(jobSize)) setSize(jobSize)
+    if (connection.firstParty && jobScene) setUseScene(true)
+    setRemoteConfirmed(false)
+    if (!connection.firstParty) {
+      setNotice('Loaded this job’s settings. Confirm provider routing below, then Generate to re-run.')
+      return
+    }
+    if (!models.includes(jobModel)) {
+      setNotice('The original model is no longer available; choose a model and generate to re-run.')
+      return
+    }
+    submitting.current = true
+    setBusy(true); setError(null); setNotice('')
+    try {
+      const body = await buildImageBody(jobPrompt, { model: jobModel, size: SIZES.includes(jobSize) ? jobSize : size, useScene: Boolean(jobScene), scene, rawScene: jobScene, industryMode: jobIndustry })
+      await submitImage(body)
     } catch (e) { setError(e) } finally { submitting.current = false; setRemoteConfirmed(false); setBusy(false) }
   }
 
@@ -237,6 +290,35 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
       setNotice('Image and its job record deleted.')
       await refreshReadiness?.()
     } catch (e) { setError(e) } finally { jobAction.current = false; setActingJob(null) }
+  }
+
+  // A filtered, terminal-only view for bulk cleanup and JSON export.
+  const filteredJobs = useMemo(() => {
+    if (jobFilter === 'succeeded') return jobs.filter((job) => job.state === 'succeeded')
+    if (jobFilter === 'failed') return jobs.filter((job) => ['failed', 'cancelled', 'timed_out'].includes(job.state))
+    return jobs
+  }, [jobs, jobFilter])
+  const terminalJobs = useMemo(() => jobs.filter((job) => TERMINAL.has(job.state)), [jobs])
+  const clearFinished = async () => {
+    if (!confirmClear) { setConfirmClear(true); setNotice(`This will delete ${terminalJobs.length} finished job(s) and their records. Click “Delete finished” again to confirm.`); return }
+    let removed = 0
+    for (const job of terminalJobs) {
+      try { await api.deleteImageJob(job.id); removed += 1 } catch (e) { setError(e) }
+    }
+    setJobs((current) => current.filter((job) => !TERMINAL.has(job.state)))
+    setConfirmClear(false)
+    setNotice(`Deleted ${removed} finished job(s) and their records.`)
+    await refreshReadiness?.()
+  }
+  const exportAllMetadata = () => {
+    const text = JSON.stringify(filteredJobs.map((job) => ({
+      id: job.id, state: job.state, createdAt: job.createdAt,
+      params: job.params, result: job.result, artifact: job.artifact,
+    })), null, 2)
+    try {
+      if (globalThis.navigator?.clipboard?.writeText) navigator.clipboard.writeText(text)
+    } catch { /* clipboard may be blocked; the JSON is still in the job cards */ }
+    setNotice(`Copied metadata for ${filteredJobs.length} visible job(s) as JSON.`)
   }
 
   const succeeded = jobs.filter((job) => job.state === 'succeeded')
@@ -311,17 +393,46 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     {jobs.length ? <Stats>
       <Stat label="Images stored" value={succeeded.length} note="Validated containers only" />
       <Stat label="Failed jobs" value={failed.length} note="No substitute output" />
-      <Stat label="Jobs shown" value={jobs.length} note="Newest first" />
+      <Stat label="Jobs shown" value={filteredJobs.length} note="After the current filter" />
     </Stats> : null}
 
-    {jobs.length ? (
+    <div className="studio-jobs-toolbar">
+      <SegmentedControl label="Filter" options={JOB_FILTER_OPTIONS} value={jobFilter} onChange={setJobFilter} />
+      <SegmentedControl label="Layout" options={[{ value: 'list', label: 'List' }, { value: 'grid', label: 'Gallery' }]} value={jobView} onChange={setJobView} />
+      <CopyButton text={filteredJobs.map((job) => JSON.stringify({ id: job.id, state: job.state, params: job.params, result: job.result, artifact: job.artifact, createdAt: job.createdAt })).join('\n')} label="Copy all metadata" className="ghost small" />
+      <Button variant={confirmClear ? 'danger' : 'default'} disabled={!terminalJobs.length} onClick={clearFinished}>{confirmClear ? `Confirm delete ${terminalJobs.length}` : 'Delete finished'}</Button>
+    </div>
+
+    {jobs.length === 0 ? (
+      <EmptyState title="No image jobs yet">Generate an image to create the first job. A job that fails stays visible with its reason and never becomes a picture.</EmptyState>
+    ) : filteredJobs.length === 0 ? (
+      <EmptyState title="No jobs match this filter">Clear the filter to see all image jobs.</EmptyState>
+    ) : jobView === 'grid' ? (
+      <div className="image-grid">
+        {filteredJobs.map((job) => <article className="image-grid-item panel" key={job.id} data-state={job.state}>
+          {job.state === 'succeeded' && job.artifact
+            ? <img className="generated-image" loading="lazy" src={api.imageArtifactUrl(job.id)} alt={job.result?.revisedPrompt ?? job.params?.prompt ?? 'Generated image'} />
+            : <div className="image-grid-placeholder"><strong>{job.state === 'succeeded' ? 'Generated image' : `Job ${job.state}`}</strong></div>}
+          <div className="meta">
+            <p className="small"><strong>Prompt:</strong> <CollapsedText value={job.params?.prompt} limit={120} /></p>
+            <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <CopyButton text={job.params?.prompt ?? ''} label="Copy prompt" className="ghost small" />
+              <Button type="button" className="ghost small" onClick={() => reusePrompt(job)}>Reuse</Button>
+              <Button type="button" className="ghost small" onClick={() => regenerate(job)}>Regenerate</Button>
+              {job.artifact ? <a className="button ghost small" href={api.imageArtifactUrl(job.id)} download={`image-${job.id.slice(0, 8)}.${job.artifact.format === 'jpeg' ? 'jpg' : job.artifact.format}`}>Download</a> : null}
+              <Button variant="danger" className="ghost small" disabled={actingJob !== null} onClick={() => remove(job.id)}>Delete</Button>
+            </div>
+          </div>
+        </article>)}
+      </div>
+    ) : (
       <div className="image-jobs">
-        {jobs.map((job) => <article className="image-job panel" key={job.id} data-state={job.state}>
+        {filteredJobs.map((job) => <article className="image-job panel" key={job.id} data-state={job.state}>
           <div className="row between">
             <strong>{job.state === 'succeeded' ? 'Generated image' : `Job ${job.state}`}</strong>
             <small>{when(job.createdAt)}</small>
           </div>
-          <p className="small"><strong>Prompt:</strong> {job.params?.prompt}</p>
+          <p className="small"><strong>Prompt:</strong> <CollapsedText value={job.params?.prompt} limit={300} /></p>
           {job.params?.industryMode === 'manufacturing' ? <p className="small">Manufacturing prompt guidance applied · illustrative output only.</p> : null}
           <p className="small">
             {job.params?.provider} · {job.result?.model ?? job.params?.model}
@@ -339,13 +450,14 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
           <div className="row">
             {job.artifact ? <a className="button" href={api.imageArtifactUrl(job.id)} download={`image-${job.id.slice(0, 8)}.${job.artifact.format === 'jpeg' ? 'jpg' : job.artifact.format}`}>Download</a> : null}
             {job.artifact ? <CopyButton text={JSON.stringify(job, null, 2)} label="Copy JSON" className="ghost small" /> : null}
+            <CopyButton text={job.params?.prompt ?? ''} label="Copy prompt" className="ghost small" />
+            <Button type="button" className="ghost small" onClick={() => reusePrompt(job)}>Reuse prompt</Button>
+            <Button type="button" className="ghost small" onClick={() => regenerate(job)}>Regenerate</Button>
             {!TERMINAL.has(job.state) ? <Button type="button" disabled={actingJob !== null} onClick={() => cancel(job.id)}>Cancel image job</Button> : null}
             <Button variant="danger" disabled={actingJob !== null} onClick={() => remove(job.id)}>Delete image and record</Button>
           </div>
         </article>)}
       </div>
-    ) : (
-      <EmptyState title="No image jobs yet">Generate an image to create the first job. A job that fails stays visible with its reason and never becomes a picture.</EmptyState>
     )}
   </Panel>
   <Panel title="3D Scene" subtitle="Interactive viewport" actions={<>

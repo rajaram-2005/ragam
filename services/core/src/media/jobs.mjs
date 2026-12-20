@@ -100,7 +100,7 @@ export class MediaJobQueue {
    * @param {number} [spec.timeoutMs]
    * @param {string} [spec.subject]  audit subject (e.g. conversation id)
    */
-  enqueue({ kind, run, params = {}, timeoutMs = 600_000, subject = null, filenameHint = null }) {
+  enqueue({ kind, run, params = {}, timeoutMs = 600_000, subject = null, filenameHint = null, meta = {} }) {
     if (!this.validKinds.has(kind)) throw new TypeError(`invalid media kind '${kind}'`)
     if (typeof run !== 'function') throw new TypeError('job requires a run() function')
 
@@ -111,6 +111,9 @@ export class MediaJobQueue {
       kind,
       state: JOB_STATES.QUEUED,
       params,
+      // Caller-side request annotations (e.g. a cognitive-core plan brief). Kept separate
+      // from params so provenance/audit fields stay distinct from planning metadata.
+      meta: meta && typeof meta === 'object' ? meta : {},
       subject,
       progress: 0,
       stage: 'queued',
@@ -330,6 +333,15 @@ export class MediaJobQueue {
           aspectRatio: text(result.aspectRatio),
           resolution: text(result.resolution),
           platform: text(result.platform),
+          // The cognitive brief the run was generated under (strategy, estimate,
+          // consent state, readiness). Mirrors job.meta.cognition but lives on the
+          // result so a caller that polled the job sees the governing cognition too.
+          cognition: result.cognition && typeof result.cognition === 'object' ? result.cognition : null,
+          // Flat provenance for quick consumption: the seed that produced this exact
+          // artifact, and the predictive estimate + readiness that governed it.
+          seed: typeof result.seed === 'number' && Number.isFinite(result.seed) ? result.seed : null,
+          estimate: result.estimate && typeof result.estimate === 'object' ? result.estimate : null,
+          readiness: result.readiness ?? null,
         }
       : null
     const applied = this.#transition(job, JOB_STATES.SUCCEEDED, { stage: 'complete', progress: 100, artifact, validation, result: resultMeta, finishedAt: Date.now() })
@@ -437,6 +449,7 @@ export class MediaJobQueue {
       validation: job.validation,
       artifact: job.artifact,
       result: job.result ?? null,
+      meta: job.meta ?? {},
       terminal: TERMINAL.has(job.state),
       history: job.history.slice(-25),
     }

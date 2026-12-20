@@ -21,6 +21,13 @@ import {
   sortTracks,
   createDefaultTimeline,
   addShotToTimeline,
+  addCaptionClip,
+  addAudioClip,
+  addCameraClip,
+  addKeyframe,
+  updateKeyframe,
+  removeKeyframe,
+  valueAtFrame,
   TRACK_ORDER,
 } from '../src/timeline.js'
 
@@ -180,4 +187,45 @@ test('createKeyframe records frame, value and property', () => {
   assert.equal(kf.frame, 30)
   assert.equal(kf.value, 0.5)
   assert.equal(kf.property, 'opacity')
+})
+
+test('addCaptionClip creates a caption track and clip carrying text', () => {
+  const { timeline, error } = addCaptionClip(createDefaultTimeline(), { text: 'Hello world' })
+  assert.equal(error, null)
+  const track = timeline.tracks.find((t) => t.kind === 'caption')
+  assert.ok(track, 'a caption track is created on demand')
+  assert.equal(track.clips.length, 1)
+  assert.equal(track.clips[0].payload.text, 'Hello world')
+  assert.equal(track.clips[0].kind, 'caption')
+})
+
+test('addAudioClip and addCameraClip create their own tracks', () => {
+  let tl = createDefaultTimeline()
+  ;({ timeline: tl } = addAudioClip(tl, { label: 'Music', src: 'sfx.mp3' }))
+  ;({ timeline: tl } = addCameraClip(tl, { name: 'Push in', payload: { fov: 35 } }))
+  assert.equal(tl.tracks.find((t) => t.kind === 'audio').clips[0].payload.src, 'sfx.mp3')
+  assert.equal(tl.tracks.find((t) => t.kind === 'camera').clips[0].payload.fov, 35)
+})
+
+test('caption/audio/camera clips reject overlaps on their own track', () => {
+  let tl = createDefaultTimeline()
+  ;({ timeline: tl } = addCaptionClip(tl, { text: 'first', startFrame: 0, duration: 40 }))
+  const { error } = addCaptionClip(tl, { text: 'overlap', startFrame: 20, duration: 40 })
+  assert.match(error, /already occupies/)
+})
+
+test('keyframes can be added, updated, removed and interpolated', () => {
+  let track = createTrack({ kind: 'camera' })
+  track = addKeyframe(track, createKeyframe({ frame: 0, value: 0, property: 'zoom' }))
+  track = addKeyframe(track, createKeyframe({ frame: 100, value: 2, property: 'zoom' }))
+  assert.equal(track.keyframes.length, 2)
+  // Interpolation halfway should be ~1.
+  assert.ok(Math.abs(valueAtFrame(track, 'zoom', 50) - 1) < 1e-9, 'linear midpoint')
+  assert.equal(valueAtFrame(track, 'zoom', 0), 0, 'clamps to first')
+  assert.equal(valueAtFrame(track, 'zoom', 100), 2, 'clamps to last')
+  const id = track.keyframes[0].id
+  track = updateKeyframe(track, id, { value: 0.5 })
+  assert.equal(track.keyframes[0].value, 0.5)
+  track = removeKeyframe(track, id)
+  assert.equal(track.keyframes.length, 1)
 })

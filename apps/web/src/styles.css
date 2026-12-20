@@ -806,6 +806,7 @@ code, pre, .mono { font-family: var(--font-mono); }
   border-radius: 16px;
   background: var(--surface);
   padding: 14px;
+  position: relative;
 }
 .chat-topbar { align-items: center; gap: 12px; padding: 2px 4px 6px; }
 .chat-topbar-model { display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--text); font-size: var(--font-size-md); font-weight: 650; }
@@ -1013,6 +1014,15 @@ code, pre, .mono { font-family: var(--font-mono); }
 .video-jobs { display: grid; gap: 14px; margin-top: 16px; }
 .video-job { display: grid; gap: 8px; }
 .video-job .generated-video { width: 100%; max-height: 62vh; border-radius: var(--radius-sm); border: 1px solid var(--line); background: #0b0f14; }
+
+.studio-jobs-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 14px; padding: 10px 0; border-top: 1px solid var(--line); }
+.studio-jobs-toolbar .segmented { flex: 0 0 auto; }
+.image-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-top: 16px; }
+.image-grid-item { overflow: hidden; display: flex; flex-direction: column; gap: 8px; }
+.image-grid-item .generated-image { width: 100%; height: auto; display: block; border-radius: 0; border: 0; border-bottom: 1px solid var(--line); }
+.image-grid-placeholder { min-height: 120px; display: flex; align-items: center; justify-content: center; background: #0b0f14; color: var(--text-soft); border-bottom: 1px solid var(--line); }
+.image-grid-item .meta { padding: 8px 10px 10px; display: grid; gap: 8px; }
+.collapsed-text { display: inline; }
 
 /* ============================================================================
    SKELETONS
@@ -1642,6 +1652,14 @@ pre.code {
 .chat-panel .composer textarea::placeholder { color: var(--text-faint); }
 .chat-composer-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 10px 3px 0; color: var(--text-muted); font-size: var(--font-size-xs); }
 .chat-composer-foot b { color: var(--text-faint); padding: 0 3px; }
+.chat-budget { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 3px 0; color: var(--text-muted); font-size: var(--font-size-xs); font-family: var(--font-mono); }
+.chat-budget span { white-space: nowrap; }
+.chat-budget span.over { color: #e98a8a; font-weight: 650; }
+.chat-budget-error { color: var(--gold) !important; margin: 4px 3px 0; }
+.chat-collapse-toggle { display: inline-block; margin-top: 6px; padding: 2px 10px; font-size: var(--font-size-xs); color: var(--mint-strong); background: transparent; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+.chat-collapse-toggle:hover { border-color: rgba(115, 223, 180, 0.4); }
+.chat-jump-latest { position: absolute; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 4; }
+.chat-jump-latest button { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
 .chat-panel .composer-actions { align-items: center; }
 .chat-panel .composer-actions > details > summary { color: var(--text-soft) !important; padding: 5px 2px; }
 

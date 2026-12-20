@@ -153,3 +153,17 @@ test('mounted Chat interrupted responses retain drafts and require reviewed manu
   assert.match(textOf(f.renderer.toJSON()), /completed fixture/)
   assert.equal(f.input().props.value, '')
 })
+
+test('mounted Chat revises a completed user message back into the composer without resending', async t => {
+  const f = await fixture(t, () => new Response('event: done\ndata: {"text":"reply","modelId":"exact-model"}\n\n', { headers: { 'content-type': 'text/event-stream' } }))
+  await act(async () => f.input().props.onChange({ target: { value: 'revisable draft' } }))
+  await act(async () => f.review().props.onChange({ target: { checked: true } }))
+  await act(async () => f.form().props.onSubmit(event()))
+  assert.equal(f.input().props.value, '')
+  const revise = f.renderer.root.findAllByType('button').find(node => textOf(node) === 'Revise')
+  assert.ok(revise, 'a revise control must be present on the completed user message')
+  await act(async () => revise.props.onClick())
+  assert.equal(f.input().props.value, 'revisable draft')
+  assert.equal(f.calls.filter(call => call.path === '/api/chat/stream').length, 1, 'revise loads the draft; it must not resend on its own')
+  assert.equal(f.review().props.checked, false, 'a reused draft requires fresh review before sending')
+})

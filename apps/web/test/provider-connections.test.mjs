@@ -12,9 +12,9 @@ const providers = PROVIDERS.map((provider) => ({
 }))
 const modality = (kind) => providers.filter((provider) => provider.authentication.modality === kind)
 
-test('provider search is driven by the complete 45-entry Core catalogue', () => {
-  assert.equal(PROVIDERS.length, 45)
-  assert.equal(filterConnections(providers).length, 45)
+test('provider search is driven by the complete 47-entry Core catalogue', () => {
+  assert.equal(PROVIDERS.length, 47)
+  assert.equal(filterConnections(providers).length, 47)
   assert.ok(filterConnections(providers, { search: '  OPENAI ' }).every((provider) => provider.label.includes('OpenAI')))
   assert.deepEqual(filterConnections(providers, { search: 'diffusers' }).map((provider) => provider.id), [])
   assert.deepEqual(filterConnections(providers, { search: 'not-a-real-provider' }), [])
@@ -26,8 +26,8 @@ test('Chat, local, Image and Video filters preserve separate provider modalities
     assert.ok(actual.length > 0, `expected providers for ${category}`)
     assert.ok(actual.every((entry) => entry.authentication.category === category || entry.authentication.modality === category))
   }
-  assert.equal(modality('image').length, 10)
-  assert.equal(modality('video').length, 5)
+  assert.equal(modality('image').length, 11)
+  assert.equal(modality('video').length, 6)
   assert.ok(modality('image').some((entry) => entry.id === 'comfyui'))
   assert.ok(modality('video').some((entry) => entry.id === 'veo'))
   assert.deepEqual(filterConnections(providers, { authentication: 'adapter_pending', status: 'adapter_pending' }).map((provider) => provider.id), [])
@@ -48,18 +48,6 @@ test('official link rendering refuses script, relative, HTTP and credential-bear
   assert.equal(readableState('models_discovered'), 'models discovered')
 })
 
-
-test('WhatsApp contact accepts only a fixed HTTPS destination without prefilled data', async () => {
-  const { safeWhatsAppContact } = await import('../src/payment-contact.js')
-  assert.equal(safeWhatsAppContact('https://wa.me/12025550123'), 'https://wa.me/12025550123')
-  for (const input of [null, '', 'javascript:alert(1)', '//wa.me/12025550123', 'http://wa.me/12025550123', 'https://wa.me.evil.test/12025550123', 'https://user:secret@wa.me/12025550123', 'https://wa.me/12025550123?text=account-data', 'https://wa.me/12025550123#secret', 'https://wa.me/%31%32%30%32%35%35%35%30%31%32%33', 'https://wa.me/0123456789']) assert.equal(safeWhatsAppContact(input), null)
-})
-
-test('contact numbers normalize international digits but never accept links or extensions', async () => {
-  const { normaliseContactPhone } = await import('../src/payment-contact.js')
-  assert.equal(normaliseContactPhone('+12025550123'), '12025550123')
-  for (const value of [null, '', '123', '0123456789', '1'.repeat(16), '12025550123 ext 4', 'https://wa.me/12025550123', '1202 5550123', '12025550123?text=message']) assert.throws(() => normaliseContactPhone(value))
-})
 
 test('Chat setup advances only from saved evidence and exact active model selection', async () => {
   const { chatConnectionSetup } = await import('../src/provider-connections.js')

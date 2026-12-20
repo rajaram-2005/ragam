@@ -24,7 +24,6 @@ const entry = (id, method, path, scope, modality, options = {}) => Object.freeze
 
 const operations = [
   entry('status', 'GET', '/api/v1/status', null, 'platform', { versioned: true, compatibility: true, description: 'Service version and measured readiness capabilities.' }),
-  entry('usage.summary', 'GET', '/api/usage', 'usage.read', 'observability', { versioned: true, compatibility: true, description: 'Account-scoped usage summary.' }),
   entry('providers.list', 'GET', '/api/v1/providers', 'model.read', 'discovery', { versioned: true, compatibility: true, description: 'Provider catalogue, adapter state and qualification status.' }),
   entry('providers.detail', 'GET', '/api/v1/providers/{providerId}', 'model.read', 'discovery', { versioned: true, compatibility: true, description: 'One provider and its current adapter/readiness metadata.' }),
   entry('providers.wire', 'GET', '/api/v1/providers/{providerId}/wire', 'model.read', 'discovery', { versioned: true, compatibility: true, description: 'Implemented wire contract; pending wires return an explicit conflict.' }),
@@ -32,12 +31,6 @@ const operations = [
   entry('providers.connection.configure', 'PUT', '/api/providers/{providerId}', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', availability: 'implemented_owner_only', description: 'Create or update a provider connection and credentials.' }),
   entry('providers.connection.remove', 'DELETE', '/api/providers/{providerId}', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', availability: 'implemented_owner_only', description: 'Remove a saved provider connection.' }),
   entry('models.list', 'GET', '/api/models', 'model.read', 'discovery', { description: 'Models returned by configured provider accounts; IDs are never invented.' }),
-  entry('billing.statement', 'GET', '/api/billing/statement', 'usage.read', 'observability', { description: 'Account-private INR postpaid non-payable draft, with unrated usage and pagination.' }),
-  entry('billing.config.read', 'GET', '/api/billing/config', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', description: 'INR model rates and customer credit policies; setup only, no processor or collection.' }),
-  entry('billing.config.save', 'PUT', '/api/billing/config', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', description: 'Replace draft model pricing and customer policies using expectedRevision.' }),
-  entry('billing.providerCosts', 'GET', '/api/billing/provider-costs', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', description: 'Observed provider-reported text cost estimates, separate from INR customer drafts.' }),
-  entry('billing.contact.read', 'GET', '/api/billing/contact', 'usage.read', 'observability', { description: 'Authenticated WhatsApp contact link only; no automatic message or payment verification.' }),
-  entry('billing.contact.configure', 'PUT', '/api/billing/contact', null, 'administration', { ownerOnly: true, auth: 'interactive_owner', description: 'Privately configure owner contact number and explicit sharing with signed-in customers using expectedRevision.' }),
   entry('chat.complete', 'POST', '/api/chat', 'chat.write', 'text', { description: 'Account-scoped Chat completion.' }),
   entry('chat.stream', 'POST', '/api/chat/stream', 'chat.write', 'text', { streaming: true, description: 'Streaming Chat completion with cancellation and bounded buffering.' }),
   entry('image.generate', 'POST', '/api/image/generate', 'image.write', 'image', { job: true, description: 'Native HSG by default or explicitly selected external adapter when policy allows.' }),
@@ -52,7 +45,6 @@ const operations = [
   entry("qualification", "GET", "/api/v1/providers-qualification", null, "discovery", {"ownerOnly": false}),
   entry("config", "GET", "/api/config", null, "platform", {"ownerOnly": false}),
   entry("readiness", "GET", "/api/ready", null, "platform", {"ownerOnly": false}),
-  entry("usage.events", "GET", "/api/usage/events", "usage.read", "platform", {"ownerOnly": false}),
   entry("connections.list", "GET", "/api/providers", "model.read", "platform", {"ownerOnly": false}),
   entry("connections.catalog", "GET", "/api/providers/catalog", "model.read", "platform", {"ownerOnly": false}),
   entry("klyvaron.status", "GET", "/api/klyvaron", "model.read", "platform", {"ownerOnly": false}),
@@ -179,22 +171,6 @@ const modelSelectionSchema = { type: 'object', required: ['model'], properties: 
   providerId: { type: 'string', description: 'Optional reviewed active connection ID; send together with providerRevision.' },
   providerRevision: { type: 'integer', minimum: 0, description: 'Optional reviewed connection revision; stale or partial guards are rejected with provider_changed.' },
 } }
-const billingRateSchema = { type: 'object', additionalProperties: false, required: ['provider', 'model', 'inputPaisePerMillion', 'outputPaisePerMillion'], properties: {
-  provider: { type: 'string', minLength: 1, maxLength: 240 }, model: { type: 'string', minLength: 1, maxLength: 240 },
-  inputPaisePerMillion: { type: 'integer', minimum: 0, maximum: 100000000 }, outputPaisePerMillion: { type: 'integer', minimum: 0, maximum: 100000000 },
-} }
-const billingConfigSchema = { type: 'object', required: ['expectedRevision', 'rates', 'customers'], additionalProperties: false, properties: {
-  expectedRevision: { type: 'integer', minimum: 0 }, rates: { type: 'array', maxItems: 200, items: billingRateSchema },
-  customers: { type: 'array', maxItems: 1000, items: { type: 'object', additionalProperties: false, required: ['accountId', 'creditLimitPaise'], properties: { accountId: { type: 'string', minLength: 1, maxLength: 240 }, creditLimitPaise: { type: 'integer', minimum: 0, maximum: 100000000 } } } },
-} }
-const contactRequestSchema = { type: 'object', additionalProperties: false, required: ['expectedRevision', 'enabled', 'phone'], properties: {
-  expectedRevision: { type: 'integer', minimum: 0 }, enabled: { type: 'boolean' }, phone: { type: 'string', maxLength: 16, description: 'International number with country code. Empty allowed only when disabled.' },
-} }
-const billingResponseSchema = { type: 'object', required: ['status', 'currency', 'mode', 'processor', 'paymentsEnabled', 'collectionsEnabled', 'creditLimitsEnforced'], properties: {
-  status: { const: 'setup_only' }, currency: { const: 'INR' }, mode: { const: 'postpaid' }, processor: { type: 'null' },
-  paymentsEnabled: { const: false }, collectionsEnabled: { const: false }, creditLimitsEnforced: { const: false },
-}, additionalProperties: true }
-const billingPeriodParameter = { name: 'period', in: 'query', required: false, schema: { type: 'string', pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }, description: 'UTC month; defaults to the current month.' }
 const freeze = (value) => { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value) } return value }
 export const CAPABILITY_MANIFEST = freeze(operations.map((operation) => ({
   ...operation,
@@ -202,9 +178,8 @@ export const CAPABILITY_MANIFEST = freeze(operations.map((operation) => ({
   nativePath: operation.path.startsWith('/api/v1/') ? null : operation.path,
   versionedPath: operation.path.startsWith('/api/v1/') ? operation.path : operation.path.replace(/^\/api\/providers(?=\/|$)/, '/api/connections').replace('/api/', '/api/v1/'),
   requestSchema: ['POST', 'PUT', 'PATCH', 'DELETE'].includes(operation.method)
-    ? (['image.generate', 'video.generate'].includes(operation.id) ? mediaPromptSchema : operation.id === 'models.select' ? modelSelectionSchema : operation.id === 'billing.contact.configure' ? contactRequestSchema : operation.id === 'billing.config.save' ? billingConfigSchema : /^(chat|image|video)\./.test(operation.id) && !operation.id.includes('.job.') ? promptSchema : object) : null,
-  responseSchema: operation.binary ? { type: 'string', format: 'binary' } : operation.id.startsWith('billing.contact.') ? object : operation.id.startsWith('billing.') ? billingResponseSchema : operation.id === 'qualification' ? { type: 'array', items: object } : object,
-  ...(operation.id === 'billing.statement' ? { queryParameters: [billingPeriodParameter, { name: 'before', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER } }] } : operation.id === 'billing.providerCosts' ? { queryParameters: [billingPeriodParameter] } : {}),
+    ? (['image.generate', 'video.generate'].includes(operation.id) ? mediaPromptSchema : operation.id === 'models.select' ? modelSelectionSchema : /^(chat|image|video)\./.test(operation.id) && !operation.id.includes('.job.') ? promptSchema : object) : null,
+  responseSchema: operation.binary ? { type: 'string', format: 'binary' } : operation.id === 'qualification' ? { type: 'array', items: object } : object,
   supportedVersions: ['v1'],
   deprecated: false,
 })))

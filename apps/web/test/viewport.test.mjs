@@ -25,6 +25,12 @@ import {
   boxGeometry,
 } from '../src/viewport.js'
 
+import {
+  sphereGeometry,
+  cylinderGeometry,
+  latheGeometry,
+} from '../src/geometry.js'
+
 // --- vector helpers --------------------------------------------------------
 
 test('vector helpers behave correctly', () => {
@@ -154,6 +160,40 @@ test('applyGizmo never lets scale go non-positive', () => {
   const scaled = applyGizmo(t, 'scale', [-2, 0, 0])
   assert.ok(scaled.scale[0] >= 0.01)
 })
+
+test('applyGizmo constrains a drag to a single axis when axis is set', () => {
+  const t = { position: [1, 1, 1], rotation: [10, 20, 30], scale: [1, 1, 1] }
+  // A free move would apply the whole delta; an axis-constrained move only
+  // touches the named axis.
+  const free = applyGizmo(t, 'move', [4, 5, 6])
+  assert.deepEqual(free.position, [5, 6, 7])
+  const xOnly = applyGizmo(t, 'move', [4, 5, 6], 'x')
+  assert.deepEqual(xOnly.position, [5, 1, 1])
+  const yOnly = applyGizmo(t, 'move', [4, 5, 6], 'y')
+  assert.deepEqual(yOnly.position, [1, 6, 1])
+  // Axis-constrained rotation only rotates that axis (measured relative to start).
+  const rotStart = { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] }
+  const rotX = applyGizmo(rotStart, 'rotate', [Math.PI / 2, 0, 0], 'x')
+  assert.ok(Math.abs(Math.abs(rotX.rotation[0]) - 90) < 1e-9, 'rotate X handle turns about X')
+  assert.equal(rotX.rotation[1], 0, 'other axes untouched')
+  // Axis-constrained scale only scales that axis.
+  const sclZ = applyGizmo(t, 'scale', [0, 0, 0.5], 'z')
+  assert.ok(Math.abs(sclZ.scale[2] - 1.5) < 1e-9)
+  assert.equal(sclZ.scale[0], 1)
+})
+
+test('sphereGeometry / cylinderGeometry / latheGeometry return vertices and indices', () => {
+  const sphere = sphereGeometry(1, 12)
+  assert.equal(sphere.vertices.length % 3, 0, 'vertices are triples')
+  assert.ok(sphere.indices.length > 0)
+  const cyl = cylinderGeometry(1, 1, 2, 16)
+  assert.ok(cyl.vertices.length > 0)
+  assert.ok(cyl.indices.length > 0)
+  const lathe = latheGeometry([[0, -1], [1, 0], [1, 1]], 16)
+  assert.ok(lathe.vertices.length > 0)
+  assert.ok(lathe.indices.length > 0)
+})
+
 
 // --- primitives ------------------------------------------------------------
 

@@ -74,7 +74,7 @@ export function authenticationManifest(provider) {
     modelSource, authenticationProbe: provider.id === 'openrouter' ? 'key_info' : 'not_separately_qualified',
     oauth: provider.id === 'openrouter' ? OPENROUTER_OAUTH : null,
     refreshSupported: false, revocationSupported: false,
-    billingNotice: local ? 'No vendor price or hardware availability is inferred. Your runtime, licensing and operating costs apply.' : 'Vendor API charges and entitlements apply. No balance, quota or free tier is inferred. Native HSG image/video generation does not use this provider catalogue.',
+    billingNotice: local ? 'No vendor price or hardware availability is inferred. Your runtime, licensing and operating costs apply.' : 'Vendor API charges and entitlements apply. No balance, quota or free tier is inferred. Native HSG image/video generation is a first-party engine served directly by Core (registered as a first-party ready provider), not a vendor connection, and carries no vendor billing.',
     // Deliberately no implicit shared credential groups: scope/account compatibility
     // has not been established by this installation.
     credentialReuse: 'explicit_separate_credentials',
