@@ -2612,3 +2612,26 @@ body {
 .owner-message p { margin:0; white-space:pre-wrap; word-break:break-word; }
 .owner-chat-form { display:flex; flex-direction:column; gap:6px; }
 .owner-chat-input { width:100%; resize:vertical; font:400 12px/1.4 inherit; padding:6px 8px; border:1px solid var(--line); border-radius:7px; background:var(--surface); color:var(--text); }
+
+/* MCP / Plugins connector layout (neat sidebar + detail) */
+.connector-layout { display: grid; grid-template-columns: 280px 1fr; gap: 16px; margin-top: 14px; align-items: start; }
+.connector-sidebar { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-deep); max-height: 70vh; overflow: auto; }
+.connector-item { text-align: left; display: flex; flex-direction: column; gap: 3px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--text); cursor: pointer; font: inherit; }
+.connector-item:hover { border-color: var(--line-emphasis); }
+.connector-item.selected { border-color: var(--accent, var(--line-strong)); background: var(--surface-strong, var(--surface)); }
+.connector-item-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.connector-item-actions { display: flex; gap: 6px; margin-top: 4px; }
+.connector-add { margin-top: 6px; padding: 8px 10px; border: 1px dashed var(--line-strong); border-radius: 9px; background: var(--surface); }
+.connector-add > summary { cursor: pointer; color: var(--text-soft); font-size: var(--font-size-sm); user-select: none; }
+.connector-detail { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); min-height: 200px; }
+.connector-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.connector-detail-head h3 { margin: 0 0 2px; font-size: var(--font-size-lg); }
+.capability-card { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-deep); display: flex; flex-direction: column; gap: 6px; }
+.capability-section-title { margin: 6px 0 2px; font-size: var(--font-size-md); color: var(--text-soft); }
+.model-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.model-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-deep); }
+.model-row code { font: 400 12px monospace; word-break: break-all; }
+.btn.tiny { padding: 2px 8px; font-size: var(--font-size-xs); border-radius: var(--radius-xs); }
+.checkbox { display: flex; gap: 8px; align-items: flex-start; font-size: var(--font-size-sm); line-height: 1.6; color: var(--text-soft); margin: 2px 0; }
+.checkbox input[type="checkbox"], .checkbox input[type="radio"] { flex-shrink: 0; margin-top: 3px; accent-color: var(--mint-strong); }
+@media (max-width: 760px) { .connector-layout { grid-template-columns: 1fr; } .connector-sidebar { max-height: none; } }
