@@ -2597,3 +2597,18 @@ body {
 .studio-native-controls span { font:400 9px monospace; color:var(--text-soft); white-space:nowrap; }
 .studio-native-controls .btn { padding:5px 10px; font-size:11px; }
 .studio-native-caption { padding:0 14px 8px; background:var(--surface); color:var(--text-soft); font:400 9px monospace; }
+
+/* Owner & connected-devices chat scaffold (ChatArea sidebar) */
+.owner-device-meta { display:grid; gap:6px; margin:0 0 10px; font-size:12px; }
+.owner-device-meta div { display:grid; grid-template-columns:84px 1fr; gap:8px; align-items:baseline; }
+.owner-device-meta dt { color:var(--text-soft); }
+.owner-device-meta dd { margin:0; word-break:break-all; }
+.owner-peer-list { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+.owner-peer { font:400 12px/1.2 inherit; padding:5px 9px; border:1px solid var(--line); border-radius:7px; background:var(--surface); color:var(--text); cursor:pointer; }
+.owner-peer.selected { border-color:var(--accent, var(--line-strong)); background:var(--surface-strong, var(--surface)); }
+.owner-thread { display:flex; flex-direction:column; gap:8px; max-height:220px; overflow:auto; margin-bottom:10px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg-deep); }
+.owner-message { font-size:12px; }
+.owner-message-from { display:block; font:600 10px monospace; color:var(--text-soft); margin-bottom:2px; }
+.owner-message p { margin:0; white-space:pre-wrap; word-break:break-word; }
+.owner-chat-form { display:flex; flex-direction:column; gap:6px; }
+.owner-chat-input { width:100%; resize:vertical; font:400 12px/1.4 inherit; padding:6px 8px; border:1px solid var(--line); border-radius:7px; background:var(--surface); color:var(--text); }

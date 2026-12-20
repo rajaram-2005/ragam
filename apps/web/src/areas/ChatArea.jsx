@@ -6,6 +6,7 @@ import GettingStarted from '../components/GettingStarted.jsx'
 import ChatToolRunner from '../components/ChatToolRunner.jsx'
 import ChatRequestReview from '../components/ChatRequestReview.jsx'
 import LocalReadAloud from '../components/LocalReadAloud.jsx'
+import OwnerDevicesPanel from '../components/OwnerDevicesPanel.jsx'
 import { chatFailureAdvice, chatReviewMatches } from '../chat-workflow.js'
 import { recommendationsForProfile } from '../profile.js'
 import { CHAT_FILE_LIMITS, messageWithChatFiles, readChatAttachment } from '../chat-files.js'
@@ -610,6 +611,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
         {orchestrationPlanResult ? <pre className="code orchestration-output" aria-label="Local workflow plan">{JSON.stringify(orchestrationPlanResult, null, 2).slice(0, 4000)}</pre> : null}
         {orchestrationRunResult ? <pre className="code orchestration-output" aria-label="Local workflow result">{JSON.stringify(orchestrationRunResult, null, 2).slice(0, 4000)}</pre> : null}
       </details>
+      <OwnerDevicesPanel account={account} />
     </aside>
 
     <main className="chat-main">
