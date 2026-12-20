@@ -10,7 +10,7 @@ WORKDIR /build
 # Install runtime deps into an isolated venv (uv keeps it reproducible & fast).
 RUN uv venv /opt/venv
 RUN uv pip install --python /opt/venv/bin/python \
-    fastapi "uvicorn[standard]" websockets "mcp>=2.0.0" paho-mqtt pymodbus
+    fastapi "uvicorn[standard]" websockets "mcp==2.4.0" paho-mqtt pymodbus
 
 FROM python:3.12-slim AS runtime
 ENV PATH="/opt/venv/bin:$PATH" \

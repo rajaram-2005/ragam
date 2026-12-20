@@ -12,7 +12,7 @@ from a single `docker compose up -d`.
 | `klyvaron/` | Core online model: EWMA / damped additive Holt-Winters prediction, online CUSUM + dynamic-threshold concept-drift detection, deterministic anomaly scorer with JSON "why" events. |
 | `smrita/` | Append-only memory (SQLite WAL, no server). Logs every anomaly, threshold shift and snapshot; queryable recall by channel / anomaly / reason. |
 | `sparsiz/` | Telemetry compression: delta + quantize + zlib ("AeroZip SCADA" style). Drops redundant readings; reports raw vs compressed bytes. |
-| `mcp-server/` | Stateless 2026 MCP bridge (Python MCP SDK 2.x, streamable-http). Tools: `klyvaron_predict`, `smrita_recall`, `sparsiz_compress`. |
+| `mcp-server/` | Stateless 2026 MCP bridge (Python MCP SDK `mcp==2.4.0`, streamable-http + `stateless_http`). Tools: `klyvaron_predict`, `smrita_recall`, `sparsiz_compress`. |
 | `telemetry/` | Async ingest: simulated source (offline) + optional MQTT / Modbus, streaming packets into Klyvaron + Smrita. |
 | `api/` | FastAPI + WebSocket gateway: `/health`, `/ingest`, `/predict`, `/logs`, `/compression`, `/state`, and live `/ws`. |
 | `tests/test_drift_replay.py` | Deterministic replay: synthetic spike → detects anomaly + adapts threshold, logs to Smrita, compresses with measurable reduction. |
@@ -47,7 +47,7 @@ export SMRITA_DB=./data/smrita.db && mkdir -p data
 # Gateway
 uv run python -m api                      # http://localhost:8000
 # MCP bridge (Qwen/Hermes via Ollama/LM Studio call this over HTTP)
-uv run python mcp-server/server.py --transport streamable-http --port 9000
+uv run --with "mcp==2.4.0" python mcp-server/server.py --transport streamable-http --port 9000
 # Simulated live feed
 uv run python telemetry/consumer.py
 ```
