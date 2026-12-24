@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aetheris-omni"
+version = "0.1.0"
+description = "Offline-first wind-turbine predictive maintenance & diagnostics. Zero required cloud deps."
+readme = "README.md"
+requires-python = ">=3.12"
+# Deliberately empty: the core runs on the standard library only.
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+packages = [
+    "aetheris_omni",
+    "aetheris_omni.smrita",
+    "aetheris_omni.sparsiz",
+    "aetheris_omni.klyvaron",
+    "aetheris_omni.sync",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["../../tests"]
+pythonpath = ["src"]
