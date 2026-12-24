@@ -1,0 +1,52 @@
+# Klyvaron subsystem — launch everything with one command:
+#   docker compose up -d
+#
+# Services:
+#   klyvaron-api       FastAPI + WebSocket gateway  (http://localhost:8000)
+#   klyvaron-mcp       Stateless MCP bridge         (http://localhost:9000/mcp)
+#   klyvaron-telemetry Simulated live sensor feed   (writes into shared memory)
+#
+# All services share a single SQLite (WAL) memory volume at /data/smrita.db,
+# so events logged by the API or the telemetry feed are recallable via MCP/API.
+services:
+  klyvaron-api:
+    build: .
+    command: ["python", "-m", "api"]
+    ports:
+      - "8000:8000"
+    environment:
+      SMRITA_DB: /data/smrita.db
+      DATA_DIR: /data
+      # ENABLE_SIM_FEED=1            # uncomment to also generate a simulated feed in-process
+      # KLYVARON_SHADOW=1            # uncomment to boot the gateway in dry-run mode
+      # KLYVARON_CONNECTORS: '[{"type":"slack","webhook_url":"https://..."}]'
+    volumes:
+      - klyvaron-data:/data
+    restart: unless-stopped
+
+  klyvaron-mcp:
+    build: .
+    command: ["python", "mcp-server/server.py", "--transport", "streamable-http", "--host", "0.0.0.0", "--port", "9000"]
+    ports:
+      - "9000:9000"
+    environment:
+      SMRITA_DB: /data/smrita.db
+      DATA_DIR: /data
+      # KLYVARON_CONNECTORS: '[{"type":"scada","url":"https://scada.plant.example/ingest"}]'
+    volumes:
+      - klyvaron-data:/data
+    restart: unless-stopped
+
+  klyvaron-telemetry:
+    build: .
+    command: ["python", "telemetry/consumer.py"]
+    environment:
+      SMRITA_DB: /data/smrita.db
+      DATA_DIR: /data
+      # SIM_REGIME_CYCLE=200   # uncomment to tag packets with alternating low/high-wind regimes
+    volumes:
+      - klyvaron-data:/data
+    restart: unless-stopped
+
+volumes:
+  klyvaron-data:

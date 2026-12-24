@@ -1,0 +1,6 @@
+# Optional override: enable the in-process simulated feed on the API container.
+# Usage:  docker compose -f docker-compose.yml -f deploy/klyvaron/compose.override.yml up -d
+services:
+  klyvaron-api:
+    environment:
+      ENABLE_SIM_FEED: "1"

@@ -1,0 +1,45 @@
+# Klyvaron Prometheus alert rules — driven by the gateway /metrics endpoint.
+# Mount this file at /etc/prometheus/alert_rules.yml (see prometheus.yml).
+
+groups:
+  - name: klyvaron-incidents
+    rules:
+      # Fire as soon as Klyvaron opens a de-duplicated incident timeline. This is the
+      # primary "something is wrong on the asset" signal — rapid repeats are already
+      # collapsed into one incident by the engine, so this won't alert-fatigue.
+      - alert: KlyvaronIncidentOpen
+        expr: klyvaron_open_incidents > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Klyvaron opened an incident on {{ $labels.instance }}"
+          description: >-
+            Klyvaron has at least one open incident (klyvaron_open_incidents =
+            {{ $value }}). Review the incident timeline via GET /incidents or the
+            klyvaron_incidents MCP tool.
+
+      # Sustained drift-adaptation churn: many threshold shifts in a short window
+      # can indicate a degraded sensor or a genuinely changing operating regime.
+      - alert: KlyvaronThresholdChurn
+        expr: rate(klyvaron_threshold_shifts[10m]) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Klyvaron threshold adapting frequently on {{ $labels.instance }}"
+          description: >-
+            Threshold adaptations are occurring at >0.5/min over 10m
+            (rate = {{ $value }}/s). Possible sensor drift or load-regime change.
+
+      # Shadow/dry-run mode left enabled in production is a misconfiguration to flag.
+      - alert: KlyvaronShadowModeEnabled
+        expr: klyvaron_shadow_mode == 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Klyvaron running in shadow/dry-run mode on {{ $labels.instance }}"
+          description: >-
+            Klyvaron is in shadow mode (klyvaron_shadow_mode = 1) — scores are
+            computed but no real alerts fire. Disable KLYVARON_SHADOW before cut-over.
