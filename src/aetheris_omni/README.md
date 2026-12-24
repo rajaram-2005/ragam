@@ -35,6 +35,7 @@ src/aetheris_omni/
   interfaces.py       # runtime_checkable Protocols (dependency inversion)
   domains.py          # THE JOIN: telemetry keys -> fault domains -> playbooks
   skills.py           # agentskills.io loader: resolves + parses SKILL.md from disk
+  interop.py          # two-way conversion + the shared-name hazard, made explicit
   kernel.py           # the 6-step offline-first loop
   klyvaron/engine.py      # wind-domain facade over the repo's online engine
   smrita/sqlite_fts.py    # SQLite + FTS5 local memory with a synced=0 outbox
@@ -86,10 +87,18 @@ if signal.drift_score >= 0.7:
 | Re-ingesting an event creates no duplicates | `test_reingest_is_idempotent` |
 | Outbox accumulates offline and drains to zero on reconnect | `test_offline_online_acceptance` |
 | Kernel events are accepted by the root incident/alert stack | `test_interop_with_root_pipeline` |
+| Alert event dict names the metric that faulted and carries a real value | `test_event_dict_is_usable_by_the_root_alert_stack` |
+| A latched alarm never describes itself as "Nominal" | `test_latched_fault_explanation_is_not_contradictory` |
+| Unmapped telemetry keys are surfaced, never silently unroutable | `test_unmapped_metric_is_surfaced` |
+| Malformed events (NaN/Inf timestamp or metric, empty metrics) are rejected | `test_malformed_events_rejected` |
+| The two layers sharing the names Klyvaron/Smrita/Sparsiz stay distinct | `test_layers_are_distinct_and_documented` |
+| Root `IncidentConsolidator.flush()` reports the ids it closed | `test_root_incident_flush_reports_closed_ids` |
+| Retention reclaims space but never drops unsent records | `test_store_retention_never_drops_unsent_records` |
+| A long-running kernel stays bounded in memory and on disk | `test_kernel_history_is_bounded` |
 
 ## Test
 ```bash
-python tests/test_offline_online.py    # 17 acceptance + regression tests, stdlib only
+python tests/test_offline_online.py    # 25 acceptance + regression tests, stdlib only
 ```
 
 ## Packaging

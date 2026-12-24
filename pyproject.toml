@@ -1,7 +1,7 @@
 [project]
 name = "ragam-klyvaron"
 version = "0.1.0"
-description = "Offline-first / online edge-AI subsystem: Klyvaron adaptive engine, Smrita memory, Sparsiz compression, alert connectors + incident de-duplication, MCP bridge, telemetry ingest, FastAPI gateway (Aetheris-omni / ragam)."
+description = "Edge-AI service stack: Klyvaron adaptive engine, Smrita memory, Sparsiz compression, alert connectors + incident de-duplication, MCP bridge, telemetry ingest, FastAPI gateway. Optional web/MQTT/Modbus dependencies live here; the zero-dependency wind-turbine package is packaged separately at src/aetheris_omni."
 readme = "KLYVARON.md"
 requires-python = ">=3.11"
 dependencies = [

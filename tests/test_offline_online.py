@@ -22,6 +22,22 @@ back unnoticed.
   15. Offline/online acceptance  — outbox grows offline and drains on reconnect.
   16. Interop                    — kernel events are accepted by the root
                                    incident consolidator and event store.
+  17. Regime classification      — low/mid/high wind bands.
+
+Regressions from the second sweep:
+
+  18. Alert event dict           — names the metric that faulted and carries a
+                                   real value, so root alert payloads are usable.
+  19. Latched explanation        — a held alarm never describes itself as
+                                   "Nominal".
+  20. Unmapped telemetry         — surfaced in the signal, never silently
+                                   unroutable.
+  21. Malformed events           — non-finite timestamps / metrics rejected.
+  22. Layer naming               — the two Klyvaron/Smrita/Sparsiz layers are
+                                   distinct, documented and convertible.
+  23. Root incident flush        — reports the ids it closed.
+  24. Store retention            — reclaims space, never unsent records.
+  25. Bounded kernel history     — a long-running edge agent stays bounded.
 
 Run directly:    python tests/test_offline_online.py
 Run with pytest: pytest tests/test_offline_online.py
@@ -45,6 +61,7 @@ for _p in (os.path.join(_ROOT, "src"), _ROOT):
 
 from aetheris_omni import (  # noqa: E402
     DEFAULT_SKILLS,
+    PredictionSignal,
     FAULT_DOMAINS,
     Kernel,
     Klyvaron,
@@ -138,7 +155,12 @@ def test_protocol_conformance():
     assert isinstance(Klyvaron(), KlyvaronEngine)
     assert isinstance(store, SmritaStore)
     assert isinstance(OfflineOnlineBridge(store), SyncBridge)
-    assert isinstance(Kernel(), object)
+
+    # The kernel satisfies the orchestrator Protocol structurally (it exposes
+    # ingest) — assert the real surface rather than a tautology.
+    kernel = Kernel(store=store)
+    assert callable(getattr(kernel, "ingest", None))
+    assert isinstance(kernel.ingest(ev(0, wind_speed=8.0, power_kw=1500.0)), PredictionSignal)
 
 
 # ==========================================================================
@@ -490,6 +512,188 @@ def test_regime_classification():
     assert regime_for_wind(15.0) == "high_wind"
 
 
+# ==========================================================================
+# 18. The alert event dict identifies the real channel and value
+# ==========================================================================
+def test_event_dict_is_usable_by_the_root_alert_stack():
+    """An alert built from the kernel must name the metric that actually faulted.
+
+    Regression: `channel` used to be hardcoded to "nominal" and `value` was None,
+    so every alert payload claimed a fault on a channel called "nominal".
+    """
+    rng = random.Random(11)
+    kernel = Kernel(store=SQLiteSmritaStore(":memory:"), mode="offline", calibration_window=20)
+    for t in range(40):
+        m = healthy(rng)
+        if t >= 26:
+            m["gearbox_bearing_temp_c"] = 88.0
+        kernel.ingest(ev(t, **m))
+    event = dict(kernel.last_event)
+    assert event["channel"] == "gearbox_bearing_temp_c", (
+        f"channel should name the driving metric, got {event['channel']!r}"
+    )
+    assert isinstance(event["value"], float) and abs(event["value"] - 88.0) < 1e-6
+    assert event["forecast"] is not None and event["threshold"] is not None
+    assert event["is_anomaly"] is True and event["severity"] == "critical"
+
+    # The root alert payload builder must produce a usable alert from it.
+    from alerts.connectors import build_alert_payload
+
+    payload = build_alert_payload(dict(event, incident_id=1), incident_id=1)
+    assert payload["channel"] == "gearbox_bearing_temp_c"
+    assert payload["value"] == 88.0
+    assert payload["severity"] == "critical"
+
+
+# ==========================================================================
+# 19. A latched fault explains itself coherently
+# ==========================================================================
+def test_latched_fault_explanation_is_not_contradictory():
+    """A held alarm must not describe itself as "Nominal"."""
+    k, t0 = _warmed_engine()
+    signal = None
+    for i in range(30):
+        signal = k.observe(ev(t0 + i, wind_speed=8.0, power_kw=1500.0,
+                              gearbox_bearing_temp_c=88.0, gen_winding_temp_c=70.0))
+    assert signal.severity == "critical"
+    text = signal.explanation.strip()
+    assert not text.startswith("Nominal"), f"critical signal explained as nominal: {text!r}"
+    assert "latched" in text.lower(), f"latched fault should say so: {text!r}"
+    assert "gearbox_bearing_temp_c" in text
+    assert k.last_detail.get("latched") is True
+
+
+# ==========================================================================
+# 20. Unmapped telemetry is surfaced, never silently unroutable
+# ==========================================================================
+def test_unmapped_metric_is_surfaced():
+    kernel = Kernel(store=SQLiteSmritaStore(":memory:"), mode="offline", calibration_window=15)
+    for t in range(25):
+        signal = kernel.ingest(ev(t, wind_speed=8.0, gearbox_bearing_temp_c=45.0, exotic_sensor_x=1.0))
+    assert "exotic_sensor_x" in signal.explanation, (
+        "an unmapped telemetry key was silently accepted"
+    )
+    assert "exotic_sensor_x" in (kernel.engine.last_detail.get("unmapped_metrics") or [])
+
+
+# ==========================================================================
+# 21. Malformed events are rejected
+# ==========================================================================
+def test_malformed_events_rejected():
+    kernel = Kernel(store=SQLiteSmritaStore(":memory:"), mode="offline")
+    for bad_ts in (float("nan"), float("inf")):
+        try:
+            kernel.ingest(TurbineEvent(TURBINE, SITE, bad_ts, {"wind_speed": 8.0}))
+            raise AssertionError(f"non-finite timestamp {bad_ts} was accepted")
+        except ValueError:
+            pass
+    try:
+        kernel.ingest(ev(1))  # no metrics
+        raise AssertionError("empty metrics accepted")
+    except ValueError:
+        pass
+    try:
+        kernel.ingest(ev(2, wind_speed=float("nan")))
+        raise AssertionError("NaN metric accepted")
+    except ValueError:
+        pass
+
+
+# ==========================================================================
+# 22. The naming hazard between the two layers is explicit and safe
+# ==========================================================================
+def test_layers_are_distinct_and_documented():
+    import aetheris_omni as ao
+    from klyvaron import Klyvaron as RootKlyvaron
+
+    assert ao.assert_distinct() is True
+    assert ao.Klyvaron is not RootKlyvaron, "the wind facade collapsed onto the root engine"
+    described = ao.describe_layers()
+    assert "aetheris_omni.Klyvaron" in described and "klyvaron.Klyvaron" in described
+
+    # Both import orders must work and resolve to different classes.
+    import importlib
+
+    for order in (["klyvaron", "aetheris_omni"], ["aetheris_omni", "klyvaron"]):
+        for name in order:
+            importlib.import_module(name)
+        from klyvaron import Klyvaron as R
+        from aetheris_omni import Klyvaron as O
+        assert R is not O
+
+    # Conversion in both directions.
+    event = ao.event_dict_to_turbine_event(
+        {"channel": "wind_speed", "value": 9.5, "ts": 3.0, "asset": "WTG-7", "tenant": "SITE-B"}
+    )
+    assert event.turbine_id == "WTG-7" and event.metrics["wind_speed"] == 9.5
+    signal = Klyvaron().observe(event)
+    back = ao.signal_to_event_dict(event, signal, {"metric": "wind_speed", "value": 9.5})
+    assert back["channel"] == "wind_speed" and back["asset"] == "WTG-7"
+
+
+# ==========================================================================
+# 23. Root incident consolidation: flush() reports what it closed
+# ==========================================================================
+def test_root_incident_flush_reports_closed_ids():
+    """Regression: flush() popped the key then read it, so it always returned []."""
+    from alerts.incidents import IncidentConsolidator
+    from smrita import open_store
+
+    store = open_store(os.path.join(tempfile.mkdtemp(), "s.db"))
+    cons = IncidentConsolidator(store=store)
+    for i in range(3):
+        cons.consider(dict(channel="vibration", regime="default", is_anomaly=True,
+                           severity="critical", ts=float(i), value=10.0 + i, score=2.0))
+    closed = cons.flush(100.0)
+    assert closed == [1], f"flush() should report the closed incident id, got {closed}"
+    assert cons.flush(200.0) == [], "second flush should close nothing"
+
+
+# ==========================================================================
+# 24. The edge store can reclaim space — but never unsent data
+# ==========================================================================
+def test_store_retention_never_drops_unsent_records():
+    """An offline-first store must reclaim space without losing queued telemetry."""
+    store = SQLiteSmritaStore(":memory:")
+    kernel = Kernel(store=store, mode="offline", calibration_window=5)
+    for t in range(200):
+        kernel.ingest(ev(t, wind_speed=8.0, power_kw=1500.0,
+                         gearbox_bearing_temp_c=(88.0 if t > 120 else 45.0), gen_winding_temp_c=70.0))
+
+    queued = store.unsynced_count()
+    assert queued > 0
+
+    # Safety rule: pruning while everything is unsent must delete nothing.
+    assert store.prune(keep_last=5) == 0, "prune dropped unsent telemetry"
+    assert store.unsynced_count() == queued
+
+    # Once synced, retention really reclaims space and keeps the index in step.
+    kernel.bridge.set_mode("online")
+    kernel.bridge.drain()
+    before = store.counts()["total"]
+    deleted = store.prune(keep_last=10, synced_only=True)
+    after = store.counts()["total"]
+    assert deleted == before - after > 0
+    assert after <= 10, f"prune kept {after} rows"
+    fts = store._conn().execute("SELECT COUNT(*) c FROM memory_fts").fetchone()["c"]
+    assert fts == after, f"FTS index ({fts}) out of step after prune ({after})"
+
+
+# ==========================================================================
+# 25. A long-running kernel stays bounded in memory
+# ==========================================================================
+def test_kernel_history_is_bounded():
+    store = SQLiteSmritaStore(":memory:")
+    kernel = Kernel(store=store, mode="online", calibration_window=5,
+                    retain_records=40, max_history=8)
+    for t in range(300):
+        kernel.ingest(ev(t, wind_speed=8.0, power_kw=1500.0,
+                         gearbox_bearing_temp_c=(88.0 if t > 150 else 45.0), gen_winding_temp_c=70.0))
+    assert len(kernel.matched_skills) <= 8, "matched_skills grew unboundedly"
+    assert len(kernel.loaded_skills) <= 8, "loaded_skills grew unboundedly"
+    assert store.counts()["total"] <= 40, "store retention did not hold the line"
+
+
 _TESTS = [
     test_domain_and_playbook_coverage,
     test_playbooks_load_from_disk,
@@ -508,6 +712,14 @@ _TESTS = [
     test_offline_online_acceptance,
     test_interop_with_root_pipeline,
     test_regime_classification,
+    test_event_dict_is_usable_by_the_root_alert_stack,
+    test_latched_fault_explanation_is_not_contradictory,
+    test_unmapped_metric_is_surfaced,
+    test_malformed_events_rejected,
+    test_layers_are_distinct_and_documented,
+    test_root_incident_flush_reports_closed_ids,
+    test_store_retention_never_drops_unsent_records,
+    test_kernel_history_is_bounded,
 ]
 
 

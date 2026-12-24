@@ -56,6 +56,8 @@ class Kernel:
         mode: RuntimeMode = "auto",
         token_budget: int = 256,
         calibration_window: int = 30,
+        max_history: int = 256,
+        retain_records: Optional[int] = None,
     ) -> None:
         self.compressor = compressor or Sparsiz(default_token_budget=token_budget)
         self.engine = engine or Klyvaron(calibration_window=calibration_window)
@@ -64,6 +66,12 @@ class Kernel:
         self.bridge.set_mode(mode)
         self.skills: SkillLibrary = skills if skills is not None else default_library()
         self.token_budget = int(token_budget)
+        # Bound the observable history so a turbine that runs for months does not
+        # accumulate an unbounded list in memory (an edge device cannot afford it).
+        self.max_history = max(1, int(max_history))
+        # When set, the store is pruned to this many records per turbine after
+        # each ingest. Only already-synced records are ever removed.
+        self.retain_records = int(retain_records) if retain_records else None
 
         # observable telemetry for callers / tests / dashboards
         self.last_signal: Optional[PredictionSignal] = None
@@ -110,8 +118,10 @@ class Kernel:
                     # Raise the playbook once per fault episode; a latched fault
                     # can otherwise span thousands of ticks.
                     self.matched_skills.append(skill)
+                    del self.matched_skills[:-self.max_history]
                     if loaded is not None:
                         self.loaded_skills.append(loaded)
+                        del self.loaded_skills[:-self.max_history]
                     self._persist_checkpoint(event, signal, skill, loaded)
         else:
             # Back to normal: re-arm so a future recurrence raises again.
@@ -119,6 +129,9 @@ class Kernel:
         self.last_event = self.as_event_dict(event, signal)
         # 6. flush if online / auto
         self.bridge.flush()
+        # 7. optional retention — reclaim storage, never dropping unsent records
+        if self.retain_records is not None:
+            self.store.prune(keep_last=self.retain_records, synced_only=True)
         return signal
 
     # -- skill resolution -------------------------------------------------
@@ -138,20 +151,30 @@ class Kernel:
         flow into the existing incident de-duplication and connectors with no
         translation layer.
         """
+        detail = dict(getattr(self.engine, "last_detail", {}) or {})
+        # `channel` must identify the *thing that faulted* — the driving metric —
+        # because the alert payload and the incident key are both built from it.
+        # Fall back to the fault domain only when no single metric drove the
+        # signal (e.g. a quiet tick).
+        channel = detail.get("metric") or signal.fault_domain
         return {
-            "channel": domain_for_metric(None),
+            "channel": channel,
             "tenant": event.site_id,
             "asset": event.turbine_id,
             "regime": signal.regime,
             "ts": float(event.timestamp),
             "iso": _iso(float(event.timestamp)),
-            "value": None,
+            "value": detail.get("value"),
+            "forecast": detail.get("forecast"),
+            "threshold": detail.get("threshold"),
+            "sigma": detail.get("sigma"),
             "mode": "live",
             "score": round(signal.drift_score * 4.0, 4),
             "drift_score": round(signal.drift_score, 4),
             "fault_domain": signal.fault_domain,
             "confidence": round(signal.confidence, 4),
             "adapted": signal.adapted,
+            "latched": bool(detail.get("latched")),
             "is_anomaly": signal.drift_score >= DRIFT_ALERT_THRESHOLD,
             "severity": signal.severity,
             "actionable": signal.drift_score >= DRIFT_ALERT_THRESHOLD,
@@ -172,6 +195,12 @@ class Kernel:
             raise ValueError("event requires turbine_id and site_id")
         if not event.metrics:
             raise ValueError("event has no telemetry metrics")
+        try:
+            ts = float(event.timestamp)
+        except (TypeError, ValueError):
+            raise ValueError("event timestamp is not numeric")
+        if ts != ts or ts in (float("inf"), float("-inf")):
+            raise ValueError("event timestamp is not finite")
         for key, value in event.metrics.items():
             try:
                 v = float(value)

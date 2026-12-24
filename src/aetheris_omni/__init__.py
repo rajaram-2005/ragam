@@ -63,6 +63,12 @@ from .interfaces import (
 )
 from .kernel import DRIFT_ALERT_THRESHOLD, Kernel
 from .klyvaron.engine import Klyvaron, Z_FULL
+from .interop import (
+    assert_distinct,
+    describe_layers,
+    event_dict_to_turbine_event,
+    signal_to_event_dict,
+)
 from .skills import LoadedSkill, SkillLibrary, default_library, parse_frontmatter
 from .smrita.sqlite_fts import SQLiteSmritaStore
 from .sparsiz.compressor import Sparsiz, decompress_frame
@@ -108,6 +114,11 @@ __all__ = [
     "LoadedSkill",
     "default_library",
     "parse_frontmatter",
+    # interop with the root stack
+    "signal_to_event_dict",
+    "event_dict_to_turbine_event",
+    "describe_layers",
+    "assert_distinct",
     "Z_FULL",
     "DRIFT_ALERT_THRESHOLD",
     "registered_skills",
