@@ -119,3 +119,36 @@ dispatched.
 - **No heavy ML / GPU:** prediction & drift use deterministic recursions (EWMA,
   Holt-Winters, CUSUM) — explainable and reproducible.
 - **Memory is serverless & append-only:** SQLite WAL; no UPDATE/DELETE path.
+
+
+## Wind-turbine package (`aetheris_omni`)
+
+`src/aetheris_omni/` is a **separate, zero-dependency package** for wind-turbine
+predictive maintenance. It is not a second implementation of the subsystem above —
+it is a wind-domain layer built *on top of* it:
+
+| Concern | Reused from this subsystem | Added by `aetheris_omni` |
+|---|---|---|
+| Online model / drift | `klyvaron` (Holt-Winters + CUSUM + dynamic threshold + cold-start calibration) | wind regimes, fault domains, `PredictionSignal` |
+| Compression | `sparsiz` (delta + quantise + zlib, reversible) | per-metric deadband frame, token-budgeted packing |
+| Memory | `smrita` (append-only SQLite, WAL) | offline **outbox** + FTS5 recall |
+| Alerting | `alerts` (incident consolidator + connectors) | an event dict the root pipeline consumes unchanged |
+
+```bash
+python tests/test_offline_online.py     # 23 acceptance + regression tests, stdlib only
+```
+
+### The naming trap (read this before importing)
+
+Both layers use the names **Klyvaron**, **Smrita** and **Sparsiz**, and they are
+*not* the same objects:
+
+```python
+from klyvaron import Klyvaron          # root online model: observe(channel, value, ts, ...) -> dict
+from aetheris_omni import Klyvaron     # wind facade:       observe(TurbineEvent)        -> PredictionSignal
+```
+
+When both are importable, `from klyvaron import Klyvaron` binds the **root** one
+regardless of `sys.path` order — guessing is not safe. Use
+`aetheris_omni.describe_layers()` to see which is which and
+`aetheris_omni.assert_distinct()` to assert they have not collapsed together.

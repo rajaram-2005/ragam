@@ -30,7 +30,7 @@ from __future__ import annotations
 from typing import Dict, Optional, Tuple
 
 from ..contracts import PredictionSignal, TurbineEvent
-from ..domains import domain_for_metric, regime_for_wind
+from ..domains import METRIC_TO_DOMAIN, domain_for_metric, regime_for_wind
 
 # The repository's proven online engine (root package, no cloud dependencies).
 from klyvaron import Klyvaron as _OnlineEngine
@@ -105,6 +105,9 @@ class Klyvaron:
         self._regime_counts: Dict[Tuple[str, str, str, str], int] = {}
         # (site_id, turbine_id, metric) -> _Latch, the fault-persistence state
         self._latches: Dict[Tuple[str, str, str], "_Latch"] = {}
+        # Details of the most recent observation (metric, value, forecast, ...)
+        # so callers can build a fully populated alert event without re-deriving it.
+        self.last_detail: dict = {}
 
     # -- public Protocol methods ------------------------------------------
     def observe(self, event: TurbineEvent) -> PredictionSignal:
@@ -115,10 +118,15 @@ class Klyvaron:
         driver: Optional[dict] = None          # worst scoring live metric
         driver_score = 0.0
         driver_severity = "ok"
+        driver_value: Optional[float] = None
         any_adapted = False
         calibrating = 0
         warming = 0
         worst_severity = "ok"
+        unmapped: list = []                 # metrics with no fault domain
+        for metric in event.metrics:
+            if metric not in METRIC_TO_DOMAIN:
+                unmapped.append(metric)
 
         for metric, value in event.metrics.items():
             # Metrics that legitimately track the wind are modelled once, on a
@@ -180,28 +188,63 @@ class Klyvaron:
                 driver_score = score
                 driver = ev
                 driver_severity = severity
+                driver_value = float(value)
 
         # drift_score is defined in [0, 1] and saturates at Z_FULL control-band
         # widths — the same quantity the engine already explains to operators.
         drift_score = min(1.0, driver_score / Z_FULL) if driver is not None else 0.0
+        detail: dict = {}
         if driver is None:
             domain, severity, explanation, confidence = self._quiet_signal(
                 event, regime, calibrating, warming
             )
         else:
-            domain = domain_for_metric(driver.get("channel"))
+            driver_metric = str(driver.get("channel") or "")
+            domain = domain_for_metric(driver_metric)
             severity = worst_severity if worst_severity != "ok" else driver_severity
             # Confidence is full once the channel has a settled, live sigma.
             confidence = 1.0 if driver.get("mode") == "live" else 0.0
             explanation = str(driver.get("explanation") or "")
-            if self._latches.get((site, turbine, driver.get("channel", "")), None) is not None:
-                latch = self._latches[(site, turbine, driver.get("channel", ""))]
-                if latch.active and latch.frozen is not None:
-                    level, sigma = latch.frozen
-                    explanation = (
-                        f"{explanation} [fault latched: held against pre-fault baseline "
-                        f"level={level:.3f} sigma={sigma:.3f}; alarm does not decay while the fault persists]"
-                    )
+            latch = self._latches.get((site, turbine, driver_metric))
+            latched = bool(latch is not None and latch.active and latch.frozen is not None)
+            if latched:
+                # The adaptive model has by now absorbed the fault, so its own
+                # sentence reads "Nominal on ...". Publishing that beside a
+                # critical severity would contradict itself, so a latched fault
+                # explains *itself* against the frozen healthy baseline instead.
+                level0, sigma0 = latch.frozen
+                observed = driver_value if driver_value is not None else 0.0
+                deviation = observed - level0
+                explanation = (
+                    f"Fault latched on '{driver_metric}': observed {observed:.3f} vs pre-fault "
+                    f"baseline {level0:.3f} ({deviation:+.3f}, {abs(deviation) / max(sigma0, 1e-6):.1f}σ "
+                    f"against σ={sigma0:.3f}) in {regime} regime. The live model has adapted to this "
+                    f"level, so the alarm is held against the baseline recorded before the fault began."
+                )
+            detail = {
+                "metric": driver_metric,
+                "value": driver_value,
+                "forecast": driver.get("forecast"),
+                "threshold": driver.get("threshold"),
+                "sigma": driver.get("sigma"),
+                "score": round(driver_score, 4),
+                "severity": severity,
+                "regime": regime,
+                "fault_domain": domain,
+                "latched": latched,
+                "frozen_level": latch.frozen[0] if latched else None,
+                "frozen_sigma": latch.frozen[1] if latched else None,
+            }
+        if unmapped:
+            # Never silently drop a signal we cannot route: say so, so an operator
+            # (and the test suite) can see the gap instead of losing the alert.
+            note = (
+                f" [note: {', '.join(sorted(unmapped))} observed but not mapped to a fault domain, "
+                f"so a fault in them would not raise a playbook]"
+            )
+            explanation = f"{explanation}{note}"
+            detail["unmapped_metrics"] = sorted(unmapped)
+        self.last_detail = detail
 
         return PredictionSignal(
             turbine_id=turbine,

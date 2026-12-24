@@ -264,7 +264,76 @@ class SQLiteSmritaStore:
         rows = self._execute("SELECT kind, COUNT(*) AS c FROM memory GROUP BY kind").fetchall()
         out = {r["kind"]: int(r["c"]) for r in rows}
         out["unsynced"] = self.unsynced_count()
+        out["total"] = sum(v for k, v in out.items() if k != "unsynced")
         return out
+
+    # -- retention ----------------------------------------------------------
+    def prune(
+        self,
+        *,
+        keep_last: Optional[int] = None,
+        older_than: Optional[float] = None,
+        synced_only: bool = True,
+        kinds: Optional[tuple] = None,
+    ) -> int:
+        """Reclaim space on a long-running edge device. Returns rows deleted.
+
+        An offline-first store that can never reclaim space will eventually fill
+        the controller's storage and take the turbine down, so retention is part
+        of the contract, not an optional extra.
+
+        **Safety rule:** with ``synced_only=True`` (the default) this never deletes
+        a record that has not yet been uploaded — dropping unsent telemetry would
+        defeat the entire store-and-forward guarantee. Pass ``synced_only=False``
+        only when you have deliberately decided to lose queued data.
+
+        Parameters
+        ----------
+        keep_last   keep at most this many newest rows *per turbine*; older ones
+                    are removed. ``None`` (default) means no count-based cut.
+        older_than  delete rows whose ``ts`` is strictly below this timestamp.
+        kinds       restrict the prune to these record kinds (e.g. ``("event",)``).
+                    ``None`` means every kind.
+        """
+        clauses: List[str] = []
+        args: list = []
+        if synced_only:
+            clauses.append("synced=1")
+        if older_than is not None:
+            clauses.append("ts < ?")
+            args.append(float(older_than))
+        if kinds:
+            clauses.append("kind IN (" + ",".join("?" * len(kinds)) + ")")
+            args.extend(kinds)
+        where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+
+        doomed: List[int] = []
+        if keep_last is not None:
+            # Rank within each turbine and cut everything past the newest N.
+            turbines = [
+                r["turbine_id"]
+                for r in self._execute("SELECT DISTINCT turbine_id FROM memory").fetchall()
+            ]
+            for tid in turbines:
+                rows = self._execute(
+                    "SELECT rowid FROM memory WHERE turbine_id=? AND "
+                    + (" AND ".join(clauses) if clauses else "1=1")
+                    + " ORDER BY rowid DESC LIMIT -1 OFFSET ?",
+                    tuple([tid] + args + [int(keep_last)]),
+                ).fetchall()
+                doomed.extend(int(r["rowid"]) for r in rows)
+        elif where:
+            rows = self._execute(f"SELECT rowid FROM memory{where}", tuple(args)).fetchall()
+            doomed = [int(r["rowid"]) for r in rows]
+
+        if not doomed:
+            return 0
+        # Keep the FTS index in step with the table for every deleted row.
+        for rowid in doomed:
+            self._deindex(rowid)
+        placeholders = ",".join("?" * len(doomed))
+        self._execute(f"DELETE FROM memory WHERE rowid IN ({placeholders})", tuple(doomed))
+        return len(doomed)
 
     def close(self) -> None:
         if self._shared_conn is not None:

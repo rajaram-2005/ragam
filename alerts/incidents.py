@@ -94,8 +94,14 @@ class IncidentConsolidator:
         return closed
 
     def flush(self, now: float) -> list[int]:
-        closed = []
+        """Close every open incident and return the ids that were closed."""
+        closed: list[int] = []
         for key in list(self._open.keys()):
+            # Capture the id *before* closing: _close() pops the key, so reading
+            # it back afterwards always yielded None and this returned [].
+            rec = self._open.get(key)
+            inc_id = rec.get("id") if rec else None
             self._close(key, now)
-            closed.append(self._open.get(key, {}).get("id"))
-        return [c for c in closed if c is not None]
+            if inc_id is not None:
+                closed.append(inc_id)
+        return closed
