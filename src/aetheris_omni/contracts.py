@@ -36,12 +36,18 @@ WIND_TELEMETRY_KEYS: Tuple[str, ...] = (
 )
 
 # Fault domains Klyvaron can assign to a PredictionSignal.
+# Every domain below (except "nominal") has a matching playbook in
+# aetheris_omni/playbooks/<name>/SKILL.md. Keep this tuple, domains.py's
+# METRIC_TO_DOMAIN and the playbooks in lockstep — assert_domain_coverage()
+# enforces it.
 FAULT_DOMAINS: Tuple[str, ...] = (
     "gearbox_overheat",
     "generator_overheat",
     "generator_drift",
     "power_curve_deviation",
     "pitch_fault",
+    "nacelle_thermal",
+    "wind_anomaly",
     "nominal",
 )
 
@@ -122,7 +128,12 @@ class PredictionSignal:
 
 @dataclass(frozen=True, slots=True)
 class SkillDescriptor:
-    """Pointer to an agentskills.io-style playbook (SKILL.md) for a fault domain."""
+    """Pointer to an agentskills.io-style playbook (SKILL.md) for a fault domain.
+
+    ``file_path`` is the *playbook directory name* inside the installed package
+    (``aetheris_omni/playbooks/<file_path>/SKILL.md``), not a filesystem path —
+    see :mod:`aetheris_omni.skills` for resolution and loading.
+    """
 
     skill_id: str
     name: str

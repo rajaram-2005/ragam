@@ -83,6 +83,13 @@ class OfflineOnlineBridge:
         return self._mode in ("online", "auto")
 
     def flush(self, batch_size: int = 100) -> int:
+        """Upload unsynced records; returns how many were newly accepted.
+
+        Idempotent and safe to call repeatedly: a transport that has already
+        accepted a ``(turbine_id, event_id)`` key returns success again without
+        the record being double-counted here, and the store marks each record
+        synced exactly once.
+        """
         if not self.is_online():
             return 0
         unsynced = self._store.get_unsynced(limit=batch_size)
@@ -93,12 +100,28 @@ class OfflineOnlineBridge:
         for rec in unsynced:
             event_id = self._event_id(rec)
             payload = self._payload(rec)
-            if self._transport.upload(rec.turbine_id, event_id, payload):
+            try:
+                ok = bool(self._transport.upload(rec.turbine_id, event_id, payload))
+            except Exception:
+                # A transport failure must never crash the edge: leave the
+                # record unsynced so the next flush retries it.
+                ok = False
+            if ok:
                 accepted.append(rec.record_id)
 
         if accepted:
             self._store.mark_synced(accepted)
         return len(accepted)
+
+    def drain(self, batch_size: int = 100, max_rounds: int = 100) -> int:
+        """Flush repeatedly until the outbox is empty (or ``max_rounds`` hit)."""
+        total = 0
+        for _ in range(max_rounds):
+            sent = self.flush(batch_size=batch_size)
+            total += sent
+            if sent < batch_size:
+                break
+        return total
 
     # -- introspection ----------------------------------------------------
     def pending(self) -> int:

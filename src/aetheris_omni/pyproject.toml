@@ -4,11 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aetheris-omni"
-version = "0.1.0"
-description = "Offline-first wind-turbine predictive maintenance & diagnostics. Zero required cloud deps."
+version = "0.2.0"
+description = "Offline-first wind-turbine predictive maintenance & diagnostics. Zero required cloud deps; a wind-domain layer over the repo's Klyvaron/Smrita/Sparsiz stack."
 readme = "README.md"
-requires-python = ">=3.12"
-# Deliberately empty: the core runs on the standard library only.
+requires-python = ">=3.11"
+# Deliberately empty: the core runs on the standard library only. SQLite (with
+# FTS5) is part of the Python build, and the Klyvaron/Smrita/Sparsiz components
+# this package adapts live in this repository rather than on PyPI.
 dependencies = []
 
 [project.optional-dependencies]
@@ -24,6 +26,13 @@ packages = [
     "aetheris_omni.sync",
 ]
 
+# The agentskills.io playbooks ship inside the distribution so they resolve from
+# importlib.resources regardless of install layout (source tree, wheel, or a
+# turbine controller image). Without this the SKILL.md files would not be packaged
+# and every playbook lookup would fail on an installed copy.
+[tool.setuptools.package-data]
+aetheris_omni = ["playbooks/*/SKILL.md"]
+
 [tool.pytest.ini_options]
 testpaths = ["../../tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "../.."]

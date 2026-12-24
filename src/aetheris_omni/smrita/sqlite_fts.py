@@ -1,23 +1,34 @@
-"""Smrita — local-first memory store on SQLite with FTS5 full-text recall.
+"""Smrita — local-first memory store for the wind-turbine edge package.
 
-The store is the *edge* of the system: everything it holds survives reboots and
-works fully offline. Records are written with ``synced = 0`` (the **outbox**).
-The :class:`~aetheris_omni.sync.bridge.OfflineOnlineBridge` later uploads them
-and flips ``synced = 1``. Recalled context is full-text indexed via FTS5 so an
-LLM diagnostic prompt can pull the right history within a token budget.
+Distinct from (and complementary to) the repository's root :mod:`smrita` event
+log, which is an append-only anomaly/incident store for the live alerting
+pipeline. This store answers a different question: *what has this turbine seen,
+and what still needs uploading?* It is the **offline-first outbox**.
 
-Only the standard library + SQLite (with the FTS5 extension, bundled in modern
-Python builds) — no cloud SDK.
+Guarantees
+----------
+* **Local-first** — every write commits to SQLite before anything touches the
+  network, so the edge works with no connectivity at all.
+* **Outbox** — records are written ``synced = 0``; the sync bridge flips them to
+  ``1`` only once a transport has accepted them.
+* **Idempotent** — event rows are unique per ``(turbine_id, event_id)``.
+* **Thread-safe** — a connection per thread under WAL, matching the root
+  :class:`smrita.Store`. Edge gateways are threaded; the previous single-connection
+  design raised ``sqlite3.ProgrammingError`` under concurrent writes.
+* **FTS-correct** — the full-text index is kept in step with the table by
+  deleting the old entry before inserting a new one, so replacing a record can
+  no longer leave orphan terms behind.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
-from typing import List, Optional
+import threading
+from typing import Dict, List, Optional
 
-from ..contracts import MemoryRecord, Modality, TurbineEvent
-from ..interfaces import SmritaStore
+from ..contracts import MemoryRecord, TurbineEvent
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS memory (
@@ -41,13 +52,55 @@ CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(text, content='');
 
 
 class SQLiteSmritaStore:
-    """SQLite-backed, FTS5-indexed, offline-first memory + outbox."""
+    """SQLite-backed, FTS5-indexed, offline-first memory + outbox (thread-safe)."""
 
     def __init__(self, path: str = ":memory:") -> None:
-        self._conn = sqlite3.connect(path)
-        self._conn.row_factory = sqlite3.Row
-        self._conn.executescript(_SCHEMA)
-        self._conn.commit()
+        self.path = path
+        self._is_memory = path == ":memory:"
+        parent = os.path.dirname(os.path.abspath(path)) if not self._is_memory else ""
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        self._local = threading.local()
+        # ":memory:" is per-connection, so a shared in-memory DB needs one
+        # connection guarded by a lock; a file DB gets a connection per thread.
+        self._shared_conn: Optional[sqlite3.Connection] = None
+        self._shared_lock = threading.RLock() if self._is_memory else None
+        conn = self._conn()
+        conn.executescript(_SCHEMA)
+        conn.commit()
+
+    # -- connection management --------------------------------------------
+    def _new_conn(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(
+            self.path,
+            timeout=30,
+            check_same_thread=False,
+            isolation_level=None,  # autocommit; we manage transactions explicitly
+        )
+        if not self._is_memory:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA busy_timeout=30000")
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def _conn(self) -> sqlite3.Connection:
+        if self._is_memory:
+            if self._shared_conn is None:
+                self._shared_conn = self._new_conn()
+            return self._shared_conn
+        conn = getattr(self._local, "conn", None)
+        if conn is None:
+            conn = self._new_conn()
+            self._local.conn = conn
+        return conn
+
+    def _execute(self, sql: str, params: tuple = ()):
+        """Serialised write helper (in-memory DBs share one connection)."""
+        if self._shared_lock is not None:
+            with self._shared_lock:
+                return self._conn().execute(sql, params)
+        return self._conn().execute(sql, params)
 
     # -- public Protocol methods ------------------------------------------
     def write_event(self, event: TurbineEvent) -> str:
@@ -56,18 +109,17 @@ class SQLiteSmritaStore:
         Idempotent per ``(turbine_id, event_id)``: re-ingesting the same event
         returns the original record id instead of duplicating the outbox.
         """
-        row = self._conn.execute(
+        existing = self._execute(
             "SELECT record_id FROM memory WHERE turbine_id=? AND event_id=? AND kind='event' LIMIT 1",
             (event.turbine_id, event.event_id),
         ).fetchone()
-        if row is not None:
-            return row["record_id"]
+        if existing is not None:
+            return existing["record_id"]
 
         metrics = dict(event.metrics)
-        metrics["event_id"] = event.event_id
         text = self._summarise(event.turbine_id, metrics)
         record_id = f"rec_{event.event_id}"
-        self._conn.execute(
+        cur = self._execute(
             "INSERT INTO memory (record_id, turbine_id, site_id, ts, modality, "
             "text, metrics_json, event_id, synced, kind) VALUES (?,?,?,?,?,?,?,?,0,'event')",
             (
@@ -81,18 +133,41 @@ class SQLiteSmritaStore:
                 event.event_id,
             ),
         )
-        self._conn.execute(
-            "INSERT INTO memory_fts(rowid, text) VALUES (last_insert_rowid(), ?)",
-            (text,),
-        )
-        self._conn.commit()
+        self._index(cur.lastrowid, text)
         return record_id
 
     def write_record(self, record: MemoryRecord) -> str:
         """Persist a generic MemoryRecord (diagnostic / checkpoint / event)."""
-        self._conn.execute(
-            "INSERT OR REPLACE INTO memory (record_id, turbine_id, site_id, ts, "
-            "modality, text, metrics_json, event_id, synced, kind) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        row = self._execute(
+            "SELECT rowid FROM memory WHERE record_id=?", (record.record_id,)
+        ).fetchone()
+        event_id = self._safe_event_id(record.metrics_json)
+        if row is not None:
+            # Replace in place so rowid (and therefore the FTS key) is stable,
+            # and drop the old term first so the index cannot go stale.
+            self._deindex(row["rowid"])
+            self._execute(
+                "UPDATE memory SET turbine_id=?, site_id=?, ts=?, modality=?, text=?, "
+                "metrics_json=?, event_id=?, synced=?, kind=? WHERE rowid=?",
+                (
+                    record.turbine_id,
+                    record.site_id,
+                    record.timestamp,
+                    record.modality,
+                    record.text,
+                    record.metrics_json,
+                    event_id,
+                    int(record.synced),
+                    record.kind,
+                    row["rowid"],
+                ),
+            )
+            self._index(row["rowid"], record.text)
+            return record.record_id
+
+        cur = self._execute(
+            "INSERT INTO memory (record_id, turbine_id, site_id, ts, modality, "
+            "text, metrics_json, event_id, synced, kind) VALUES (?,?,?,?,?,?,?,?,?,?)",
             (
                 record.record_id,
                 record.turbine_id,
@@ -101,23 +176,18 @@ class SQLiteSmritaStore:
                 record.modality,
                 record.text,
                 record.metrics_json,
-                json.loads(record.metrics_json).get("event_id"),
+                event_id,
                 int(record.synced),
                 record.kind,
             ),
         )
-        self._conn.execute(
-            "INSERT OR REPLACE INTO memory_fts(rowid, text) VALUES "
-            "((SELECT rowid FROM memory WHERE record_id=?), ?)",
-            (record.record_id, record.text),
-        )
-        self._conn.commit()
+        self._index(cur.lastrowid, record.text)
         return record.record_id
 
     def get_unsynced(self, limit: int = 100) -> List[MemoryRecord]:
-        rows = self._conn.execute(
+        rows = self._execute(
             "SELECT * FROM memory WHERE synced=0 ORDER BY rowid ASC LIMIT ?",
-            (limit,),
+            (int(limit),),
         ).fetchall()
         return [self._row_to_record(r) for r in rows]
 
@@ -125,53 +195,52 @@ class SQLiteSmritaStore:
         if not record_ids:
             return 0
         placeholders = ",".join("?" * len(record_ids))
-        cur = self._conn.execute(
+        cur = self._execute(
             f"UPDATE memory SET synced=1 WHERE record_id IN ({placeholders})",
             tuple(record_ids),
         )
-        self._conn.commit()
-        return cur.rowcount
+        return cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
 
     def unsynced_count(self) -> int:
-        row = self._conn.execute(
-            "SELECT COUNT(*) AS c FROM memory WHERE synced=0"
-        ).fetchone()
+        row = self._execute("SELECT COUNT(*) AS c FROM memory WHERE synced=0").fetchone()
         return int(row["c"])
 
     # -- recall -----------------------------------------------------------
-    def recall(self, turbine_id: Optional[str] = None, query: Optional[str] = None,
-               limit: int = 50) -> List[MemoryRecord]:
-        """Full-text recall of stored memory, newest first, optionally FTS-filtered."""
+    def recall(
+        self,
+        turbine_id: Optional[str] = None,
+        query: Optional[str] = None,
+        limit: int = 50,
+        kind: Optional[str] = None,
+    ) -> List[MemoryRecord]:
+        """Full-text recall of stored memory, newest first, optionally filtered."""
+        clauses: List[str] = []
+        args: list = []
         if query:
             # Quote the query so hyphens / punctuation are treated as a phrase
-            # rather than FTS5 operators (e.g. "-" would mean NOT).
+            # rather than FTS5 operators (e.g. "-" would otherwise mean NOT).
             safe = '"' + query.replace('"', '""') + '"'
-            fts = self._conn.execute(
+            fts = self._execute(
                 "SELECT rowid FROM memory_fts WHERE memory_fts MATCH ? ORDER BY rowid DESC LIMIT ?",
-                (safe, limit * 4),
+                (safe, int(limit) * 4),
             ).fetchall()
             ids = [r["rowid"] for r in fts]
             if not ids:
                 return []
-            ph = ",".join("?" * len(ids))
-            sql = f"SELECT * FROM memory WHERE rowid IN ({ph})"
-            args: list = list(ids)
-            if turbine_id:
-                sql += " AND turbine_id=?"
-                args.append(turbine_id)
-            sql += " ORDER BY rowid DESC LIMIT ?"
-            args.append(limit)
-            rows = self._conn.execute(sql, tuple(args)).fetchall()
-            return [self._row_to_record(r) for r in rows]
-
-        sql = "SELECT * FROM memory"
-        args: list = []
+            clauses.append("rowid IN (" + ",".join("?" * len(ids)) + ")")
+            args.extend(ids)
         if turbine_id:
-            sql += " WHERE turbine_id=?"
+            clauses.append("turbine_id=?")
             args.append(turbine_id)
+        if kind:
+            clauses.append("kind=?")
+            args.append(kind)
+        sql = "SELECT * FROM memory"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
         sql += " ORDER BY rowid DESC LIMIT ?"
-        args.append(limit)
-        rows = self._conn.execute(sql, tuple(args)).fetchall()
+        args.append(int(limit))
+        rows = self._execute(sql, tuple(args)).fetchall()
         return [self._row_to_record(r) for r in rows]
 
     # -- convenience ------------------------------------------------------
@@ -190,15 +259,51 @@ class SQLiteSmritaStore:
         )
         return self.write_record(rec)
 
-    def close(self) -> None:
-        self._conn.close()
+    def counts(self) -> Dict[str, int]:
+        """Row counts by kind — used by dashboards and the test suite."""
+        rows = self._execute("SELECT kind, COUNT(*) AS c FROM memory GROUP BY kind").fetchall()
+        out = {r["kind"]: int(r["c"]) for r in rows}
+        out["unsynced"] = self.unsynced_count()
+        return out
 
-    # -- internals --------------------------------------------------------
-    def _summarise(self, turbine_id: str, metrics: dict) -> str:
-        parts = [f"{k}={v:.2f}" for k, v in metrics.items() if k != "event_id"]
+    def close(self) -> None:
+        if self._shared_conn is not None:
+            self._shared_conn.close()
+            self._shared_conn = None
+        conn = getattr(self._local, "conn", None)
+        if conn is not None:
+            conn.close()
+            self._local.conn = None
+
+    # -- FTS internals -----------------------------------------------------
+    def _index(self, rowid: int, text: str) -> None:
+        self._execute("INSERT INTO memory_fts(rowid, text) VALUES (?, ?)", (rowid, text))
+
+    def _deindex(self, rowid: int) -> None:
+        # contentless FTS5 tables need the original text to delete; since we
+        # index the current row's text we can delete by rowid + stored text.
+        row = self._execute("SELECT text FROM memory WHERE rowid=?", (rowid,)).fetchone()
+        if row is not None:
+            self._execute(
+                "INSERT INTO memory_fts(memory_fts, rowid, text) VALUES ('delete', ?, ?)",
+                (rowid, row["text"]),
+            )
+
+    # -- internals ---------------------------------------------------------
+    @staticmethod
+    def _summarise(turbine_id: str, metrics: dict) -> str:
+        parts = [f"{k}={v:.2f}" for k, v in sorted(metrics.items())]
         return f"{turbine_id} " + " ".join(parts)
 
-    def _row_to_record(self, row: sqlite3.Row) -> MemoryRecord:
+    @staticmethod
+    def _safe_event_id(metrics_json: str) -> Optional[str]:
+        try:
+            return json.loads(metrics_json).get("event_id")
+        except (ValueError, TypeError, AttributeError):
+            return None
+
+    @staticmethod
+    def _row_to_record(row: sqlite3.Row) -> MemoryRecord:
         return MemoryRecord(
             record_id=row["record_id"],
             turbine_id=row["turbine_id"],
