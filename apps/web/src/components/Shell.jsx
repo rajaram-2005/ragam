@@ -4,6 +4,12 @@ import IndustryOperationsPanel from './IndustryOperationsPanel.jsx'
 import ThemeControls from './ThemeControls.jsx'
 import { currentPlatform } from '../shortcuts.js'
 export { AREAS, AREA_IDS }
+
+// One line under the title, taken from the frozen area list so the header can
+// never describe an area as something it is not.
+export function areaSubtitle(areaId) {
+  return AREAS.find((area) => area.id === areaId)?.hint ?? ''
+}
 /**
  * What this workspace can do right now, in one line.
  *
@@ -186,10 +192,6 @@ export function Shell({ active, onSelect, readiness, readinessError, children, t
         </button>
         <span className="brand-type">AETHERIS<span className="brand-caret">_</span></span>
       </div>
-      {onOpenPalette ? <button className="palette-trigger" type="button" onClick={onOpenPalette} aria-label="Open command palette">
-        <span className="palette-trigger-label">Search commands</span>
-        <kbd>{/mac|iphone|ipad/i.test(currentPlatform()) ? '⌘' : 'Ctrl'} K</kbd>
-      </button> : null}
       <p className="nav-label">WORKSPACE</p>
       <nav className="primary-nav" aria-label="Product areas">{AREAS.map((area) => <button key={area.id} type="button" className={`nav-item${active === area.id ? ' active' : ''}`} onClick={() => handleNav(area.id)} aria-current={active === area.id ? 'page' : undefined}><AreaGlyph id={area.id} /><span className="nav-text"><strong>{area.label}</strong><small>{area.hint}</small></span></button>)}</nav>
       <details className="sidebar-more">
@@ -203,6 +205,19 @@ export function Shell({ active, onSelect, readiness, readinessError, children, t
         <button className="btn ghost block" type="button" onClick={onProfile} aria-label="Name and profession">Name &amp; profession</button>
       </div>
     </aside>
-    <main className="main-shell"><header className="topbar"><div className="topbar-title"><h1>{title}</h1><p>{subtitle}</p></div><div className="topbar-spacer" /><ThemeControls /><span className="chip">SELF-HOSTED</span></header><div className="scroll-area"><div className="scroll-area-inner">{children}</div></div></main>
+    <main className="main-shell"><header className="topbar">
+      <div className="topbar-title">
+        <h1>{title}</h1>
+        <p>{subtitle || areaSubtitle(active)}</p>
+      </div>
+      <div className="topbar-spacer" />
+      {onOpenPalette ? <button className="topbar-search" type="button" onClick={onOpenPalette} aria-label="Search commands">
+        <span aria-hidden="true">⌕</span>
+        <span>Search commands</span>
+        <kbd>{/mac|iphone|ipad/i.test(currentPlatform()) ? '⌘' : 'Ctrl'} K</kbd>
+      </button> : null}
+      <ThemeControls />
+      <span className="chip">SELF-HOSTED</span>
+    </header><div className="scroll-area"><div className="scroll-area-inner">{children}</div></div></main>
   </div>
 }

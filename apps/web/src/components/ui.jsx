@@ -103,12 +103,20 @@ export function ErrorNote({ error, title = 'Request failed' }) {
   )
 }
 
-export function EmptyState({ title, children, action }) {
+/**
+ * The one empty state every area uses.
+ *
+ * An empty panel should say what would be here and offer the single action that
+ * puts something in it, rather than just announcing an absence. `icon` is a
+ * plain glyph — no icon font, no asset, nothing to load.
+ */
+export function EmptyState({ title, children, action, icon = '◈' }) {
   return (
     <div className="empty-state">
+      {icon ? <span className="empty-state-icon" aria-hidden="true">{icon}</span> : null}
       <strong>{title}</strong>
-      {children ? <div>{children}</div> : null}
-      {action ? <div className="row" style={{ justifyContent: 'center', marginTop: 6 }}>{action}</div> : null}
+      {children ? <div className="empty-state-detail">{children}</div> : null}
+      {action ? <div className="empty-state-action">{action}</div> : null}
     </div>
   )
 }

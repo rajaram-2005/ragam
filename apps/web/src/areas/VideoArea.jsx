@@ -446,7 +446,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     </div>
 
     {jobs.length === 0 ? (
-      <EmptyState title="No video jobs yet">No videos yet.</EmptyState>
+      <EmptyState title="No video jobs yet" icon="▶">No videos yet.</EmptyState>
     ) : filteredJobs.length === 0 ? (
       <EmptyState title="No jobs match this filter">Clear the filter to see all video jobs.</EmptyState>
     ) : (

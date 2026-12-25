@@ -2772,3 +2772,106 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .palette, .palette-backdrop { animation: none; }
 }
+
+/* ============================================================================
+   REFINEMENT LAYER — hierarchy, rhythm and breathing room
+   Sits on top of the existing system rather than replacing it: same tokens,
+   more restraint. The intent is that each area reads at a glance instead of
+   presenting every control at equal weight.
+   ========================================================================== */
+
+/* Header: the area, what it is for, and one place to search. */
+.topbar { gap: var(--space-4); align-items: center; }
+.topbar-title h1 {
+  margin: 0;
+  font-size: var(--font-size-2xl);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.topbar-title p {
+  margin: 2px 0 0;
+  font-size: var(--font-size-md);
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+}
+.topbar-title p:empty { display: none; }
+
+.topbar-search {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  min-width: 200px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font-family: inherit; font-size: var(--font-size-md);
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+.topbar-search:hover { color: var(--text); border-color: var(--line-emphasis); }
+.topbar-search > span:nth-of-type(2) { flex: 1; text-align: left; }
+.topbar-search kbd {
+  font-family: var(--font-mono); font-size: var(--font-size-xs); line-height: 1;
+  padding: 3px 6px; border-radius: var(--radius-xs);
+  color: var(--text-soft); background: var(--surface-3); border: 1px solid var(--line);
+}
+
+/* Panels: one clear heading, quieter body, consistent rhythm between them. */
+.panel + .panel { margin-top: var(--space-5); }
+.panel-header { align-items: baseline; gap: var(--space-4); margin-bottom: var(--space-4); }
+.panel-eyebrow {
+  display: block;
+  font-size: var(--font-size-xs); font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--text-faint);
+  margin-bottom: 3px;
+}
+.panel-header h2 {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+.panel-body > * + * { margin-top: var(--space-3); }
+.panel-body.tight > * + * { margin-top: var(--space-2); }
+
+/* Empty states: centred, quiet, and offering the next step. */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-2);
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+  color: var(--text-muted);
+}
+.empty-state-icon {
+  display: grid; place-items: center;
+  width: 40px; height: 40px; margin-bottom: var(--space-1);
+  font-size: var(--font-size-xl);
+  color: var(--text-faint);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.empty-state strong { color: var(--text-soft); font-size: var(--font-size-lg); font-weight: 600; }
+.empty-state-detail { font-size: var(--font-size-md); color: var(--text-muted); max-width: 46ch; }
+.empty-state-action { margin-top: var(--space-2); }
+
+/* Form controls line up and breathe. */
+.field + .field { margin-top: var(--space-3); }
+.row { gap: var(--space-3); }
+.actions { gap: var(--space-2); }
+
+/* The workspace line in the sidebar: present, not loud. */
+.fabric-status { border-radius: var(--radius-md); }
+
+/* Sidebar navigation: clearer active state, calmer rest state. */
+.nav-item { border-radius: var(--radius-md); transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out); }
+.nav-label { margin-top: var(--space-5); letter-spacing: 0.12em; color: var(--text-faint); }
+
+@media (max-width: 900px) {
+  .topbar-search { min-width: 0; }
+  .topbar-search > span:nth-of-type(2) { display: none; }
+}
+@media (max-width: 700px) {
+  .topbar { flex-wrap: wrap; }
+  .topbar-title h1 { font-size: var(--font-size-xl); }
+}

@@ -183,7 +183,7 @@ export default function PluginsArea({ account }) {
               {isOwner ? <span className="connector-item-actions"><Button variant="ghost" className="tiny" busy={busy === `rm-${source.id}`} onClick={(e) => { e.stopPropagation(); removeSource(source.id) }}>Remove</Button></span> : null}
             </button>
           )) : null}
-          {!sourceLoading && !sources.length ? <EmptyState title="No model sources"><span className="small">Connect a local runtime to add a source.</span></EmptyState> : null}
+          {!sourceLoading && !sources.length ? <EmptyState title="No model sources" icon="⬡"><span className="small">Connect a local runtime to add a source.</span></EmptyState> : null}
           {isOwner ? <details className="connector-add">
             <summary>Add a model source</summary>
             <form className="stack" style={{ marginTop: 10 }} onSubmit={(e) => { e.preventDefault(); addSource() }}>
@@ -246,7 +246,7 @@ export default function PluginsArea({ account }) {
             <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search plugins and capabilities…" />
           </div>
           {error ? <ErrorNote error={error} /> : null}
-          {!plugins.length && !error ? <EmptyState title="No plugin is connected yet"><span className="small">Remote code is never installed.</span></EmptyState> : null}
+          {!plugins.length && !error ? <EmptyState title="No plugin is connected yet" icon="⬡"><span className="small">Remote code is never installed.</span></EmptyState> : null}
           {filtered.length === 0 && plugins.length > 0 ? <EmptyState title="No plugin matches"><span className="small">Nothing matches "{query}". Try a different search term.</span></EmptyState> : null}
           {filtered.map((plugin) => <button key={plugin.id} type="button" className={`connector-item${plugin.id === selectedPlugin?.id ? ' selected' : ''}`} onClick={() => setSelectedPluginId(plugin.id)} aria-current={plugin.id === selectedPlugin?.id ? 'true' : undefined}>
             <span className="connector-item-head"><strong>{plugin.name}</strong> <Chip>{plugin.userManaged ? 'user-managed' : (plugin.state ?? (plugin.enabled ? 'enabled' : 'disabled'))}</Chip></span>
