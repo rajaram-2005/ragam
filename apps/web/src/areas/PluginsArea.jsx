@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
-import {
-  Banner, Button, Chip, Code, EmptyState, ErrorNote, Field, Panel, SearchInput, Skeleton, Stat, Stats,
-} from '../components/ui.jsx'
+import { Banner, Button, Chip, Code, EmptyState, ErrorNote, Field, Panel, SearchInput, Skeleton, Stat, Stats, Note, Disclosure } from '../components/ui.jsx'
 
 const HTTP_PLUGIN_EXAMPLE = JSON.stringify({
   manifestVersion: 1,
@@ -173,8 +171,8 @@ export default function PluginsArea({ account }) {
   return <div className="stack">
     {/* ---------------- Model sources ---------------- */}
     <Panel title="Model sources" eyebrow="Connectors" actions={<Button busy={busy === 'reload-src'} onClick={() => act('reload-src', loadSources)}>Refresh</Button>}>
-      <p className="muted">Your model sources are provider connections (local runtimes like Ollama or OpenAI-compatible endpoints). Add a source, then assign its models to the requirement they serve. Removing a source deletes its encrypted connection from this installation. These are owner-managed; Ragam never downloads model weights.</p>
-      <Banner tone="info" title="How model sources work"><p className="small">A source is a connection to a fixed provider kind you reviewed. Choose a source, then “Use for chat”, “Use for image”, or “Use for video” to activate it and pin the exact model — there is no fallback. Chat routes to the global Chat provider; Image and Video each use their own provider and model. The models listed are exactly what that endpoint advertised; Ragam will not invent or substitute a different one.</p></Banner>
+      <Note terse="Provider connections you manage." label="Details" detail="Your model sources are provider connections (local runtimes like Ollama or OpenAI-compatible endpoints). Add a source, then assign its models to the requirement they serve. Removing a source deletes its encrypted connection from this installation. These are owner-managed; Ragam never downloads model weights." />
+      <Banner tone="info" title="How model sources work"><Note terse="Pin one exact model. No fallback." label="Details" detail="A source is a connection to a fixed provider kind you reviewed. Choose a source, then “Use for chat”, “Use for image”, or “Use for video” to activate it and pin the exact model — there is no fallback. Chat routes to the global Chat provider; Image and Video each use their own provider and model. The models listed are exactly what that endpoint advertised; Ragam will not invent or substitute a different one." /></Banner>
       <div className="connector-layout">
         <aside className="connector-sidebar" aria-label="Model sources">
           {sourceLoading ? <Skeleton lines={3} /> : null}
@@ -241,7 +239,7 @@ export default function PluginsArea({ account }) {
 
     {/* ---------------- Reviewed plugins (connector layout) ---------------- */}
     <Panel title="Reviewed plugins" eyebrow="Connectors" actions={<Button busy={busy === 'reload'} onClick={() => act('reload', load)}>Refresh</Button>}>
-      <p className="muted">Reviewed built-ins run in Ragam. User-managed HTTP plugins run only on the endpoint you configure; Ragam does not download or execute plugin code. These connections can receive approved arguments, and their results are untrusted.</p>
+      <Note terse="Ragam does not download or execute plugin code." label="Details" detail="Reviewed built-ins run in Ragam. User-managed HTTP plugins run only on the endpoint you configure; Ragam does not download or execute plugin code. These connections can receive approved arguments, and their results are untrusted." />
       <div className="connector-layout">
         <aside className="connector-sidebar" aria-label="Plugins">
           <div style={{ marginBottom: 12 }}>
@@ -260,7 +258,7 @@ export default function PluginsArea({ account }) {
           </button>)}
           {isOwner ? <details className="connector-add">
             <summary>Connect a Ragam HTTP plugin server</summary>
-            <p className="small">Protocol: <code>ragam-plugin/1</code>. The endpoint must accept JSON POST requests for a handshake and capability invocation, returning <code>{'{ protocol, ok: true, output }'}</code>. All declared scopes must be exactly <code>service.external</code>; local code, files, credentials and devices are not exposed.</p>
+            <Note terse={<>Protocol <code>ragam-plugin/1</code> · scope <code>service.external</code></>} label="Details" detail={<>Protocol: <code>ragam-plugin/1</code>. The endpoint must accept JSON POST requests for a handshake and capability invocation, returning <code>{'{ protocol, ok: true, output }'}</code>. All declared scopes must be exactly <code>service.external</code>; local code, files, credentials and devices are not exposed.</>} />
             <form className="stack" style={{ marginTop: 10 }} onSubmit={(event) => {
               event.preventDefault()
               act('connect-plugin', async () => {
@@ -310,7 +308,7 @@ export default function PluginsArea({ account }) {
 
     {/* ---------------- Marketplace ---------------- */}
     <Panel title="Plugin marketplace" actions={<Button busy={busy === 'marketplace'} onClick={() => act('marketplace', loadMarketplace)}>Refresh</Button>}>
-      <p className="muted">Browse declared plugins available for this installation. Hosted plugins are installed by registering their reviewed manifest; remote plugins are connected through the reviewed <code>ragam-plugin/1</code> protocol and never executed in Ragam. No plugin code is downloaded or run locally.</p>
+      <Note terse="Declared plugins for this installation." label="Details" detail={<>Browse declared plugins available for this installation. Hosted plugins are installed by registering their reviewed manifest; remote plugins are connected through the reviewed <code>ragam-plugin/1</code> protocol and never executed in Ragam. No plugin code is downloaded or run locally.</>} />
       <div style={{ marginBottom: 12 }}>
         <SearchInput value={marketplaceQuery} onChange={(e) => setMarketplaceQuery(e.target.value)} placeholder="Search the marketplace…" />
       </div>
@@ -341,7 +339,7 @@ export default function PluginsArea({ account }) {
 
     {/* ---------------- API keys ---------------- */}
     <Panel title="API keys" actions={<Button onClick={() => { setShowKeyForm((v) => !v); setError(null) }}>{showKeyForm ? 'Cancel' : 'New key'}</Button>}>
-      <p className="muted">API keys authenticate programmatic access to the versioned API. Each key is scoped to what it may do, is shown exactly once at creation, and is stored only as a hash. Issue and revoke keys here.</p>
+      <Note terse="Scoped, shown once, stored as a hash." label="Details" detail="API keys authenticate programmatic access to the versioned API. Each key is scoped to what it may do, is shown exactly once at creation, and is stored only as a hash. Issue and revoke keys here." />
       {newKey ? <Banner tone="ok" title="API key created — store it now"><p className="small"><Code>{newKey.secret}</Code><br />This secret is shown once and will not be displayed again.</p></Banner> : null}
       {showKeyForm ? <div className="stack" style={{ marginBottom: 12 }}>
         <Field label="Label"><input className="input" value={keyLabel} maxLength={200} placeholder="e.g. CI pipeline" onChange={(e) => setKeyLabel(e.target.value)} /></Field>
@@ -372,7 +370,7 @@ export default function PluginsArea({ account }) {
 
     {/* ---------------- Automation Studio ---------------- */}
     <Panel title="Automation Studio" actions={<Button onClick={() => { setShowWorkflowForm((v) => !v); setError(null) }}>{showWorkflowForm ? 'Cancel' : 'New workflow'}</Button>}>
-      <p className="muted">Persisted, owner-defined automation workflows. Each workflow is validated fail-closed on save and runs through the deterministic engine with no provider call unless it explicitly consents to external execution.</p>
+      <Note terse="Validated fail-closed. No provider call by default." label="Details" detail="Persisted, owner-defined automation workflows. Each workflow is validated fail-closed on save and runs through the deterministic engine with no provider call unless it explicitly consents to external execution." />
       {workflowResult ? <Banner tone={workflowResult.result?.status === 'BLOCKED' ? 'warn' : 'ok'} title={`${workflowResult.action}: ${workflowResult.result?.status ?? 'queued'}`}>
         <p className="small">{workflowResult.result?.note ?? 'The workflow was processed by the deterministic engine.'} Provider calls: {workflowResult.result?.providerCalls ?? 0}.</p>
       </Banner> : null}

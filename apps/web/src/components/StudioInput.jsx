@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { readStudioAsset, STUDIO_ASSET_LIMITS, studioAnalysisRequest, studioBriefCanApply } from '../studio-input.js'
 import { chatFailureAdvice } from '../chat-workflow.js'
-import { Button, Field } from './ui.jsx'
+import { Button, Field, Note, Disclosure } from './ui.jsx'
 
 export default function StudioInput({ kind, provider, onApply, onSettings, generationBusy = false, onAnalysisComplete }) {
   const [assets, setAssets] = useState([]), [selected, setSelected] = useState([])
@@ -61,7 +61,7 @@ export default function StudioInput({ kind, provider, onApply, onSettings, gener
     <button type="button" className="studio-drop" aria-label="Add studio references" disabled={busy || reading} onClick={() => input.current?.click()} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void addFiles(event.dataTransfer.files) }}>
       <span aria-hidden="true">+</span><strong>{reading ? 'Reading locally…' : 'Drop your references here'}</strong><small>Text · PDF · Image · Audio · Video</small>
     </button>
-    <p className="small">3 assets · media/PDF up to 3 MiB each · 5 MiB total binary. Text up to 200 KiB each. Scanned PDFs need OCR, which is not included. Unsupported formats are refused, not understood.</p>
+    <Note terse="Up to 3 assets · 3 MiB each." label="Limits" detail="3 assets · media/PDF up to 3 MiB each · 5 MiB total binary. Text up to 200 KiB each. Scanned PDFs need OCR, which is not included. Unsupported formats are refused, not understood." />
     {assets.length ? <ul className="studio-assets">{assets.map(asset => <li key={asset.id}>
       <label><input type="checkbox" disabled={busy || reading} checked={selected.includes(asset.id)} onChange={event => setSelected(previous => event.target.checked ? [...previous, asset.id] : previous.filter(id => id !== asset.id))} /><span><strong>{asset.name}</strong><small>{asset.kind.toUpperCase()} · {asset.size.toLocaleString()} bytes</small></span></label>
       {asset.kind === 'image' ? <img src={`data:${asset.mimeType};base64,${asset.data}`} alt={`Local reference ${asset.name}`} /> : null}
@@ -79,7 +79,7 @@ export default function StudioInput({ kind, provider, onApply, onSettings, gener
       <label className="checkbox"><input type="checkbox" checked={sensitive} disabled={busy} onChange={event => setSensitive(event.target.checked)} />Separately authorise sensitive selected reference content for this analysis only.</label>
       <label className="checkbox"><input type="checkbox" aria-label="Approve studio analysis transfer" checked={approved} disabled={busy || !provider?.configured || !model || !activeAssets.length} onChange={event => setApproval(event.target.checked ? review : null)} />I approve sending the {activeAssets.length} selected assets and direction to {provider?.name || 'the active Chat connector'}, endpoint {provider?.baseUrl || 'not configured'}, exact model {model || 'not selected'}, for one analysis. Charges and provider retention may apply; cost is unknown.</label>
       <div className="row"><Button type="button" variant="primary" disabled={busy || reading || !approved} onClick={analyse}>Analyse selected references</Button>{busy ? <Button type="button" variant="danger" onClick={() => controller.current?.abort()}>Stop analysis</Button> : null}</div>
-      <p className="small">The tray is temporary and clears when you leave this Studio. No files are sent on selection. No tools/search/memory are enabled for analysis. Stopping cannot undo a provider transfer or guarantee no charge. Only a reviewed text brief—not original media—is passed to generation.</p>
+      <Note terse="Temporary. Nothing sent on selection." label="Details" detail="The tray is temporary and clears when you leave this Studio. No files are sent on selection. No tools/search/memory are enabled for analysis. Stopping cannot undo a provider transfer or guarantee no charge. Only a reviewed text brief—not original media—is passed to generation." />
     </details>
     {error ? <p className="studio-error" role="alert">{error}</p> : null}
     {notice ? <p className="small" role="status">{notice}</p> : null}

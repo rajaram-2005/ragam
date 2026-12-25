@@ -14,7 +14,7 @@ function files(path, extensions) {
   const result = []
   for (const entry of readdirSync(resolve(root, path), { withFileTypes: true })) {
     const child = `${path}/${entry.name}`
-    if (entry.isDirectory() && !['node_modules', '.render-build', '.a11y-build', '__pycache__'].includes(entry.name)) result.push(...files(child, extensions))
+    if (entry.isDirectory() && !['node_modules', '.render-build', '.a11y-build', '.disclosure-build', '__pycache__'].includes(entry.name)) result.push(...files(child, extensions))
     else if (entry.isFile() && extensions.includes(extname(entry.name))) result.push(child)
   }
   return result

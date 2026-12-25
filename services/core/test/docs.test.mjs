@@ -757,14 +757,14 @@ test('the status doc reports the real test totals', () => {
   // If a suite file is added or removed, the counts in docs/03-status.md and README.md have
   // to move with it.
   assert.equal(count('services/core/test', /\.test\.mjs$/), 113)
-  assert.equal(count('apps/web/test', /\.test\.mjs$/), 27)
+  assert.equal(count('apps/web/test', /\.test\.mjs$/), 28)
 
   const status = squash(doc.status())
   assert.ok(status.includes('**1528 tests**'), 'current core test inventory must be stated')
-  assert.ok(status.includes('**384 tests**'), 'web test inventory must be stated')
-  assert.ok(status.includes('1912 cases across the two suites'), 'the grand total must equal the current suite inventory')
+  assert.ok(status.includes('**398 tests**'), 'web test inventory must be stated')
+  assert.ok(status.includes('1926 cases across the two suites'), 'the grand total must equal the current suite inventory')
   // README and docs/03 must state the *same* total.
-  assert.ok(squash(doc.readme()).includes('1912 tests: core 1528, web 384'),
+  assert.ok(squash(doc.readme()).includes('1926 tests: core 1528, web 398'),
     'README must state the current inventory as docs/03 does')
   assert.ok(squash(doc.readme()).includes('An earlier full CI run')
     && squash(doc.readme()).includes('41394564087')
@@ -779,12 +779,12 @@ test('the status doc reports the real test totals', () => {
   assert.equal(perComponent.length, 2, `expected two component headings, found ${JSON.stringify(perComponent)}`)
   const fromHeadings = perComponent
   assert.ok(fromHeadings.includes(1528), `core heading must say 1528, found ${JSON.stringify(fromHeadings)}`)
-  assert.ok(fromHeadings.includes(384), `web heading must say 384, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(398), `web heading must say 398, found ${JSON.stringify(fromHeadings)}`)
   // And the headings must sum to the stated grand total, not merely contain it.
   assert.equal(
     fromHeadings.reduce((a, b) => a + b, 0),
-    1912,
-    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 1912`,
+    1926,
+    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 1926`,
   )
 })
 
@@ -1199,7 +1199,7 @@ test('the README component table matches the filesystem and docs/02', () => {
       for (const entry of readdirSync(current, { withFileTypes: true })) {
         const full = resolve(current, entry.name)
         if (entry.isDirectory()) {
-          if (!['node_modules', '__pycache__', '.render-build', '.a11y-build'].includes(entry.name)) walk(full)
+          if (!['node_modules', '__pycache__', '.render-build', '.a11y-build', '.disclosure-build'].includes(entry.name)) walk(full)
         } else if (extensions.some((e) => entry.name.endsWith(e))) {
           total += readFileSync(full, 'utf8').split('\n').length - 1
         }

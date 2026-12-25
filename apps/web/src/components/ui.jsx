@@ -424,3 +424,56 @@ export function StatusIndicator({ tone = 'info', pulse = false, label }) {
     </span>
   )
 }
+
+// ---------------------------------------------------------------------------
+// Progressive disclosure — the primitives behind the quiet interface.
+//
+// The product rule is that nothing may claim more than the backend reported, so
+// the caveats and evidence sentences cannot simply be deleted. They do not have
+// to be shouted, though. These primitives keep every word in the document (for
+// screen readers, for the audit trail, and for the tests that assert on them)
+// while leaving the visible surface short and calm.
+//
+//   <Disclosure label="Details">   collapsed by default; content stays in the DOM
+//   <Note terse="…" detail="…">    one short line, the long sentence behind a toggle
+//   <Hint>                         a single quiet line of supporting text
+// ---------------------------------------------------------------------------
+
+export function Disclosure({ label = 'Details', hint, defaultOpen = false, className = '', children }) {
+  // `open` is only set for the default-open case: leaving it uncontrolled lets the
+  // browser own the toggle afterwards, so React never snaps a section shut again.
+  return (
+    <details className={`disclosure ${className}`.trim()} open={defaultOpen ? true : undefined}>
+      <summary>
+        <span className="disclosure-label">{label}</span>
+        {hint ? <span className="disclosure-hint">{hint}</span> : null}
+      </summary>
+      <div className="disclosure-body">{children}</div>
+    </details>
+  )
+}
+
+/**
+ * A short, calm line of supporting text. The full sentence is not thrown away —
+ * it is revealed by the "Why?" toggle, so the visible interface stays terse while
+ * the complete wording remains available.
+ */
+export function Note({ terse, detail, label = 'Why?', tone, className = '' }) {
+  if (!terse && !detail) return null
+  if (!detail) return <p className={`note ${className}`.trim()} data-tone={tone}>{terse}</p>
+  return (
+    <div className={`note ${className}`.trim()} data-tone={tone}>
+      <span className="note-line">{terse}</span>
+      <details className="note-more">
+        <summary>{label}</summary>
+        <div className="note-detail">{typeof detail === 'string' ? <p>{detail}</p> : detail}</div>
+      </details>
+    </div>
+  )
+}
+
+/** A single quiet line, for the rare case where a hint earns its space. */
+export function Hint({ children, className = '' }) {
+  if (!children) return null
+  return <p className={`hint-line ${className}`.trim()}>{children}</p>
+}

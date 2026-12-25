@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
-import {
-  Banner, Button, Chip, Code, EmptyState, ErrorNote, Field, Panel, SearchInput, Skeleton, Stat, Stats, Tabs,
-} from '../components/ui.jsx'
+import { Banner, Button, Chip, Code, EmptyState, ErrorNote, Field, Panel, SearchInput, Skeleton, Stat, Stats, Tabs, Note, Disclosure } from '../components/ui.jsx'
 
 /**
  * MCP: built-in and owner-connected servers, with a data-transfer approval gate for remote calls.
@@ -64,7 +62,7 @@ export default function McpArea({ account }) {
 
   return <div className="stack">
     <Panel title="MCP servers" eyebrow="Connectors" actions={<Button busy={busy === 'reload'} onClick={() => act('reload', load)}>Refresh</Button>}>
-      <p className="muted">Built-in tools are local and read-only. Connected MCP tools run on the server you choose: arguments are sent to that endpoint only after you approve each call, and tool output is untrusted data. Ragam does not execute downloaded server code.</p>
+      <Note terse="Built-ins are read-only. Connected tools need your approval." label="Details" detail="Built-in tools are local and read-only. Connected MCP tools run on the server you choose: arguments are sent to that endpoint only after you approve each call, and tool output is untrusted data. Ragam does not execute downloaded server code." />
 
       <div className="connector-layout">
         <aside className="connector-sidebar" aria-label="MCP servers">
