@@ -95,7 +95,7 @@ async function loadComponents() {
     "export { default as KlyvaronTiers } from '../../src/components/KlyvaronTiers.jsx'",
     "export { default as UserTrainingPanel } from '../../src/components/UserTrainingPanel.jsx'",
     "export { default as App } from '../../src/App.jsx'",
-    "export { Shell, StatusCard } from '../../src/components/Shell.jsx'",
+    "export { Shell, StatusCard, workspaceStatus } from '../../src/components/Shell.jsx'",
     "export * as ui from '../../src/components/ui.jsx'",
   ].join('\n'))
 
@@ -243,6 +243,23 @@ test('online status removes device tiers and shows zero models honestly', () => 
   assert.match(markup,/Personal workspace/)
   assert.doesNotMatch(markup,/hardware|Klyvaron|training fabric/)
 
+})
+
+test('a fresh install reports the built-in processor instead of reading as broken', () => {
+  // What Core now really returns before any provider is configured: no models,
+  // but a deterministic text processor that genuinely works.
+  const fresh = { ...READINESS_DEGRADED, status: 'setup_required', capabilities: { ...READINESS_DEGRADED.capabilities, textProcessing: true }, builtIn: { textProcessing: true, engine: 'klyvaron-deterministic-v1', modelUsed: false, networkUsed: false } }
+  const markup = render('StatusCard', React.createElement(components.StatusCard, { readiness: fresh }))
+  assert.match(markup, /Ready · built-in processor/)
+  assert.doesNotMatch(markup, /0 models listed/, 'a working installation must not read as empty')
+  assert.doesNotMatch(markup, /hardware|Klyvaron|training fabric/, 'the online status still names no device tier')
+
+  // The helper itself, including the cases where it must not talk the app up.
+  assert.equal(components.workspaceStatus(null), 'Checking connection…')
+  assert.equal(components.workspaceStatus(fresh), 'Ready · built-in processor')
+  assert.equal(components.workspaceStatus(READINESS_DEGRADED), '0 models listed · 0 inference observed',
+    'with no positive fact from Core the honest zero line is kept')
+  assert.equal(components.workspaceStatus({ models: { total: 5, ready: 1 } }), '5 models listed · 1 inference observed')
 })
 
 test('the Klyvaron panel names the provider behind each tier and offers no model it cannot serve', () => {

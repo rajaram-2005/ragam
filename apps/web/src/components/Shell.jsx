@@ -3,12 +3,32 @@ import { AREAS, AREA_IDS } from '../areas.js'
 import IndustryOperationsPanel from './IndustryOperationsPanel.jsx'
 import ThemeControls from './ThemeControls.jsx'
 export { AREAS, AREA_IDS }
+/**
+ * What this workspace can do right now, in one line.
+ *
+ * "0 models listed · 0 inference observed" is true but reads as broken, and on a
+ * fresh install it was the first thing the product said. The built-in processor
+ * runs with nothing configured, so once Core reports that the line says so — a
+ * fact the backend stated, not a reassurance invented here.
+ *
+ * Without that positive fact the honest zero-models line is kept unchanged: this
+ * may not talk the workspace up on its own initiative.
+ */
+export function workspaceStatus(readiness) {
+  if (!readiness) return 'Checking connection…'
+  const total = readiness.models?.total ?? 0
+  const ready = readiness.models?.ready ?? 0
+  if (total > 0) return `${total} models listed · ${ready} inference observed`
+  if (readiness.builtIn?.textProcessing || readiness.capabilities?.textProcessing) return 'Ready · built-in processor'
+  return `${total} models listed · ${ready} inference observed`
+}
+
 export function StatusCard({ readiness, error }) {
   // One quiet line; the full sentence is folded away rather than printed in full.
   return <div className="fabric-status" data-tone={error ? 'blocked' : 'ok'} title="Your configured connectors; no automatic fallback">
     <i className="dot" aria-hidden="true" />
     <strong>{error ? 'Connection unavailable' : 'Personal workspace'}</strong>
-    <span className="fabric-status-meta">{readiness ? `${readiness.models?.total ?? 0} models listed · ${readiness.models?.ready ?? 0} inference observed` : 'Checking connection…'}</span>
+    <span className="fabric-status-meta">{workspaceStatus(readiness)}</span>
     <span className="sr-only">Your configured connectors; no automatic fallback</span>
   </div>
 }

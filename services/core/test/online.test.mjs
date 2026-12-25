@@ -591,3 +591,53 @@ test('the public shape never contains a sealed credential, with any number of co
   }
   assert.ok(text.includes('keyConfigured'))
 })
+
+// The first-run experience used to read "0 models listed · 0 inference observed"
+// while a working local processor sat unused, because readiness only ever
+// reported `chat`, which describes a provider *model*. These tie the new claim
+// to the thing it claims: the processor must actually answer.
+test('a fresh install reports built-in text processing, and the claim is true', async (t) => {
+  const f = await fixture(t)
+  await f.login()
+
+  const ready = await f.request('GET', '/api/ready')
+  assert.equal(ready.status, 200)
+  assert.equal(ready.data.status, 'setup_required', 'no provider is configured in this fixture')
+  assert.equal(ready.data.models.total, 0, 'and no model is installed')
+  assert.equal(ready.data.capabilities.chat, false, 'chat is still about a provider model, and there is none')
+
+  assert.equal(ready.data.capabilities.textProcessing, true,
+    'the deterministic processor needs neither, so it must be reported')
+  const builtIn = ready.data.builtIn
+  assert.equal(builtIn.textProcessing, true)
+  assert.equal(builtIn.engine, 'klyvaron-deterministic-v1')
+  assert.equal(builtIn.modelUsed, false)
+  assert.equal(builtIn.networkUsed, false)
+  assert.ok(Array.isArray(builtIn.tiers) && builtIn.tiers.length >= 1, 'the usable tiers are named')
+  assert.ok(builtIn.tasks.includes('summarize'), 'the offered tasks are named')
+
+  // The claim is not decoration: the processor must actually work, offline, here.
+  const callsBefore = f.calls.length
+  const processed = await f.request('POST', '/api/klyvaron/process', {
+    tier: builtIn.tiers.includes('pro') ? 'pro' : builtIn.tiers[0],
+    input: 'The gearbox oil temperature rose from 62C to 88C over six hours.',
+    tasks: ['summarize'],
+    useKnowledge: false,
+    useMemory: false,
+    saveToKnowledge: false,
+  })
+  assert.equal(processed.status, 200, `the built-in processor must answer: ${JSON.stringify(processed.data).slice(0, 200)}`)
+  assert.equal(processed.data.modelUsed, false)
+  assert.equal(processed.data.networkUsed, false)
+  assert.ok(processed.data.results?.[0]?.result, 'and return a real result')
+  assert.equal(f.calls.length, callsBefore, 'processing locally must not contact a provider')
+})
+
+test('built-in text processing stays reported once a provider is configured', async (t) => {
+  const f = await fixture(t)
+  await f.configure()
+  const ready = await f.request('GET', '/api/ready')
+  assert.equal(ready.data.capabilities.textProcessing, true)
+  assert.equal(ready.data.builtIn.textProcessing, true,
+    'configuring a provider must not make the built-in processor disappear')
+})

@@ -217,7 +217,7 @@ applies. No GPU. No Image/Video model weights are
 downloaded.
 
 ```bash
-npm test          # 1925 tests: core 1528, web 397; release qualification must still pass on the current commit
+npm test          # 1928 tests: core 1530, web 398; release qualification must still pass on the current commit
 ```
 
 The old Fabric and from-scratch model-training commands are retained as separate
@@ -299,12 +299,12 @@ Status of every acceptance criterion, with evidence:
 
 | Component | Stack | Source lines | Test lines | Dependencies | Tests |
 |---|---|---|---|---|---|
-| `services/core` | Node 22 ESM | 51,392 | 33,789 | **zero npm packages** | 1528 |
-| `apps/web` | React 18 + Vite | 13,691 | 5,651 | pdfjs-dist, react, react-dom | 397 |
+| `services/core` | Node 22 ESM | 51,411 | 33,839 | **zero npm packages** | 1530 |
+| `apps/web` | React 18 + Vite | 13,711 | 5,668 | pdfjs-dist, react, react-dom | 398 |
 
 
 
-**Current suite inventory:** 1925 tests: core 1528, web 397.
+**Current suite inventory:** 1928 tests: core 1530, web 398.
 
 **Python edge subsystems** (not counted in the table above): the `klyvaron` /
 `smrita` / `sparsiz` / `alerts` / `telemetry` / `api` stack at the repository root,

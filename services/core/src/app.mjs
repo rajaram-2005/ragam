@@ -941,7 +941,10 @@ export class AetherisOmniApp {
           && (model.tags ?? []).includes('base_completion')),
         embeddings: ready.some((model) => model.capabilities.includes(MODALITIES.EMBEDDING_OUT)),
         // The deterministic HSG engine is always available: native Klyvaron image
-        // tiers render locally with no hardware and no external provider.
+        // tiers render locally with no hardware and no external provider. The same
+        // is true of the deterministic text processor, so it is reported too --
+        // `chat` above only ever describes an installed model.
+        textProcessing: true,
         imageGeneration: true,
         videoGeneration: true,
         knowledge: this.knowledge.stats().store.documents > 0,
@@ -966,6 +969,7 @@ export class AetherisOmniApp {
         video: { connectionId: 'klyvaron-native', wire: null, sizes: [], aspectRatios: [], resolutions: [], keyConfigured: false, models: VIDEO_TIER_IDS.map((tier) => ({ id: `klyvaron-${tier}-video`, label: `Klyvaron ${tier}`, tier })) },
         voice: { connectionId: null, wire: null, models: [], keyConfigured: false },
       },
+      builtIn: { textProcessing: true, engine: 'klyvaron-deterministic-v1', modelUsed: false, networkUsed: false },
       klyvaron: {
         root: this.klyvaron.root,
         loaded: this.klyvaron.loaded,
