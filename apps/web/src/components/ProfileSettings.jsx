@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Banner, Button, Field, Note, Disclosure } from './ui.jsx'
+import { Banner, Button, Field } from './ui.jsx'
 import { normalizeProfile } from '../profile.js'
 
 export default function ProfileSettings({ profile, onSave, onClose }) {
@@ -42,7 +42,7 @@ export default function ProfileSettings({ profile, onSave, onClose }) {
     <div className="row between">
       <div>
         <h2 id="profile-settings-title">Personalize recommendations</h2>
-        <p className="small">Tell Ragam your name and profession or role.</p>
+        <p className="small">Your name and profession.</p>
       </div>
       <Button type="button" onClick={close}>Close</Button>
     </div>
@@ -54,7 +54,7 @@ export default function ProfileSettings({ profile, onSave, onClose }) {
       <Field label="Profession or role" hint="For example: teacher, software developer, student, designer, or your own wording.">
         <input className="input" type="text" autoComplete="organization-title" maxLength={100} value={profession} onChange={(event) => setProfession(event.target.value)} placeholder="Your profession or role" />
       </Field>
-      <Note className="profile-privacy-note" terse="Stored in this browser only." label="Details" detail="Your profile is saved in this browser only; it is not transmitted on its own and is not included in Docker backups. Suggestions are profession-based prompt ideas, not model rankings. A suggestion may place your profession in the draft; nothing is sent until you press Send, and then the draft goes to the selected provider." />
+      <p className="profile-privacy-note">Stored in this browser only. Not in backups.</p>
       <div className="row between profile-actions">
         <Button type="button" className="ghost" onClick={clear}>Clear profile</Button>
         <Button type="submit" variant="primary">Save profile</Button>

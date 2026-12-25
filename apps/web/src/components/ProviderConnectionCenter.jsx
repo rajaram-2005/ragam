@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { filterConnections, officialLink, readableState, chatConnectionSetup } from '../provider-connections.js'
-import { Banner, Button, Disclosure, Field, Note } from './ui.jsx'
+import { Banner, Button, Field } from './ui.jsx'
 
 const time = (value) => value ? new Date(value).toLocaleString() : '—'
 
@@ -38,13 +38,7 @@ function DetailBody({ selected, owner, busy, saved, auth, connection, health, ch
         <li data-done={String(Boolean(setup.selectedModel))}><strong>Select model</strong></li>
       </ol>
       {setup.recovery ? <Banner tone="warn" title="Connection needs attention"><p>{setup.recovery}</p></Banner> : null}
-      <Note
-        terse={setup.verified ? 'Inference verified for this model.' : 'Inference not verified yet.'}
-        detail={<>
-          <p>{setup.configured ? 'Saved on Core.' : 'Enter your endpoint and credential below.'} {setup.discoveryNote} {setup.selectedModel ? setup.selectedModel : 'No listed model selected for this provider.'}</p>
-          <p>{setup.verified ? 'Inference was previously observed for this exact model; current quota and availability can still change.' : 'Inference has not been verified for this selected model.'} Every Chat transfer still requires its own approval.</p>
-        </>}
-      />
+      <p className="small">{setup.verified ? 'Inference verified for this model.' : 'Inference not verified yet.'}</p>
     </section> : null}
     {auth?.oauth ? <div className="cc-authorization">
       <Button variant="primary" disabled={!owner || busy || !auth.browserAuthorizationEnabled} onClick={() => act(async () => {
@@ -55,7 +49,7 @@ function DetailBody({ selected, owner, busy, saved, auth, connection, health, ch
         if (target.origin !== 'https://openrouter.ai' || target.pathname !== '/auth') throw new Error('Invalid authorization destination.')
         window.location.assign(target.href)
       }, 'Continue in the provider authorization window.')}>Authorize in browser (PKCE)</Button>
-      {!auth.browserAuthorizationEnabled ? <Note terse="Operator setup required." detail="Operator setup required: configure AETHERIS_PROVIDER_PUBLIC_ORIGIN. Manual API-key entry remains available." /> : null}
+      {!auth.browserAuthorizationEnabled ? <p className="small">Operator setup required.</p> : null}
     </div> : null}
 
     <form key={selected.id} ref={credentialForm} className="cc-form" onSubmit={(event) => {
@@ -77,10 +71,7 @@ function DetailBody({ selected, owner, busy, saved, auth, connection, health, ch
         {auth?.credentialType === 'api_key' ? <input className="input" name="credential" type="password" autoComplete="new-password" maxLength={8192} disabled={!owner || busy} /> : <textarea className="textarea" name="credential" autoComplete="off" spellCheck={false} rows={5} maxLength={16384} disabled={!owner || busy} />}
       </Field> : null}
       <Button variant="primary" type="submit" busy={busy} disabled={!owner || !url}>{connection ? 'Save changes' : 'Save connection'}</Button>
-      <Note terse="Credentials stay on Core." label="Details" detail={<>
-        <p>{connection?.keyConfigured ? 'A credential is encrypted on Core. Leave blank to keep it, or enter a replacement.' : 'Encrypted on Core, never returned to this browser. Paste only an official API credential.'}</p>
-        <p>{auth?.endpoint?.hint ?? 'Enter the documented Core-reachable API base. Private origins require operator approval.'} Requests are bounded to 1–120 seconds.</p>
-      </>} />
+      <p className="small">Credentials are encrypted on Core.</p>
     </form>
 
     <div className="cc-actions">
@@ -91,7 +82,7 @@ function DetailBody({ selected, owner, busy, saved, auth, connection, health, ch
       }}>Disconnect</Button>
     </div>
 
-    <Note terse="Saving does not test the endpoint." label="Details" detail="Saving does not test the endpoint. Test connection contacts your configured provider or local runtime to check discovery/authentication where supported; review its pricing first. It does not run text inference or download models." />
+    <p className="small">Saving does not test the endpoint.</p>
     {auth?.modality === 'chat' && setup.models.length ? <form className="cc-form" aria-label="Chat model selection" onSubmit={(event) => {
       event.preventDefault()
       if (!setup.active || !setup.models.includes(chosenModel)) return
@@ -106,7 +97,7 @@ function DetailBody({ selected, owner, busy, saved, auth, connection, health, ch
       <Button type="submit" disabled={!owner || busy || !setup.active || !setup.models.includes(chosenModel)}>Select Chat model</Button>
     </form> : null}
 
-    <Note terse="Disconnect here, revoke at the vendor." label="Details" detail="Disconnecting does not revoke the credential at the vendor — revoke it in the official portal too. Credentials are not implicitly shared across modalities or accounts." />
+    <p className="small">Disconnecting here does not revoke the credential at the vendor.</p>
 
     {connection?.models?.length ? <details className="cc-models"><summary>{connection.models.length} models</summary>
       <ul>{connection.models.map((id) => <li key={id}><code>{id}</code>{connection.verified?.[id] ? ` · verified ${time(connection.verified[id])}` : ' · inference not verified'}</li>)}</ul>
@@ -114,7 +105,7 @@ function DetailBody({ selected, owner, busy, saved, auth, connection, health, ch
 
     {connection?.models?.length && auth?.modality === 'chat' ? <details className="cc-inference"><summary>Verify text inference</summary>
       <form className="cc-form" onSubmit={(event) => { event.preventDefault(); void act(() => api.verifyProviderInference(selected.id, { model, authorizeBillableRequest: consent, providerRevision: saved?.revision }), 'Minimal text inference verified for the selected connection and model. No other capability is implied.') }}>
-        <Note terse="One small billable request." detail="Sends “Reply OK.” with a 16-token output request to this model. The provider may charge, including reasoning or minimum charges." />
+        <p className="small">One small billable request.</p>
         <Field label="Model to verify"><select className="select" value={model} required onChange={(e) => { setModel(e.target.value); setConsent(false) }} disabled={!owner || busy}><option value="">Choose a listed model</option>{connection.models.map((id) => <option key={id} value={id}>{id}</option>)}</select></Field>
         <label className="cc-consent"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} disabled={!owner || busy} /> I authorize this possibly billable inference request to {selected.label}.</label>
         <Button type="submit" disabled={!owner || busy || !model || !consent}>Verify inference</Button>
@@ -196,7 +187,7 @@ export default function ProviderConnectionCenter({ account, onClose, onChanged, 
       <div><strong>{configured}</strong><span>configured</span></div>
     </div>
 
-    {!owner ? <Banner tone="info" title="Read-only access">Only this installation’s owner can manage provider credentials. Configurations are installation-wide, not private member accounts.</Banner> : null}
+    {!owner ? <Banner tone="info" title="Read-only access">Only the installation owner can manage credentials.</Banner> : null}
     {error ? <Banner tone="bad" title={error.message}><p className="small">{error.code ? `${error.code} · ` : ''}Review the official setup instructions and endpoint, then retry. No alternate provider was used.</p></Banner> : null}
     {notice ? <Banner tone="info" title={notice} /> : null}
 
@@ -264,9 +255,7 @@ export default function ProviderConnectionCenter({ account, onClose, onChanged, 
 
     <footer className="cc-footer">
       <span className="small">{catalog ? `${visible.length} of ${providers.length} providers shown` : 'Loading…'}</span>
-      <Disclosure label="About these results" className="inline">
-        <span className="small">Opening a portal never connects a provider. Catalogue evidence is fixture-tested, not live qualification. Provider charges remain your responsibility.</span>
-      </Disclosure>
+      <span className="small">Opening a portal never connects a provider.</span>
     </footer>
   </dialog>
 }

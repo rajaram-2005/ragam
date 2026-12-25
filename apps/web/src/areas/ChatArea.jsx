@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { api, streamChat } from '../api.js'
-import { Banner, Button, CopyButton, Disclosure, Field, Note } from '../components/ui.jsx'
+import { Banner, Button, CopyButton, Field } from '../components/ui.jsx'
 import { KnowledgePanel, MemoryPanel, HistoryPanel, SkillsPanel } from '../components/ContextPanels.jsx'
 import GettingStarted from '../components/GettingStarted.jsx'
 import ChatToolRunner from '../components/ChatToolRunner.jsx'
@@ -489,10 +489,10 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
 
   return <div className="online-chat chat-shell">
     {industryMode ? <Banner tone="info" title="Manufacturing Operations">
-      <Note terse="Safety-first context added to this request." detail={modelIndependent ? 'The deterministic Klyvaron processor can inspect or summarize supplied text, but it does not provide manufacturing advice or operate equipment.' : 'Safety-first context is added to this text Chat request for the selected gateway model. This does not train model weights or guarantee correct advice. Retrieved files are included only when you separately enable Knowledge and approve context transfer; verify every action against approved site procedures.'} />
+      <p className="small">Safety-first context added.</p>
     </Banner> : null}
     {industryUnsupported ? <Banner tone="bad" title="Model cannot use this mode">
-      <Note terse="Choose an instruction-tuned Chat model." detail="The provider's catalogue does not mark this model as instruction-tuned. Turn Manufacturing Operations mode off or choose a compatible Chat model; Ragam will not switch models for you." />
+      <p className="small">Choose an instruction-tuned Chat model.</p>
     </Banner> : null}
 
     <aside className="chat-sidebar" aria-label="Chat workspace controls">
@@ -505,7 +505,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
         onDismiss={() => setSetupGuideOpen(false)}
         hidden={!showSetupGuide}
       />
-      {!modelIndependent && !showSetupGuide && !provider?.configured ? <Banner tone="info" title="Connect an optional model provider"><Note terse="Klyvaron works without a model." detail="If you switch to the optional provider engine, connect using your own API key. Provider API use may incur charges and follow that provider's policies." /><Button onClick={onSettings}>Choose a provider</Button></Banner> : null}
+      {!modelIndependent && !showSetupGuide && !provider?.configured ? <Banner tone="info" title="Connect an optional model provider"><p className="small">Klyvaron works without a model.</p><Button onClick={onSettings}>Choose a provider</Button></Banner> : null}
 
       <section className="chat-sidebar-card" aria-label="Engine and model">
         <h3 className="chat-sidebar-title">Engine &amp; model</h3>
@@ -573,7 +573,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
               : `${provider?.baseUrl || 'No gateway configured'} · Listed models are not inference-verified until a request succeeds.`}
           </p>
           {modelIndependent ? <Banner tone="info" title="Model-independent Klyvaron processing">
-            <Note terse="Local, deterministic, no model." label="Details" detail="Uses deterministic parsing, extractive ranking, local retrieval and bounded arithmetic. It does not train or download AI models and does not claim open-ended language reasoning. Text and locally extracted document text only; binary image, audio and video understanding are not included." />
+            <p className="small">Local, deterministic, no model. Text and PDF text only.</p>
           </Banner> : null}
           {modelIndependent && processorTasks.includes('compare') ? <Field label="Comparison text">
             <textarea aria-label="Comparison text" className="textarea" value={comparisonInput} disabled={busy} maxLength={100000} onChange={(event) => setComparisonInput(event.target.value)} placeholder="Paste the second text to compare lexically…" />
@@ -582,7 +582,10 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
             Provider catalogue for {selectedModelEvidence.name ?? model}: input {(selectedModelEvidence.capabilities.input ?? ['unknown']).join(', ')}, output {(selectedModelEvidence.capabilities.output ?? ['unknown']).join(', ')}, streaming {selectedModelEvidence.capabilities.streaming ?? 'unknown'}, image input {selectedModelEvidence.capabilities.imageInput ?? 'unknown'}, tools {provider?.chatTools && selectedModelEvidence.capabilities.tools === 'not_exposed_by_ragam' ? 'unknown' : selectedModelEvidence.capabilities.tools ?? 'unknown'}.
             {selectedModelEvidence.capabilities.provenance?.source ? ` Evidence source: ${selectedModelEvidence.capabilities.provenance.source}.` : ''}
             {' '}Catalogue metadata is not an inference or modality test. This wire accepts function schemas, but the selected model may not support them. Search and function calls are opt-in; any returned function call is a proposal, never automatic execution.
-          </p> : model ? <p className="small chat-capability-evidence">This provider has not supplied capability evidence for the selected model. Ragam does not infer image, search, audio or tool support from a model name.</p> : null}
+          </p> : model ? <>
+            <p className="small chat-capability-evidence">No capability evidence for this model.</p>
+            <p className="small chat-capability-evidence">Support is never inferred from a model name. No automatic fallback.</p>
+          </> : null}
           <p className="small chat-provider-fabric" aria-label="Provider fabric evidence">
             Provider fabric: {readiness?.providerFabric?.counts?.total ?? 'unknown'} catalogued · {readiness?.providerFabric?.counts?.local ?? 0} local · {readiness?.providerFabric?.counts?.cloud ?? 0} cloud · {readiness?.providerFabric?.counts?.unknown ?? 0} unknown · evidence {readiness?.providerFabric?.evidenceState ?? 'unknown'} · live qualification {readiness?.providerFabric?.liveQualification?.state ?? 'not_requested'}.
           </p>
@@ -597,12 +600,12 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
 
       <details className="context-section workspace-tools"><summary>Tools &amp; context</summary>
         <details className="context-section"><summary>Conversation history</summary><HistoryPanel sessionId={sessionId} onOpen={openSavedSession} onDelete={handleDeletedSession} disabled={busy || saving} /></details>
-        <details className="context-section"><summary>Use a connected MCP tool (manual, optional)</summary><ChatToolRunner onAddResult={addToolResultToDraft} onToolsChange={setOfferedTools} /></details>
+        <details className="context-section"><summary>MCP tool</summary><ChatToolRunner onAddResult={addToolResultToDraft} onToolsChange={setOfferedTools} /></details>
         <details className="context-section"><summary>Optional files &amp; knowledge</summary><KnowledgePanel /></details>
         <details className="context-section"><summary>Optional approved memory</summary><MemoryPanel /></details>
         <details className="context-section"><summary>Reviewed procedure (optional)</summary><SkillsPanel value={skill} onChange={setSkill} account={account} model={model} provider={provider} /></details>
         <details className="context-section orchestration-panel"><summary>Phase 3–9 local orchestration</summary>
-        <Note terse="Local workflows only." label="Details" detail="Contract-tested local workflows only. Live provider calls, model inference, sandboxes, deployments, telemetry and release publication are refused; unknown capabilities are never substituted." />
+        <p className="small">Local workflows only. No deployments or telemetry.</p>
         <div className="orchestration-row">
           <Field label="Capability"><select aria-label="Local orchestration capability" className="select" value={orchestrationCapability} onChange={(event) => setOrchestrationCapability(event.target.value)} disabled={orchestrationBusy}>
             {ORCHESTRATION_CAPABILITY_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
@@ -688,15 +691,15 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
               </>
             })()}
             {(() => { const check = structuredValidationFor(m); return check ? <small className={check.ok ? 'chat-json-ok' : 'chat-json-fail'}>Client-side JSON syntax check: {check.ok ? `PASS (${check.kind})` : `FAIL — ${check.error}`}. No provider schema was enforced; the reply is shown unchanged.</small> : null })()}
-            {m.meta?.toolCalls?.length ? <div className="chat-tool-proposals" role="status"><strong>Provider function-call proposals — not executed</strong><p className="small">Review before running. Nothing runs automatically.</p>{m.meta.toolCalls.map((call, index) => <details key={`${call.name}-${index}`}><summary>{call.name}</summary><pre className="code">{JSON.stringify(call.arguments, null, 2)}</pre></details>)}</div> : null}
-            {(() => { const sources = m.meta?.grounding?.sources ?? m.meta?.grounding?.provider?.sources ?? []; return sources.length ? <div className="chat-grounding-sources"><strong>Provider search sources</strong><ul>{sources.map((source, index) => <li key={`${source.url}-${index}`}><a href={source.url} target="_blank" rel="noreferrer">{source.title || source.url}</a></li>)}</ul><small>Sources were returned by the provider; verify them independently.</small></div> : null })()}
+            {m.meta?.toolCalls?.length ? <div className="chat-tool-proposals" role="status"><strong>Proposed — not executed</strong>{m.meta.toolCalls.map((call, index) => <details key={`${call.name}-${index}`}><summary>{call.name}</summary><pre className="code">{JSON.stringify(call.arguments, null, 2)}</pre></details>)}</div> : null}
+            {(() => { const sources = m.meta?.grounding?.sources ?? m.meta?.grounding?.provider?.sources ?? []; return sources.length ? <div className="chat-grounding-sources"><strong>Provider search sources</strong><ul>{sources.map((source, index) => <li key={`${source.url}-${index}`}><a href={source.url} target="_blank" rel="noreferrer">{source.title || source.url}</a></li>)}</ul><small>Verify sources.</small></div> : null })()}
             {m.role === 'assistant' && !m.pending && !m.failed && messageText(m) ? <LocalReadAloud text={messageText(m)} /> : null}
             {m.attachments?.length ? <small>Attached: {m.attachments.map((file) => `${file.kind} ${file.name}`).join(', ')}. Binary content is not stored in this transcript.</small> : null}
-            {m.redacted ? <small>Credential-like content was redacted before transfer.</small> : null}
+            {m.redacted ? <small>Redacted before transfer.</small> : null}
             {m.failed ? <small>Not completed {m.role === 'user' ? <Button type="button" className="ghost small" disabled={busy || saving} onClick={() => retry(i)}>Restore draft</Button> : null}</small> : null}
             {m.meta ? (m.meta.engine === 'klyvaron-deterministic-v1' ? <small>Processed by {m.meta.engine} · tier {m.meta.tier} · modelUsed: false · weightsUsed: false · networkUsed: false{m.meta.persistence?.requested ? ' · saved to local knowledge by explicit request' : ''}</small> : <small>Executed online via {m.meta.provider ?? provider?.name ?? 'the gateway'}{m.meta.redaction?.findings?.length ? ' · credentials redacted' : ''}</small>) : null}
             {typeof m.meta?.providerModel === 'string' && m.meta.providerModel !== m.meta.modelId ? <small>Reported model: {m.meta.providerModel}</small> : null}
-            {m.meta?.industryMode === 'manufacturing' ? <small>Manufacturing Operations guidance was applied to this text Chat request; verify the answer against your approved procedures.</small> : null}
+            {m.meta?.industryMode === 'manufacturing' ? <small>Manufacturing guidance applied.</small> : null}
             {m.meta?.skill ? <small>Procedure used: {m.meta.skill.name} v{m.meta.skill.version}</small> : null}
             {m.meta?.styleAudit && !m.meta.styleAudit.ok ? <small>Style check: {m.meta.styleAudit.violations.join(', ')}. The answer is shown unchanged; it was not rewritten.</small> : null}
             {m.meta?.grounding?.citations?.length ? <details><summary>File references sent with this request</summary><ul>{m.meta.grounding.citations.map((c, index) => <li key={index}>{c.ref} · {c.title ?? c.documentId}</li>)}</ul></details> : null}
@@ -742,7 +745,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
             <span className={budget.filesOver ? 'over' : ''}>{budget.fileCount} / {budget.fileLimit} files</span>
             {budget.mediaBytes > 0 ? <span className={budget.mediaOver ? 'over' : ''}>{(budget.mediaBytes / (1024 * 1024)).toFixed(1)} / {(budget.mediaLimit / (1024 * 1024)).toFixed(0)} MiB media</span> : null}
           </div>
-          {budget.over ? <p className="small chat-budget-error" role="alert">This message is over a Chat limit. Shorten the text or remove a file before sending.</p> : null}
+          {budget.over ? <p className="small chat-budget-error" role="alert">Over the Chat limit.</p> : null}
           {!modelIndependent ? <ChatRequestReview
             provider={provider} model={model} historyCount={messages.filter(message => !message.failed).length}
             useKnowledge={useKnowledge} useMemory={useMemory} approved={requestApproved}
@@ -750,10 +753,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
             onApprove={approved => setApprovedReview(approved ? requestReview : null)}
           /> : null}
           <div className="chat-attachment-box">
-            <Note
-              terse={`Attach up to ${CHAT_FILE_LIMITS.files} files.`}
-              detail={modelIndependent ? 'Text/PDF text extraction stays in this browser; only extracted text is processed locally. Image, audio and video bytes are not interpreted by this engine.' : 'Text/PDF extraction stays in this browser; the extracted text joins your message only when you press Send. Images, audio and video are encoded only when you press Send, after the per-turn transfer approval below. Binary media is not saved in conversation history. File selection never calls a provider. Actual model modality may be unknown; unsupported models can refuse, with no fallback. Vendor use may incur charges.'}
-            />
+            <p className="small">Up to {CHAT_FILE_LIMITS.files} files. Nothing is sent until you press Send.</p>
             <Field label="Attach text, PDF, image, audio or video">
               <input
                 aria-label="Attach files to this message"
@@ -778,7 +778,7 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
           </div>
           {provider?.chatNativeSearch ? <label className="checkbox chat-media-consent"><input type="checkbox" checked={nativeSearchConsent} disabled={busy} onChange={(event) => setNativeSearchConsent(event.target.checked)} />I approve provider-native web search for this one request to {provider?.name ?? 'the selected provider'}. The provider and its search service may receive the query and prompt context; data may be retained and charges may apply. OpenAI-compatible endpoints must implement Responses API web search; OpenRouter uses its documented openrouter:web_search tool. No Chat Completions fallback is attempted. Search is not enabled unless checked.</label> : null}
           {offeredTools.length ? <label className="checkbox chat-media-consent"><input type="checkbox" checked={toolsConsent} disabled={busy || !provider?.chatTools} onChange={(event) => setToolsConsent(event.target.checked)} />I approve sending {offeredTools.length} selected MCP function schema{offeredTools.length === 1 ? '' : 's'} to {provider?.name ?? 'the selected provider'} for this request. The model may propose a call; Ragam will never execute it automatically.</label> : null}
-          {offeredTools.length && !provider?.chatTools ? <p className="small">The current Chat wire cannot receive function tool schemas. Choose a supported provider; no fallback occurs.</p> : null}
+          {offeredTools.length && !provider?.chatTools ? <p className="small">This provider cannot receive tool schemas.</p> : null}
           <div className="composer-actions">
             <details style={{ display: 'inline-block' }}>
               <summary style={{ listStyle: 'none', cursor: 'pointer', fontSize: 'var(--font-size-xs)', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>Context &amp; options</summary>
@@ -789,9 +789,9 @@ export default function ChatArea({ provider, readiness, refreshReadiness, onSett
                 </div>
                 <label className="checkbox"><input type="checkbox" checked={useKnowledge} onChange={(e) => setUseKnowledge(e.target.checked)} />{modelIndependent ? 'Search my account-local knowledge' : 'Send matching file excerpts to this gateway'}</label>
                 <label className="checkbox"><input type="checkbox" checked={useMemory} onChange={(e) => setUseMemory(e.target.checked)} />{modelIndependent ? 'Search my approved local memories' : 'Send matching approved memories to this gateway'}</label>
-                {modelIndependent ? <label className="checkbox"><input type="checkbox" checked={saveProcessedInput} disabled={busy} onChange={(e) => setSaveProcessedInput(e.target.checked)} />Save this supplied text to my local knowledge base after successful processing</label> : null}
-                {!modelIndependent ? <label className="checkbox"><input type="checkbox" checked={allowSensitive} onChange={(e) => setAllowSensitive(e.target.checked)} />I authorize sensitive content in this request and selected context to be sent to this gateway (one request)</label> : null}
-                <label className="checkbox"><input type="checkbox" checked={structuredOutputCheck} onChange={(e) => setStructuredOutputCheck(e.target.checked)} />Validate assistant replies as JSON in this browser (syntax only; no provider schema, no rewriting and no live-verification claim)</label>
+                {modelIndependent ? <label className="checkbox"><input type="checkbox" checked={saveProcessedInput} disabled={busy} onChange={(e) => setSaveProcessedInput(e.target.checked)} />Save to local knowledge</label> : null}
+                {!modelIndependent ? <label className="checkbox"><input type="checkbox" checked={allowSensitive} onChange={(e) => setAllowSensitive(e.target.checked)} />I authorise sending this request once</label> : null}
+                <label className="checkbox"><input type="checkbox" checked={structuredOutputCheck} onChange={(e) => setStructuredOutputCheck(e.target.checked)} />Validate replies as JSON</label>
                 <Field label="Response style" hint="A preference you set. It changes how an answer is phrased, not the facts or the result; the server checks the reply and never rewrites it.">
                   <select aria-label="Response style" className="select" value={style} disabled={busy} onChange={async (event) => { const next = event.target.value; setStyle(next); try { await api.setStyle(next || null) } catch (err) { setError(err) } }}>
                     <option value="">No style instruction</option>

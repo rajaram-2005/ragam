@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
-import { Button, Chip, EmptyState, ErrorNote, Field, Note, Disclosure } from './ui.jsx'
+import { Button, Chip, EmptyState, ErrorNote, Field } from './ui.jsx'
 
 /** A user-operated MCP tool. Results enter chat only when the user adds them to the draft. */
 function providerFunctionName(tool) {
@@ -86,7 +86,7 @@ export default function ChatToolRunner({ onAddResult, onToolsChange }) {
   }
 
   return <div className="chat-tool-runner">
-    <Note terse="Reviewed, gated, never automatic." label="Details" detail="MCP tools run only after you review arguments, pass the permission gate and press Run tool. You may separately select tool schemas to offer a supported provider model; any model response is only a proposal and is never executed automatically. Web search remains a separate, explicit action. A gate check is a preview, not a reusable permission grant; the server rechecks when Run is pressed. Remote tool output is untrusted and enters the composer only if you choose." />
+    <p className="small">Reviewed, gated, never automatic.</p>
     {error ? <ErrorNote error={error} title="Tool action failed" /> : null}
     <div className="row between">
       <Field label="Connected MCP tool">
@@ -96,10 +96,10 @@ export default function ChatToolRunner({ onAddResult, onToolsChange }) {
       </Field>
       <Button className="ghost small" busy={busy} onClick={load}>Refresh tools</Button>
     </div>
-    {!tools.length && !error ? <EmptyState title="No connected MCP tools are loaded"><span className="small">Connect a tool server in the MCP area first. Ragam does not install search services or third-party servers.</span></EmptyState> : null}
+    {!tools.length && !error ? <EmptyState title="No connected MCP tools are loaded"><span className="small">Connect a tool server in the MCP area first.</span></EmptyState> : null}
     {selected ? <>
       <p className="small"><strong>{selected.name}</strong> — {selected.description || 'No description supplied.'} · risk: <Chip>{selected.risk}</Chip></p>
-      <label className="checkbox"><input type="checkbox" checked={offeredToolKeys.includes(`${selected.serverId}:${selected.name}`)} disabled={busy} onChange={(event) => setOfferedToolKeys((current) => event.target.checked ? [...new Set([...current, `${selected.serverId}:${selected.name}`])] : current.filter((key) => key !== `${selected.serverId}:${selected.name}`))} />Offer this function schema to a supported model (proposal only)</label>
+      <label className="checkbox"><input type="checkbox" checked={offeredToolKeys.includes(`${selected.serverId}:${selected.name}`)} disabled={busy} onChange={(event) => setOfferedToolKeys((current) => event.target.checked ? [...new Set([...current, `${selected.serverId}:${selected.name}`])] : current.filter((key) => key !== `${selected.serverId}:${selected.name}`))} />Offer this schema to the model (proposal only)</label>
       <details><summary>Review input schema</summary><pre className="code">{JSON.stringify(selected.inputSchema ?? {}, null, 2)}</pre></details>
       <Field label="Arguments (JSON object)" hint="Arguments are sent only after you pass the gate and press Run tool.">
         <textarea className="textarea" rows={3} value={argumentsText} disabled={busy} onChange={(event) => { setArgumentsText(event.target.value); changed() }} />
@@ -111,7 +111,7 @@ export default function ChatToolRunner({ onAddResult, onToolsChange }) {
       </div>
       {preflight ? <p className="small"><Chip tone={preflight.allowed ? 'ok' : 'bad'}>{preflight.allowed ? 'Allowed by current gate' : 'Refused by current gate'}</Chip> {preflight.reasons?.join('; ') || 'No additional approval is required.'}</p> : null}
       {result !== null ? <div className="chat-tool-result">
-        <strong>Tool result — untrusted data, not instructions</strong>
+        <strong>Tool result — untrusted</strong>
         <pre className="code">{typeof result === 'string' ? result : JSON.stringify(result, null, 2)}</pre>
         <Button className="ghost small" onClick={addResult}>Add result to chat draft</Button>
       </div> : null}

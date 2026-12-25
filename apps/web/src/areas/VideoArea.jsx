@@ -2,7 +2,7 @@ import StudioInput from '../components/StudioInput.jsx'
 import { StudioHeader, StudioStage, KlyvaronProfiles, StudioProviders } from '../components/StudioWorkspace.jsx'
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
-import { Banner, Button, CollapsedText, CopyButton, EmptyState, ErrorNote, Field, Panel, SegmentedControl, Stat, Stats, Note } from '../components/ui.jsx'
+import { Banner, Button, CollapsedText, CopyButton, EmptyState, ErrorNote, Field, Panel, SegmentedControl, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
 import { buildMentionContext } from '../mention-context.js'
 import { parsePrompt } from '../mentions.js'
@@ -380,17 +380,17 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
           </Field>
     {!connection
       ? <Banner tone="warn" title="No video provider is configured">
-          <p>Add a video connection in Provider Settings and test it.</p>
-          <Note terse="No simulated output, no local fallback." label="Details" detail="Add a video-capable connection in Provider Settings (Google Veo, Runway, Luma, fal.ai video or Replicate video) and test it. A chat or image connection is not reused for video: a model name in another list does not prove video generation. No simulated output or local fallback is ever shown here." />
+          <p>Add a video connection in Provider Settings.</p>
+          <p className="small">No simulated output, no local fallback.</p>
         </Banner>
       : null}
     {connection && !models.length
       ? <Banner tone="warn" title="This video connection has no models yet">
-          <p className="small"><strong>Test connection</strong> lists the models. No listed model, no generation.</p>
+          <p className="small"><strong>Test connection</strong> lists the models.</p>
         </Banner>
       : null}
-    {connection && connection.id !== 'klyvaron-native' ? <Banner tone="warn" title="Remote video provider may bill"><Note terse={`Goes to ${connection.label} — may bill.`} label="Details" detail={`Requests go to ${connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.`} /></Banner> : null}
-    {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><Note terse="Illustrative only, not evidence." label="Details" detail="Guidance is appended to video prompts as advisory text. Generated clips are illustrative, not evidence of actual equipment, safe operation or approved procedures." /></Banner> : null}
+    {connection && connection.id !== 'klyvaron-native' ? <Banner tone="warn" title="Remote video provider may bill"><p className="small">Goes to {connection.label} — may bill.</p></Banner> : null}
+    {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><p className="small">Illustrative only.</p></Banner> : null}
 
     {connection && models.length
       ? <div className="stack" style={{ gap: 12 }}>
@@ -446,7 +446,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
     </div>
 
     {jobs.length === 0 ? (
-      <EmptyState title="No video jobs yet">Generate a clip to create the first job. A job that fails stays visible with its reason and never becomes a video element.</EmptyState>
+      <EmptyState title="No video jobs yet">No videos yet.</EmptyState>
     ) : filteredJobs.length === 0 ? (
       <EmptyState title="No jobs match this filter">Clear the filter to see all video jobs.</EmptyState>
     ) : (
@@ -457,7 +457,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
             <small>{when(job.createdAt)}</small>
           </div>
           <p className="small"><strong>Prompt:</strong> <CollapsedText value={job.params?.prompt} limit={300} /></p>
-          {job.params?.industryMode === 'manufacturing' ? <p className="small">Manufacturing prompt guidance applied · illustrative clip only.</p> : null}
+          {job.params?.industryMode === 'manufacturing' ? <p className="small">Manufacturing guidance applied.</p> : null}
           <p className="small">
             {job.params?.provider} · {job.result?.model ?? job.params?.model}
             {job.result?.durationSeconds != null ? ` · ${seconds(job.result.durationSeconds)}` : ''}
@@ -467,7 +467,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
           </p>
           {job.state === 'succeeded' && job.artifact
             ? <div className="video-player-wrapper">
-                {job.params?.provider === 'klyvaron-native' ? <p className="small">Select the stored result above to play or scrub.</p> : <video controls playsInline preload="metadata" src={api.videoArtifactUrl(job.id)}>
+                {job.params?.provider === 'klyvaron-native' ? <p className="small">Select the result above to play.</p> : <video controls playsInline preload="metadata" src={api.videoArtifactUrl(job.id)}>
                   Your browser cannot play this video. <a href={api.videoArtifactUrl(job.id)}>Download it</a>.
                 </video>}
               </div>
@@ -482,7 +482,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
                   <span className="small">{job.progress ?? 0}%</span>
                 </div>
                 <Progress value={(job.progress ?? 0) / 100} />
-                <p className="small muted">The clip is not shown until its bytes pass validation.</p>
+                <p className="small muted">Validating…</p>
               </div>
             : null}
           <div className="row">
@@ -500,7 +500,7 @@ export default function VideoArea({ provider, readiness, refreshReadiness, onSet
   </Panel>
   <DocumentsPanel docs={docs} onDocsChange={setDocs} />
     <Panel title="Storyboard" actions={<><Button onClick={addShot}>Add shot</Button><Button onClick={() => syncTimelineFromShots()}>Sync shots to timeline</Button></>}>
-      <Note terse="Validated locally. Nothing sent until you render." label="Details" detail="Compose a clip as an ordered list of shots. The Core validates the plan and builds the timeline when you render; nothing is sent until you do. A storyboard that fails validation is refused, never partially rendered." />
+      <p className="small">Nothing sent until you render.</p>
       {shots.map((shot, index) => <div className="row" key={index} style={{ gap: 8, marginBottom: 8, alignItems: 'flex-start' }}>
         <Field label={`Shot ${index + 1}`}>
           <input className="input" value={shot.prompt} placeholder="Describe this shot…" onChange={(e) => updateShot(index, 'prompt', e.target.value)} />

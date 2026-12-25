@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
-import { Banner, Button, Chip, Code, EmptyState, ErrorNote, Field, Panel, SearchInput, Skeleton, Stat, Stats, Tabs, Note, Disclosure } from '../components/ui.jsx'
+import { Banner, Button, Chip, Code, EmptyState, ErrorNote, Field, Panel, SearchInput, Skeleton, Stat, Stats, Tabs } from '../components/ui.jsx'
 
 /**
  * MCP: built-in and owner-connected servers, with a data-transfer approval gate for remote calls.
@@ -62,7 +62,8 @@ export default function McpArea({ account }) {
 
   return <div className="stack">
     <Panel title="MCP servers" eyebrow="Connectors" actions={<Button busy={busy === 'reload'} onClick={() => act('reload', load)}>Refresh</Button>}>
-      <Note terse="Built-ins are read-only. Connected tools need your approval." label="Details" detail="Built-in tools are local and read-only. Connected MCP tools run on the server you choose: arguments are sent to that endpoint only after you approve each call, and tool output is untrusted data. Ragam does not execute downloaded server code." />
+      <p className="small">Arguments are sent only after you approve.</p>
+      <p className="small">No downloaded server code runs.</p>
 
       <div className="connector-layout">
         <aside className="connector-sidebar" aria-label="MCP servers">
@@ -83,7 +84,7 @@ export default function McpArea({ account }) {
               </span> : null}
             </button>
           )) : null}
-          {!loading && !servers.length ? <EmptyState title="No MCP server is loaded"><span className="small">Nothing is registered on this installation.</span></EmptyState> : null}
+          {!loading && !servers.length ? <EmptyState title="No MCP server is loaded"><span className="small">Nothing registered.</span></EmptyState> : null}
 
           {isOwner ? <details className="connector-add">
             <summary>Connect a server</summary>
@@ -103,7 +104,7 @@ export default function McpArea({ account }) {
                 <input className="input" type="url" required maxLength={2048} value={connect.endpoint} onChange={(e) => setConnect({ ...connect, endpoint: e.target.value })} placeholder="https://server.example/mcp" />
               </Field>
               <Field label="Bearer token (optional)"><input className="input" type="password" autoComplete="new-password" maxLength={8192} value={connect.bearerToken} onChange={(e) => setConnect({ ...connect, bearerToken: e.target.value })} /></Field>
-              <label className="checkbox"><input type="checkbox" required checked={connect.trustEndpoint} onChange={(e) => setConnect({ ...connect, trustEndpoint: e.target.checked })} /> I trust this endpoint and understand it may receive every argument I approve. Credentials are stored encrypted locally.</label>
+              <label className="checkbox"><input type="checkbox" required checked={connect.trustEndpoint} onChange={(e) => setConnect({ ...connect, trustEndpoint: e.target.checked })} /> I trust this endpoint with approved arguments.</label>
               <Button variant="primary" busy={busy === 'connect'} disabled={!connect.trustEndpoint}>Connect and inspect tools</Button>
             </form>
           </details> : null}
@@ -111,7 +112,7 @@ export default function McpArea({ account }) {
 
         <section className="connector-detail" aria-label="Server detail">
           {error ? <ErrorNote error={error} /> : null}
-          {!selected ? <EmptyState title="Select a server"><span className="small">Choose a server from the list to inspect its tools, resources and prompts.</span></EmptyState> : (
+          {!selected ? <EmptyState title="Select a server"><span className="small">Choose a server.</span></EmptyState> : (
             <>
               <div className="connector-detail-head">
                 <div>
