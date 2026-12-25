@@ -309,7 +309,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `cognition/integration.mjs` | 79 | Wiring seam: maps runtime hardware/model/request facts into a cognitive brief |
 | **Source module total** | **51,392 total** | Counted from all 230 source-module rows above |
 
-### `apps/web` — 13,663 source lines, 5,517 test lines
+### `apps/web` — 13,691 source lines, 5,651 test lines
 
 Five workspace area components, the personal self-host shell, shared primitives and a same-origin API client. Hosted/account pages and stub-only media controls are removed. Provider OAuth is separate from workspace identity. Design tokens and the shell's visual structure come from upstream Aetheris
 (see [`../third-party/NOTICES.md`](../third-party/NOTICES.md) §1.1).

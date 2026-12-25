@@ -168,16 +168,38 @@ test('a server error envelope becomes an ApiError carrying code, limitation and 
 })
 
 test('a non-JSON error body still produces a usable ApiError', async () => {
-  const { restore } = installFetch(() => fakeResponse({ ok: false, status: 502, raw: '<html>bad gateway</html>' }))
+  // A 500 with an HTML body is a real server fault: keep the status in the message.
+  const { restore } = installFetch(() => fakeResponse({ ok: false, status: 500, raw: '<html>server error</html>' }))
   try {
     await assert.rejects(api.health(), (error) => {
-      assert.equal(error.status, 502)
+      assert.equal(error.status, 500)
       assert.equal(error.code, 'http_error')
-      assert.match(error.message, /HTTP 502/)
+      assert.match(error.message, /HTTP 500/)
       return true
     })
   } finally {
     restore()
+  }
+})
+
+test('a gateway error from a stopped core service says so, instead of showing the status code', async () => {
+  // This is what a dev server or reverse proxy returns when the process behind
+  // it is not listening. The user used to be shown "request failed with HTTP 502".
+  for (const status of [502, 503, 504]) {
+    const { restore } = installFetch(() => fakeResponse({ ok: false, status, raw: '<html>bad gateway</html>' }))
+    try {
+      await assert.rejects(api.auth(), (error) => {
+        assert.equal(error.status, status)
+        assert.equal(error.code, 'core_unreachable')
+        assert.equal(error.unreachable, true)
+        assert.equal(error.unavailable, false, 'a stopped service is not a missing capability')
+        assert.match(error.message, /Ragam Core is not running/)
+        assert.doesNotMatch(error.message, /HTTP \d/, 'the status code is not the useful fact here')
+        return true
+      })
+    } finally {
+      restore()
+    }
   }
 })
 
@@ -190,7 +212,9 @@ test('an unreachable backend is reported as network_error, not as a server fault
       assert.ok(error instanceof ApiError)
       assert.equal(error.code, 'network_error')
       assert.equal(error.status, 0)
-      assert.match(error.message, /cannot reach the core service/)
+      assert.equal(error.unreachable, true)
+      assert.match(error.message, /Ragam Core is not running/)
+      assert.match(error.detail, /cannot reach the core service/, 'the technical cause is kept, just not shown first')
       assert.equal(error.unavailable, false, 'unreachable is not the same as unavailable')
       return true
     })
