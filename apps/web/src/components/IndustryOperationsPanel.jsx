@@ -1,4 +1,5 @@
 import React from 'react'
+import { Note } from './ui.jsx'
 import { INDUSTRY_TASKS } from '../industry-operations.js'
 
 export default function IndustryOperationsPanel({ enabled, onEnabledChange, onStartTask, mediaAvailable = true }) {
@@ -18,7 +19,7 @@ export default function IndustryOperationsPanel({ enabled, onEnabledChange, onSt
         <span>{enabled ? 'On' : 'Off'}</span>
       </label>
     </div>
-    <p className="small">Use your chosen cloud provider or an optional local model server. External services may charge; approve each transfer and check their terms.</p>
+    <Note terse="External services may charge." label="Details" detail="Use your chosen cloud provider or an optional local model server. External services may charge; approve each transfer and check their terms." />
     {enabled ? <div className="industry-ops-actions">
       {INDUSTRY_TASKS.map((task) => <button key={task.id} className="btn block" type="button" onClick={() => onStartTask?.(task.prompt)}>{task.label}</button>)}
     </div> : <p className="small">Turn on to apply advisory guidance to supported text, image and video requests.</p>}

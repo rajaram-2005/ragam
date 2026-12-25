@@ -4,9 +4,12 @@ import IndustryOperationsPanel from './IndustryOperationsPanel.jsx'
 import ThemeControls from './ThemeControls.jsx'
 export { AREAS, AREA_IDS }
 export function StatusCard({ readiness, error }) {
-  return <div className="fabric-status" data-tone={error ? 'blocked' : 'warn'}>
+  // One quiet line; the full sentence is folded away rather than printed in full.
+  return <div className="fabric-status" data-tone={error ? 'blocked' : 'ok'} title="Your configured connectors; no automatic fallback">
+    <i className="dot" aria-hidden="true" />
     <strong>{error ? 'Connection unavailable' : 'Personal workspace'}</strong>
-    <div className="fabric-status-meta"><span>{readiness ? `${readiness.models?.total ?? 0} models listed · ${readiness.models?.ready ?? 0} inference observed` : 'Checking connection…'}</span><span>Your configured connectors; no automatic fallback</span></div>
+    <span className="fabric-status-meta">{readiness ? `${readiness.models?.total ?? 0} models listed · ${readiness.models?.ready ?? 0} inference observed` : 'Checking connection…'}</span>
+    <span className="sr-only">Your configured connectors; no automatic fallback</span>
   </div>
 }
 
@@ -161,12 +164,15 @@ export function Shell({ active, onSelect, readiness, readinessError, children, t
       </div>
       <p className="nav-label">WORKSPACE</p>
       <nav className="primary-nav" aria-label="Product areas">{AREAS.map((area) => <button key={area.id} type="button" className={`nav-item${active === area.id ? ' active' : ''}`} onClick={() => handleNav(area.id)} aria-current={active === area.id ? 'page' : undefined}><AreaGlyph id={area.id} /><span className="nav-text"><strong>{area.label}</strong><small>{area.hint}</small></span></button>)}</nav>
-      <IndustryOperationsPanel enabled={industryMode} onEnabledChange={onIndustryModeChange} onStartTask={onStartIndustryTask} />
+      <details className="sidebar-more">
+        <summary>More</summary>
+        <IndustryOperationsPanel enabled={industryMode} onEnabledChange={onIndustryModeChange} onStartTask={onStartIndustryTask} />
+      </details>
       <div className="sidebar-spacer" />
       <StatusCard readiness={readiness} error={readinessError} />
       <div className="sidebar-footer">
-        <button className="btn block" type="button" onClick={onSettings}>Provider Settings</button>
-        <button className="btn block" type="button" onClick={onProfile}>Name &amp; profession</button>
+        <button className="btn ghost block" type="button" onClick={onSettings} aria-label="Provider Settings">Provider Settings</button>
+        <button className="btn ghost block" type="button" onClick={onProfile} aria-label="Name and profession">Name &amp; profession</button>
       </div>
     </aside>
     <main className="main-shell"><header className="topbar"><div className="topbar-title"><h1>{title}</h1><p>{subtitle}</p></div><div className="topbar-spacer" /><ThemeControls /><span className="chip">SELF-HOSTED</span></header><div className="scroll-area"><div className="scroll-area-inner">{children}</div></div></main>

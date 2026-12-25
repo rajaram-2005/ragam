@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { Note } from './ui.jsx'
 import { api } from '../api.js'
 import { buildOwnerPresence } from '../devices.js'
 import { readThread, appendMessage } from '../owner-chat.js'
@@ -61,10 +62,7 @@ export default function OwnerDevicesPanel({ account, apiClient = api }) {
         <div><dt>Device</dt><dd>{device ? device.subtitle : <span className="muted">unknown</span>}</dd></div>
         <div><dt>Universal key</dt><dd>{universalKey ? <code>{universalKey.prefix}</code> : <span className="muted">none issued</span>}</dd></div>
       </dl>
-      <p className="small muted">
-        Local-first owner chat. Messages are stored only on this device (text only). The Universal API
-        key identifies the owner; it is not used for billing.
-      </p>
+      <Note terse="Stored on this device. Key is not for billing." label="Details" detail="Local-first owner chat. Messages are stored only on this device (text only). The Universal API key identifies the owner; it is not used for billing." />
       <div className="owner-peer-list" role="tablist" aria-label="Chat peers">
         {peers.map((peer) => (
           <button

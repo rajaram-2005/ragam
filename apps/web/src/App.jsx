@@ -89,7 +89,7 @@ function PersonalWorkspace() {
     readiness={readiness}
     readinessError={error}
     title={area.label}
-    subtitle="Your device. Your data. Your chosen connectors."
+    subtitle=""
     account={account}
     onSettings={() => setSettings(true)}
     onProfile={() => setProfileOpen(true)}

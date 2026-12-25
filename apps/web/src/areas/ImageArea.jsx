@@ -3,7 +3,7 @@ import { StudioHeader, StudioStage, KlyvaronProfiles, StudioProviders } from '..
 import { sceneToHsgScene } from '../hsg-scene.js'
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
-import { Banner, Button, CollapsedText, CopyButton, EmptyState, ErrorNote, Field, Panel, SegmentedControl, Stat, Stats } from '../components/ui.jsx'
+import { Banner, Button, CollapsedText, CopyButton, EmptyState, ErrorNote, Field, Panel, SegmentedControl, Stat, Stats, Note } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
 import DocumentsPanel from '../components/DocumentsPanel.jsx'
 const LayersPanel = lazy(() => import('../components/LayersPanel.jsx').then((m) => ({ default: m.LayersPanel })))
@@ -345,17 +345,17 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
           </Field>
     {!connection
       ? <Banner tone="warn" title="No image provider is configured">
-          <p>Add an image-capable connection in Provider Settings (OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, FLUX, fal.ai, Replicate, Adobe Firefly or ComfyUI) and test it. A chat connection is not reused as an image provider: a model name in a chat list does not prove image generation.</p>
-          <p>No simulated output or local fallback is ever shown here.</p>
+          <p>Add an image connection in Provider Settings and test it.</p>
+          <Note terse="No simulated output, no local fallback." label="Details" detail="Add an image-capable connection in Provider Settings (OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, FLUX, fal.ai, Replicate, Adobe Firefly or ComfyUI) and test it. A chat connection is not reused as an image provider: a model name in a chat list does not prove image generation. No simulated output or local fallback is ever shown here." />
         </Banner>
       : null}
     {connection && !models.length
       ? <Banner tone="warn" title="This image connection has no models yet">
-          <p>Use <strong>Test connection</strong> in Provider Settings to read the image-model list. A generation without a listed model is refused rather than guessed.</p>
+          <p className="small"><strong>Test connection</strong> lists the models. No listed model, no generation.</p>
         </Banner>
       : null}
-    {connection && !['klyvaron-native', 'comfyui'].includes(connection.id) ? <Banner tone="warn" title="Remote image provider may bill"><p>Requests go to {connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.</p></Banner> : null}
-    {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><p>Guidance is appended to image prompts as advisory text. Generated images are illustrative, not evidence of actual equipment, safe operation or approved procedures.</p></Banner> : null}
+    {connection && !['klyvaron-native', 'comfyui'].includes(connection.id) ? <Banner tone="warn" title="Remote image provider may bill"><Note terse={`Goes to ${connection.label} — may bill.`} label="Details" detail={`Requests go to ${connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.`} /></Banner> : null}
+    {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><Note terse="Illustrative only, not evidence." label="Details" detail="Guidance is appended to image prompts as advisory text. Generated images are illustrative, not evidence of actual equipment, safe operation or approved procedures." /></Banner> : null}
 
     {connection && models.length
       ? <div className="stack" style={{ gap: 12 }}>
@@ -445,7 +445,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
             ? <Banner tone="bad" title="No image was produced"><p>{job.error ?? 'The job ended without an artifact.'}</p></Banner>
             : null}
           {!TERMINAL.has(job.state)
-            ? <p className="small">Waiting for the provider… {job.stage ?? job.state}. The image is not shown until its bytes pass validation.</p>
+            ? <p className="small">Waiting… {job.stage ?? job.state}</p>
             : null}
           <div className="row">
             {job.artifact ? <a className="button" href={api.imageArtifactUrl(job.id)} download={`image-${job.id.slice(0, 8)}.${job.artifact.format === 'jpeg' ? 'jpg' : job.artifact.format}`}>Download</a> : null}

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { addChatProject, readChatOrganization, updateChatSessionOrganization, writeChatOrganization } from '../chat-organization.js'
-import { Banner, Button, Chip, EmptyState, ErrorNote, Field, Panel, Stat, Stats, Table, formatValue } from './ui.jsx'
+import { Banner, Button, Chip, EmptyState, ErrorNote, Field, Panel, Stat, Stats, Table, formatValue, Note, Disclosure } from './ui.jsx'
 const DATA_CLASSES = ['public', 'internal', 'confidential', 'restricted']
 export function KnowledgePanel() {
   const [stats, setStats] = useState(null)
@@ -778,7 +778,7 @@ export function SkillsPanel({ value, onChange, account, model, provider }) {
 
   return <div className="stack">
     <Banner tone="info" title="A procedure is reference text, not code">
-      <p>Selecting one adds its reviewed steps to this message as reference material. Nothing in it runs, no permission is granted, and using it is not training. Validation is a structural review of the document and its scope, not a measured improvement.</p>
+      <Note terse="Adds reviewed steps as reference only." label="Details" detail="Selecting one adds its reviewed steps to this message as reference material. Nothing in it runs, no permission is granted, and using it is not training. Validation is a structural review of the document and its scope, not a measured improvement." />
     </Banner>
     {error ? <ErrorNote error={error} /> : null}
     {!data ? <p className="small">Loading procedures…</p> : null}

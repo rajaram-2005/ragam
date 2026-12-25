@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
-import { Button, Chip, EmptyState, ErrorNote, Field } from './ui.jsx'
+import { Button, Chip, EmptyState, ErrorNote, Field, Note, Disclosure } from './ui.jsx'
 
 /** A user-operated MCP tool. Results enter chat only when the user adds them to the draft. */
 function providerFunctionName(tool) {
@@ -86,7 +86,7 @@ export default function ChatToolRunner({ onAddResult, onToolsChange }) {
   }
 
   return <div className="chat-tool-runner">
-    <p className="small">MCP tools run only after you review arguments, pass the permission gate and press Run tool. You may separately select tool schemas to offer a supported provider model; any model response is only a proposal and is never executed automatically. Web search remains a separate, explicit action. A gate check is a preview, not a reusable permission grant; the server rechecks when Run is pressed. Remote tool output is untrusted and enters the composer only if you choose.</p>
+    <Note terse="Reviewed, gated, never automatic." label="Details" detail="MCP tools run only after you review arguments, pass the permission gate and press Run tool. You may separately select tool schemas to offer a supported provider model; any model response is only a proposal and is never executed automatically. Web search remains a separate, explicit action. A gate check is a preview, not a reusable permission grant; the server rechecks when Run is pressed. Remote tool output is untrusted and enters the composer only if you choose." />
     {error ? <ErrorNote error={error} title="Tool action failed" /> : null}
     <div className="row between">
       <Field label="Connected MCP tool">
