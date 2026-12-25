@@ -1,7 +1,5 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { Disclosure } from './ui.jsx'
-
 // Lite, Pro and Max are capability/resource profiles of the same deterministic engine.
 // They do not select, download, train, or require model weights.
 //
@@ -48,22 +46,7 @@ export default function KlyvaronTiers() {
         })}</tbody>
       </table>
     </div>
-    <Disclosure label="How this works">
-      <p className="small">
-        {view.note} All tiers use the same model-independent processing engine. They change bounded
-        context, processing depth, authorized-memory retrieval, orchestration and resource budgets;
-        none requires a separate model, weights, download or training run.
-      </p>
-      <p className="small">
-        Engine: <code>{view.modelIndependentProcessor?.engine ?? 'klyvaron-deterministic-v1'}</code> ·
-        {' '}model used: no · weights used: no · network used: no.
-      </p>
-      <p className="small">
-        These limits control resource use, not reasoning quality. Processing is deterministic
-        extraction, ranking, retrieval and arithmetic; summaries are extractive, and answers return
-        cited local evidence rather than open-ended model reasoning. User information is added to knowledge or persistent memory only through the corresponding explicit save/remember action.
-        Image, audio and video generation or understanding are not claimed by this text processor.
-      </p>
-    </Disclosure>
+    <p className="small">Same engine at every tier · model used: no · weights used: no · network used: no.</p>
+    <p className="small">Memory changes only when you save or remember.</p>
   </details>
 }

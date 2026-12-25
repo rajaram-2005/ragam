@@ -1,5 +1,5 @@
 import React from 'react'
-import { Button, Note } from './ui.jsx'
+import { Button } from './ui.jsx'
 
 /** A no-network first-run guide. Its actions open settings or fill a draft only. */
 export default function GettingStarted({ providerReady, modelReady, onSettings, onUseExample, onDismiss, hidden = false, modelIndependent = false }) {
@@ -12,14 +12,14 @@ export default function GettingStarted({ providerReady, modelReady, onSettings, 
         </div>
         <Button className="ghost small" type="button" onClick={onDismiss} aria-label="Hide the setup guide">Hide guide</Button>
       </header>
-      <Note className="getting-started-intro" terse="Runs on this device. No model, account or network needed." label="Details" detail="Klyvaron’s built-in engine uses deterministic parsing, local retrieval and bounded workflows. No AI model, weights, training, download, provider account or network call is required." />
+      <p className="getting-started-intro">Runs on this device. No model, account or network needed.</p>
       <ol className="getting-started-steps">
         <li className="getting-started-step complete"><span className="getting-started-index">01</span><span className="getting-started-copy"><strong>Choose a task and tier</strong><small>Context and workflow limits.</small></span><span className="getting-started-state">LOCAL</span></li>
         <li className="getting-started-step complete"><span className="getting-started-index">02</span><span className="getting-started-copy"><strong>Supply text</strong><small>Text and PDF text.</small></span><span className="getting-started-state">YOUR DATA</span></li>
         <li className="getting-started-step complete"><span className="getting-started-index">03</span><span className="getting-started-copy"><strong>Choose what persists</strong><small>Saved only when you choose.</small></span><span className="getting-started-state">OPT IN</span></li>
       </ol>
       <div className="getting-started-footer"><div><strong>Try an extractive workflow</strong><small>Local text, never sent.</small></div><Button className="ghost" type="button" onClick={onUseExample}>Fill sample text</Button></div>
-      <Note className="getting-started-disclosure" terse="Extractive, not generative." label="Details" detail="This engine does not provide learned open-ended language reasoning. It shows its limits and returns source evidence for retrieval tasks." />
+      <p className="getting-started-disclosure">Extractive, not generative.</p>
     </section>
   )
   return (
@@ -31,7 +31,7 @@ export default function GettingStarted({ providerReady, modelReady, onSettings, 
         </div>
         <Button className="ghost small" type="button" onClick={onDismiss} aria-label="Hide the setup guide">Hide guide</Button>
       </header>
-      <Note className="getting-started-intro" terse="Your workspace is local. A cloud model is separate, and billable." label="Details" detail="The app and saved workspace run in your personal installation on this computer. A cloud model is separate: when you send a prompt, the selected provider receives it. Provider API use may incur charges." />
+      <p className="getting-started-intro">Your workspace is local. A cloud model is separate, and billable.</p>
       <ol className="getting-started-steps">
         <li className="getting-started-step complete">
           <span className="getting-started-index">01</span>
@@ -53,7 +53,7 @@ export default function GettingStarted({ providerReady, modelReady, onSettings, 
         <div><strong>Want to try the composer?</strong><small>Nothing is sent until you press Send.</small></div>
         <Button className="ghost" type="button" onClick={onUseExample}>Fill a sample prompt</Button>
       </div>
-      <Note className="getting-started-disclosure" terse="Nothing here is sent or billed automatically." label="Details" detail="Connection tests contact the provider you select; check its pricing first. Nothing in this guide automatically tests, sends, or bills." />
+      <p className="getting-started-disclosure">Nothing here is sent or billed automatically.</p>
     </section>
   )
 }

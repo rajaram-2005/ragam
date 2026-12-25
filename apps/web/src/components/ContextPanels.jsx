@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { addChatProject, readChatOrganization, updateChatSessionOrganization, writeChatOrganization } from '../chat-organization.js'
-import { Banner, Button, Chip, EmptyState, ErrorNote, Field, Panel, Stat, Stats, Table, formatValue, Note, Disclosure } from './ui.jsx'
+import { Banner, Button, Chip, EmptyState, ErrorNote, Field, Panel, Stat, Stats, Table, formatValue } from './ui.jsx'
 const DATA_CLASSES = ['public', 'internal', 'confidential', 'restricted']
 export function KnowledgePanel() {
   const [stats, setStats] = useState(null)
@@ -149,7 +149,7 @@ export function KnowledgePanel() {
                 ))}
               </div>
             ) : (
-              <EmptyState title="No matches">The index holds no chunk matching that query. Chat answers will not cite company sources for it.</EmptyState>
+              <EmptyState title="No matches">No match in the index.</EmptyState>
             )}
           </div>
         ) : null}
@@ -340,10 +340,7 @@ export function MemoryPanel() {
 
         {candidates.length ? (
           <Banner tone="warn" title={`${candidates.length} proposed ${candidates.length === 1 ? 'memory' : 'memories'} needs your decision`}>
-            <span className="small">
-              A proposal is not a memory. It is not searched, not injected into any prompt, and not used
-              until you approve it here.
-            </span>
+            <span className="small">Not used until you approve it.</span>
             {candidates.map((candidate) => (
               <div className="row between" key={candidate.id} style={{ marginTop: 6, gap: 10 }}>
                 <div className="grid" style={{ gap: 2 }}>
@@ -393,7 +390,7 @@ export function MemoryPanel() {
             </Field>
           </div>
           <div className="row between">
-            <span className="small">Remembering is your action: the store records you as the approver, and the database refuses anything else.</span>
+            <span className="small">You are recorded as the approver.</span>
             <Button type="submit" variant="primary" busy={busy === 'add'} disabled={!draft.trim()}>Remember</Button>
           </div>
         </form>
@@ -468,10 +465,7 @@ export function MemoryPanel() {
           />
         ) : (
           <EmptyState title="Nothing remembered yet">
-            <span className="small">
-              Nothing is remembered automatically. When a conversation suggests something worth keeping, it is
-              proposed above and waits for you.
-            </span>
+            <span className="small">Nothing is remembered automatically.</span>
           </EmptyState>
         )}
 
@@ -484,8 +478,8 @@ export function MemoryPanel() {
 
         {memories.length || candidates.length ? (
           <div className="row between">
-            <span className="small">Deleting removes the memory and its index entry. A tombstone records that a deletion happened, never what it said.</span>
-            <label className="checkbox"><input type="checkbox" checked={wipeConfirmed} disabled={Boolean(busy)} onChange={event => setWipeConfirmed(event.target.checked)} />I understand this deletes all local memories and proposals. Export a copy first if needed.</label>
+            <span className="small">Deleting removes the memory and its index entry.</span>
+            <label className="checkbox"><input type="checkbox" checked={wipeConfirmed} disabled={Boolean(busy)} onChange={event => setWipeConfirmed(event.target.checked)} />I understand this deletes all local memories.</label>
             <Button
               variant="danger"
               disabled={Boolean(busy) || !wipeConfirmed}
@@ -620,7 +614,7 @@ export function HistoryPanel({ sessionId, onOpen, onDelete, disabled = false }) 
         {error ? <ErrorNote error={error} title="History request failed" /> : null}
         {organizationError ? <Banner tone="warn" title="Project not added"><span className="small">{organizationError}</span></Banner> : null}
         {notice ? <Banner tone="warn" title="Organization not saved"><span className="small">{notice}</span></Banner> : null}
-        <p className="small chat-organization-note">Project names, custom titles and pins stay in this browser. They do not contain conversation turns and are not sent to a provider.</p>
+        <p className="small chat-organization-note">Titles and pins stay in this browser.</p>
         <form onSubmit={createProject}>
           <Field label="Create a project" hint="Projects are browser-local labels; assign saved conversations below.">
             <div className="row">
@@ -722,10 +716,7 @@ export function HistoryPanel({ sessionId, onOpen, onDelete, disabled = false }) 
           />
         ) : (
           <EmptyState title="No conversations stored yet">
-            <span className="small">
-              Send a message and it will appear here. Nothing is stored unless the browser asks for a session,
-              and deleting a session removes its turns.
-            </span>
+            <span className="small">No conversations yet.</span>
           </EmptyState>
         )}
       </div>
@@ -778,11 +769,11 @@ export function SkillsPanel({ value, onChange, account, model, provider }) {
 
   return <div className="stack">
     <Banner tone="info" title="A procedure is reference text, not code">
-      <Note terse="Adds reviewed steps as reference only." label="Details" detail="Selecting one adds its reviewed steps to this message as reference material. Nothing in it runs, no permission is granted, and using it is not training. Validation is a structural review of the document and its scope, not a measured improvement." />
+      <p className="small">Adds reviewed steps as reference only.</p>
     </Banner>
     {error ? <ErrorNote error={error} /> : null}
     {!data ? <p className="small">Loading procedures…</p> : null}
-    {data && !usable.length ? <EmptyState title="No validated procedure is available"><span className="small">An owner can install one below. A candidate cannot be selected until it passes its review.</span></EmptyState> : null}
+    {data && !usable.length ? <EmptyState title="No validated procedure is available"><span className="small">An owner can install one below.</span></EmptyState> : null}
     {usable.length ? <div className="stack">
       <label className="checkbox"><input type="radio" name="skill" checked={!value} onChange={() => onChange('')} />No procedure</label>
       {usable.map((skill) => <label className="checkbox" key={skill.name}>
@@ -821,7 +812,7 @@ export function SkillsPanel({ value, onChange, account, model, provider }) {
       </div>
       {detail ? <div className="stack" style={{ marginTop: 12 }}>
         <h4>Measure {detail.name} on one case</h4>
-        <p className="small">Both versions answer the same question and the reply is scored by what it must contain. This spends provider calls and records the result; it does not promote the candidate.</p>
+        <p className="small">Both versions answer the same question.</p>
         <div className="row">
           <Field label="Baseline"><select className="select" value={measureForm.baselineVersion} onChange={(e) => setMeasureForm({ ...measureForm, baselineVersion: e.target.value })}>{detail.versions.map((v) => <option key={v.version} value={v.version}>{v.version}</option>)}</select></Field>
           <Field label="Candidate"><select className="select" value={measureForm.candidateVersion} onChange={(e) => setMeasureForm({ ...measureForm, candidateVersion: e.target.value })}>{detail.versions.map((v) => <option key={v.version} value={v.version}>{v.version}</option>)}</select></Field>

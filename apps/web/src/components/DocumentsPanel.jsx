@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Chip, EmptyState, Panel, Note, Disclosure } from './ui.jsx'
+import { Chip, EmptyState, Panel } from './ui.jsx'
 
 // The universal document panel (directive §7).
 //
@@ -131,7 +131,7 @@ export default function DocumentsPanel({ docs: initialDocs = EMPTY_DOCS, onDocsC
         <span className="small muted">{engineReady ? 'Identified by content, parsed where a parser exists, never overwritten.' : 'Preparing ingestion…'}</span>
       </div>
 
-      <Note terse="Stays in this browser. Uploading is not permission to send." label="Details" detail="Files stay in this browser until you explicitly reference extracted text in a request. Limits: 20 files, 10 MiB each, 50 MiB total. Uploading is not permission to send context." />
+      <p className="small">Stays in this browser. Uploading is not permission to send.</p>
       {busy ? <p role="status">Reading documents locally…</p> : null}
       {error ? <p role="alert">{error}</p> : null}
       {docs.length ? (
@@ -170,7 +170,7 @@ export default function DocumentsPanel({ docs: initialDocs = EMPTY_DOCS, onDocsC
           </div>
         </>
       ) : (
-        <EmptyState title="No documents yet">Upload a file to ingest it. Supported formats are parsed; others are identified and reported honestly.</EmptyState>
+        <EmptyState title="No documents yet">Upload a file.</EmptyState>
       )}
     </Panel>
   )

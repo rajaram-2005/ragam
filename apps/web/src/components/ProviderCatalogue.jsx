@@ -1,6 +1,4 @@
 import React from 'react'
-import { Note } from './ui.jsx'
-
 // What this build can actually reach, shown next to the connection it reaches.
 //
 // The distinction this component exists to make visible: a provider being *listed* is not a
@@ -21,7 +19,7 @@ export default function ProviderCatalogue({ catalog }) {
   const recommendedCount = catalog.providers.filter((provider) => provider.recommended).length
   return <details className="provider-catalogue" style={{ marginTop: 20 }}>
     <summary>Provider support — {catalog.summary} · {recommendedCount} recommended</summary>
-    <Note terse="“Recommended” is a hint, not a live check." label="Details" detail={<><strong>Recommended</strong> marks major model providers and API platforms plus selected self-hosted runtimes for optional downloaded models; it is not a live check or a guarantee of quality, reliability, capability, or price. The integration class distinguishes native vendor APIs, OpenAI-compatible APIs, and gateway-routed APIs. “Contract-tested” refers only to deterministic fixtures; “live verification pending” means no authorized call against that provider/model was performed. Model-list metadata is not inference verification, and model capabilities remain unknown unless evidenced by vendor metadata.</>} />
+    <p className="small">“Recommended” is not a live check.</p>
     <ul className="small" aria-label="Reachable providers">
       {reachable.map((provider) => <li key={provider.id}>
         <strong>{provider.label}</strong>{provider.recommended ? <> · <span>Recommended</span></> : null} — {STATUS_TEXT[provider.status]}
@@ -32,6 +30,5 @@ export default function ProviderCatalogue({ catalog }) {
         {provider.docsUrl ? <> · <a href={provider.docsUrl} target="_blank" rel="noreferrer">official API docs</a></> : null}
       </li>)}
     </ul>
-    <p className="small">Model lists are configured per connection, above.</p>
   </details>
 }

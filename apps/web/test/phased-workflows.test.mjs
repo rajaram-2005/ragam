@@ -164,7 +164,7 @@ test('MCP gate is bound to reviewed arguments and a tool runs only once with cor
   assert.equal(added, '')
   await act(async () => button('Add result to chat draft').props.onClick())
   assert.match(added, /fixture-peer \/ lookup/)
-  assert.match(added, /untrusted data/)
+  assert.match(added, /untrusted/)
   assert.equal(button('Run tool').props.disabled, true)
 })
 

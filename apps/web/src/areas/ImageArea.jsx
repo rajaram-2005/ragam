@@ -3,7 +3,7 @@ import { StudioHeader, StudioStage, KlyvaronProfiles, StudioProviders } from '..
 import { sceneToHsgScene } from '../hsg-scene.js'
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
-import { Banner, Button, CollapsedText, CopyButton, EmptyState, ErrorNote, Field, Panel, SegmentedControl, Stat, Stats, Note } from '../components/ui.jsx'
+import { Banner, Button, CollapsedText, CopyButton, EmptyState, ErrorNote, Field, Panel, SegmentedControl, Stat, Stats } from '../components/ui.jsx'
 import PromptComposer from '../components/PromptComposer.jsx'
 import DocumentsPanel from '../components/DocumentsPanel.jsx'
 const LayersPanel = lazy(() => import('../components/LayersPanel.jsx').then((m) => ({ default: m.LayersPanel })))
@@ -345,17 +345,17 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
           </Field>
     {!connection
       ? <Banner tone="warn" title="No image provider is configured">
-          <p>Add an image connection in Provider Settings and test it.</p>
-          <Note terse="No simulated output, no local fallback." label="Details" detail="Add an image-capable connection in Provider Settings (OpenAI Images, Gemini Images, Stability AI, Recraft, Ideogram, FLUX, fal.ai, Replicate, Adobe Firefly or ComfyUI) and test it. A chat connection is not reused as an image provider: a model name in a chat list does not prove image generation. No simulated output or local fallback is ever shown here." />
+          <p>Add an image connection in Provider Settings.</p>
+          <p className="small">No simulated output, no local fallback.</p>
         </Banner>
       : null}
     {connection && !models.length
       ? <Banner tone="warn" title="This image connection has no models yet">
-          <p className="small"><strong>Test connection</strong> lists the models. No listed model, no generation.</p>
+          <p className="small"><strong>Test connection</strong> lists the models.</p>
         </Banner>
       : null}
-    {connection && !['klyvaron-native', 'comfyui'].includes(connection.id) ? <Banner tone="warn" title="Remote image provider may bill"><Note terse={`Goes to ${connection.label} — may bill.`} label="Details" detail={`Requests go to ${connection.label}; check the provider’s current pricing, retention and terms. Ragam does not guarantee a free tier.`} /></Banner> : null}
-    {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><Note terse="Illustrative only, not evidence." label="Details" detail="Guidance is appended to image prompts as advisory text. Generated images are illustrative, not evidence of actual equipment, safe operation or approved procedures." /></Banner> : null}
+    {connection && !['klyvaron-native', 'comfyui'].includes(connection.id) ? <Banner tone="warn" title="Remote image provider may bill"><p className="small">Goes to {connection.label} — may bill.</p></Banner> : null}
+    {industryMode && connection ? <Banner tone="warn" title="Manufacturing prompt guidance is on"><p className="small">Illustrative only.</p></Banner> : null}
 
     {connection && models.length
       ? <div className="stack" style={{ gap: 12 }}>
@@ -368,7 +368,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
             : null}
 
           {!connection?.firstParty ? <label className="small"><input type="checkbox" checked={remoteConfirmed} onChange={(event) => setRemoteConfirmed(event.target.checked)} /> I approve this one image request to {connection.label}, exact model {model || 'not selected'}, including prompts and referenced context. Costs are unknown; provider charges and retention may apply.</label> : null}
-          {connection.firstParty ? <label className="small"><input type="checkbox" aria-label="Render committed 3D scene" checked={useScene} disabled={busy} onChange={event => setUseScene(event.target.checked)} /> Render committed 3D scene instead of compiling the prompt into a scene. When off, the bounded HSG prompt compiler interprets the direction.</label> : null}
+          {connection.firstParty ? <label className="small"><input type="checkbox" aria-label="Render committed 3D scene" checked={useScene} disabled={busy} onChange={event => setUseScene(event.target.checked)} /> Render committed 3D scene</label> : null}
           <PromptComposer
             workspace="image"
             context={mentionContext}
@@ -404,7 +404,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     </div>
 
     {jobs.length === 0 ? (
-      <EmptyState title="No image jobs yet">Generate an image to create the first job. A job that fails stays visible with its reason and never becomes a picture.</EmptyState>
+      <EmptyState title="No image jobs yet">No images yet.</EmptyState>
     ) : filteredJobs.length === 0 ? (
       <EmptyState title="No jobs match this filter">Clear the filter to see all image jobs.</EmptyState>
     ) : jobView === 'grid' ? (
@@ -433,7 +433,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
             <small>{when(job.createdAt)}</small>
           </div>
           <p className="small"><strong>Prompt:</strong> <CollapsedText value={job.params?.prompt} limit={300} /></p>
-          {job.params?.industryMode === 'manufacturing' ? <p className="small">Manufacturing prompt guidance applied · illustrative output only.</p> : null}
+          {job.params?.industryMode === 'manufacturing' ? <p className="small">Manufacturing guidance applied.</p> : null}
           <p className="small">
             {job.params?.provider} · {job.result?.model ?? job.params?.model}
             {job.artifact ? ` · ${job.artifact.format?.toUpperCase()} · ${bytesOf(job.artifact.byteLength)} · sha256 ${job.artifact.sha256?.slice(0, 12)}…` : ''}
@@ -445,7 +445,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
             ? <Banner tone="bad" title="No image was produced"><p>{job.error ?? 'The job ended without an artifact.'}</p></Banner>
             : null}
           {!TERMINAL.has(job.state)
-            ? <p className="small">Waiting… {job.stage ?? job.state}</p>
+            ? <p className="small">Waiting…</p>
             : null}
           <div className="row">
             {job.artifact ? <a className="button" href={api.imageArtifactUrl(job.id)} download={`image-${job.id.slice(0, 8)}.${job.artifact.format === 'jpeg' ? 'jpg' : job.artifact.format}`}>Download</a> : null}

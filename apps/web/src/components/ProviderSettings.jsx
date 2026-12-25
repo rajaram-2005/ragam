@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
-import { Banner, Button, Disclosure, Field, Note } from './ui.jsx'
+import { Banner, Button, Field } from './ui.jsx'
 import ProviderCatalogue from './ProviderCatalogue.jsx'
 import KlyvaronTiers from './KlyvaronTiers.jsx'
 // `account` decides what this dialog offers. The gateway connection and its key belong to
@@ -187,16 +187,15 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
   }
   return <dialog className="provider-dialog" ref={dialog} onCancel={(e) => { e.preventDefault(); if (!busy) onClose() }} aria-labelledby="provider-settings-title">
     <div className="row between"><h2 id="provider-settings-title">Provider Settings</h2><Button disabled={busy} onClick={onClose}>Close</Button></div>
-    <p className="lede">Connect a cloud API or a local service you run. Chat, Image and Video use separate provider connections.</p>
-    <Disclosure label="How connections work">
-      <p>Connect cloud APIs (OpenAI/ChatGPT, Anthropic/Claude, Google Gemini and others) or an operator-run local service. “Recommended” marks major model providers and API platforms plus selected self-hosted runtimes for optional downloaded models; it is not a live check or a guarantee of quality, reliability, capability, or price. Chat, Image and Video use separate provider connections. Configure Image Studio and Video Studio generation routes in their respective workspaces; each request goes only to the selected connection, with no automatic fallback. API access and charges are controlled by the provider; a ChatGPT or Claude consumer subscription should not be assumed to include API usage. Local Ollama, llama.cpp and ComfyUI endpoints must be reachable from Core and their exact origins listed in AETHERIS_TRUSTED_ORIGINS. Ragam does not install local services or model weights.</p>
-    </Disclosure>
-    {owner ? null : <Banner tone="info" title="Read-only for this account"><Note terse="Ask the owner to change the connection." detail="Only the owner account of this installation can change its gateway connection or key. You can still choose a model and chat through the connection that is configured." /></Banner>}
+    <p className="lede">Chat, Image and Video use separate provider connections.</p>
+    <p className="small">Image and Video have their own studios. “Recommended” is not a live check.</p>
+    <p className="small">Local runtimes: Ollama, llama.cpp and ComfyUI.</p>
+    {owner ? null : <Banner tone="info" title="Read-only for this account"><p className="small">Only the owner account can change this.</p></Banner>}
     {error ? <Banner tone="bad" title={error.message} /> : null}
     {notice ? <Banner tone="info" title={notice} /> : null}
     {owner ? <section className="provider-hardware" aria-label="OAuth and provider identity accounts">
       <strong>Provider identity accounts</strong>
-      <Note terse="OAuth is separate from API keys." label="Details" detail="Manage OAuth 2.0 / OIDC authorizations separately from inference API keys. Tokens and client secrets stay encrypted on the Core host. Only providers configured by the operator are connectable here; fixture coverage is not live vendor qualification." />
+      <p className="small">OAuth is separate from API keys.</p>
       {authError ? <Banner tone="bad" title={authError.message} /> : null}
       {authNotice ? <Banner tone="info" title={authNotice} /> : null}
       {!oauthCatalog ? <p className="small">Loading the Core authentication registry…</p> : <>
@@ -206,7 +205,7 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
             <summary>{entry.id} · {entry.protocols.join(' / ')} · {entry.configured ? 'configured on Core' : 'not configured'}</summary>
             <p className="small">{entry.notes}</p>
             {entry.id === 'cloudflare-access'
-              ? <p className="small">Cloudflare Access uses a dedicated signed-assertion SSO adapter, not the generic authorization-code flow. Configure AETHERIS_CLOUDFLARE_ACCESS_TEAM_DOMAIN and AETHERIS_CLOUDFLARE_ACCESS_AUD on the Core host, then protect the app origin with Cloudflare Access.</p>
+              ? <p className="small">Configure Cloudflare Access on the Core host.</p>
               : entry.configured ? <>
               <Button busy={authBusy} disabled={authBusy} onClick={() => startOAuth(entry.id)}>Connect {entry.id} account</Button>
               {grants.length ? <ul className="small" aria-label={`${entry.id} OAuth accounts`}>
@@ -248,14 +247,14 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
                   </div>
                 </li>)}
               </ul> : <p className="small">No OAuth accounts are connected for this provider.</p>}
-            </> : <p className="small">Set this provider's registered client configuration in the Core host's AETHERIS_OAUTH_PROVIDERS secret and set AETHERIS_PROVIDER_PUBLIC_ORIGIN. Restart Core to load changes. No client secret is accepted by this browser form.</p>}
+            </> : <p className="small">Set the client configuration on the Core host.</p>}
           </details>
         })}
       </>}
-      <Note terse="Never paste tokens into Chat." label="Details" detail={<>Redirect URIs are generated by Core as <code>/api/provider-auth/{'{provider-id}'}/callback</code>. Register the exact callback shown in the operator setup guide. Never enter website passwords, provider tokens or client secrets in Chat.</>} />
+      <p className="small">Never paste tokens into Chat.</p>
       <div className="provider-hardware" aria-label="Cloud identity sources">
         <strong>Core-host identity sources</strong>
-        <Note terse="Checked on Core, not in the browser." label="Details" detail="These checks inspect operator-provisioned identities on the machine running Core. They do not transfer credentials to the browser or qualify a live vendor API." />
+        <p className="small">Checked on Core, not in the browser.</p>
         <div className="row">
           <Button busy={authBusy} disabled={authBusy} onClick={async () => {
             setAuthBusy(true); setAuthError(null); setAuthNotice('')
@@ -335,18 +334,18 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
         <strong>ComfyUI hardware and checkpoints</strong>
         <Button busy={hardwareBusy} disabled={!owner || !saved?.configured || busy} onClick={() => inspectComfyHardware(kind)}>{hardwareInfo ? 'Refresh hardware report' : 'Detect hardware'}</Button>
       </div>
-      <Note terse="ComfyUI must be reachable from Core." label="Details" detail="ComfyUI must be reachable from the Core container. After testing the connection, Ragam reads ComfyUI’s own device report. This works even when Core runs in Docker and cannot inspect the Windows host directly." />
+      <p className="small">ComfyUI must be reachable from Core.</p>
       {hardwareError ? <Banner tone="warn" title="Hardware report unavailable"><p>{hardwareError.message}</p></Banner> : null}
       {hardwareInfo ? <>
         {hardwareInfo.devices.length
           ? <ul className="small">{hardwareInfo.devices.map((device) => <li key={`${device.index}-${device.name ?? 'device'}`}>
               {device.name ?? `Device ${device.index + 1}`} · {device.backend ?? 'backend not reported'} · VRAM {gibibytes(device.vramTotalBytes)} total, {gibibytes(device.vramFreeBytes)} free at detection
             </li>)}</ul>
-          : <p className="small">ComfyUI reported no accelerator devices. This does not prove that the service is CPU-only.</p>}
+          : <p className="small">No accelerator devices reported.</p>}
         <p className="small"><strong>Installed checkpoints:</strong> {saved?.models?.length
           ? `${saved.models.slice(0, 10).join(', ')}${saved.models.length > 10 ? `, and ${saved.models.length - 10} more (available in the Image model list)` : ''}`
           : 'none listed; use Test connection & refresh models to discover them.'}</p>
-        <Note terse="Informational only." label="Details" detail="This report does not qualify a checkpoint’s hardware compatibility or a Klyvaron tier. Ragam does not choose, download or silently substitute a model." />
+        <p className="small">Informational only.</p>
       </> : null}
     </section> : null}
     {selectedEvidence ? <p className="small" aria-label="Selected model capability evidence">
@@ -355,10 +354,10 @@ export default function ProviderSettings({ account, onClose, onChanged, provider
       Streaming: {selectedEvidence.capabilities.streaming}; tools and structured output: not exposed by RAGAM Chat.
       {selectedVerification ? ` A text inference succeeded at ${selectedVerification}; this does not qualify streaming or other capabilities.` : ' No successful text inference has been recorded for this model yet.'}
     </p> : null}
-    <Note terse="Model selection lives in Chat. No automatic fallback." label="Details" detail="Model selection lives in Chat. Model-list success is not inference verification. No automatic fallback. Remote requests may incur provider charges; this catalogue does not certify free tiers or quotas. Self-hosted inference avoids a vendor API bill but still uses your hardware, electricity and appropriately licensed weights. Image and Video default to native Klyvaron; optional adapters are selected separately in each Studio and are never used as automatic fallbacks." />
+    <p className="small">Model selection lives in Chat. No automatic fallback.</p>
     {provider ? <details className="connections" style={{ marginTop: 20 }} open={(provider.connections?.length ?? 0) > 1}>
       <summary>Saved connections ({provider.connections?.length ?? 0})</summary>
-      <Note terse="One encrypted credential each." label="Details" detail="Each connection has its own encrypted credential. Only Chat connections can become the active Chat destination. Image and Video connections are selected separately in their Studio areas." />
+      <p className="small">One encrypted credential each.</p>
       <ul className="small" aria-label="Saved connections">
         {(provider.connections ?? []).map((connection) => <li key={connection.id}>
           <strong>{connection.label}</strong>{connection.accountLabel && connection.accountLabel !== 'Default account' ? ` · ${connection.accountLabel}` : ''} — {connection.configured ? (connection.baseUrl || 'configured') : 'not configured'}

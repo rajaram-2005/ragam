@@ -19,8 +19,8 @@ export default function LocalReadAloud({ text }) {
   if (!supported) return null
   return <details className="local-read-aloud">
     <summary>Read aloud with a local OS voice</summary>
-    <p className="small">Playback only, using voices this browser reports as local. No remote voices, downloads, microphone, provider charge or audio-file export. Your OS/browser supplies the voice; Ragam does not claim a trained voice model. Playback may be audible to others nearby.</p>
-    {!voices.length ? <p className="small">No local voice is available. Remote voices are not offered.</p> : <>
+    <p className="small">Local voices only.</p>
+    {!voices.length ? <p className="small">No local voice available. Remote voices are not offered.</p> : <>
       <select className="select" aria-label="Local read-aloud voice" value={selected} onChange={event => { engine.current?.stop(); setStatus(''); setSelected(event.target.value) }}>
         <option value="">Choose an installed local voice</option>
         {voices.map(voice => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} · {voice.lang}</option>)}

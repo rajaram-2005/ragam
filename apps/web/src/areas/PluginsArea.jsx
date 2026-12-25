@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
-import { Banner, Button, Chip, Code, EmptyState, ErrorNote, Field, Panel, SearchInput, Skeleton, Stat, Stats, Note, Disclosure } from '../components/ui.jsx'
+import { Banner, Button, Chip, Code, EmptyState, ErrorNote, Field, Panel, SearchInput, Skeleton, Stat, Stats } from '../components/ui.jsx'
 
 const HTTP_PLUGIN_EXAMPLE = JSON.stringify({
   manifestVersion: 1,
@@ -171,8 +171,8 @@ export default function PluginsArea({ account }) {
   return <div className="stack">
     {/* ---------------- Model sources ---------------- */}
     <Panel title="Model sources" eyebrow="Connectors" actions={<Button busy={busy === 'reload-src'} onClick={() => act('reload-src', loadSources)}>Refresh</Button>}>
-      <Note terse="Provider connections you manage." label="Details" detail="Your model sources are provider connections (local runtimes like Ollama or OpenAI-compatible endpoints). Add a source, then assign its models to the requirement they serve. Removing a source deletes its encrypted connection from this installation. These are owner-managed; Ragam never downloads model weights." />
-      <Banner tone="info" title="How model sources work"><Note terse="Pin one exact model. No fallback." label="Details" detail="A source is a connection to a fixed provider kind you reviewed. Choose a source, then “Use for chat”, “Use for image”, or “Use for video” to activate it and pin the exact model — there is no fallback. Chat routes to the global Chat provider; Image and Video each use their own provider and model. The models listed are exactly what that endpoint advertised; Ragam will not invent or substitute a different one." /></Banner>
+      <p className="small">Provider connections you manage.</p>
+      <p className="small">Pin one exact model. No fallback.</p>
       <div className="connector-layout">
         <aside className="connector-sidebar" aria-label="Model sources">
           {sourceLoading ? <Skeleton lines={3} /> : null}
@@ -183,7 +183,7 @@ export default function PluginsArea({ account }) {
               {isOwner ? <span className="connector-item-actions"><Button variant="ghost" className="tiny" busy={busy === `rm-${source.id}`} onClick={(e) => { e.stopPropagation(); removeSource(source.id) }}>Remove</Button></span> : null}
             </button>
           )) : null}
-          {!sourceLoading && !sources.length ? <EmptyState title="No model sources"><span className="small">Connect a local runtime or an OpenAI-compatible endpoint to add your first source.</span></EmptyState> : null}
+          {!sourceLoading && !sources.length ? <EmptyState title="No model sources"><span className="small">Connect a local runtime to add a source.</span></EmptyState> : null}
           {isOwner ? <details className="connector-add">
             <summary>Add a model source</summary>
             <form className="stack" style={{ marginTop: 10 }} onSubmit={(e) => { e.preventDefault(); addSource() }}>
@@ -201,7 +201,7 @@ export default function PluginsArea({ account }) {
           </details> : null}
         </aside>
         <section className="connector-detail" aria-label="Model source detail">
-          {!selectedSource ? <EmptyState title="Select a model source"><span className="small">Choose a source to view its models and assign them to a requirement.</span></EmptyState> : (
+          {!selectedSource ? <EmptyState title="Select a model source"><span className="small">Choose a source.</span></EmptyState> : (
             <>
               <div className="connector-detail-head">
                 <div>
@@ -228,7 +228,7 @@ export default function PluginsArea({ account }) {
                       </li>
                     })}
                   </ul>
-                ) : <p className="muted small">No models discovered yet. Save and connect the source to list its models.</p>
+                ) : <p className="muted small">No models discovered yet.</p>
               })()}
               {(!selectedSource.modality || selectedSource.modality === 'chat') ? null : <p className="small muted">This source serves {selectedSource.modality}. Activating it makes it the {selectedSource.modality} provider for this installation; choosing a model above pins that exact model — there is no fallback.</p>}
             </>
@@ -239,14 +239,14 @@ export default function PluginsArea({ account }) {
 
     {/* ---------------- Reviewed plugins (connector layout) ---------------- */}
     <Panel title="Reviewed plugins" eyebrow="Connectors" actions={<Button busy={busy === 'reload'} onClick={() => act('reload', load)}>Refresh</Button>}>
-      <Note terse="Ragam does not download or execute plugin code." label="Details" detail="Reviewed built-ins run in Ragam. User-managed HTTP plugins run only on the endpoint you configure; Ragam does not download or execute plugin code. These connections can receive approved arguments, and their results are untrusted." />
+      <p className="small">No plugin code runs locally.</p>
       <div className="connector-layout">
         <aside className="connector-sidebar" aria-label="Plugins">
           <div style={{ marginBottom: 12 }}>
             <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search plugins and capabilities…" />
           </div>
           {error ? <ErrorNote error={error} /> : null}
-          {!plugins.length && !error ? <EmptyState title="No plugin is connected yet"><span className="small">The owner can connect a reviewed built-in or a user-managed Ragam HTTP endpoint above. Remote code is never installed.</span></EmptyState> : null}
+          {!plugins.length && !error ? <EmptyState title="No plugin is connected yet"><span className="small">Remote code is never installed.</span></EmptyState> : null}
           {filtered.length === 0 && plugins.length > 0 ? <EmptyState title="No plugin matches"><span className="small">Nothing matches "{query}". Try a different search term.</span></EmptyState> : null}
           {filtered.map((plugin) => <button key={plugin.id} type="button" className={`connector-item${plugin.id === selectedPlugin?.id ? ' selected' : ''}`} onClick={() => setSelectedPluginId(plugin.id)} aria-current={plugin.id === selectedPlugin?.id ? 'true' : undefined}>
             <span className="connector-item-head"><strong>{plugin.name}</strong> <Chip>{plugin.userManaged ? 'user-managed' : (plugin.state ?? (plugin.enabled ? 'enabled' : 'disabled'))}</Chip></span>
@@ -258,7 +258,7 @@ export default function PluginsArea({ account }) {
           </button>)}
           {isOwner ? <details className="connector-add">
             <summary>Connect a Ragam HTTP plugin server</summary>
-            <Note terse={<>Protocol <code>ragam-plugin/1</code> · scope <code>service.external</code></>} label="Details" detail={<>Protocol: <code>ragam-plugin/1</code>. The endpoint must accept JSON POST requests for a handshake and capability invocation, returning <code>{'{ protocol, ok: true, output }'}</code>. All declared scopes must be exactly <code>service.external</code>; local code, files, credentials and devices are not exposed.</>} />
+            <p className="small">Protocol <code>ragam-plugin/1</code> · scope <code>service.external</code></p>
             <form className="stack" style={{ marginTop: 10 }} onSubmit={(event) => {
               event.preventDefault()
               act('connect-plugin', async () => {
@@ -273,13 +273,13 @@ export default function PluginsArea({ account }) {
               </Field>
               <Button type="button" onClick={() => setManifestText(HTTP_PLUGIN_EXAMPLE)}>Use example manifest</Button>
               <Field label="Bearer token (optional)"><input className="input" type="password" autoComplete="new-password" maxLength={8192} value={bearerToken} onChange={(e) => setBearerToken(e.target.value)} /></Field>
-              <label className="checkbox"><input type="checkbox" required checked={trustEndpoint} onChange={(e) => setTrustEndpoint(e.target.checked)} /> I trust this endpoint to receive arguments I approve. Credentials are encrypted in local storage.</label>
+              <label className="checkbox"><input type="checkbox" required checked={trustEndpoint} onChange={(e) => setTrustEndpoint(e.target.checked)} /> I trust this endpoint with approved arguments.</label>
               <Button type="submit" variant="primary" busy={busy === 'connect-plugin'} disabled={!trustEndpoint || !manifestText.trim()}>Verify and connect</Button>
             </form>
           </details> : null}
         </aside>
         <section className="connector-detail" aria-label="Plugin capabilities">
-          {!selectedPlugin ? <EmptyState title="No plugin selected"><span className="small">Search and pick a plugin on the left to inspect its capabilities.</span></EmptyState> : (
+          {!selectedPlugin ? <EmptyState title="No plugin selected"><span className="small">Pick a plugin.</span></EmptyState> : (
             <>
               <div className="connector-detail-head">
                 <div><h3>{selectedPlugin.name}</h3><p className="muted small">{selectedPlugin.scopes?.length ? `Scopes: ${selectedPlugin.scopes.join(', ')}` : 'no scopes declared'}{selectedPlugin.endpoint ? ` · ${selectedPlugin.endpoint}` : ''}</p></div>
@@ -308,7 +308,6 @@ export default function PluginsArea({ account }) {
 
     {/* ---------------- Marketplace ---------------- */}
     <Panel title="Plugin marketplace" actions={<Button busy={busy === 'marketplace'} onClick={() => act('marketplace', loadMarketplace)}>Refresh</Button>}>
-      <Note terse="Declared plugins for this installation." label="Details" detail={<>Browse declared plugins available for this installation. Hosted plugins are installed by registering their reviewed manifest; remote plugins are connected through the reviewed <code>ragam-plugin/1</code> protocol and never executed in Ragam. No plugin code is downloaded or run locally.</>} />
       <div style={{ marginBottom: 12 }}>
         <SearchInput value={marketplaceQuery} onChange={(e) => setMarketplaceQuery(e.target.value)} placeholder="Search the marketplace…" />
       </div>
@@ -339,8 +338,8 @@ export default function PluginsArea({ account }) {
 
     {/* ---------------- API keys ---------------- */}
     <Panel title="API keys" actions={<Button onClick={() => { setShowKeyForm((v) => !v); setError(null) }}>{showKeyForm ? 'Cancel' : 'New key'}</Button>}>
-      <Note terse="Scoped, shown once, stored as a hash." label="Details" detail="API keys authenticate programmatic access to the versioned API. Each key is scoped to what it may do, is shown exactly once at creation, and is stored only as a hash. Issue and revoke keys here." />
-      {newKey ? <Banner tone="ok" title="API key created — store it now"><p className="small"><Code>{newKey.secret}</Code><br />This secret is shown once and will not be displayed again.</p></Banner> : null}
+      <p className="small">Scoped, shown once, stored as a hash.</p>
+      {newKey ? <Banner tone="ok" title="API key created — store it now"><p className="small"><Code>{newKey.secret}</Code><br />Shown once.</p></Banner> : null}
       {showKeyForm ? <div className="stack" style={{ marginBottom: 12 }}>
         <Field label="Label"><input className="input" value={keyLabel} maxLength={200} placeholder="e.g. CI pipeline" onChange={(e) => setKeyLabel(e.target.value)} /></Field>
         <Field label="Scopes" hint="The versioned API enforces these scopes; a key can never do more than it declares.">
@@ -365,12 +364,12 @@ export default function PluginsArea({ account }) {
           </div>
           {!key.revokedAt ? <Button variant="danger" busy={busy === `revoke-${key.id}`} onClick={() => revokeKey(key.id)}>Revoke</Button> : null}
         </div>)}
-      </div> : <EmptyState title="No API keys yet">Create a key to give a program access to the versioned API.</EmptyState>}
+      </div> : <EmptyState title="No API keys yet">No keys yet.</EmptyState>}
     </Panel>
 
     {/* ---------------- Automation Studio ---------------- */}
     <Panel title="Automation Studio" actions={<Button onClick={() => { setShowWorkflowForm((v) => !v); setError(null) }}>{showWorkflowForm ? 'Cancel' : 'New workflow'}</Button>}>
-      <Note terse="Validated fail-closed. No provider call by default." label="Details" detail="Persisted, owner-defined automation workflows. Each workflow is validated fail-closed on save and runs through the deterministic engine with no provider call unless it explicitly consents to external execution." />
+      <p className="small">Validated fail-closed. No provider call by default.</p>
       {workflowResult ? <Banner tone={workflowResult.result?.status === 'BLOCKED' ? 'warn' : 'ok'} title={`${workflowResult.action}: ${workflowResult.result?.status ?? 'queued'}`}>
         <p className="small">{workflowResult.result?.note ?? 'The workflow was processed by the deterministic engine.'} Provider calls: {workflowResult.result?.providerCalls ?? 0}.</p>
       </Banner> : null}
@@ -396,7 +395,7 @@ export default function PluginsArea({ account }) {
             <Button variant="danger" className="small" onClick={() => deleteWorkflow(wf.id)}>Delete</Button>
           </div>
         </div>)}
-      </div> : <EmptyState title="No workflows yet">Create a workflow to automate a bounded, deterministic sequence of steps.</EmptyState>}
+      </div> : <EmptyState title="No workflows yet">No workflows yet.</EmptyState>}
     </Panel>
   </div>
 }

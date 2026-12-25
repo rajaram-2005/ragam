@@ -87,7 +87,7 @@ test('Connection Center credential saving and model selection never trigger impl
   const saveForm = source.slice(source.indexOf('<form key={selected.id}'), source.indexOf('<div className="cc-actions">'))
   assert.match(saveForm, /api\.saveProvider\(selected.id, body\)/)
   assert.doesNotMatch(saveForm, /api\.(testProvider|verifyProviderInference|chat)\(/)
-  assert.match(source, /Test connection contacts your configured provider or local runtime/)
+  assert.match(source, /Saving does not test the endpoint/)
   assert.match(source, /api\.selectModel\(chosenModel, \{ providerId: selected.id, providerRevision: saved\?\.revision \}\)/)
   assert.match(source, /!setup\.active \|\| !setup\.models\.includes\(chosenModel\)/)
   assert.match(source, /initialConnection\?\.connection\?\.baseUrl/ )

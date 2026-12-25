@@ -761,10 +761,10 @@ test('the status doc reports the real test totals', () => {
 
   const status = squash(doc.status())
   assert.ok(status.includes('**1528 tests**'), 'current core test inventory must be stated')
-  assert.ok(status.includes('**398 tests**'), 'web test inventory must be stated')
-  assert.ok(status.includes('1926 cases across the two suites'), 'the grand total must equal the current suite inventory')
+  assert.ok(status.includes('**390 tests**'), 'web test inventory must be stated')
+  assert.ok(status.includes('1918 cases across the two suites'), 'the grand total must equal the current suite inventory')
   // README and docs/03 must state the *same* total.
-  assert.ok(squash(doc.readme()).includes('1926 tests: core 1528, web 398'),
+  assert.ok(squash(doc.readme()).includes('1918 tests: core 1528, web 390'),
     'README must state the current inventory as docs/03 does')
   assert.ok(squash(doc.readme()).includes('An earlier full CI run')
     && squash(doc.readme()).includes('41394564087')
@@ -779,12 +779,12 @@ test('the status doc reports the real test totals', () => {
   assert.equal(perComponent.length, 2, `expected two component headings, found ${JSON.stringify(perComponent)}`)
   const fromHeadings = perComponent
   assert.ok(fromHeadings.includes(1528), `core heading must say 1528, found ${JSON.stringify(fromHeadings)}`)
-  assert.ok(fromHeadings.includes(398), `web heading must say 398, found ${JSON.stringify(fromHeadings)}`)
+  assert.ok(fromHeadings.includes(390), `web heading must say 390, found ${JSON.stringify(fromHeadings)}`)
   // And the headings must sum to the stated grand total, not merely contain it.
   assert.equal(
     fromHeadings.reduce((a, b) => a + b, 0),
-    1926,
-    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 1926`,
+    1918,
+    `component headings sum to ${fromHeadings.reduce((a, b) => a + b, 0)}, grand total says 1918`,
   )
 })
 
