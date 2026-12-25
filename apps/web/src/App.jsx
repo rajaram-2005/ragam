@@ -64,9 +64,12 @@ function PersonalWorkspace() {
     <p>Opening your local workspace…</p>
   </main>
 
+  // The core service is a separate process, so "it is not running" is the common
+  // case here, not an exotic one. Say that plainly instead of echoing a status code.
   if (!account) return <main className="workspace-unavailable" role="alert">
     <h1>Workspace unavailable</h1>
     <p>{error?.message ?? 'Start your personal Ragam installation on this computer, then reload this page.'}</p>
+    {error?.unreachable ? <p className="small">The interface is running; the local service it talks to is not.</p> : null}
     <button type="button" onClick={() => globalThis.location?.reload()}>Retry</button>
   </main>
 

@@ -26,7 +26,23 @@ export class ApiError extends Error {
   get unavailable() {
     return ['no_model_available', 'capability_unavailable', 'offline_capability_unavailable', 'needs_hardware', 'not_implemented'].includes(this.code)
   }
+
+  /**
+   * True when the core service itself could not be reached — it is not running,
+   * or something between the browser and it is down. Distinct from `unavailable`,
+   * which means the service answered and said the capability is missing.
+   */
+  get unreachable() {
+    return ['core_unreachable', 'network_error'].includes(this.code)
+  }
 }
+
+// The dev server and any reverse proxy answer with one of these when the process
+// behind them is not listening. The body is HTML, not JSON, so without this the
+// user was shown "request failed with HTTP 502" — a status code instead of the
+// one fact they needed: Ragam Core is not running.
+const GATEWAY_STATUSES = [502, 503, 504]
+export const CORE_NOT_RUNNING = 'Ragam Core is not running. Start it with “npm run core”, then retry.'
 
 async function request(method, path, body, { signal } = {}) {
   let response
@@ -39,8 +55,9 @@ async function request(method, path, body, { signal } = {}) {
     })
   } catch (error) {
     if (error?.name === 'AbortError') throw error
-    throw new ApiError(`cannot reach the core service at ${path}: ${error?.message ?? error}`, {
+    throw new ApiError(CORE_NOT_RUNNING, {
       code: 'network_error',
+      detail: `cannot reach the core service at ${path}: ${error?.message ?? error}`,
     })
   }
 
@@ -55,6 +72,14 @@ async function request(method, path, body, { signal } = {}) {
   }
 
   if (!response.ok) {
+    // A gateway status with no JSON body means the backend never answered.
+    if (!payload && GATEWAY_STATUSES.includes(response.status)) {
+      throw new ApiError(CORE_NOT_RUNNING, {
+        status: response.status,
+        code: 'core_unreachable',
+        detail: `${path} returned HTTP ${response.status} with no body`,
+      })
+    }
     throw new ApiError(payload?.message ?? `request failed with HTTP ${response.status}`, {
       status: response.status,
       code: payload?.error ?? 'http_error',
