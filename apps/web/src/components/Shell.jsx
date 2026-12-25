@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AREAS, AREA_IDS } from '../areas.js'
 import IndustryOperationsPanel from './IndustryOperationsPanel.jsx'
 import ThemeControls from './ThemeControls.jsx'
+import { currentPlatform } from '../shortcuts.js'
 export { AREAS, AREA_IDS }
 /**
  * What this workspace can do right now, in one line.
@@ -117,9 +118,12 @@ function BrandMonster() {
   </svg>
 }
 
-export function Shell({ active, onSelect, readiness, readinessError, children, title, subtitle, account, onSettings, onProfile, industryMode, onIndustryModeChange, onStartIndustryTask }) {
+export function Shell({ active, onSelect, readiness, readinessError, children, title, subtitle, account, onSettings, onProfile, industryMode, onIndustryModeChange, onStartIndustryTask, onOpenPalette, sidebarSignal = 0 }) {
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  // Ctrl/Cmd+B and the palette's "Toggle sidebar" both arrive as a counter, so the
+  // shortcut and the command take exactly the same path.
+  useEffect(() => { if (sidebarSignal > 0) setCollapsed((value) => !value) }, [sidebarSignal])
   const navRef = useRef(null)
 
   const handleNav = useCallback((id) => {
@@ -182,6 +186,10 @@ export function Shell({ active, onSelect, readiness, readinessError, children, t
         </button>
         <span className="brand-type">AETHERIS<span className="brand-caret">_</span></span>
       </div>
+      {onOpenPalette ? <button className="palette-trigger" type="button" onClick={onOpenPalette} aria-label="Open command palette">
+        <span className="palette-trigger-label">Search commands</span>
+        <kbd>{/mac|iphone|ipad/i.test(currentPlatform()) ? '⌘' : 'Ctrl'} K</kbd>
+      </button> : null}
       <p className="nav-label">WORKSPACE</p>
       <nav className="primary-nav" aria-label="Product areas">{AREAS.map((area) => <button key={area.id} type="button" className={`nav-item${active === area.id ? ' active' : ''}`} onClick={() => handleNav(area.id)} aria-current={active === area.id ? 'page' : undefined}><AreaGlyph id={area.id} /><span className="nav-text"><strong>{area.label}</strong><small>{area.hint}</small></span></button>)}</nav>
       <details className="sidebar-more">

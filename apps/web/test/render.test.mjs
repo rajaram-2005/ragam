@@ -96,6 +96,8 @@ async function loadComponents() {
     "export { default as UserTrainingPanel } from '../../src/components/UserTrainingPanel.jsx'",
     "export { default as App } from '../../src/App.jsx'",
     "export { Shell, StatusCard, workspaceStatus } from '../../src/components/Shell.jsx'",
+    "export { default as CommandPalette, ShortcutHelp } from '../../src/components/CommandPalette.jsx'",
+    "export { buildCommands } from '../../src/commands.js'",
     "export * as ui from '../../src/components/ui.jsx'",
   ].join('\n'))
 
@@ -744,3 +746,34 @@ test('provider dashboard shows instructions, secret input, permission gating and
 
 
 
+
+
+test('the command palette renders as a labelled, keyboard-driven dialog', () => {
+  const commands = components.buildCommands({
+    areas: [{ id: 'chat', label: 'Chat', hint: 'knowledge' }, { id: 'image', label: 'Image', hint: 'generation' }],
+    onSelect: noop, onSettings: noop, onProfile: noop, onToggleTheme: noop,
+    onToggleSidebar: noop, onShortcuts: noop, onIndustryModeChange: noop,
+  })
+  const markup = render('CommandPalette', React.createElement(components.CommandPalette, { commands, onClose: noop }))
+  assert.match(markup, /role="dialog"/)
+  assert.match(markup, /aria-modal="true"/)
+  assert.match(markup, /aria-label="Command palette"/)
+  assert.match(markup, /role="listbox"/)
+  assert.match(markup, /role="option"/)
+  assert.match(markup, /aria-selected="true"/, 'the first row starts selected so Enter works immediately')
+  assert.match(markup, /aria-label="Search commands"/)
+  assert.match(markup, />Esc</, 'the way out is visible')
+  assert.match(markup, /2 commands|8 commands/, 'the count is real, not decorative')
+  for (const label of ['Chat', 'Image', 'Provider settings', 'Keyboard shortcuts']) {
+    assert.match(markup, new RegExp(label), `${label} must be reachable from the palette`)
+  }
+})
+
+test('the shortcut legend lists every shortcut with its keys', () => {
+  const markup = render('ShortcutHelp', React.createElement(components.ShortcutHelp, { onClose: noop }))
+  assert.match(markup, /aria-label="Keyboard shortcuts"/)
+  assert.match(markup, /Open the command palette/)
+  assert.match(markup, /Send the message you typed/)
+  assert.match(markup, /Show or hide the sidebar/)
+  assert.match(markup, /Close the open panel/)
+})

@@ -2642,3 +2642,133 @@ body {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
 }
+
+/* ============================================================================
+   COMMAND PALETTE  (Ctrl/Cmd+K)
+   One box that reaches every area and every workspace action. Built from the
+   existing tokens so it inherits whatever accent the user has chosen.
+   ========================================================================== */
+
+.palette-backdrop {
+  position: fixed; inset: 0; z-index: 90;
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 12vh var(--space-4) var(--space-4);
+  background: rgba(4, 7, 8, 0.62);
+  backdrop-filter: blur(3px);
+  animation: palette-fade var(--motion-fast) var(--ease-out);
+}
+@keyframes palette-fade { from { opacity: 0 } to { opacity: 1 } }
+
+.palette {
+  width: 100%; max-width: 560px;
+  display: flex; flex-direction: column;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: palette-rise var(--motion-normal) var(--ease-out);
+}
+@keyframes palette-rise { from { opacity: 0; transform: translateY(-8px) } to { opacity: 1; transform: none } }
+
+.palette-search {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+.palette-search-mark { color: var(--text-muted); font-size: var(--font-size-lg); line-height: 1; }
+.palette-title { font-size: var(--font-size-lg); font-weight: 600; }
+.palette-input {
+  flex: 1; min-width: 0;
+  background: none; border: 0; outline: none;
+  color: var(--text); font-family: inherit; font-size: var(--font-size-xl);
+  letter-spacing: -0.01em;
+}
+.palette-input::placeholder { color: var(--text-faint); }
+
+.palette kbd,
+.palette-trigger kbd {
+  font-family: var(--font-mono); font-size: var(--font-size-xs); line-height: 1;
+  padding: 3px 6px; border-radius: var(--radius-xs);
+  color: var(--text-soft); background: var(--surface-3);
+  border: 1px solid var(--line); white-space: nowrap;
+}
+.palette-esc { color: var(--text-muted); }
+
+.palette-list { max-height: 46vh; overflow-y: auto; padding: var(--space-2); }
+.palette-group + .palette-group { margin-top: var(--space-2); }
+.palette-group-name {
+  margin: 0; padding: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--font-size-xs); font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--text-faint);
+}
+.palette-item {
+  width: 100%; display: flex; align-items: baseline; gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: none; border: 0; border-radius: var(--radius-md);
+  color: var(--text); font-family: inherit; font-size: var(--font-size-lg);
+  text-align: left; cursor: pointer;
+}
+.palette-item[data-selected='true'] { background: var(--accent-dim); }
+.palette-item-label { font-weight: 600; white-space: nowrap; }
+.palette-item-current {
+  font-size: var(--font-size-xs); color: var(--accent);
+  padding: 1px 6px; border-radius: var(--radius-full);
+  background: var(--accent-dim);
+}
+.palette-item-hint {
+  margin-left: auto; font-size: var(--font-size-sm); color: var(--text-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.palette-empty { margin: 0; padding: var(--space-6) var(--space-4); text-align: center; color: var(--text-muted); font-size: var(--font-size-md); }
+
+.palette-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--line);
+  font-size: var(--font-size-xs); color: var(--text-muted);
+}
+.palette-count { white-space: nowrap; }
+.palette-keys { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; justify-content: flex-end; }
+.palette-key-hint { display: inline-flex; align-items: center; gap: 3px; margin-left: var(--space-2); }
+
+/* The way in, sitting above the navigation. */
+.palette-trigger {
+  display: flex; align-items: center; gap: var(--space-2);
+  width: 100%; margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--text-muted); font-family: inherit; font-size: var(--font-size-md);
+  cursor: pointer; transition: border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+.palette-trigger:hover { color: var(--text); border-color: var(--line-emphasis); }
+.palette-trigger-label { flex: 1; text-align: left; }
+.sidebar.collapsed .palette-trigger { justify-content: center; }
+.sidebar.collapsed .palette-trigger-label { display: none; }
+
+/* Shortcut legend */
+.shortcut-help { max-width: 420px; }
+.shortcut-list { margin: 0; padding: var(--space-3) var(--space-4) var(--space-4); }
+.shortcut-row { display: flex; align-items: baseline; gap: var(--space-4); padding: var(--space-2) 0; }
+.shortcut-row + .shortcut-row { border-top: 1px solid var(--line); }
+.shortcut-row dt { display: flex; gap: var(--space-1); min-width: 88px; }
+.shortcut-row dd { margin: 0; color: var(--text-soft); font-size: var(--font-size-md); }
+
+.theme-popover {
+  position: fixed; z-index: 90; top: 72px; right: var(--space-6);
+  display: flex; flex-direction: column; gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface-2); border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+}
+
+@media (max-width: 700px) {
+  .palette-backdrop { padding-top: 8vh; }
+  .palette-item-hint { display: none; }
+  .palette-key-hint { display: none; }
+  .theme-popover { right: var(--space-3); left: var(--space-3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .palette, .palette-backdrop { animation: none; }
+}

@@ -14,6 +14,10 @@ import PluginsArea from './areas/PluginsArea.jsx'
 import McpArea from './areas/McpArea.jsx'
 import { readIndustryMode, writeIndustryMode } from './industry-operations.js'
 import { ThemeProvider } from './components/ThemeProvider.jsx'
+import CommandPalette, { ShortcutHelp } from './components/CommandPalette.jsx'
+import { buildCommands } from './commands.js'
+import { commandForEvent } from './shortcuts.js'
+import ThemeControls from './components/ThemeControls.jsx'
 
 // Five workspace areas, addressed by hash. No account or deployment-mode switch.
 const hash = () => globalThis.location?.hash ?? ''
@@ -35,6 +39,8 @@ function PersonalWorkspace() {
   const [industryMode, setIndustryMode] = useState(readIndustryMode)
   const [industryPrompt, setIndustryPrompt] = useState('')
   const [readiness, setReadiness] = useState(null), [provider, setProvider] = useState(null), [error, setError] = useState(null)
+  const [paletteOpen, setPaletteOpen] = useState(false), [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [sidebarSignal, setSidebarSignal] = useState(0), [themeOpen, setThemeOpen] = useState(false)
 
   const refresh = useCallback(async () => {
     try { const [r, p] = await Promise.all([api.ready(), api.provider()]); setReadiness(r); setProvider(p); setError(null) }
@@ -58,6 +64,21 @@ function PersonalWorkspace() {
   }, [])
 
   useEffect(() => { if (!account) return; refresh(); const id = setInterval(refresh, 20000); return () => clearInterval(id) }, [account, refresh])
+
+  // Ctrl/Cmd+K anywhere, even mid-sentence in the composer. The other shortcuts
+  // stand down while the user is typing, so a keystroke never navigates by accident.
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      const command = commandForEvent(event)
+      if (!command) return
+      event.preventDefault()
+      if (command === 'palette') setPaletteOpen((open) => !open)
+      else if (command === 'shortcuts') setShortcutsOpen(true)
+      else if (command === 'sidebar') setSidebarSignal((n) => n + 1)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   if (checking) return <main className="workspace-loading" aria-busy="true" aria-live="polite">
     <span className="workspace-loading-mark" aria-hidden="true">R</span>
@@ -86,6 +107,22 @@ function PersonalWorkspace() {
     industryMode, industryPrompt, onIndustryPromptConsumed: () => setIndustryPrompt(''),
   }
   const updateProfile = (next) => setProfile(writeProfile(next))
+
+  // Only actions that genuinely exist are offered; buildCommands drops any
+  // command whose handler is missing rather than showing something inert.
+  const commands = buildCommands({
+    areas: AREAS,
+    activeArea: area.id,
+    industryMode,
+    onSelect: (id) => { setActive(id); goTo(`#/${id}`) },
+    onSettings: () => setSettings(true),
+    onProfile: () => setProfileOpen(true),
+    onToggleTheme: () => setThemeOpen(true),
+    onToggleSidebar: () => setSidebarSignal((n) => n + 1),
+    onShortcuts: () => setShortcutsOpen(true),
+    onIndustryModeChange: changeIndustryMode,
+  })
+
   return <Shell
     active={area.id}
     onSelect={(id) => { setActive(id); goTo(`#/${id}`) }}
@@ -99,6 +136,8 @@ function PersonalWorkspace() {
     industryMode={industryMode}
     onIndustryModeChange={changeIndustryMode}
     onStartIndustryTask={startIndustryTask}
+    onOpenPalette={() => setPaletteOpen(true)}
+    sidebarSignal={sidebarSignal}
   >
     {error ? <Banner tone="bad" title={error.message} /> : null}
     {area.id === 'chat' ? <ChatArea {...shared} /> : null}
@@ -108,5 +147,11 @@ function PersonalWorkspace() {
     {area.id === 'mcp' ? <McpArea {...shared} /> : null}
     {settings === 'advanced' ? <ProviderSettings account={account} onClose={() => setSettings(true)} onChanged={refresh} /> : settings ? <ProviderConnectionCenter initialProviderId={settings?.providerId ?? null} account={account} onClose={() => setSettings(false)} onChanged={refresh} onAdvanced={() => setSettings('advanced')} /> : null}
     {profileOpen ? <ProfileSettings profile={profile} onSave={updateProfile} onClose={() => setProfileOpen(false)} /> : null}
+    {paletteOpen ? <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} /> : null}
+    {shortcutsOpen ? <ShortcutHelp onClose={() => setShortcutsOpen(false)} /> : null}
+    {themeOpen ? <div className="theme-popover" role="dialog" aria-label="Appearance" onKeyDown={(event) => { if (event.key === 'Escape') setThemeOpen(false) }}>
+      <ThemeControls />
+      <button className="btn ghost small" type="button" onClick={() => setThemeOpen(false)}>Close</button>
+    </div> : null}
   </Shell>
 }
