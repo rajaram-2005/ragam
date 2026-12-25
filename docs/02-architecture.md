@@ -71,7 +71,7 @@ output validation happens — never in the browser.
 
 Line counts are real (`wc -l`), listed so the weight of each part is visible.
 
-### `services/core` — 51,392 source lines, 33,789 test lines
+### `services/core` — 51,411 source lines, 33,839 test lines
 
 | Module | Lines | Owns |
 |---|---|---|
@@ -102,7 +102,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `online/api-version.mjs` | 93 | Versioned developer API surface (`/api/v1`): a stable, version-pinned GET-only HTTP surface whose endpoints are scope-gated and audited, so programmatic clients can pin a version while the API evolves |
 | `online/capability-manifest.mjs` | 228 | Versioned machine-readable capability inventory for canonical and compatibility API discovery, including scope, auth, modality, availability, streaming and job metadata |
 | `online/remote-servers.mjs` | 299 | Owner-managed MCP Streamable HTTP and Ragam plugin endpoints, encrypted credentials, schema-checked discovery, per-call consent, bounded transport and persisted enable state |
-| `app.mjs` | 1,968 | Online composition root, authenticated routes, native HSG media jobs, explicit modality-specific Image/Video provider dispatch, Chat dispatch and readiness |
+| `app.mjs` | 1,972 | Online composition root, authenticated routes, native HSG media jobs, explicit modality-specific Image/Video provider dispatch, Chat dispatch and readiness |
 | `godcore/lifecycle.mjs` | 738 | The eight-phase lifecycle, budgets, retries, checkpoints, pause/resume/cancel/approve, verification |
 | `klyvaron/format.mjs` | 721 | The Klyvaron artifact format: manifest validation, character and learned Byte-BPE vocabulary digests, differentiator head metadata, and a ZIP/`.npy` reader that refuses a mismatched checkpoint |
 | `builtins.mjs` | 378 | Two built-in plugins and the in-process MCP server |
@@ -285,7 +285,7 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `providers/wires/klyvaron-hsg-video.mjs` | 29 | First-party native Klyvaron HSG video generation: deterministic procedural Motion-JPEG-in-MP4 rendering with no weights, GPU runtime or external API; the default Video route |
 | `klyvaron/hsg/qualification.mjs` | 519 | Native HSG Image/Video qualification, repeated latency samples, PNG/MP4 signatures, deterministic artifact digests and host metadata |
 | `klyvaron/tiers.mjs` | 998 | Chat resource profiles, six native HSG Image/Video engine identities and capability/release boundaries |
-| `online/app.mjs` | 1,913 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
+| `online/app.mjs` | 1,928 | Online composition root, authenticated routes, native HSG media jobs, Chat provider dispatch and readiness |
 | `providers/auth-manifest.mjs` | 102 | Catalogue-derived authentication, modality and capability metadata for Chat, Image and Video adapters; no independent provider list |
 | `providers/catalog.mjs` | 441 | Curated 47-entry Chat/Image/Video/local provider catalogue; 25 ready and 22 gateway-only Chat adapters; fixture evidence is not live vendor qualification |
 | `providers/endpoint-instructions.mjs` | 31 | Safe endpoint setup instructions for retained Chat/local provider connections |
@@ -307,9 +307,9 @@ Line counts are real (`wc -l`), listed so the weight of each part is visible.
 | `cognition/reasoning.mjs` | 66 | Unified reasoning/media path: classify, gate on budget, wire the three intelligences |
 | `cognition/index.mjs` | 37 | Public cognitive-core surface composing the three non-ML intelligences |
 | `cognition/integration.mjs` | 79 | Wiring seam: maps runtime hardware/model/request facts into a cognitive brief |
-| **Source module total** | **51,392 total** | Counted from all 230 source-module rows above |
+| **Source module total** | **51,411 total** | Counted from all 230 source-module rows above |
 
-### `apps/web` — 13,691 source lines, 5,651 test lines
+### `apps/web` — 14,367 source lines, 9,233 test lines
 
 Five workspace area components, the personal self-host shell, shared primitives and a same-origin API client. Hosted/account pages and stub-only media controls are removed. Provider OAuth is separate from workspace identity. Design tokens and the shell's visual structure come from upstream Aetheris
 (see [`../third-party/NOTICES.md`](../third-party/NOTICES.md) §1.1).

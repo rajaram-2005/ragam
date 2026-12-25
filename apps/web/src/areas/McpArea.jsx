@@ -84,7 +84,7 @@ export default function McpArea({ account }) {
               </span> : null}
             </button>
           )) : null}
-          {!loading && !servers.length ? <EmptyState title="No MCP server is loaded"><span className="small">Nothing registered.</span></EmptyState> : null}
+          {!loading && !servers.length ? <EmptyState title="No MCP server is loaded" icon="⇄"><span className="small">Nothing registered.</span></EmptyState> : null}
 
           {isOwner ? <details className="connector-add">
             <summary>Connect a server</summary>

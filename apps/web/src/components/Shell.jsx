@@ -2,13 +2,40 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AREAS, AREA_IDS } from '../areas.js'
 import IndustryOperationsPanel from './IndustryOperationsPanel.jsx'
 import ThemeControls from './ThemeControls.jsx'
+import { currentPlatform } from '../shortcuts.js'
 export { AREAS, AREA_IDS }
+
+// One line under the title, taken from the frozen area list so the header can
+// never describe an area as something it is not.
+export function areaSubtitle(areaId) {
+  return AREAS.find((area) => area.id === areaId)?.hint ?? ''
+}
+/**
+ * What this workspace can do right now, in one line.
+ *
+ * "0 models listed · 0 inference observed" is true but reads as broken, and on a
+ * fresh install it was the first thing the product said. The built-in processor
+ * runs with nothing configured, so once Core reports that the line says so — a
+ * fact the backend stated, not a reassurance invented here.
+ *
+ * Without that positive fact the honest zero-models line is kept unchanged: this
+ * may not talk the workspace up on its own initiative.
+ */
+export function workspaceStatus(readiness) {
+  if (!readiness) return 'Checking connection…'
+  const total = readiness.models?.total ?? 0
+  const ready = readiness.models?.ready ?? 0
+  if (total > 0) return `${total} models listed · ${ready} inference observed`
+  if (readiness.builtIn?.textProcessing || readiness.capabilities?.textProcessing) return 'Ready · built-in processor'
+  return `${total} models listed · ${ready} inference observed`
+}
+
 export function StatusCard({ readiness, error }) {
   // One quiet line; the full sentence is folded away rather than printed in full.
   return <div className="fabric-status" data-tone={error ? 'blocked' : 'ok'} title="Your configured connectors; no automatic fallback">
     <i className="dot" aria-hidden="true" />
     <strong>{error ? 'Connection unavailable' : 'Personal workspace'}</strong>
-    <span className="fabric-status-meta">{readiness ? `${readiness.models?.total ?? 0} models listed · ${readiness.models?.ready ?? 0} inference observed` : 'Checking connection…'}</span>
+    <span className="fabric-status-meta">{workspaceStatus(readiness)}</span>
     <span className="sr-only">Your configured connectors; no automatic fallback</span>
   </div>
 }
@@ -97,9 +124,12 @@ function BrandMonster() {
   </svg>
 }
 
-export function Shell({ active, onSelect, readiness, readinessError, children, title, subtitle, account, onSettings, onProfile, industryMode, onIndustryModeChange, onStartIndustryTask }) {
+export function Shell({ active, onSelect, readiness, readinessError, children, title, subtitle, account, onSettings, onProfile, industryMode, onIndustryModeChange, onStartIndustryTask, onOpenPalette, sidebarSignal = 0 }) {
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  // Ctrl/Cmd+B and the palette's "Toggle sidebar" both arrive as a counter, so the
+  // shortcut and the command take exactly the same path.
+  useEffect(() => { if (sidebarSignal > 0) setCollapsed((value) => !value) }, [sidebarSignal])
   const navRef = useRef(null)
 
   const handleNav = useCallback((id) => {
@@ -175,6 +205,19 @@ export function Shell({ active, onSelect, readiness, readinessError, children, t
         <button className="btn ghost block" type="button" onClick={onProfile} aria-label="Name and profession">Name &amp; profession</button>
       </div>
     </aside>
-    <main className="main-shell"><header className="topbar"><div className="topbar-title"><h1>{title}</h1><p>{subtitle}</p></div><div className="topbar-spacer" /><ThemeControls /><span className="chip">SELF-HOSTED</span></header><div className="scroll-area"><div className="scroll-area-inner">{children}</div></div></main>
+    <main className="main-shell"><header className="topbar">
+      <div className="topbar-title">
+        <h1>{title}</h1>
+        <p>{subtitle || areaSubtitle(active)}</p>
+      </div>
+      <div className="topbar-spacer" />
+      {onOpenPalette ? <button className="topbar-search" type="button" onClick={onOpenPalette} aria-label="Search commands">
+        <span aria-hidden="true">⌕</span>
+        <span>Search commands</span>
+        <kbd>{/mac|iphone|ipad/i.test(currentPlatform()) ? '⌘' : 'Ctrl'} K</kbd>
+      </button> : null}
+      <ThemeControls />
+      <span className="chip">SELF-HOSTED</span>
+    </header><div className="scroll-area"><div className="scroll-area-inner">{children}</div></div></main>
   </div>
 }

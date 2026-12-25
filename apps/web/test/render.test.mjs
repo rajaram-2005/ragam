@@ -95,7 +95,9 @@ async function loadComponents() {
     "export { default as KlyvaronTiers } from '../../src/components/KlyvaronTiers.jsx'",
     "export { default as UserTrainingPanel } from '../../src/components/UserTrainingPanel.jsx'",
     "export { default as App } from '../../src/App.jsx'",
-    "export { Shell, StatusCard } from '../../src/components/Shell.jsx'",
+    "export { Shell, StatusCard, workspaceStatus } from '../../src/components/Shell.jsx'",
+    "export { default as CommandPalette, ShortcutHelp } from '../../src/components/CommandPalette.jsx'",
+    "export { buildCommands } from '../../src/commands.js'",
     "export * as ui from '../../src/components/ui.jsx'",
   ].join('\n'))
 
@@ -243,6 +245,23 @@ test('online status removes device tiers and shows zero models honestly', () => 
   assert.match(markup,/Personal workspace/)
   assert.doesNotMatch(markup,/hardware|Klyvaron|training fabric/)
 
+})
+
+test('a fresh install reports the built-in processor instead of reading as broken', () => {
+  // What Core now really returns before any provider is configured: no models,
+  // but a deterministic text processor that genuinely works.
+  const fresh = { ...READINESS_DEGRADED, status: 'setup_required', capabilities: { ...READINESS_DEGRADED.capabilities, textProcessing: true }, builtIn: { textProcessing: true, engine: 'klyvaron-deterministic-v1', modelUsed: false, networkUsed: false } }
+  const markup = render('StatusCard', React.createElement(components.StatusCard, { readiness: fresh }))
+  assert.match(markup, /Ready · built-in processor/)
+  assert.doesNotMatch(markup, /0 models listed/, 'a working installation must not read as empty')
+  assert.doesNotMatch(markup, /hardware|Klyvaron|training fabric/, 'the online status still names no device tier')
+
+  // The helper itself, including the cases where it must not talk the app up.
+  assert.equal(components.workspaceStatus(null), 'Checking connection…')
+  assert.equal(components.workspaceStatus(fresh), 'Ready · built-in processor')
+  assert.equal(components.workspaceStatus(READINESS_DEGRADED), '0 models listed · 0 inference observed',
+    'with no positive fact from Core the honest zero line is kept')
+  assert.equal(components.workspaceStatus({ models: { total: 5, ready: 1 } }), '5 models listed · 1 inference observed')
 })
 
 test('the Klyvaron panel names the provider behind each tier and offers no model it cannot serve', () => {
@@ -727,3 +746,34 @@ test('provider dashboard shows instructions, secret input, permission gating and
 
 
 
+
+
+test('the command palette renders as a labelled, keyboard-driven dialog', () => {
+  const commands = components.buildCommands({
+    areas: [{ id: 'chat', label: 'Chat', hint: 'knowledge' }, { id: 'image', label: 'Image', hint: 'generation' }],
+    onSelect: noop, onSettings: noop, onProfile: noop, onToggleTheme: noop,
+    onToggleSidebar: noop, onShortcuts: noop, onIndustryModeChange: noop,
+  })
+  const markup = render('CommandPalette', React.createElement(components.CommandPalette, { commands, onClose: noop }))
+  assert.match(markup, /role="dialog"/)
+  assert.match(markup, /aria-modal="true"/)
+  assert.match(markup, /aria-label="Command palette"/)
+  assert.match(markup, /role="listbox"/)
+  assert.match(markup, /role="option"/)
+  assert.match(markup, /aria-selected="true"/, 'the first row starts selected so Enter works immediately')
+  assert.match(markup, /aria-label="Search commands"/)
+  assert.match(markup, />Esc</, 'the way out is visible')
+  assert.match(markup, /2 commands|8 commands/, 'the count is real, not decorative')
+  for (const label of ['Chat', 'Image', 'Provider settings', 'Keyboard shortcuts']) {
+    assert.match(markup, new RegExp(label), `${label} must be reachable from the palette`)
+  }
+})
+
+test('the shortcut legend lists every shortcut with its keys', () => {
+  const markup = render('ShortcutHelp', React.createElement(components.ShortcutHelp, { onClose: noop }))
+  assert.match(markup, /aria-label="Keyboard shortcuts"/)
+  assert.match(markup, /Open the command palette/)
+  assert.match(markup, /Send the message you typed/)
+  assert.match(markup, /Show or hide the sidebar/)
+  assert.match(markup, /Close the open panel/)
+})

@@ -404,7 +404,7 @@ export default function ImageArea({ provider, readiness, refreshReadiness, onSet
     </div>
 
     {jobs.length === 0 ? (
-      <EmptyState title="No image jobs yet">No images yet.</EmptyState>
+      <EmptyState title="No image jobs yet" icon="▣">No images yet.</EmptyState>
     ) : filteredJobs.length === 0 ? (
       <EmptyState title="No jobs match this filter">Clear the filter to see all image jobs.</EmptyState>
     ) : jobView === 'grid' ? (

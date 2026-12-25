@@ -646,6 +646,11 @@ export class OnlineApp {
       models: { total: state.models.length, ready: Object.keys(state.verified).length },
       capabilities: {
         chat: gatewayChatReady,
+        // The deterministic Klyvaron text processor always runs: it parses,
+        // ranks, retrieves and does bounded arithmetic with no model, no weights
+        // and no network. `chat` above is about a provider *model*, so reporting
+        // only that one made a working installation look unusable on first run.
+        textProcessing: true,
         imageGeneration: true,
         imageEditing: false,
         visionUnderstanding: false,
@@ -653,6 +658,16 @@ export class OnlineApp {
         videoUnderstanding: false,
         speechSynthesis: false,
         speechTranscription: false,
+      },
+      // What works with nothing configured. The UI shows this instead of a bare
+      // "0 models listed" when no provider has been set up yet.
+      builtIn: {
+        textProcessing: true,
+        engine: 'klyvaron-deterministic-v1',
+        tasks: [...KLYVARON_PROCESSOR_TASKS],
+        tiers: Object.keys(KLYVARON_PROCESSOR_PROFILES),
+        modelUsed: false,
+        networkUsed: false,
       },
       media: {
         image: (() => {
